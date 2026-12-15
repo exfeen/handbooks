@@ -74,7 +74,9 @@
 
   function setCount(host, text, cls) {
     let c = host.querySelector(":scope > .sheet-count");
-    if (!c) { c = document.createElement("span"); c.className = "sheet-count " + (cls || ""); host.append(c); }
+    if (!c) { c = document.createElement("span"); host.append(c); }
+    const want = "sheet-count " + (cls || "");
+    if (c.className !== want) c.className = want;
     if (c.textContent !== text) c.textContent = text;
     return c;
   }
@@ -108,6 +110,7 @@
       if (!keep.has(b)) { b.parentElement.classList.remove("sheet-done"); b.remove(); }
     }
     for (const c of main.querySelectorAll(".sheet-count")) if (!keep.has(c)) c.remove();
+    for (const b of main.querySelectorAll(".sheet-overview-item")) if (!b.querySelector(":scope > .sheet-count")) b.classList.remove("sheet-overview-item");
   }
 
   function decorateMain(main, keep) {
@@ -121,7 +124,13 @@
       for (const btn of main.querySelectorAll("button")) {
         const t = btn.firstElementChild;
         const s = t && byTitle.get(ownText(t));
-        if (s) keep.add(setCount(t, `${sectionCount(s)}/${s.items.length} done`, "sheet-count-inline"));
+        if (!s) continue;
+        // The count sits beside the title (not inside it) so the title's pencil
+        // stroke runs under the words only. Orange once started, green when complete.
+        const got = sectionCount(s);
+        const state = got === 0 ? "" : got === s.items.length ? " sheet-count-full" : " sheet-count-some";
+        btn.classList.add("sheet-overview-item");
+        keep.add(setCount(btn, `${got}/${s.items.length} done`, "sheet-count-inline" + state));
       }
       return;
     }
@@ -163,8 +172,30 @@
     .sheet-count{margin-left:8px;font-size:14px;color:#5E5A51;white-space:nowrap}
     .sheet-count-chapter{margin-left:auto;padding-left:8px}
     .sheet-count-inline{font-size:15px}
+    .sheet-count-some{color:#A8481A}
+    .sheet-count-full{color:#2E6B3F}
+    #root main button.sheet-overview-item{display:grid!important;grid-template-columns:auto 1fr;align-items:start}
+    #root main button.sheet-overview-item>.sheet-count{grid-column:2;grid-row:1;line-height:32px}
+    #root main button.sheet-overview-item>div:nth-child(2){grid-column:1/-1;grid-row:2}
+    #root main button.sheet-overview-item>div:first-child{grid-column:1;grid-row:1;width:fit-content;max-width:100%;
+      color:#1F4E8C!important;font-weight:400!important;font-size:18.5px!important;
+      background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 32' preserveAspectRatio='none'%3E%3Cpath d='M1 30 C 20 27.5, 45 32, 70 29.5 S 95 30, 99 28.5' fill='none' stroke='%23E0662F' stroke-width='2.4' stroke-linecap='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E") 0 0/100% var(--line,32px) repeat-y!important}
+    @media (max-width:640px){
+      #root main button.sheet-overview-item>.sheet-count{grid-column:1;grid-row:2;margin-left:0}
+      #root main button.sheet-overview-item>div:nth-child(2){grid-row:3}
+    }
   `;
   document.head.append(style);
+
+  // Lets the practice runner tick a problem when a submission is accepted.
+  // Returns true when the mark is new.
+  window.sheetMarkDone = (key) => {
+    if (done[key]) return false;
+    done[key] = true;
+    save();
+    schedule();
+    return true;
+  };
 
   observe();
   schedule();

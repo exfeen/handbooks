@@ -7,6 +7,11 @@ files in content/python-sheet/ into one chapter object and writes it at the
 front of that array, between /*sheet:start*/ and /*sheet:end*/ markers, so
 running it again replaces the previous copy.
 
+It also adds the practice runner (content/python-sheet/runner.js with
+.github/scripts/judge_core.py) and its judge data, made by
+make_judge_data.py, which checks every problem's starter, tests and sample
+cases against the reference solution.
+
 Usage:
     python3 .github/scripts/build_python_sheet.py --check   # validate and run every example
     python3 .github/scripts/build_python_sheet.py           # check, then write docs/dsa-and-python.html
@@ -24,6 +29,7 @@ BRACKET_WORDS = re.compile(r"\s\([A-Za-z0-9 ,/.']+\)")
 ROOT = Path(__file__).resolve().parents[2]
 CONTENT = ROOT / "content" / "python-sheet"
 HANDBOOK = ROOT / "docs" / "dsa-and-python.html"
+SCRIPTS = Path(__file__).resolve().parent
 
 CHAPTER = {
     "id": "sheet",
@@ -229,7 +235,34 @@ def manifest(sections):
     return out
 
 
-def build(sections):
+def judge_data():
+    """Run make_judge_data.py in its own process; returns (json text, problems)."""
+    try:
+        res = subprocess.run([sys.executable, "-I", "-B", str(SCRIPTS / "make_judge_data.py"), str(CONTENT)],
+                             capture_output=True, text=True, timeout=900, stdin=subprocess.DEVNULL)
+    except subprocess.TimeoutExpired:
+        return None, ["judge data: timed out"]
+    problems = [f"judge data: {l}" for l in res.stderr.splitlines() if l.strip()]
+    if res.returncode and not problems:
+        problems = [f"judge data: exit code {res.returncode}"]
+    return res.stdout, problems
+
+
+def no_script_end(text):
+    # Keep inline code from closing its <script> element, and nothing else.
+    return re.sub(r"</(script)", r"<\\/\1", text, flags=re.I)
+
+
+def put_script(html, tag_open, body):
+    """Replace the script with this opening tag, or add it before </body>."""
+    script = f"{tag_open}{body}</script>"
+    pattern = re.escape(tag_open) + r".*?</script>"
+    if tag_open in html:
+        return re.sub(pattern, lambda _: script, html, count=1, flags=re.S)
+    return html.replace("</body>", script + "\n</body>", 1)
+
+
+def build(sections, judge_json):
     chapter = dict(CHAPTER, sections=[strip_build_fields(s) for _, s in sections])
     literal = json.dumps(chapter, ensure_ascii=False, separators=(",", ":"))
     # Keep the payload from closing the surrounding <script> element.
@@ -266,6 +299,14 @@ def build(sections):
         html = re.sub(r'<script id="sheet-progress">.*?</script>', lambda _: script, html, count=1, flags=re.S)
     else:
         html = html.replace("</body>", script + "\n</body>", 1)
+
+    # Practice runner: judge data, then the runner with the judge's Python inlined.
+    html = put_script(html, '<script id="sheet-judge" type="application/json">', no_script_end(judge_json))
+    runner = (CONTENT / "runner.js").read_text(encoding="utf-8")
+    core = (SCRIPTS / "judge_core.py").read_text(encoding="utf-8")
+    if runner.count("__JUDGE_CORE__") != 1:
+        sys.exit("runner.js must contain __JUDGE_CORE__ once")
+    html = put_script(html, '<script id="sheet-runner">', no_script_end(runner.replace("__JUDGE_CORE__", json.dumps(core))))
     HANDBOOK.write_text(html, encoding="utf-8")
 
 
@@ -273,14 +314,18 @@ def main():
     only_check = "--check" in sys.argv
     sections = load_sections()
     errors, counts = check(sections, run=True)
+    judge_json, judge_errors = judge_data()
+    errors += judge_errors
     print(f"{counts['sections']} sections, {counts['topics']} topics, {counts['problems']} problems, {counts['runs']} snippets run")
+    if judge_json and not judge_errors:
+        print(f"practice runner: {len(json.loads(judge_json))} problems judged")
     if errors:
         print(f"\n{len(errors)} problem(s):")
         for e in errors:
             print(" -", e)
         sys.exit(1)
     if not only_check:
-        build(sections)
+        build(sections, judge_json)
         print(f"wrote {HANDBOOK.relative_to(ROOT)}")
 
 

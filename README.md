@@ -13,7 +13,7 @@ Each handbook is an independent, rich HTML guide packed with detailed diagrams, 
 | :--- | :--- | :--- | :--- |
 | **SQL & Systems** | **The SQL & Systems Question Book**<br>_1000+ problems with solutions_<br>1000+ problems with solutions. Covers SELECT, Joins, Aggregation, Subqueries & CTEs, Window functions, DDL/DML, Transactions & Locking, Indexing & Query Plans, Database internals, Replication, Sharding, Caching, and Datastore tradeoffs. | [**Open Handbook ↗**](https://exfeen.github.io/handbooks/docs/db-sql.html) | [`docs/db-sql.html`](docs/db-sql.html) |
 | **DevOps & Git** | **Commit to Deploy**<br>_Everything between a commit and a running system_<br>Git object database internals, Linux systems & networking, Containers & Docker, Kubernetes orchestration, CI/CD pipelines, Infrastructure as Code, Observability, Incident response, and Production safety. | [**Open Handbook ↗**](https://exfeen.github.io/handbooks/docs/devops-and-git.html) | [`docs/devops-and-git.html`](docs/devops-and-git.html) |
-| **Python** | **DSA & Python Handbook**<br>_fundamentals, DSA practice, interviews_<br>Beginner DSA sheet with pattern printing, maths, arrays, hashing, sorting, binary search, strings, recursion and backtracking, bit manipulation, greedy, sliding window, stacks and queues, trees and BSTs, Python 3 data structures & algorithms, CPython internals, Bytecode execution, Memory & GIL, Generators & Iterators, Decorators, Concurrency (asyncio, threading, multiprocessing), and Contest-level drills. | [**Open Handbook ↗**](https://exfeen.github.io/handbooks/docs/dsa-and-python.html) | [`docs/dsa-and-python.html`](docs/dsa-and-python.html) |
+| **Python** | **DSA & Python Handbook**<br>_fundamentals, DSA practice, interviews_<br>Beginner DSA sheet with an in-browser Python practice runner, pattern printing, maths, arrays, hashing, sorting, binary search, strings, recursion and backtracking, bit manipulation, greedy, sliding window, stacks and queues, trees and BSTs, Python 3 data structures & algorithms, CPython internals, Bytecode execution, Memory & GIL, Generators & Iterators, Decorators, Concurrency (asyncio, threading, multiprocessing), and Contest-level drills. | [**Open Handbook ↗**](https://exfeen.github.io/handbooks/docs/dsa-and-python.html) | [`docs/dsa-and-python.html`](docs/dsa-and-python.html) |
 | **Express & MongoDB** | **Request Pipeline Handbook**<br>_Everything between the socket and the document_<br>Node.js runtime, Event loop, HTTP/TCP sockets, Express middleware pipeline, Routing, Authentication & JWT, Security hardening, MongoDB schema design, Aggregation pipeline, Mongoose internals, and API performance. | [**Open Handbook ↗**](https://exfeen.github.io/handbooks/docs/express-mongo.html) | [`docs/express-mongo.html`](docs/express-mongo.html) |
 | **Flutter & Dart** | **Widget Tree Handbook**<br>_Dart & Flutter, from the render tree up_<br>Dart type system & runtime, Widget tree architecture, Element & RenderObject lifecycle, Layout constraints & hit testing, State management paradigms, Animations, Platform channels, and Performance profiling. | [**Open Handbook ↗**](https://exfeen.github.io/handbooks/docs/flutter.html) | [`docs/flutter.html`](docs/flutter.html) |
 | **Go** | **Compile, Schedule, Serve**<br>_Go, from the syntax to the scheduler to production_<br>Go compiler & type system, Memory layout & escape analysis, Goroutine scheduler internals (M:N), Channels & concurrency primitives, Sync package, Memory management & GC, HTTP services, Profiling (pprof), and Production patterns. | [**Open Handbook ↗**](https://exfeen.github.io/handbooks/docs/go.html) | [`docs/go.html`](docs/go.html) |
@@ -64,7 +64,10 @@ Then navigate to `http://localhost:8080` in your browser.
 handbooks/
 ├── .github/
 │   ├── scripts/
+│   │   └── __pycache__
 │   │   └── build_python_sheet.py
+│   │   └── judge_core.py
+│   │   └── make_judge_data.py
 │   │   └── update_readme.py
 │   └── workflows/
 │       └── deploy.yml

@@ -64,6 +64,7 @@ A beginner-to-intermediate sheet: time & space complexity, dry runs, pattern pri
 - **Start page:** the app used to show its start page for "chapter 0, no section". The build adds a `home` flag so chapter 00 has its own overview page; the start page opens on first load and from the header title.
 - **First page:** the handbook opens on chapter 00 (the DSA Sheet overview). The header title "DSA & Python Handbook" leads to the original start page.
 - **Titles:** no bracketed labels in section, topic or problem titles (write "Recursive factorial", not "Factorial (recursive)"). The check rejects them; code such as `print()` is fine.
+- **Practice runner:** `content/python-sheet/runner.js`, inlined by the build with `.github/scripts/judge_core.py` and the judge data from `.github/scripts/make_judge_data.py`. Every problem gets a "practice" button; code examples get "try"; a floating "Python" button opens a free scratchpad. Python runs in the browser (Pyodide from the jsDelivr CDN, loaded the first time the runner opens, in a Web Worker so Stop and the 10 s / 20 s time limits can end it). Run uses the learner's own test cases (call plus optional expected, saved per problem); Submit runs the problem's hidden tests (the last approach's `test`) and an Accepted answer ticks the problem done. The build fails if a reference solution is not Accepted, a starter does not compile, or a problem ends up without a sample case that passes. Code and cases are saved under `dsa-python-handbook:code:<key>` and `<key>:cases`.
 - **Adding a topic:** add the next numbered file, e.g. `31-<name>.json`, with an id starting `sheet-`, run the build, then run the smoke test.
 
 ## Rebuild and test
@@ -82,7 +83,7 @@ python3 -m http.server 8000
 
 Then open http://localhost:8000/index.html and paste `test/smoke-test.js` into the browser console. Every line should say PASS, including "text sits on the ruled lines".
 
-For the Python handbook, open http://localhost:8000/docs/dsa-and-python.html and paste `test/python-smoke-test.js`. Run it at desktop and phone width. The Copy button needs a real click (the clipboard ignores scripted clicks), so check by hand that "copy" changes to "copied". The test ticks and unticks one problem and puts any saved progress back afterwards. Use the local server rather than opening the file directly, because browsers turn off saved progress for pages opened from disk in some viewers.
+For the Python handbook, open http://localhost:8000/docs/dsa-and-python.html and paste `test/python-smoke-test.js`. Run it at desktop and phone width. The Copy button needs a real click (the clipboard ignores scripted clicks), so check by hand that "copy" changes to "copied". The test ticks and unticks one problem and puts any saved progress back afterwards. It opens and closes the practice runner but does not run code; to check that, open a problem's "practice", press Run, then Submit a correct answer and see "Accepted". Use the local server rather than opening the file directly, because browsers turn off saved progress for pages opened from disk in some viewers.
 
 ## Status
 

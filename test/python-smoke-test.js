@@ -6,7 +6,7 @@
 //   3. paste this whole file into the browser console
 //
 // Covers navigation (sidebar, previous/next), search, code copy, puzzles,
-// practice problems, the DSA Sheet and its done ticks, the start-page
+// practice problems, the DSA Sheet and its done ticks, the practice runner, the start-page
 // pipeline widget, the phone drawer and layout. Prints one PASS/FAIL line per check.
 
 (async () => {
@@ -170,6 +170,23 @@
   again.click(); await tick(); await tick();
   check("unticking clears it", again.getAttribute("aria-checked") === "false" && navCount() === before, navCount());
   if (savedProgress === null) localStorage.removeItem(STORE); else localStorage.setItem(STORE, savedProgress);
+
+  // --- practice runner (opening and closing only: running code loads Python from the CDN)
+  const practiceBtns = $$("main .rn-practice");
+  check("every problem has a practice button", practiceBtns.length === 13, practiceBtns.length);
+  check("practice sits with hint and solutions", /solutions/.test(practiceBtns[0]?.parentElement.textContent || ""));
+  check("code examples have a try button", $$("main .slab > .rn-try").length > 0);
+  check("floating runner button", !!$(".rn-fab") && !$(".rn-fab").hidden);
+  practiceBtns[0].click(); await tick();
+  const dlg = $(".rn-dlg");
+  const firstTitle = practiceBtns[0].closest(".drill").querySelector("h4").textContent.trim();
+  check("runner opens for the problem", dlg && !dlg.hidden && $(".rn-title").textContent === firstTitle, $(".rn-title")?.textContent);
+  check("runner starts with empty code to fill in", /def \w+\(/.test($(".rn-main .rn-ta").value) && /pass/.test($(".rn-main .rn-ta").value));
+  check("editor colours the code", $$(".rn-hl .rn-t-kw").length > 0);
+  check("problem comes with test cases", $$(".rn-caserow").length >= 2, $$(".rn-caserow").length);
+  check("run and submit buttons", !!$(".rn-run") && !$(".rn-submit").hidden);
+  dlg.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); await tick();
+  check("Escape closes the runner", dlg.hidden && !$(".rn-fab").hidden);
 
   // --- layout
   check("no horizontal overflow", document.documentElement.scrollWidth <= innerWidth, `${document.documentElement.scrollWidth} vs ${innerWidth}`);
