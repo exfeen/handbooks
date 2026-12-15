@@ -602,6 +602,9 @@
     .rn-practice{margin-left:4px;border:0;background:none;padding:0;color:#2E6B3F!important;font:inherit;cursor:pointer}
     .rn-try{position:absolute;top:0;right:64px;height:32px;padding:0;border:0;background:none!important;color:#8D99A3;
       font:14px/32px var(--hand,system-ui);cursor:pointer}
+    /* Phones and small tablets: keep the floating button off the open contents drawer
+       (the drawer is the aside that is not a tip box). */
+    @media (max-width:767px){ body:has(#root aside:not(.hidden,.callout)) .rn-fab{display:none!important} }
     @media (max-width:640px){
       .rn-dlg{inset:0;width:100vw;height:100dvh;border:0;border-radius:0;box-shadow:none}
       .rn-head{cursor:auto;touch-action:auto}

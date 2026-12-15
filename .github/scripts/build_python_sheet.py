@@ -67,6 +67,15 @@ HOME_PATCHES = [
     ("e.chapter===0?(0,b.jsxs)(`div`,{className:`max-w-[880px]`", "e.home?(0,b.jsxs)(`div`,{className:`max-w-[880px]`"),
 ]
 
+# The sidebar keeps a set of open chapters, but clicking a chapter title always
+# reopens it. Add a fold button after each chapter title that only toggles it.
+NAV_PATCHES = [
+    ("r&&(0,b.jsx)(`div`,{className:`pl-[26px] pb-1`",
+     "(0,b.jsx)(`button`,{type:`button`,className:`nav-fold`,\"aria-expanded\":r,"
+     "\"aria-label\":(r?`Hide the sections of `:`Show the sections of `)+t.title,onClick:()=>v(t.id)}),"
+     "r&&(0,b.jsx)(`div`,{className:`pl-[26px] pb-1`"),
+]
+
 
 def load_sections():
     files = sorted(CONTENT.glob("*.json"))
@@ -280,7 +289,7 @@ def build(sections, judge_json):
     # The app shows its start page for "chapter 0, no section". With the sheet
     # as chapter 0 that hid the sheet's own overview, so give the start page an
     # explicit `home` flag, set on first load and by the header title button.
-    for old, new in HOME_PATCHES:
+    for old, new in HOME_PATCHES + NAV_PATCHES:
         if new in html:
             continue
         if html.count(old) != 1:

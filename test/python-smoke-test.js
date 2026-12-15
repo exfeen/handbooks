@@ -6,7 +6,7 @@
 //   3. paste this whole file into the browser console
 //
 // Covers navigation (sidebar, previous/next), search, code copy, puzzles,
-// practice problems, the DSA Sheet and its done ticks, the practice runner, the start-page
+// practice problems, the DSA Sheet and its done ticks, the practice runner, sidebar fold buttons, the start-page
 // pipeline widget, the phone drawer and layout. Prints one PASS/FAIL line per check.
 
 (async () => {
@@ -20,7 +20,7 @@
   const main = $("main");
   const heading = () => ($("main h2") || $("main h1") || {}).textContent?.trim() || "";
   const byText = (sel, text, root = document) => $$(sel, root).find((b) => b.textContent.trim().startsWith(text));
-  const chapters = () => $$("aside nav > div > button");
+  const chapters = () => $$("aside nav > div > button:first-child");
   const notCovered = (el) => {
     el.scrollIntoView({ block: "center", behavior: "instant" });
     const r = el.getBoundingClientRect();
@@ -65,6 +65,22 @@
   chapters()[2].click(); await tick();
   const ch2 = chapters()[2].textContent.replace(/^\d+/, "").trim();
   check("chapter opens", heading() === ch2, `${heading()} / ${ch2}`);
+  const listTitle = $("main .indent-guide > button.group > div");
+  check("chapter contents titles are blue", listTitle && getComputedStyle(listTitle).color === "rgb(31, 78, 140)", listTitle && getComputedStyle(listTitle).color);
+
+  // --- sidebar fold buttons (on phones they live in the drawer)
+  if (isPhone && !drawerOpen()) { toggle.click(); await tick(); }
+  const folds = $$("aside nav > div > button.nav-fold");
+  check("every chapter has a fold button", folds.length === 21, folds.length);
+  const group2 = chapters()[2].parentElement;
+  const secs2 = () => group2.querySelectorAll(".nav-sec").length;
+  const open2 = secs2();
+  folds[2].click(); await tick();
+  check("fold button hides a chapter's sections", open2 > 0 && secs2() === 0 && folds[2].getAttribute("aria-expanded") === "false", `${open2} -> ${secs2()}`);
+  check("folding stays on the same page", heading() === ch2, heading());
+  folds[2].click(); await tick();
+  check("fold button shows them again", secs2() === open2 && folds[2].getAttribute("aria-expanded") === "true", secs2());
+  check("fold button clickable", notCovered(folds[2]));
   if (isPhone && drawerOpen()) { toggle.click(); await tick(); }
   if (isPhone) { toggle.click(); await tick(); }
   const sec = byText(".nav-sec", "Reading the bytecode") || (chapters()[1].click(), await tick(), byText(".nav-sec", "Reading the bytecode"));

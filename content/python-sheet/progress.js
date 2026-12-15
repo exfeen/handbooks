@@ -177,9 +177,8 @@
     #root main button.sheet-overview-item{display:grid!important;grid-template-columns:auto 1fr;align-items:start}
     #root main button.sheet-overview-item>.sheet-count{grid-column:2;grid-row:1;line-height:32px}
     #root main button.sheet-overview-item>div:nth-child(2){grid-column:1/-1;grid-row:2}
-    #root main button.sheet-overview-item>div:first-child{grid-column:1;grid-row:1;width:fit-content;max-width:100%;
-      color:#1F4E8C!important;font-weight:400!important;font-size:18.5px!important;
-      background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 32' preserveAspectRatio='none'%3E%3Cpath d='M1 30 C 20 27.5, 45 32, 70 29.5 S 95 30, 99 28.5' fill='none' stroke='%23E0662F' stroke-width='2.4' stroke-linecap='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E") 0 0/100% var(--line,32px) repeat-y!important}
+    /* Title colour and stroke come from the handbook theme (all chapters). */
+    #root main button.sheet-overview-item>div:first-child{grid-column:1;grid-row:1}
     @media (max-width:640px){
       #root main button.sheet-overview-item>.sheet-count{grid-column:1;grid-row:2;margin-left:0}
       #root main button.sheet-overview-item>div:nth-child(2){grid-row:3}
