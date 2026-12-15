@@ -1,65 +1,8 @@
 /**
- * Button Components & Variants
+ * Text buttons
+ * Actions are written as words, not boxes.
  */
 
-.btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-2);
-  font-family: var(--font-sans);
-  font-size: var(--font-size-sm);
-  font-weight: var(--font-weight-semibold);
-  line-height: 1;
-  height: 36px;
-  box-sizing: border-box;
-  padding: 0 16px;
-  border-radius: var(--radius-sm);
-  border: 1px solid transparent;
-  cursor: pointer;
-  text-decoration: none;
-  user-select: none;
-  white-space: nowrap;
-  transition: background-color var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast), box-shadow var(--transition-fast);
-}
-
-.btn-primary {
-  background-color: var(--color-primary);
-  color: var(--color-primary-contrast);
-  border-color: transparent;
-}
-
-.btn-primary:hover {
-  background-color: var(--color-primary-hover);
-  border-color: transparent;
-  color: var(--color-primary-contrast);
-}
-
-.btn-secondary {
-  background-color: var(--color-surface);
-  border-color: var(--color-border);
-  color: var(--color-ink);
-  box-shadow: var(--shadow-sm);
-}
-
-.btn-secondary:hover {
-  background-color: var(--color-surface-hover);
-  border-color: transparent;
-  color: var(--color-ink);
-}
-
-.btn-sm {
-  height: 36px;
-  padding: 0 14px;
-  font-size: var(--font-size-xs);
-}
-
-.btn-icon {
-  width: 32px;
-  height: 32px;
-  padding: 0;
-}
-
-.btn svg {
-  flex-shrink: 0;
+.reset-btn {
+  color: var(--color-link);
 }

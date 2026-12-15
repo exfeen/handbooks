@@ -1,6 +1,7 @@
 /**
- * Global Styles & CSS Reset
- * Implements accessible focus-visible treatment and layout containers.
+ * Global Styles & Reset
+ * Draws the notebook page on <body>: blank top band, red top margin line,
+ * blue rules every --line, and a red left margin line.
  */
 
 *, *::before, *::after {
@@ -10,85 +11,86 @@
 }
 
 html {
-  font-size: 16px;
   scroll-behavior: smooth;
   text-size-adjust: 100%;
 }
 
 body {
-  background-color: var(--color-bg);
+  position: relative;
   min-height: 100vh;
-  display: flex;
-  flex-direction: column;
+  padding-left: var(--margin);
+  background:
+    linear-gradient(var(--color-margin), var(--color-margin)) 0 var(--margin) / 100% 1.5px no-repeat,
+    linear-gradient(var(--color-paper), var(--color-paper)) 0 0 / 100% var(--margin) no-repeat,
+    linear-gradient(to bottom,
+      transparent calc(var(--rule-y) - 1px),
+      var(--color-rule) calc(var(--rule-y) - 1px),
+      var(--color-rule) var(--rule-y),
+      transparent var(--rule-y)) 0 0 / 100% var(--line),
+    var(--color-paper);
 }
 
-/* Accessibility Focus Styling for non-input interactive controls */
+/* Left red margin line */
+body::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--margin);
+  width: 1.5px;
+  background: var(--color-margin);
+  pointer-events: none;
+}
+
+/* Controls: no focus rings, hover or press effects */
+button,
+input,
+a {
+  font: inherit;
+  color: inherit;
+  outline: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
 :focus {
   outline: none;
+  box-shadow: none;
 }
 
-button:focus-visible,
-a:focus-visible {
-  outline: none;
-  border-color: var(--color-focus);
+button {
+  border: 0;
+  background: none;
+  cursor: pointer;
+  padding: 0;
+  height: var(--line);
+  line-height: var(--line);
 }
 
-/* INPUT FIELDS: Strictly NO outline, NO focus rings, NO shadows, NO glow */
-input,
-input:focus,
-input:focus-visible,
-input:active,
-textarea,
-textarea:focus,
-textarea:focus-visible,
-textarea:active,
-select,
-select:focus,
-select:focus-visible,
-select:active {
-  outline: none !important;
-  outline-style: none !important;
-  outline-width: 0 !important;
-  outline-color: transparent !important;
-  box-shadow: none !important;
-  -webkit-box-shadow: none !important;
-  border-color: transparent !important;
+a {
+  text-decoration: none;
 }
 
-/* Layout Containers */
+svg {
+  display: inline-block;
+  vertical-align: -2px;
+  flex-shrink: 0;
+}
+
+/* Layout container */
 .container {
   width: 100%;
   max-width: var(--container-max-width);
   margin-left: auto;
   margin-right: auto;
-  padding-left: var(--space-5);
-  padding-right: var(--space-5);
+  padding-left: 28px;
+  padding-right: 32px;
 }
 
-.container-narrow {
-  width: 100%;
-  max-width: var(--container-narrow-width);
-  margin-left: auto;
-  margin-right: auto;
-  padding-left: var(--space-5);
-  padding-right: var(--space-5);
-}
-
-/* Base Link Styling */
-a {
-  color: var(--color-primary);
-  text-decoration: none;
-  transition: color var(--transition-fast);
-}
-
-a:hover {
-  text-decoration: none;
-}
-
-/* Media handling */
-img, svg {
-  display: block;
-  max-width: 100%;
+@media (max-width: 760px) {
+  .container {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
 }
 
 /* Screen reader only utility */
@@ -104,17 +106,13 @@ img, svg {
   border: 0;
 }
 
-/* Visibility utility */
+/* Visibility utility (used by the filter script) */
 .hidden {
   display: none !important;
 }
 
-/* Respect user's motion preference */
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-    scroll-behavior: auto !important;
+  html {
+    scroll-behavior: auto;
   }
 }

@@ -1,143 +1,79 @@
 /**
- * Handbook Cards & Grid Component
+ * Handbook entries
+ * Each handbook is written like a notebook entry: its category on the left,
+ * title, subtitle, description and links on the right, then a blank line.
  */
 
 .handbooks-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(350px, 1fr));
-  gap: var(--space-5);
-  padding-bottom: var(--space-12);
+  padding: var(--line) 0;
 }
 
 .handbook-card {
-  background-color: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  padding: var(--space-6);
-  display: flex;
-  flex-direction: column;
-  position: relative;
-  box-shadow: var(--shadow-card);
-  transition: border-color var(--transition-fast), box-shadow var(--transition-fast), transform var(--transition-fast), background-color var(--transition-fast);
+  display: grid;
+  grid-template-columns: var(--card-label-width) 1fr;
+  column-gap: 32px;
+  margin-bottom: var(--line);
 }
 
-.handbook-card:hover {
-  background-color: var(--color-surface-hover);
-  border-color: transparent;
-  box-shadow: var(--shadow-card-hover);
-  transform: translateY(-2px);
+.handbook-card > * {
+  grid-column: 2;
 }
 
-.card-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: var(--space-3);
-  gap: var(--space-2);
+.handbook-card > .card-top {
+  grid-column: 1;
+  grid-row: 1 / span 4;
 }
 
 .card-badge {
-  display: inline-flex;
-  align-items: center;
-  font-family: var(--font-mono);
-  font-size: var(--font-size-xs);
-  font-weight: var(--font-weight-medium);
-  padding: 3px 8px;
-  border-radius: var(--radius-xs);
-  background-color: var(--color-primary-subtle);
-  border: 1px solid transparent;
-  color: var(--color-primary);
-  white-space: nowrap;
-}
-
-.card-filename {
-  font-family: var(--font-mono);
-  font-size: var(--font-size-xs);
   color: var(--color-ink-muted);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .card-title {
-  font-size: var(--font-size-lg);
-  font-weight: var(--font-weight-bold);
-  line-height: var(--line-height-snug);
+  position: relative;
+  top: var(--title-nudge);
+  font-size: var(--font-size-title);
   color: var(--color-ink);
-  margin-bottom: var(--space-1);
 }
 
 .card-subtitle {
-  font-size: var(--font-size-sm);
   color: var(--color-ink-muted);
-  font-style: italic;
-  margin-bottom: var(--space-3);
-  line-height: var(--line-height-normal);
 }
 
 .card-description {
-  font-size: var(--font-size-sm);
-  line-height: var(--line-height-relaxed);
+  max-width: 640px;
   color: var(--color-ink-secondary);
-  flex-grow: 1;
-  margin-bottom: var(--space-5);
 }
 
 .card-footer {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding-top: var(--space-4);
-  border-top: 1px solid var(--color-border-subtle);
-  margin-top: auto;
-  gap: var(--space-3);
+  column-gap: 28px;
+}
+
+.card-read-link {
+  color: var(--color-link);
 }
 
 .card-source-link {
-  font-family: var(--font-mono);
-  font-size: var(--font-size-xs);
   color: var(--color-ink-muted);
-  text-decoration: none;
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  padding: 4px 6px;
-  border-radius: var(--radius-xs);
-  transition: color var(--transition-fast), background-color var(--transition-fast);
 }
 
-.card-source-link:hover {
-  color: var(--color-ink);
-  background-color: var(--color-surface-secondary);
-}
-
-/* Empty State */
+/* Empty state */
 .empty-state {
-  grid-column: 1 / -1;
-  text-align: center;
-  padding: var(--space-16) var(--space-6);
-  background-color: var(--color-surface);
-  border: 1px dashed var(--color-border);
-  border-radius: var(--radius-md);
-  margin-top: var(--space-4);
-}
-
-.empty-state-title {
-  font-size: var(--font-size-lg);
-  font-weight: var(--font-weight-semibold);
-  color: var(--color-ink);
-  margin-bottom: var(--space-2);
+  padding-bottom: var(--line);
 }
 
 .empty-state-desc {
-  font-size: var(--font-size-sm);
   color: var(--color-ink-muted);
-  max-width: 420px;
-  margin: 0 auto var(--space-4);
 }
 
-@media (max-width: 768px) {
-  .handbooks-grid {
+@media (max-width: 760px) {
+  .handbook-card {
     grid-template-columns: 1fr;
+  }
+
+  .handbook-card > *,
+  .handbook-card > .card-top {
+    grid-column: 1;
+    grid-row: auto;
   }
 }

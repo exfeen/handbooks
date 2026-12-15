@@ -1,153 +1,22 @@
 /**
- * Theme & Color Tokens
- * Supports light and dark modes with intentional, calm palette.
- * Ensures container elements (cards, buttons, inputs, badges) have
- * distinct, visible surface contrast against the main page background.
+ * Theme: cream notebook paper (light only)
+ * Text colours all pass WCAG AA on --color-paper.
  */
 
-:root,
-[data-theme="light"] {
-  /* Canvas & Main Page Background */
-  --color-bg: #ECEFEA;
+:root {
+  color-scheme: light;
 
-  /* Container Surfaces (Clearly visible against --color-bg) */
-  --color-surface: #FFFFFF;
-  --color-surface-secondary: #DEE5DD;
-  --color-surface-tertiary: #D2DAD0;
-  --color-surface-hover: #F8FAF7;
+  /* Paper and printed lines */
+  --color-paper: #F7F2E5;
+  --color-rule: rgba(80, 120, 170, 0.30);   /* blue ruled lines */
+  --color-margin: rgba(200, 80, 70, 0.45);  /* red margin lines */
 
-  /* Typography Colors */
-  --color-ink: #121813;
-  --color-ink-secondary: #3D473C;
-  --color-ink-muted: #647063;
-  --color-ink-subtle: #8A9789;
+  /* Writing */
+  --color-ink: #2B2A27;            /* 12.8:1 */
+  --color-ink-secondary: #3F3D38;  /*  9.7:1 */
+  --color-ink-muted: #5E5A51;      /*  6.1:1 */
 
-  /* Structural Borders & Rules (Soft, almost transparent) */
-  --color-border: rgba(0, 0, 0, 0.08);
-  --color-border-subtle: rgba(0, 0, 0, 0.04);
-  --color-border-hover: transparent;
-
-  /* Brand & Accents (Workshop Forest Green) */
-  --color-primary: #1E663B;
-  --color-primary-hover: #16502E;
-  --color-primary-contrast: #FFFFFF;
-
-  /* Badge Background & Border (Almost Transparent Border) */
-  --color-primary-subtle: #D8ECDD;
-  --color-primary-border: transparent;
-
-  /* Secondary Accent (Technical Slate) */
-  --color-accent-blue: #2B577E;
-  --color-accent-blue-subtle: #E1EAF2;
-
-  /* Header Action Buttons (Distinct against header surface, no shadow) */
-  --color-header-btn-bg: #EAEFE7;
-  --color-header-btn-hover: #DFE6DB;
-
-  /* Interactive States */
-  --color-focus: #1E663B;
-  --color-focus-ring: transparent;
-
-  /* Elevation Shadows (Provides physical edge separation) */
-  --shadow-sm: 0 1px 2px rgba(18, 28, 20, 0.04);
-  --shadow-card: 0 1px 3px rgba(18, 28, 20, 0.05), 0 4px 12px rgba(18, 28, 20, 0.03);
-  --shadow-card-hover: 0 4px 16px rgba(18, 28, 20, 0.08);
-  --shadow-md: 0 3px 8px -1px rgba(18, 28, 20, 0.06);
-  --shadow-lg: 0 8px 18px -3px rgba(18, 28, 20, 0.09);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    /* Canvas & Main Page Background (Deep foundation) */
-    --color-bg: #0A0E0C;
-
-    /* Container Surfaces (Distinctly visible against --color-bg) */
-    --color-surface: #18221B;
-    --color-surface-secondary: #222E26;
-    --color-surface-tertiary: #2C3A30;
-    --color-surface-hover: #1E2B22;
-
-    /* Typography Colors */
-    --color-ink: #EDF3EC;
-    --color-ink-secondary: #B0BEAE;
-    --color-ink-muted: #80907F;
-    --color-ink-subtle: #5B6A5A;
-
-    /* Structural Borders & Rules (Transparent in Dark Mode) */
-    --color-border: transparent;
-    --color-border-subtle: transparent;
-    --color-border-hover: transparent;
-
-    /* Brand & Accents */
-    --color-primary: #52B877;
-    --color-primary-hover: #67C78A;
-    --color-primary-contrast: #0A120D;
-
-    /* Badge Background & Border (Almost Transparent in Dark Mode) */
-    --color-primary-subtle: #123320;
-    --color-primary-border: transparent;
-
-    /* Secondary Accent */
-    --color-accent-blue: #6FA2D1;
-    --color-accent-blue-subtle: #152535;
-
-    /* Header Action Buttons in Dark Mode */
-    --color-header-btn-bg: #243128;
-    --color-header-btn-hover: #2E3E33;
-
-    /* Interactive States */
-    --color-focus: #52B877;
-    --color-focus-ring: transparent;
-
-    /* Elevation Shadows */
-    --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.4);
-    --shadow-card: 0 2px 6px rgba(0, 0, 0, 0.45), 0 6px 18px rgba(0, 0, 0, 0.35);
-    --shadow-card-hover: 0 4px 12px rgba(0, 0, 0, 0.55), 0 10px 24px rgba(0, 0, 0, 0.45);
-    --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.45);
-    --shadow-lg: 0 10px 24px rgba(0, 0, 0, 0.6);
-  }
-}
-
-[data-theme="dark"] {
-  /* Canvas & Main Page Background */
-  --color-bg: #0A0E0C;
-
-  /* Container Surfaces */
-  --color-surface: #18221B;
-  --color-surface-secondary: #222E26;
-  --color-surface-tertiary: #2C3A30;
-  --color-surface-hover: #1E2B22;
-
-  --color-ink: #EDF3EC;
-  --color-ink-secondary: #B0BEAE;
-  --color-ink-muted: #80907F;
-  --color-ink-subtle: #5B6A5A;
-
-  /* Structural Borders & Rules (Transparent in Dark Mode) */
-  --color-border: transparent;
-  --color-border-subtle: transparent;
-  --color-border-hover: transparent;
-
-  --color-primary: #52B877;
-  --color-primary-hover: #67C78A;
-  --color-primary-contrast: #0A120D;
-
-  --color-primary-subtle: #123320;
-  --color-primary-border: transparent;
-
-  --color-accent-blue: #6FA2D1;
-  --color-accent-blue-subtle: #152535;
-
-  /* Header Action Buttons in Dark Mode */
-  --color-header-btn-bg: #243128;
-  --color-header-btn-hover: #2E3E33;
-
-  --color-focus: #52B877;
-  --color-focus-ring: transparent;
-
-  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.4);
-  --shadow-card: 0 2px 6px rgba(0, 0, 0, 0.45), 0 6px 18px rgba(0, 0, 0, 0.35);
-  --shadow-card-hover: 0 4px 12px rgba(0, 0, 0, 0.55), 0 10px 24px rgba(0, 0, 0, 0.45);
-  --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.45);
-  --shadow-lg: 0 10px 24px rgba(0, 0, 0, 0.6);
+  /* Accents */
+  --color-link: #24468A;           /*  8.1:1 */
+  --color-accent: #B23A26;         /* red pencil, used for the active filter underline */
 }

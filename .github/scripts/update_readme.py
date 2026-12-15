@@ -61,7 +61,7 @@ CURATED_METADATA = {
         "name": "Python",
         "category": "languages algorithms",
         "badge": "Core & Algorithms",
-        "description": "Python 3 data structures & algorithms, CPython internals, Bytecode execution, Memory & GIL, Generators & Iterators, Decorators, Concurrency (asyncio, threading, multiprocessing), and Contest-level drills."
+        "description": "Beginner DSA sheet with pattern printing, maths, arrays, hashing, strings and recursion, Python 3 data structures & algorithms, CPython internals, Bytecode execution, Memory & GIL, Generators & Iterators, Decorators, Concurrency (asyncio, threading, multiprocessing), and Contest-level drills."
     },
     "react-nextjs.html": {
         "name": "React & Next.js",
@@ -269,27 +269,25 @@ def generate_index_html(handbooks):
     """Generates a production-quality, accessible landing page consuming styles/main.css."""
     total_count = len(handbooks)
     cards_html = []
+
+    def category_count(name):
+        return sum(1 for h in handbooks if name in h["category"].split())
     
     for h in handbooks:
         search_data = f"{h['name']} {h['title']} {h['subtitle']} {h['description']} {h['filename']}".lower()
-        subtitle_block = f'<p class="card-subtitle">{html.escape(h["subtitle"])}</p>' if h["subtitle"] and h["subtitle"] != h["title"] else ""
+        # Subject first (e.g. "Go"), then the book's own name (e.g. "Compile, Schedule, Serve")
+        book_name_block = f'<p class="card-subtitle">{html.escape(h["title"])}</p>' if h["title"] and h["title"] != h["name"] else ""
         
         cards_html.append(f"""        <article class="handbook-card" data-category="{html.escape(h['category'])}" data-search="{html.escape(search_data)}">
           <div class="card-top">
             <span class="card-badge">{html.escape(h['badge'])}</span>
           </div>
-          <h2 class="card-title">{html.escape(h['title'])}</h2>
-          {subtitle_block}
+          <h2 class="card-title">{html.escape(h['name'])}</h2>
+          {book_name_block}
           <p class="card-description">{html.escape(h['description'])}</p>
           <div class="card-footer">
-            <a href="{html.escape(h['pages_url'])}" class="btn btn-primary btn-sm">
-              Read Handbook
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
-            </a>
-            <a href="https://github.com/{REPO_OWNER}/{REPO_NAME}/blob/main/{HANDBOOKS_DIR}/{html.escape(h['filename'])}" class="card-source-link" target="_blank" rel="noopener">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
-              Source
-            </a>
+            <a href="{html.escape(h['pages_url'])}" class="card-read-link">Read handbook &rarr;</a>
+            <a href="https://github.com/{REPO_OWNER}/{REPO_NAME}/blob/main/{HANDBOOKS_DIR}/{html.escape(h['filename'])}" class="card-source-link" target="_blank" rel="noopener">Source</a>
           </div>
         </article>""")
 
@@ -304,38 +302,29 @@ def generate_index_html(handbooks):
   <meta name="description" content="In-depth, interactive engineering handbooks covering Go, Python, JavaScript, React/Next.js, Flutter, DevOps, SQL, Express/MongoDB, and System Design." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link rel="stylesheet" href="styles/main.css?v=9" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Architects+Daughter&display=swap" />
+  <link rel="stylesheet" href="styles/main.css?v=10" />
 </head>
 <body>
-  <!-- Global Navigation Header -->
+  <!-- Header: title in the top margin of the page -->
   <header class="site-header">
-    <div class="container site-header-inner">
-      <a href="https://exfeen.github.io/handbooks/" class="brand" aria-label="Engineering Handbooks Home">
-        <div class="brand-icon" aria-hidden="true">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
-        </div>
-        <span class="brand-title">Engineering Handbooks</span>
-        <span class="brand-tag">{total_count} Volumes</span>
-      </a>
-
-      <div class="header-actions">
-        <button id="themeToggle" class="theme-toggle-btn" aria-label="Toggle visual theme" title="Toggle theme">
-          <svg id="themeIconSun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
-          <svg id="themeIconMoon" class="hidden" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
-        </button>
-
-        <a href="https://github.com/{REPO_OWNER}/{REPO_NAME}" class="btn btn-secondary btn-sm" target="_blank" rel="noopener">
-          <svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"></path></svg>
-          GitHub
+    <div class="site-header-inner">
+      <h1 class="brand">
+        <a href="{PAGES_BASE_URL}/" class="brand-link">
+          <svg class="brand-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>Engineering Handbooks
         </a>
-      </div>
+      </h1>
+      <a href="https://github.com/{REPO_OWNER}/{REPO_NAME}" class="header-link" target="_blank" rel="noopener" aria-label="GitHub repository">
+        <svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"></path></svg>
+        <span class="header-link-label">GitHub</span>
+      </a>
     </div>
   </header>
 
   <!-- Hero Section -->
   <section class="hero-section">
     <div class="container">
-      <h1 class="hero-title">Engineering Handbooks</h1>
+      <p class="hero-meta">{total_count} volumes &middot; standalone HTML &middot; MIT licensed</p>
       <p class="hero-description">A curated collection of deep, standalone technical manuals, architecture walkthroughs, and problem banks spanning systems, backend, frontend, and DevOps.</p>
     </div>
   </section>
@@ -345,16 +334,15 @@ def generate_index_html(handbooks):
     <div class="container search-container">
       <div class="search-input-wrapper">
         <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-        <input type="text" id="searchInput" class="search-input" placeholder="Search handbooks by title, topic, or keyword..." aria-label="Search handbooks" autocomplete="off" spellcheck="false" />
-        <span class="search-kbd-hint" aria-hidden="true">/</span>
+        <input type="text" id="searchInput" class="search-input" placeholder="Search by topic or keyword" aria-label="Search handbooks" autocomplete="off" spellcheck="false" />
       </div>
 
       <nav class="category-filters" aria-label="Filter handbooks by category">
-        <button class="filter-btn active" data-filter="all">All <span class="filter-count">({total_count})</span></button>
-        <button class="filter-btn" data-filter="systems">Systems &amp; Infra</button>
-        <button class="filter-btn" data-filter="backend">Backend &amp; Databases</button>
-        <button class="filter-btn" data-filter="frontend">Frontend &amp; UI</button>
-        <button class="filter-btn" data-filter="languages">Languages &amp; Core</button>
+        <button class="filter-btn active" data-filter="all">All <span class="filter-count">{total_count}</span></button>
+        <button class="filter-btn" data-filter="systems">Systems &amp; Infra <span class="filter-count">{category_count("systems")}</span></button>
+        <button class="filter-btn" data-filter="backend">Backend &amp; Databases <span class="filter-count">{category_count("backend")}</span></button>
+        <button class="filter-btn" data-filter="frontend">Frontend &amp; UI <span class="filter-count">{category_count("frontend")}</span></button>
+        <button class="filter-btn" data-filter="languages">Languages &amp; Core <span class="filter-count">{category_count("languages")}</span></button>
       </nav>
 
       <div class="toolbar-status">
@@ -364,15 +352,14 @@ def generate_index_html(handbooks):
     </div>
   </section>
 
-  <!-- Cards Grid -->
+  <!-- Handbook entries -->
   <main class="container">
     <section class="handbooks-grid" id="handbooksGrid" aria-label="Handbooks catalog">
 {cards_joined}
 
       <div id="emptyState" class="empty-state hidden">
-        <h3 class="empty-state-title">No handbooks match your filter</h3>
-        <p class="empty-state-desc">Try searching for a different technology, keyword, or clear your current filter.</p>
-        <button id="resetFiltersBtn" class="btn btn-secondary btn-sm">Reset All Filters</button>
+        <p class="empty-state-desc">No handbooks match your filter. Try a different keyword.</p>
+        <button id="resetFiltersBtn" class="reset-btn">Reset all filters &rarr;</button>
       </div>
     </section>
   </main>
@@ -381,12 +368,12 @@ def generate_index_html(handbooks):
   <footer class="site-footer">
     <div class="container footer-inner">
       <div class="footer-credits">
-        Curated by <a href="https://github.com/{REPO_OWNER}" target="_blank" rel="noopener">{REPO_OWNER}</a> &bull; Handbooks are standalone offline-ready HTML documents.
+        Curated by <a href="https://github.com/{REPO_OWNER}" target="_blank" rel="noopener">{REPO_OWNER}</a>
       </div>
       <ul class="footer-links">
         <li><a href="https://github.com/{REPO_OWNER}/{REPO_NAME}/blob/main/LICENSE">License (MIT)</a></li>
         <li><a href="https://github.com/{REPO_OWNER}/{REPO_NAME}/blob/main/CODE_OF_CONDUCT.md">Code of Conduct</a></li>
-        <li><a href="https://github.com/{REPO_OWNER}/{REPO_NAME}">GitHub Repository</a></li>
+        <li><a href="https://github.com/{REPO_OWNER}/{REPO_NAME}">GitHub repository</a></li>
       </ul>
     </div>
   </footer>
@@ -465,37 +452,6 @@ def generate_index_html(handbooks):
           e.preventDefault();
           searchInput.focus();
         }}
-      }});
-
-      // Theme toggle functionality
-      const themeToggle = document.getElementById('themeToggle');
-      const sunIcon = document.getElementById('themeIconSun');
-      const moonIcon = document.getElementById('themeIconMoon');
-
-      function updateThemeIcons(isDark) {{
-        sunIcon.classList.toggle('hidden', !isDark);
-        moonIcon.classList.toggle('hidden', isDark);
-      }}
-
-      function getInitialTheme() {{
-        const saved = localStorage.getItem('theme');
-        if (saved) return saved;
-        return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-      }}
-
-      function setTheme(theme) {{
-        document.documentElement.setAttribute('data-theme', theme);
-        localStorage.setItem('theme', theme);
-        updateThemeIcons(theme === 'dark');
-      }}
-
-      const initialTheme = getInitialTheme();
-      setTheme(initialTheme);
-
-      themeToggle.addEventListener('click', () => {{
-        const current = document.documentElement.getAttribute('data-theme') || 'light';
-        const next = current === 'dark' ? 'light' : 'dark';
-        setTheme(next);
       }});
     }})();
   </script>
