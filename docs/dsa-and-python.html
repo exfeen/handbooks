@@ -4262,7 +4262,7 @@ body{background:var(--nb-paper)}
 /* text colours */
 #root main :where(p,li,td,.p-body,.qa-body,div,span):not(.slab *){color:var(--nb-ink-2)}
 #root main :is(h1,h2,h3,h4,.serif){color:var(--nb-ink)!important}
-#root main :is(.mono:not(code,.slab-out,.slab-out *),figcaption,.lvl,.cx-chip,th){font-size:15px!important;color:var(--nb-muted)!important}
+#root main :is(.mono:not(code,pre,pre *,.slab-out,.slab-out *),figcaption,.lvl,.cx-chip,th){font-size:15px!important;color:var(--nb-muted)!important}
 #root main :is(.co-title,div.mono.font-semibold){color:var(--nb-accent)!important}
 
 /* headings */
@@ -4293,6 +4293,7 @@ body{background:var(--nb-paper)}
   background:#161A1E repeating-linear-gradient(to right,#3B4550 0 5px,transparent 5px 9px) 0 0/100% 1px no-repeat!important}
 #root main .slab-out *{line-height:var(--line)!important}
 #root main .slab-out>span.select-none{color:#8D99A3!important}
+#root main .tok-com{color:#9AA8B4!important}
 #root main .slab>button[aria-label="Copy code"]{opacity:1!important;top:0!important;right:12px!important;height:var(--line);padding:0!important;
   background:none!important;color:#8D99A3!important;font:14px/var(--line) var(--hand)!important}
 
