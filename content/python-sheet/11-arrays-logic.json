@@ -1,0 +1,639 @@
+{
+  "id": "sheet-arrays-logic",
+  "title": "Arrays: logic building",
+  "blurb": "Two pointers, in-place edits, missing-number tricks and merging sorted lists.",
+  "blocks": [
+    {
+      "t": "p",
+      "x": "The problems in this section look different from each other, but they share a small toolkit. Most are solved with **two pointers**: two index variables that move through one or two lists in a planned way, so that each item is handled once. Others use a little maths to find a missing value without searching at all. By the end you will be able to clean up a list in place, use sorted order to skip work, and merge two sorted lists, which is the engine behind union and intersection."
+    },
+    {
+      "t": "h",
+      "x": "Two pointers moving the same way: read and write"
+    },
+    {
+      "t": "p",
+      "x": "In Basic arrays you met two pointers that start at opposite ends and move inwards. A second shape is just as common: both pointers start at the **left** and move **right**. The **read** pointer `r` visits every item. The **write** pointer `w` marks the slot where the next item you want to keep should go. When `r` finds a keeper, copy it to slot `w` and move `w` on by one. Because `w` only moves when a keeper is found, it never gets ahead of `r`, so you never overwrite an item you have not read yet."
+    },
+    {
+      "t": "code",
+      "x": "a = [3, 1, 3, 2, 3, 4]\nw = 0\nfor r in range(len(a)):\n    if a[r] != 3:        # a keeper\n        a[w] = a[r]\n        w += 1\nprint(w, a[:w])\nprint(a)",
+      "out": "3 [1, 2, 4]\n[1, 2, 4, 2, 3, 4]",
+      "cap": "Remove every 3 in place, keeping the order of the rest."
+    },
+    {
+      "t": "table",
+      "head": [
+        "r",
+        "a[r]",
+        "Keep?",
+        "Action",
+        "w after",
+        "List after"
+      ],
+      "rows": [
+        [
+          "0",
+          "3",
+          "no",
+          "skip",
+          "0",
+          "[3, 1, 3, 2, 3, 4]"
+        ],
+        [
+          "1",
+          "1",
+          "yes",
+          "a[0] = 1",
+          "1",
+          "[1, 1, 3, 2, 3, 4]"
+        ],
+        [
+          "2",
+          "3",
+          "no",
+          "skip",
+          "1",
+          "[1, 1, 3, 2, 3, 4]"
+        ],
+        [
+          "3",
+          "2",
+          "yes",
+          "a[1] = 2",
+          "2",
+          "[1, 2, 3, 2, 3, 4]"
+        ],
+        [
+          "4",
+          "3",
+          "no",
+          "skip",
+          "2",
+          "[1, 2, 3, 2, 3, 4]"
+        ],
+        [
+          "5",
+          "4",
+          "yes",
+          "a[2] = 4",
+          "3",
+          "[1, 2, 4, 2, 3, 4]"
+        ]
+      ]
+    },
+    {
+      "t": "p",
+      "x": "At the end, the first `w` slots hold the keepers in their original order. What sits after them is leftover. Depending on the problem you can ignore it, cut it off with `del a[w:]`, or overwrite it with something else."
+    },
+    {
+      "t": "note",
+      "k": "why",
+      "x": "An **invariant** is a fact that stays true at every step of a loop. Here it is: before each step, `a[:w]` holds exactly the keepers found so far in `a[:r]`, in order. A skip leaves it true, and a copy extends both sides by one, so it is still true. When `r` reaches the end, `a[:w]` holds every keeper."
+    },
+    {
+      "t": "h",
+      "x": "Two pointers from opposite ends, on sorted data"
+    },
+    {
+      "t": "p",
+      "x": "The opposite-ends shape is at its best on a **sorted** list. Take the question: is there a pair of items that adds up to `target`? Put `lo` on the smallest item and `hi` on the largest. If their sum is too small, the only way to make it bigger is to move `lo` right. If it is too big, move `hi` left. Each step rules out one item for good."
+    },
+    {
+      "t": "code",
+      "x": "def find_pair(a, target):\n    lo, hi = 0, len(a) - 1\n    while lo < hi:\n        s = a[lo] + a[hi]\n        if s == target:\n            return (a[lo], a[hi])\n        if s < target:\n            lo += 1\n        else:\n            hi -= 1\n    return None\n\nprint(find_pair([1, 3, 4, 6, 9], 13))\nprint(find_pair([1, 3, 4, 6, 9], 11))",
+      "out": "(4, 9)\nNone"
+    },
+    {
+      "t": "p",
+      "x": "Here is the trace for `target = 11`, where no pair exists:"
+    },
+    {
+      "t": "table",
+      "head": [
+        "lo",
+        "hi",
+        "a[lo] + a[hi]",
+        "Against 11",
+        "Move"
+      ],
+      "rows": [
+        [
+          "0",
+          "4",
+          "1 + 9 = 10",
+          "too small",
+          "lo right"
+        ],
+        [
+          "1",
+          "4",
+          "3 + 9 = 12",
+          "too big",
+          "hi left"
+        ],
+        [
+          "1",
+          "3",
+          "3 + 6 = 9",
+          "too small",
+          "lo right"
+        ],
+        [
+          "2",
+          "3",
+          "4 + 6 = 10",
+          "too small",
+          "lo right"
+        ],
+        [
+          "3",
+          "3",
+          "-",
+          "pointers meet",
+          "stop: no pair"
+        ]
+      ]
+    },
+    {
+      "t": "note",
+      "k": "why",
+      "x": "Why is it safe to drop `a[lo]` when the sum is too small? `a[hi]` is the largest item still in play, so `a[lo]` plus any other remaining item would be even smaller. `a[lo]` cannot be part of any answer, and throwing it away loses nothing. The same logic, flipped, covers moving `hi`."
+    },
+    {
+      "t": "note",
+      "k": "perf",
+      "x": "Checking every pair is O(n²). Here each step moves one pointer inwards, and the pointers can only meet once, so there are at most `n` steps: O(n) time and O(1) space."
+    },
+    {
+      "t": "h",
+      "x": "Using sorted order to skip work"
+    },
+    {
+      "t": "p",
+      "x": "When a problem says the input is sorted, that is **information**, and good solutions use it. Three facts come up again and again:"
+    },
+    {
+      "t": "ul",
+      "x": [
+        "**Equal values sit next to each other.** To spot a repeat, compare an item with its neighbour, or with the last value you kept. No set is needed.",
+        "**You can stop early.** Looking for 5 in `[1, 3, 6, 8]`, once you reach 6 you know 5 is not there.",
+        "**Everything to the left is smaller or equal.** That is what lets two pointers throw items away with confidence, and what lets binary search discard half the list at each step."
+      ]
+    },
+    {
+      "t": "code",
+      "x": "a = [1, 1, 2, 3, 3, 3, 7]\nout = []\nfor x in a:\n    if not out or x != out[-1]:   # new value\n        out.append(x)\nprint(out)",
+      "out": "[1, 2, 3, 7]",
+      "cap": "Removing repeats from a sorted list by comparing with the last value kept."
+    },
+    {
+      "t": "note",
+      "k": "gotcha",
+      "x": "These shortcuts only work if the list really is sorted. If a problem does not promise sorted input, either sort it first (O(n log n)) or use a set."
+    },
+    {
+      "t": "guess",
+      "code": "a = [2, 1, 2, 1]\nprint([x for i, x in enumerate(a)\n       if i == 0 or x != a[i - 1]])",
+      "out": "[2, 1, 2, 1]",
+      "why": "No two neighbours are equal, so the neighbour check removes nothing. Repeats are only guaranteed to be neighbours when the list is sorted."
+    },
+    {
+      "t": "h",
+      "x": "Working in place versus building a new list"
+    },
+    {
+      "t": "p",
+      "x": "**In place** means the answer is written into the list you were given, using only a few extra variables: O(1) extra space. **Building a new list** is often simpler to write and harder to get wrong, but it costs O(n) extra space. Interviewers often accept the simple version first, then ask for the in-place one."
+    },
+    {
+      "t": "table",
+      "head": [
+        "",
+        "Build a new list",
+        "Work in place"
+      ],
+      "rows": [
+        [
+          "Extra space",
+          "O(n)",
+          "O(1)"
+        ],
+        [
+          "Original data",
+          "kept safe",
+          "overwritten"
+        ],
+        [
+          "Ease of writing",
+          "easier",
+          "needs care with indexes"
+        ],
+        [
+          "Typical tools",
+          "comprehensions, `append`",
+          "read and write pointers, swaps"
+        ]
+      ]
+    },
+    {
+      "t": "p",
+      "x": "Watch one trap. Inside a function, `a = new_list` only makes the local name `a` point at a new list. The caller's list is untouched. To replace the contents of the caller's list, assign to a slice: `a[:] = new_list`."
+    },
+    {
+      "t": "code",
+      "x": "def wrong(a):\n    a = [x for x in a if x != 0]\n\ndef right(a):\n    a[:] = [x for x in a if x != 0]\n\nnums = [0, 5, 0, 6]\nwrong(nums)\nprint(nums)\nright(nums)\nprint(nums)",
+      "out": "[0, 5, 0, 6]\n[5, 6]"
+    },
+    {
+      "t": "note",
+      "k": "gotcha",
+      "x": "`a[:] = ...` changes the right list, but the new list on the right is built first, so the call still uses O(n) extra space. It is a correct answer, not an O(1) space answer."
+    },
+    {
+      "t": "h",
+      "x": "Finding a missing number with the sum formula"
+    },
+    {
+      "t": "p",
+      "x": "Suppose a list holds the numbers `0, 1, ..., n` with exactly one of them missing, so it has `n` items. If nothing were missing, the total would be `n * (n + 1) / 2`. To see why, pair the smallest with the largest: `0 + n`, then `1 + (n - 1)`, and so on. Every pair adds up to `n`, and the `n + 1` numbers make `(n + 1) / 2` pairs. Subtract the real sum of the list, and what is left is exactly the missing number."
+    },
+    {
+      "t": "code",
+      "x": "a = [3, 0, 1, 4]\nn = len(a)\nexpected = n * (n + 1) // 2\nprint(expected, sum(a), expected - sum(a))",
+      "out": "10 8 2",
+      "cap": "n is 4, so 0 to 4 should add to 10. The list adds to 8, so 2 is missing."
+    },
+    {
+      "t": "note",
+      "k": "tip",
+      "x": "Use `//` so the result stays a whole number. It is always exact here, because one of `n` and `n + 1` is even, so their product is even."
+    },
+    {
+      "t": "note",
+      "k": "gotcha",
+      "x": "In Python an `int` grows as large as it needs to, so `n * (n + 1)` can never **overflow** (go past the biggest number a variable can hold). In C, C++ or Java, a 32-bit `int` stops a little above 2.1 billion. With `n` around 100,000, `n * (n + 1)` is about 10 billion and silently wraps round to a wrong value. There you would use a 64-bit type, or add and subtract as you go so the running total stays small. The XOR method below avoids the problem completely, because XOR never produces a number with more bits than its inputs.",
+      "title": "Overflow in other languages"
+    },
+    {
+      "t": "h",
+      "x": "XOR and the missing number"
+    },
+    {
+      "t": "p",
+      "x": "**XOR** (exclusive or), written `^` in Python, compares two numbers bit by bit: a result bit is 1 when the two input bits differ, and 0 when they match. You do not need to think in bits to use it here. Three rules are enough:"
+    },
+    {
+      "t": "ul",
+      "x": [
+        "`a ^ a == 0`: anything XOR itself cancels out.",
+        "`a ^ 0 == a`: XOR with zero changes nothing.",
+        "Order does not matter: `a ^ b ^ c` gives the same result however you group or reorder it."
+      ]
+    },
+    {
+      "t": "code",
+      "x": "print(6 ^ 6, 6 ^ 0, 5 ^ 3 ^ 5, 5 ^ 5 ^ 3)",
+      "out": "0 6 3 3"
+    },
+    {
+      "t": "p",
+      "x": "Now XOR together every number from `0` to `n` **and** every item in the list. Each number that is present shows up twice, once from the range and once from the list, so it cancels to 0. The missing number shows up only once, so it is all that remains. In code, the indexes `0` to `n - 1` plus a final `n` supply the range. Trace with `a = [3, 0, 1]`, where `n` is 3:"
+    },
+    {
+      "t": "code",
+      "x": "a = [3, 0, 1]\nx = 0\nfor i in range(len(a)):\n    x ^= i ^ a[i]\nx ^= len(a)\nprint(x)",
+      "out": "2"
+    },
+    {
+      "t": "table",
+      "head": [
+        "Step",
+        "XOR in",
+        "x after"
+      ],
+      "rows": [
+        [
+          "start",
+          "-",
+          "0"
+        ],
+        [
+          "i = 0",
+          "0 ^ 3",
+          "3"
+        ],
+        [
+          "i = 1",
+          "1 ^ 0",
+          "2"
+        ],
+        [
+          "i = 2",
+          "2 ^ 1",
+          "1"
+        ],
+        [
+          "finish",
+          "3 (that is n)",
+          "2"
+        ]
+      ]
+    },
+    {
+      "t": "p",
+      "x": "Written in one row, the whole calculation is `0 ^ 3 ^ 1 ^ 0 ^ 2 ^ 1 ^ 3`. Group the pairs: `(0 ^ 0) ^ (1 ^ 1) ^ (3 ^ 3) ^ 2`, which is `0 ^ 0 ^ 0 ^ 2`, which is `2`. The middle values in the table look random, but the final answer is forced by the cancelling."
+    },
+    {
+      "t": "guess",
+      "code": "print(7 ^ 4 ^ 7)",
+      "out": "4",
+      "why": "Order does not matter, so this is `(7 ^ 7) ^ 4`, which is `0 ^ 4`, which is 4."
+    },
+    {
+      "t": "h",
+      "x": "Merging two sorted lists with two pointers"
+    },
+    {
+      "t": "p",
+      "x": "Given two sorted lists, you can build their sorted combination in one pass. Keep a pointer `i` into `a` and `j` into `b`. Compare `a[i]` with `b[j]`, take the smaller into the output, and move that pointer on. When one list runs out, copy whatever is left of the other. Each item is taken exactly once, so the cost is O(n + m) for lists of lengths `n` and `m`."
+    },
+    {
+      "t": "code",
+      "x": "def merge(a, b):\n    i = j = 0\n    out = []\n    while i < len(a) and j < len(b):\n        if a[i] <= b[j]:\n            out.append(a[i])\n            i += 1\n        else:\n            out.append(b[j])\n            j += 1\n    out.extend(a[i:])   # one of these two\n    out.extend(b[j:])   # is always empty\n    return out\n\nprint(merge([1, 4, 4, 9], [2, 4, 10]))",
+      "out": "[1, 2, 4, 4, 4, 9, 10]"
+    },
+    {
+      "t": "table",
+      "head": [
+        "i",
+        "j",
+        "a[i]",
+        "b[j]",
+        "Take",
+        "out so far"
+      ],
+      "rows": [
+        [
+          "0",
+          "0",
+          "1",
+          "2",
+          "1 from a",
+          "[1]"
+        ],
+        [
+          "1",
+          "0",
+          "4",
+          "2",
+          "2 from b",
+          "[1, 2]"
+        ],
+        [
+          "1",
+          "1",
+          "4",
+          "4",
+          "4 from a (tie)",
+          "[1, 2, 4]"
+        ],
+        [
+          "2",
+          "1",
+          "4",
+          "4",
+          "4 from a (tie)",
+          "[1, 2, 4, 4]"
+        ],
+        [
+          "3",
+          "1",
+          "9",
+          "4",
+          "4 from b",
+          "[1, 2, 4, 4, 4]"
+        ],
+        [
+          "3",
+          "2",
+          "9",
+          "10",
+          "9 from a",
+          "[1, 2, 4, 4, 4, 9]"
+        ],
+        [
+          "4",
+          "2",
+          "-",
+          "10",
+          "a used up: copy rest of b",
+          "[1, 2, 4, 4, 4, 9, 10]"
+        ]
+      ]
+    },
+    {
+      "t": "p",
+      "x": "Small changes to this loop give the two classic set operations on sorted lists:"
+    },
+    {
+      "t": "ul",
+      "x": [
+        "**Union** (every value in either list, once each): walk both lists as in a merge, but only append a value if it differs from the last value appended. When `a[i] == b[j]`, append it once and move **both** pointers.",
+        "**Intersection** (values in both): when `a[i] < b[j]`, `a[i]` cannot appear anywhere in the rest of `b`, because everything from `b[j]` on is bigger. So skip it with `i += 1`. Skip `b[j]` the same way when it is the smaller. When they are equal, record the value and move both pointers."
+      ]
+    },
+    {
+      "t": "note",
+      "k": "gotcha",
+      "x": "Decide early what duplicates mean. Union usually wants each value once, so compare with the last value in the output, which also handles repeats inside one list such as `[1, 1, 2]`. Intersection may want each shared value once, or as many times as it appears in **both** lists (the smaller of its two counts). Moving both pointers on a match gives the second meaning automatically: `[2, 2, 2]` and `[2, 2]` match twice, then `b` runs out.",
+      "title": "Duplicates"
+    },
+    {
+      "t": "note",
+      "k": "ask",
+      "x": "Follow ups: what if the lists are not sorted (sort first, or use sets and lose the order)? What if one list is tiny and the other huge (binary search each small item in the big list, O(m log n))? Can you merge into one of the lists in place (yes, if it has spare room at the end, by filling from the back)?"
+    },
+    {
+      "t": "p",
+      "x": "Now the drills. Each one is a direct use of an idea above: read and write pointers for the first two, a missing-number trick for the third, and the merge loop for the last two."
+    },
+    {
+      "t": "drill",
+      "lvl": "easy",
+      "title": "Move zeros to the end",
+      "tag": "two pointers",
+      "stmt": "Given a list `a` of whole numbers, move every 0 to the end **in place**, keeping the non-zero numbers in their original order. The function changes `a` and returns nothing.",
+      "ex": "[0, 1, 0, 3, 12]  ->  [1, 3, 12, 0, 0]\n[0, 0, 1]  ->  [1, 0, 0]\n[4, -2]  ->  [4, -2]",
+      "hint": "Let a write pointer mark where the next non-zero belongs. Once every non-zero is placed, what should the remaining slots hold?",
+      "approaches": [
+        {
+          "name": "Build a new list, copy back",
+          "idea": "Collect the non-zeros in order, count the zeros, and write `nonzero + zeros` back into `a` with slice assignment.",
+          "code": "def move_zeros(a):\n    nonzero = [x for x in a if x != 0]\n    zeros = len(a) - len(nonzero)\n    a[:] = nonzero + [0] * zeros",
+          "time": "O(n)",
+          "space": "O(n)",
+          "why": "One pass builds `nonzero` (`n` steps), and the joined list is copied back (`n` more), so O(n). The helper lists hold up to `n` items, which is the O(n) extra space.",
+          "test": "a = [0, 1, 0, 3, 12]\nmove_zeros(a)\nassert a == [1, 3, 12, 0, 0]\na = [0, 0, 1]\nmove_zeros(a)\nassert a == [1, 0, 0]\na = [4, -2]\nmove_zeros(a)\nassert a == [4, -2]\na = []\nmove_zeros(a)\nassert a == []\na = [0]\nmove_zeros(a)\nassert a == [0]\na = [0, 0, 0]\nmove_zeros(a)\nassert a == [0, 0, 0]\na = [1, 0, 1, 0, -5]\nassert move_zeros(a) is None\nassert a == [1, 1, -5, 0, 0]"
+        },
+        {
+          "name": "Read and write pointers, then fill",
+          "idea": "Copy each non-zero to slot `w` and move `w` on. After the loop, `a[:w]` holds the non-zeros in order, so set every slot from `w` to the end to 0.",
+          "code": "def move_zeros(a):\n    w = 0\n    for r in range(len(a)):\n        if a[r] != 0:\n            a[w] = a[r]\n            w += 1\n    for i in range(w, len(a)):\n        a[i] = 0",
+          "time": "O(n)",
+          "space": "O(1)",
+          "why": "The read loop visits `n` items once, and the fill loop touches only the slots after `w`, at most `n` more. No second list is made: the non-zeros are packed into the front of `a` itself, which removes the O(n) space.",
+          "test": "a = [0, 1, 0, 3, 12]\nmove_zeros(a)\nassert a == [1, 3, 12, 0, 0]\na = [0, 0, 1]\nmove_zeros(a)\nassert a == [1, 0, 0]\na = [4, -2]\nmove_zeros(a)\nassert a == [4, -2]\na = []\nmove_zeros(a)\nassert a == []\na = [0]\nmove_zeros(a)\nassert a == [0]\na = [0, 0, 0]\nmove_zeros(a)\nassert a == [0, 0, 0]\na = [1, 0, 1, 0, -5]\nassert move_zeros(a) is None\nassert a == [1, 1, -5, 0, 0]"
+        },
+        {
+          "name": "Swap as you go",
+          "idea": "Same pointers, but swap `a[w]` and `a[r]` instead of copying. Everything between `w` and `r` is always a zero, so each swap sends a zero backwards.",
+          "code": "def move_zeros(a):\n    w = 0\n    for r in range(len(a)):\n        if a[r] != 0:\n            a[w], a[r] = a[r], a[w]\n            w += 1",
+          "time": "O(n)",
+          "space": "O(1)",
+          "why": "Still one pass over `n` items with O(1) extra space. The invariant is: `a[:w]` holds the non-zeros seen so far in order, and `a[w:r]` holds only zeros. Swapping carries the zero at `w` to `r`, so the zeros end up at the back without a second loop. When `w == r` the swap just swaps an item with itself, which is harmless.",
+          "test": "a = [0, 1, 0, 3, 12]\nmove_zeros(a)\nassert a == [1, 3, 12, 0, 0]\na = [0, 0, 1]\nmove_zeros(a)\nassert a == [1, 0, 0]\na = [4, -2]\nmove_zeros(a)\nassert a == [4, -2]\na = []\nmove_zeros(a)\nassert a == []\na = [0]\nmove_zeros(a)\nassert a == [0]\na = [0, 0, 0]\nmove_zeros(a)\nassert a == [0, 0, 0]\na = [1, 0, 1, 0, -5]\nassert move_zeros(a) is None\nassert a == [1, 1, -5, 0, 0]"
+        }
+      ],
+      "takeaway": "Read and write pointers pack the keepers to the front in order; whatever is behind `w` is free to overwrite."
+    },
+    {
+      "t": "drill",
+      "lvl": "easy",
+      "title": "Remove duplicates from a sorted array",
+      "tag": "two pointers",
+      "stmt": "Given a list `a` sorted in non-decreasing order (each item is at least as big as the one before it), remove repeats **in place** so that each distinct value appears once. Return `k`, the number of distinct values. The first `k` slots of `a` must hold those values in sorted order. What is left after slot `k - 1` does not matter. An empty list gives 0.",
+      "ex": "[1, 1, 2]  ->  2, a starts [1, 2]\n[0, 0, 1, 1, 1, 2, 3, 3]  ->  4, a starts [0, 1, 2, 3]\n[]  ->  0",
+      "hint": "Because the list is sorted, an item is new exactly when it differs from the last value you kept.",
+      "approaches": [
+        {
+          "name": "Set, sort and copy back",
+          "idea": "Put the items in a set to drop repeats, sort them again, and write them into the front of `a`.",
+          "code": "def remove_dups(a):\n    uniq = sorted(set(a))\n    a[:len(uniq)] = uniq\n    return len(uniq)",
+          "time": "O(n log n)",
+          "space": "O(n)",
+          "why": "Building the set takes `n` steps, but a set has no order, so it must be sorted again: about `k log k` steps, which is at most `n log n`. The set and the sorted list take O(n) space. It throws away the fact that the input was already sorted.",
+          "test": "a = [1, 1, 2]\nk = remove_dups(a)\nassert k == 2 and a[:k] == [1, 2]\na = [0, 0, 1, 1, 1, 2, 3, 3]\nk = remove_dups(a)\nassert k == 4 and a[:k] == [0, 1, 2, 3]\na = []\nassert remove_dups(a) == 0\na = [5]\nk = remove_dups(a)\nassert k == 1 and a[:k] == [5]\na = [7, 7, 7, 7]\nk = remove_dups(a)\nassert k == 1 and a[:k] == [7]\na = [-3, -1, 0, 2]\nk = remove_dups(a)\nassert k == 4 and a[:k] == [-3, -1, 0, 2]\na = [-2, -2, 0, 0, 5]\nk = remove_dups(a)\nassert k == 3 and a[:k] == [-2, 0, 5]"
+        },
+        {
+          "name": "Read and write pointers",
+          "idea": "`a[0]` is always kept, so `w` starts at 1. For each later item, compare it with the last kept value `a[w - 1]`. If it differs, it is new: copy it to slot `w` and move `w` on. At the end `w` is the count.",
+          "code": "def remove_dups(a):\n    if not a:\n        return 0\n    w = 1                 # a[0] is always kept\n    for r in range(1, len(a)):\n        if a[r] != a[w - 1]:\n            a[w] = a[r]\n            w += 1\n    return w",
+          "time": "O(n)",
+          "space": "O(1)",
+          "why": "One pass of `n` steps, each doing one comparison and at most one copy. Only `w` and `r` are stored. Sorted order is what removes the need for a set: a repeat always sits right after the copies before it, so comparing with the last kept value is enough.",
+          "test": "a = [1, 1, 2]\nk = remove_dups(a)\nassert k == 2 and a[:k] == [1, 2]\na = [0, 0, 1, 1, 1, 2, 3, 3]\nk = remove_dups(a)\nassert k == 4 and a[:k] == [0, 1, 2, 3]\na = []\nassert remove_dups(a) == 0\na = [5]\nk = remove_dups(a)\nassert k == 1 and a[:k] == [5]\na = [7, 7, 7, 7]\nk = remove_dups(a)\nassert k == 1 and a[:k] == [7]\na = [-3, -1, 0, 2]\nk = remove_dups(a)\nassert k == 4 and a[:k] == [-3, -1, 0, 2]\na = [-2, -2, 0, 0, 5]\nk = remove_dups(a)\nassert k == 3 and a[:k] == [-2, 0, 5]"
+        }
+      ],
+      "takeaway": "In a sorted list a repeat is always next to its twin, so a write pointer and one comparison replace a set."
+    },
+    {
+      "t": "drill",
+      "lvl": "easy",
+      "title": "Find the missing number",
+      "tag": "maths",
+      "stmt": "A list `a` of length `n` holds `n` different numbers taken from `0, 1, ..., n`, in any order. Exactly one number in that range is missing. Return it. When `n` is 0 the list is empty and the missing number is 0.",
+      "ex": "[3, 0, 1]  ->  2\n[0, 1]  ->  2\n[1]  ->  0\n[]  ->  0",
+      "hint": "You know exactly which numbers should be there. Compare what you expect with what you have, without looking for each number one by one.",
+      "approaches": [
+        {
+          "name": "Sort and compare with positions",
+          "idea": "Sort a copy. If nothing were missing, the number at position `i` would be `i`. The first position where that fails is the missing number. If every position matches, the missing number is `n`.",
+          "code": "def missing(a):\n    s = sorted(a)\n    for i, x in enumerate(s):\n        if x != i:      # first gap\n            return i\n    return len(a)       # all of 0..n-1 present",
+          "time": "O(n log n)",
+          "space": "O(n)",
+          "why": "Sorting costs about `n log n` steps and builds a copy of `n` items. The scan afterwards is only `n` steps, so the sort sets the cost. A `set` of the items would skip the sort (test each of `0..n` with an O(1) lookup) for O(n) time, but still O(n) space.",
+          "test": "assert missing([3, 0, 1]) == 2\nassert missing([0, 1]) == 2\nassert missing([1]) == 0\nassert missing([0]) == 1\nassert missing([]) == 0\nassert missing(list(range(10))) == 10\nassert missing([9, 6, 4, 2, 3, 5, 7, 0, 1]) == 8\nassert missing(list(range(1, 1001))) == 0"
+        },
+        {
+          "name": "Sum formula",
+          "idea": "The full range `0..n` adds up to `n * (n + 1) // 2`. The list adds up to that total minus the missing number, so subtract.",
+          "code": "def missing(a):\n    n = len(a)\n    return n * (n + 1) // 2 - sum(a)",
+          "time": "O(n)",
+          "space": "O(1)",
+          "why": "`sum(a)` visits the `n` items once, and the formula is a few arithmetic steps. Only numbers are stored. Instead of finding where the gap is, we measure how much is missing from the total, and that amount is the missing number itself.",
+          "test": "assert missing([3, 0, 1]) == 2\nassert missing([0, 1]) == 2\nassert missing([1]) == 0\nassert missing([0]) == 1\nassert missing([]) == 0\nassert missing(list(range(10))) == 10\nassert missing([9, 6, 4, 2, 3, 5, 7, 0, 1]) == 8\nassert missing(list(range(1, 1001))) == 0"
+        },
+        {
+          "name": "XOR",
+          "idea": "XOR every index, every item and `n` together. Each number that is present appears twice and cancels out, leaving only the missing one.",
+          "code": "def missing(a):\n    x = len(a)\n    for i, v in enumerate(a):\n        x ^= i ^ v\n    return x",
+          "time": "O(n)",
+          "space": "O(1)",
+          "why": "One pass over `n` items with a single variable. It does the same job as the sum formula, but XOR never makes a number bigger than its inputs, so in languages with fixed size integers it cannot overflow.",
+          "test": "assert missing([3, 0, 1]) == 2\nassert missing([0, 1]) == 2\nassert missing([1]) == 0\nassert missing([0]) == 1\nassert missing([]) == 0\nassert missing(list(range(10))) == 10\nassert missing([9, 6, 4, 2, 3, 5, 7, 0, 1]) == 8\nassert missing(list(range(1, 1001))) == 0"
+        }
+      ],
+      "takeaway": "When you know exactly what should be present, compare totals (sum or XOR) instead of searching for the gap."
+    },
+    {
+      "t": "drill",
+      "lvl": "medium",
+      "title": "Union of two sorted arrays",
+      "tag": "merge",
+      "stmt": "Given two lists `a` and `b`, each sorted in non-decreasing order (repeats allowed), return a new sorted list of every **distinct** value that appears in `a`, in `b`, or in both. Each value appears exactly once in the result. Either list may be empty.",
+      "ex": "[1, 2, 2, 3], [2, 3, 4]  ->  [1, 2, 3, 4]\n[], [5, 5]  ->  [5]\n[1, 1], [1]  ->  [1]",
+      "hint": "Merge the two lists with two pointers, and before appending a value check whether it equals the last value you appended.",
+      "approaches": [
+        {
+          "name": "Set, then sort",
+          "idea": "Put both lists into sets, join them with `|`, and sort the result.",
+          "code": "def union(a, b):\n    return sorted(set(a) | set(b))",
+          "time": "O((n + m) log(n + m))",
+          "space": "O(n + m)",
+          "why": "Building the two sets takes `n + m` steps. Sorting the `u` distinct values takes about `u log u` steps, and `u` is at most `n + m`. The sets need room for every distinct value. The fact that both inputs were already sorted goes to waste.",
+          "test": "assert union([1, 2, 2, 3], [2, 3, 4]) == [1, 2, 3, 4]\nassert union([], [5, 5]) == [5]\nassert union([1, 1], [1]) == [1]\nassert union([], []) == []\nassert union([1, 3, 5], [2, 4, 6]) == [1, 2, 3, 4, 5, 6]\nassert union([-3, -1, 0], [-2, 0, 0, 7]) == [-3, -2, -1, 0, 7]\nassert union([4, 4, 4], []) == [4]\nassert union([1, 2], [1, 2]) == [1, 2]"
+        },
+        {
+          "name": "Merge with two pointers",
+          "idea": "Walk both lists as in a merge. A small helper `add` appends a value only if it differs from the last value in the output, which drops repeats from either list. On a tie, add once and move both pointers. When one list runs out, feed the rest of the other through `add`.",
+          "code": "def union(a, b):\n    i = j = 0\n    out = []\n\n    def add(x):\n        if not out or out[-1] != x:\n            out.append(x)\n\n    while i < len(a) and j < len(b):\n        if a[i] < b[j]:\n            add(a[i])\n            i += 1\n        elif b[j] < a[i]:\n            add(b[j])\n            j += 1\n        else:\n            add(a[i])\n            i += 1\n            j += 1\n    while i < len(a):\n        add(a[i])\n        i += 1\n    while j < len(b):\n        add(b[j])\n        j += 1\n    return out",
+          "time": "O(n + m)",
+          "space": "O(1) besides the output",
+          "why": "Every step moves at least one pointer forward, and the pointers can move `n + m` times in total, so O(n + m). Apart from the output list, which any answer needs, only two pointers are stored. The sort disappears because merging sorted lists produces sorted output, and since the output is sorted, a repeat can only ever match its last value.",
+          "test": "assert union([1, 2, 2, 3], [2, 3, 4]) == [1, 2, 3, 4]\nassert union([], [5, 5]) == [5]\nassert union([1, 1], [1]) == [1]\nassert union([], []) == []\nassert union([1, 3, 5], [2, 4, 6]) == [1, 2, 3, 4, 5, 6]\nassert union([-3, -1, 0], [-2, 0, 0, 7]) == [-3, -2, -1, 0, 7]\nassert union([4, 4, 4], []) == [4]\nassert union([1, 2], [1, 2]) == [1, 2]"
+        }
+      ],
+      "takeaway": "Merging keeps sorted order for free, and comparing with the last value appended removes every repeat."
+    },
+    {
+      "t": "drill",
+      "lvl": "medium",
+      "title": "Intersection of two sorted arrays",
+      "tag": "merge",
+      "stmt": "Given two lists `a` and `b`, each sorted in non-decreasing order, return a sorted list of the values they have in common. **Duplicates count**: a value appears in the result as many times as it appears in *both* lists, which is the smaller of its two counts. So `[2, 2, 2]` with `[2, 2]` gives `[2, 2]`, and `[2, 2, 2]` with `[2]` gives `[2]`. If nothing is shared, return `[]`.",
+      "ex": "[1, 2, 2, 3, 5], [2, 2, 4, 5]  ->  [2, 2, 5]\n[2, 2, 2], [2]  ->  [2]\n[1, 3], [2, 4]  ->  []",
+      "hint": "Compare `a[i]` with `b[j]`. The smaller one cannot be matched by anything later in the other list, so it can be skipped.",
+      "approaches": [
+        {
+          "name": "Search b with used marks",
+          "idea": "For each item of `a`, scan `b` for an equal item that has not been matched yet. Mark it as used so each copy in `b` is matched at most once. The output is sorted because we walk `a` in order.",
+          "code": "def intersect(a, b):\n    used = [False] * len(b)\n    out = []\n    for x in a:\n        for j in range(len(b)):\n            if not used[j] and b[j] == x:\n                used[j] = True   # match each copy once\n                out.append(x)\n                break\n    return out",
+          "time": "O(n · m)",
+          "space": "O(m)",
+          "why": "For each of the `n` items in `a`, the inner loop may scan all `m` items of `b`, so up to `n * m` steps. The `used` list of size `m` stops one copy in `b` from being matched twice, which is what makes the counts come out as the smaller of the two.",
+          "test": "assert intersect([1, 2, 2, 3, 5], [2, 2, 4, 5]) == [2, 2, 5]\nassert intersect([2, 2, 2], [2]) == [2]\nassert intersect([2, 2, 2], [2, 2]) == [2, 2]\nassert intersect([1, 3], [2, 4]) == []\nassert intersect([], [1, 2]) == []\nassert intersect([], []) == []\nassert intersect([1, 1, 1, 2], [1, 1, 3]) == [1, 1]\nassert intersect([-5, -1, 0, 0], [-5, 0, 0, 0]) == [-5, 0, 0]\nassert intersect([1, 2, 3], [1, 2, 3]) == [1, 2, 3]"
+        },
+        {
+          "name": "Count with a dictionary",
+          "idea": "Count each value in `b` with `Counter`. Walk `a`: if the value still has a count above 0, add it to the output and use up one count.",
+          "code": "from collections import Counter\n\ndef intersect(a, b):\n    left = Counter(b)\n    out = []\n    for x in a:\n        if left[x] > 0:\n            out.append(x)\n            left[x] -= 1\n    return out",
+          "time": "O(n + m)",
+          "space": "O(m)",
+          "why": "Counting `b` takes `m` steps, then each of the `n` items of `a` does one dictionary lookup at about O(1) each. The counter stores up to `m` entries. Using up counts replaces the slow scan for an unused copy. It would even work if `b` were unsorted, but it ignores the order we were given.",
+          "test": "assert intersect([1, 2, 2, 3, 5], [2, 2, 4, 5]) == [2, 2, 5]\nassert intersect([2, 2, 2], [2]) == [2]\nassert intersect([2, 2, 2], [2, 2]) == [2, 2]\nassert intersect([1, 3], [2, 4]) == []\nassert intersect([], [1, 2]) == []\nassert intersect([], []) == []\nassert intersect([1, 1, 1, 2], [1, 1, 3]) == [1, 1]\nassert intersect([-5, -1, 0, 0], [-5, 0, 0, 0]) == [-5, 0, 0]\nassert intersect([1, 2, 3], [1, 2, 3]) == [1, 2, 3]"
+        },
+        {
+          "name": "Two pointers",
+          "idea": "Start `i` and `j` at 0. If `a[i]` is smaller, move `i`. If `b[j]` is smaller, move `j`. If they are equal, record the value and move both. Stop when either list runs out.",
+          "code": "def intersect(a, b):\n    i = j = 0\n    out = []\n    while i < len(a) and j < len(b):\n        if a[i] < b[j]:\n            i += 1\n        elif b[j] < a[i]:\n            j += 1\n        else:\n            out.append(a[i])\n            i += 1\n            j += 1\n    return out",
+          "time": "O(n + m)",
+          "space": "O(1) besides the output",
+          "why": "Each step moves at least one pointer, and once either list runs out nothing more can match, so at most `n + m` steps. No counter or marks are needed: sorted order says the smaller item has no partner ahead, and moving both pointers on a match uses one copy from each side, which gives the smaller count automatically.",
+          "test": "assert intersect([1, 2, 2, 3, 5], [2, 2, 4, 5]) == [2, 2, 5]\nassert intersect([2, 2, 2], [2]) == [2]\nassert intersect([2, 2, 2], [2, 2]) == [2, 2]\nassert intersect([1, 3], [2, 4]) == []\nassert intersect([], [1, 2]) == []\nassert intersect([], []) == []\nassert intersect([1, 1, 1, 2], [1, 1, 3]) == [1, 1]\nassert intersect([-5, -1, 0, 0], [-5, 0, 0, 0]) == [-5, 0, 0]\nassert intersect([1, 2, 3], [1, 2, 3]) == [1, 2, 3]"
+        }
+      ],
+      "takeaway": "On sorted lists, skip the smaller item and pair off equal ones; moving both pointers on a match counts duplicates correctly."
+    }
+  ]
+}

@@ -1,0 +1,559 @@
+{
+  "id": "sheet-maths",
+  "title": "Basic maths",
+  "blurb": "Digits, divisors, primes and GCD: the number tricks behind many beginner problems.",
+  "blocks": [
+    {
+      "t": "p",
+      "x": "Many beginner problems are really about **numbers**: pulling a number apart into its digits, finding what divides it, or spotting primes. These tricks come up again and again, so it pays to learn them once, properly. You only need two operators to start: `%` (the remainder after dividing) and `//` (whole-number division, which throws the remainder away)."
+    },
+    {
+      "t": "h",
+      "x": "Getting digits with % 10 and // 10"
+    },
+    {
+      "t": "p",
+      "x": "Think of a number like `472`. The **last digit** is what is left over when you divide by 10, so `472 % 10` is `2`. To **drop** that last digit, divide by 10 and keep only the whole part: `472 // 10` is `47`."
+    },
+    {
+      "t": "code",
+      "x": "n = 472\nprint(n % 10)   # last digit\nprint(n // 10)  # number without its last digit",
+      "out": "2\n47"
+    },
+    {
+      "t": "p",
+      "x": "Repeat those two steps in a loop and you visit every digit, from right to left. The loop stops when the number reaches `0`, because there is nothing left to take."
+    },
+    {
+      "t": "code",
+      "x": "n = 472\nwhile n > 0:\n    print(n % 10)\n    n = n // 10",
+      "out": "2\n7\n4",
+      "cap": "Digits come out backwards: last one first."
+    },
+    {
+      "t": "p",
+      "x": "Negative numbers need care. In Python, `//` always rounds **down** (towards minus infinity), and `%` follows that rule, so the results look odd for negatives. The simple fix is to work with `abs(n)`, the size of the number without its sign."
+    },
+    {
+      "t": "code",
+      "x": "n = -472\nprint(n % 10, n // 10)\nprint(abs(n) % 10, abs(n) // 10)",
+      "out": "8 -48\n2 47"
+    },
+    {
+      "t": "note",
+      "k": "gotcha",
+      "x": "With a negative number, `while n > 0` never even starts, and `n % 10` gives a surprising digit. Call `abs(n)` first whenever only the digits matter."
+    },
+    {
+      "t": "guess",
+      "code": "print(7 // 2, -7 // 2)",
+      "out": "3 -4",
+      "why": "`7 // 2` is 3.5 rounded down, which is 3. `-7 // 2` is -3.5 rounded **down**, which is -4, not -3. Python always rounds towards minus infinity."
+    },
+    {
+      "t": "h",
+      "x": "Counting and building numbers digit by digit"
+    },
+    {
+      "t": "p",
+      "x": "Once you can visit each digit, you can do things with them: count them, add them, or **build a new number** from them. To build a number, start with `0`. Each time you get a digit, shift what you have one place left (multiply by 10) and add the new digit on the end."
+    },
+    {
+      "t": "code",
+      "x": "n = 472\ncount = 0\ntotal = 0\nwhile n > 0:\n    d = n % 10\n    count += 1\n    total += d\n    n //= 10\nprint(count, total)",
+      "out": "3 13",
+      "cap": "Counting digits and adding them up."
+    },
+    {
+      "t": "code",
+      "x": "digits = [4, 7, 2]\nnum = 0\nfor d in digits:\n    num = num * 10 + d\nprint(num)",
+      "out": "472",
+      "cap": "Building 472: 0, then 4, then 47, then 472."
+    },
+    {
+      "t": "note",
+      "k": "tip",
+      "x": "`n //= 10` is short for `n = n // 10`. The same works for `+=`, `*=` and the other operators."
+    },
+    {
+      "t": "p",
+      "x": "A quick shortcut is to turn the number into text with `str(n)` and use `len`. It is handy, but interviewers often want the maths version, so learn both."
+    },
+    {
+      "t": "code",
+      "x": "n = 90210\nprint(len(str(n)))",
+      "out": "5"
+    },
+    {
+      "t": "h",
+      "x": "Divisors and checking only up to the square root"
+    },
+    {
+      "t": "p",
+      "x": "A **divisor** of `n` is a number that divides `n` with no remainder. In code: `n % d == 0`. The obvious way to find them all is to try every `d` from 1 to `n`."
+    },
+    {
+      "t": "code",
+      "x": "n = 12\nprint([d for d in range(1, n + 1) if n % d == 0])",
+      "out": "[1, 2, 3, 4, 6, 12]"
+    },
+    {
+      "t": "p",
+      "x": "Divisors come in **pairs**. If `d` divides `n`, then so does `n // d`. For 12 the pairs are (1, 12), (2, 6) and (3, 4). In each pair, one number is at most the **square root** of `n`. So you only need to try `d` up to the square root and collect both partners."
+    },
+    {
+      "t": "code",
+      "x": "n = 36\nd = 1\nwhile d * d <= n:\n    if n % d == 0:\n        print(d, n // d)\n    d += 1",
+      "out": "1 36\n2 18\n3 12\n4 9\n6 6",
+      "cap": "6 pairs with itself, so watch for duplicates."
+    },
+    {
+      "t": "note",
+      "k": "perf",
+      "x": "Trying every number up to `n` takes about `n` steps. Stopping at the square root takes about `sqrt(n)` steps. For `n` = 1,000,000 that is 1,000 steps instead of a million."
+    },
+    {
+      "t": "note",
+      "k": "tip",
+      "x": "Writing `d * d <= n` avoids floating point square roots. If you prefer, `math.isqrt(n)` gives the whole-number square root exactly."
+    },
+    {
+      "t": "h",
+      "x": "Primes and the Sieve of Eratosthenes"
+    },
+    {
+      "t": "p",
+      "x": "A **prime** is a whole number bigger than 1 whose only divisors are 1 and itself. 2, 3, 5, 7 and 11 are prime. 1 is **not** prime, and neither is 9 (it is 3 times 3). To test one number, look for any divisor from 2 up to its square root. If none exists, it is prime."
+    },
+    {
+      "t": "code",
+      "x": "def is_prime(n):\n    if n < 2:\n        return False\n    d = 2\n    while d * d <= n:\n        if n % d == 0:\n            return False\n        d += 1\n    return True\n\nprint([x for x in range(20) if is_prime(x)])",
+      "out": "[2, 3, 5, 7, 11, 13, 17, 19]"
+    },
+    {
+      "t": "p",
+      "x": "When you need **all** primes up to some limit, testing each number on its own repeats a lot of work. The **Sieve of Eratosthenes** is faster. Write down every number, assume they are all prime, then for each prime you find, cross out its multiples. Whatever is never crossed out is prime."
+    },
+    {
+      "t": "code",
+      "x": "n = 30\nis_p = [True] * (n + 1)\nis_p[0] = is_p[1] = False\nfor i in range(2, n + 1):\n    if i * i > n:\n        break\n    if is_p[i]:\n        for m in range(i * i, n + 1, i):\n            is_p[m] = False\nprint([i for i in range(n + 1) if is_p[i]])",
+      "out": "[2, 3, 5, 7, 11, 13, 17, 19, 23, 29]",
+      "cap": "The sieve up to 30."
+    },
+    {
+      "t": "note",
+      "k": "why",
+      "x": "Crossing out can start at `i * i`, because smaller multiples like `2 * i` were already crossed out by smaller primes. The whole sieve takes about `n log log n` steps, which is close to just `n`."
+    },
+    {
+      "t": "h",
+      "x": "GCD with Euclid's algorithm, and LCM"
+    },
+    {
+      "t": "p",
+      "x": "The **GCD** (greatest common divisor) of two numbers is the biggest number that divides both. The GCD of 12 and 18 is 6. **Euclid's algorithm** finds it quickly using one fact: the GCD of `a` and `b` is the same as the GCD of `b` and `a % b`. Keep swapping until the second number is 0. The first number is then the answer."
+    },
+    {
+      "t": "code",
+      "x": "a, b = 48, 18\nwhile b != 0:\n    print(a, b)\n    a, b = b, a % b\nprint(\"gcd:\", a)",
+      "out": "48 18\n18 12\n12 6\ngcd: 6",
+      "cap": "Each line shows the pair before the next step."
+    },
+    {
+      "t": "p",
+      "x": "The **LCM** (least common multiple) is the smallest number that both divide into. There is a neat link: `lcm(a, b) = a * b // gcd(a, b)`. Python also has both built in, in the `math` module."
+    },
+    {
+      "t": "code",
+      "x": "import math\nprint(math.gcd(12, 18))\nprint(12 * 18 // math.gcd(12, 18))\nprint(math.lcm(12, 18))",
+      "out": "6\n36\n36"
+    },
+    {
+      "t": "note",
+      "k": "perf",
+      "x": "Euclid's algorithm takes about `log(min(a, b))` steps, because the numbers shrink fast. Even for huge numbers it finishes almost at once."
+    },
+    {
+      "t": "h",
+      "x": "Big numbers in Python (no overflow)"
+    },
+    {
+      "t": "p",
+      "x": "In many languages a whole number has a fixed size, and going past the limit wraps round to a wrong value. This is called **overflow**. Python's `int` simply grows as large as it needs to, so factorials and big products are always exact."
+    },
+    {
+      "t": "code",
+      "x": "import math\nprint(2 ** 100)\nprint(len(str(math.factorial(50))))",
+      "out": "1267650600228229401496703205376\n65"
+    },
+    {
+      "t": "note",
+      "k": "gotcha",
+      "x": "Floats (numbers with a decimal point) do **not** grow like this. Use `//` rather than `/` when you want an exact whole-number answer, since `/` always gives a float."
+    },
+    {
+      "t": "guess",
+      "code": "print(10 / 2, 10 // 2)",
+      "out": "5.0 5",
+      "why": "`/` always returns a float, even when the division is exact. `//` keeps the result a whole number."
+    },
+    {
+      "t": "p",
+      "x": "Time to practise. Each problem below has a simple first approach, and often a better one. Try it yourself before opening the solutions."
+    },
+    {
+      "t": "drill",
+      "lvl": "beginner",
+      "title": "Count all digits of a number",
+      "tag": "digits",
+      "stmt": "Given a whole number `n`, return how many digits it has. Treat `0` as having one digit, and ignore the minus sign of a negative number.",
+      "ex": "472  ->  3\n0  ->  1\n-9050  ->  4",
+      "hint": "Drop the last digit with `// 10` and count how many times you can do it.",
+      "approaches": [
+        {
+          "name": "Divide by 10",
+          "idea": "Take the absolute value. Keep removing the last digit and count each removal until nothing is left. Handle `0` on its own, because the loop would never run.",
+          "code": "def count_digits(n):\n    n = abs(n)\n    if n == 0:\n        return 1\n    count = 0\n    while n > 0:\n        n //= 10\n        count += 1\n    return count",
+          "time": "O(d)",
+          "space": "O(1)",
+          "why": "`d` is the number of digits. The loop runs once per digit and only keeps a counter.",
+          "test": "assert count_digits(472) == 3\nassert count_digits(0) == 1\nassert count_digits(7) == 1\nassert count_digits(-9050) == 4\nassert count_digits(10 ** 20) == 21"
+        },
+        {
+          "name": "Turn it into text",
+          "idea": "Convert the absolute value to a string and measure its length.",
+          "code": "def count_digits(n):\n    return len(str(abs(n)))",
+          "time": "O(d)",
+          "space": "O(d)",
+          "why": "Making the string visits every digit and stores them all as characters.",
+          "test": "assert count_digits(472) == 3\nassert count_digits(0) == 1\nassert count_digits(-9050) == 4"
+        }
+      ],
+      "takeaway": "`// 10` removes one digit, so counting removals counts digits."
+    },
+    {
+      "t": "drill",
+      "lvl": "beginner",
+      "title": "Count odd digits in a number",
+      "tag": "digits",
+      "stmt": "Given a whole number `n`, return how many of its digits are odd (1, 3, 5, 7 or 9). Ignore any minus sign.",
+      "ex": "12345  ->  3\n2468  ->  0\n-77  ->  2",
+      "hint": "Look at each digit with `% 10` and check whether it is odd with `% 2`.",
+      "approaches": [
+        {
+          "name": "Digit loop",
+          "idea": "Work with `abs(n)`. Take the last digit, add one to the count if it is odd, then drop it. Repeat until the number is 0.",
+          "code": "def count_odd_digits(n):\n    n = abs(n)\n    count = 0\n    while n > 0:\n        if (n % 10) % 2 == 1:\n            count += 1\n        n //= 10\n    return count",
+          "time": "O(d)",
+          "space": "O(1)",
+          "why": "One check per digit, with only a counter stored.",
+          "test": "assert count_odd_digits(12345) == 3\nassert count_odd_digits(2468) == 0\nassert count_odd_digits(-77) == 2\nassert count_odd_digits(0) == 0\nassert count_odd_digits(9) == 1"
+        }
+      ],
+      "takeaway": "Peel digits with `% 10`, then test each one however you like."
+    },
+    {
+      "t": "drill",
+      "lvl": "easy",
+      "title": "Reverse a number",
+      "tag": "digits",
+      "stmt": "Given a whole number `n`, return the number with its digits in reverse order. Trailing zeros disappear (1200 becomes 21). A negative number stays negative.",
+      "ex": "1234  ->  4321\n1200  ->  21\n-56  ->  -65\n0  ->  0",
+      "hint": "Build the answer digit by digit: `rev = rev * 10 + digit`.",
+      "approaches": [
+        {
+          "name": "Through text",
+          "idea": "Turn the absolute value into a string, reverse it with slicing `[::-1]`, and turn it back into an int. Put the sign back at the end.",
+          "code": "def reverse_number(n):\n    sign = -1 if n < 0 else 1\n    return sign * int(str(abs(n))[::-1])",
+          "time": "O(d)",
+          "space": "O(d)",
+          "why": "The string holds every digit, and reversing it makes a second copy.",
+          "test": "assert reverse_number(1234) == 4321\nassert reverse_number(1200) == 21\nassert reverse_number(-56) == -65\nassert reverse_number(0) == 0\nassert reverse_number(7) == 7"
+        },
+        {
+          "name": "Digit by digit",
+          "idea": "Take digits off the end of the number and push them onto the end of a new number. The last digit of the input becomes the first digit of the result.",
+          "code": "def reverse_number(n):\n    sign = -1 if n < 0 else 1\n    n = abs(n)\n    rev = 0\n    while n > 0:\n        rev = rev * 10 + n % 10\n        n //= 10\n    return sign * rev",
+          "time": "O(d)",
+          "space": "O(1)",
+          "why": "One step per digit, and only two numbers are stored.",
+          "test": "assert reverse_number(1234) == 4321\nassert reverse_number(1200) == 21\nassert reverse_number(-56) == -65\nassert reverse_number(0) == 0\nassert reverse_number(7) == 7"
+        }
+      ],
+      "takeaway": "`rev * 10 + digit` is the standard way to build a number from digits."
+    },
+    {
+      "t": "drill",
+      "lvl": "beginner",
+      "title": "Palindrome number",
+      "tag": "digits",
+      "stmt": "A **palindrome** reads the same forwards and backwards. Given a whole number `n`, return `True` if it is a palindrome and `False` otherwise. Negative numbers are never palindromes, because of the minus sign.",
+      "ex": "121  ->  True\n123  ->  False\n-121  ->  False\n0  ->  True",
+      "hint": "Reverse the number and compare it with the original.",
+      "approaches": [
+        {
+          "name": "Compare text",
+          "idea": "Turn the number into a string and check it equals its own reverse.",
+          "code": "def is_palindrome(n):\n    s = str(n)\n    return s == s[::-1]",
+          "time": "O(d)",
+          "space": "O(d)",
+          "why": "The string and its reverse each hold all `d` digits.",
+          "test": "assert is_palindrome(121) is True\nassert is_palindrome(123) is False\nassert is_palindrome(-121) is False\nassert is_palindrome(0) is True\nassert is_palindrome(10) is False"
+        },
+        {
+          "name": "Reverse with maths",
+          "idea": "Reject negatives first. Build the reversed number digit by digit, then compare it with a saved copy of the original.",
+          "code": "def is_palindrome(n):\n    if n < 0:\n        return False\n    original = n\n    rev = 0\n    while n > 0:\n        rev = rev * 10 + n % 10\n        n //= 10\n    return rev == original",
+          "time": "O(d)",
+          "space": "O(1)",
+          "why": "One pass over the digits and a few numbers stored.",
+          "test": "assert is_palindrome(121) is True\nassert is_palindrome(123) is False\nassert is_palindrome(-121) is False\nassert is_palindrome(0) is True\nassert is_palindrome(10) is False\nassert is_palindrome(1221) is True"
+        }
+      ],
+      "takeaway": "Save a copy before the loop, because the loop destroys `n`."
+    },
+    {
+      "t": "drill",
+      "lvl": "beginner",
+      "title": "Largest digit in a number",
+      "tag": "digits",
+      "stmt": "Given a whole number `n`, return its largest digit. Ignore any minus sign.",
+      "ex": "2735  ->  7\n0  ->  0\n-48  ->  8",
+      "hint": "Keep a running best and update it as each digit comes off the end.",
+      "approaches": [
+        {
+          "name": "Running maximum",
+          "idea": "Start the best at 0. For each digit, keep whichever is larger: the best so far or this digit.",
+          "code": "def largest_digit(n):\n    n = abs(n)\n    best = 0\n    while n > 0:\n        best = max(best, n % 10)\n        n //= 10\n    return best",
+          "time": "O(d)",
+          "space": "O(1)",
+          "why": "Each digit is looked at once, and only the best is kept.",
+          "test": "assert largest_digit(2735) == 7\nassert largest_digit(0) == 0\nassert largest_digit(-48) == 8\nassert largest_digit(5) == 5\nassert largest_digit(1009) == 9"
+        }
+      ],
+      "takeaway": "A running maximum starts at the smallest possible value, here 0."
+    },
+    {
+      "t": "drill",
+      "lvl": "beginner",
+      "title": "Factorial of a number",
+      "tag": "loops",
+      "stmt": "The **factorial** of `n`, written `n!`, is `1 * 2 * 3 * ... * n`. By definition `0!` is 1. Given `n >= 0`, return `n!`.",
+      "ex": "5  ->  120\n0  ->  1\n1  ->  1",
+      "hint": "Start with 1 and multiply by each number from 1 to n.",
+      "approaches": [
+        {
+          "name": "Loop and multiply",
+          "idea": "Keep a running product that starts at 1, then multiply in every number from 2 to `n`. For 0 and 1 the loop does nothing and 1 is returned.",
+          "code": "def factorial(n):\n    result = 1\n    for i in range(2, n + 1):\n        result *= i\n    return result",
+          "time": "O(n)",
+          "space": "O(1)",
+          "why": "One multiplication per number up to `n`. (The answer itself grows large, but we only keep one number.)",
+          "test": "assert factorial(5) == 120\nassert factorial(0) == 1\nassert factorial(1) == 1\nassert factorial(10) == 3628800\nassert factorial(25) == 15511210043330985984000000"
+        }
+      ],
+      "takeaway": "Products start at 1 and sums start at 0."
+    },
+    {
+      "t": "drill",
+      "lvl": "beginner",
+      "title": "Armstrong number",
+      "tag": "digits",
+      "stmt": "An **Armstrong number** equals the sum of its digits, each raised to the power of how many digits there are. 153 has 3 digits and `1**3 + 5**3 + 3**3 = 153`, so it is one. Given `n >= 0`, return `True` if it is an Armstrong number.",
+      "ex": "153  ->  True\n9474  ->  True\n123  ->  False\n0  ->  True",
+      "hint": "First count the digits, then make a second pass adding each digit to that power.",
+      "approaches": [
+        {
+          "name": "Two passes",
+          "idea": "Count the digits as `k`. Then walk through the digits again, adding `digit ** k` to a total. Compare the total with the original number.",
+          "code": "def is_armstrong(n):\n    k = len(str(n))\n    total = 0\n    m = n\n    while m > 0:\n        total += (m % 10) ** k\n        m //= 10\n    return total == n",
+          "time": "O(d)",
+          "space": "O(1)",
+          "why": "Two passes over `d` digits is still a number of steps that grows with `d`.",
+          "test": "assert is_armstrong(153) is True\nassert is_armstrong(9474) is True\nassert is_armstrong(123) is False\nassert is_armstrong(0) is True\nassert is_armstrong(7) is True\nassert is_armstrong(10) is False"
+        }
+      ],
+      "takeaway": "Some problems need one pass to learn a fact (the digit count) and a second to use it."
+    },
+    {
+      "t": "drill",
+      "lvl": "beginner",
+      "title": "Perfect number",
+      "tag": "divisors",
+      "stmt": "A **perfect number** equals the sum of its divisors, not counting itself. 6 is perfect because `1 + 2 + 3 = 6`. Given `n`, return `True` if it is perfect. Numbers below 2 are not perfect.",
+      "ex": "6  ->  True\n28  ->  True\n12  ->  False\n1  ->  False",
+      "hint": "Add up the divisors. Checking only up to the square root gives both partners of each pair.",
+      "approaches": [
+        {
+          "name": "Try every number",
+          "idea": "Add every `d` from 1 to `n - 1` that divides `n`, then compare the sum with `n`.",
+          "code": "def is_perfect(n):\n    if n < 2:\n        return False\n    total = 0\n    for d in range(1, n):\n        if n % d == 0:\n            total += d\n    return total == n",
+          "time": "O(n)",
+          "space": "O(1)",
+          "why": "We test every number below `n` once.",
+          "test": "assert is_perfect(6) is True\nassert is_perfect(28) is True\nassert is_perfect(12) is False\nassert is_perfect(1) is False\nassert is_perfect(0) is False\nassert is_perfect(-6) is False"
+        },
+        {
+          "name": "Pairs up to the square root",
+          "idea": "Start the total at 1 (1 always divides). For each `d` from 2 while `d * d <= n`, if it divides, add `d` and its partner `n // d`, but only once when they are equal.",
+          "code": "def is_perfect(n):\n    if n < 2:\n        return False\n    total = 1\n    d = 2\n    while d * d <= n:\n        if n % d == 0:\n            total += d\n            if d != n // d:\n                total += n // d\n        d += 1\n    return total == n",
+          "time": "O(sqrt n)",
+          "space": "O(1)",
+          "why": "We only try numbers up to the square root of `n`.",
+          "test": "assert is_perfect(6) is True\nassert is_perfect(28) is True\nassert is_perfect(496) is True\nassert is_perfect(8128) is True\nassert is_perfect(12) is False\nassert is_perfect(1) is False\nassert is_perfect(0) is False\nassert is_perfect(36) is False"
+        }
+      ],
+      "takeaway": "Divisor pairs let you stop at the square root."
+    },
+    {
+      "t": "drill",
+      "lvl": "easy",
+      "title": "Prime number check",
+      "tag": "primes",
+      "stmt": "Given a whole number `n`, return `True` if it is prime. Remember that 0, 1 and negative numbers are not prime.",
+      "ex": "7  ->  True\n1  ->  False\n9  ->  False\n2  ->  True",
+      "hint": "If `n` has a divisor other than 1 and itself, one of them is at most its square root.",
+      "approaches": [
+        {
+          "name": "Count all divisors",
+          "idea": "Count how many numbers from 1 to `n` divide it. A prime has exactly 2.",
+          "code": "def is_prime(n):\n    if n < 2:\n        return False\n    count = 0\n    for d in range(1, n + 1):\n        if n % d == 0:\n            count += 1\n    return count == 2",
+          "time": "O(n)",
+          "space": "O(1)",
+          "why": "Every number up to `n` is tried.",
+          "test": "assert is_prime(7) is True\nassert is_prime(1) is False\nassert is_prime(0) is False\nassert is_prime(-7) is False\nassert is_prime(9) is False\nassert is_prime(2) is True"
+        },
+        {
+          "name": "Stop at the square root",
+          "idea": "Try `d` from 2 while `d * d <= n`. If any divides `n`, it is not prime. If none does, it is.",
+          "code": "def is_prime(n):\n    if n < 2:\n        return False\n    d = 2\n    while d * d <= n:\n        if n % d == 0:\n            return False\n        d += 1\n    return True",
+          "time": "O(sqrt n)",
+          "space": "O(1)",
+          "why": "At most about `sqrt(n)` tries, and we stop early at the first divisor.",
+          "test": "assert is_prime(7) is True\nassert is_prime(1) is False\nassert is_prime(0) is False\nassert is_prime(-7) is False\nassert is_prime(9) is False\nassert is_prime(2) is True\nassert is_prime(97) is True\nassert is_prime(1000003) is True"
+        }
+      ],
+      "takeaway": "A composite number always has a divisor no bigger than its square root."
+    },
+    {
+      "t": "drill",
+      "lvl": "beginner",
+      "title": "Count primes up to N",
+      "tag": "primes",
+      "stmt": "Given `n`, return how many prime numbers are less than or equal to `n`.",
+      "ex": "10  ->  4\n30  ->  10\n1  ->  0",
+      "hint": "Testing each number on its own works. Crossing out multiples (the sieve) is much faster.",
+      "approaches": [
+        {
+          "name": "Test each number",
+          "idea": "Loop over every number from 2 to `n` and test it with the square root check. Count the primes.",
+          "code": "def count_primes(n):\n    def is_prime(x):\n        d = 2\n        while d * d <= x:\n            if x % d == 0:\n                return False\n            d += 1\n        return True\n\n    return sum(1 for x in range(2, n + 1) if is_prime(x))",
+          "time": "O(n sqrt n)",
+          "space": "O(1)",
+          "why": "`n` numbers, each tested with up to `sqrt(n)` tries.",
+          "test": "assert count_primes(10) == 4\nassert count_primes(30) == 10\nassert count_primes(1) == 0\nassert count_primes(0) == 0\nassert count_primes(2) == 1"
+        },
+        {
+          "name": "Sieve of Eratosthenes",
+          "idea": "Make a list of `True` values, one per number. Mark 0 and 1 as not prime. For each `i` whose square fits in range and is still marked prime, mark its multiples from `i * i` upwards as not prime. Count what is left.",
+          "code": "def count_primes(n):\n    if n < 2:\n        return 0\n    is_p = [True] * (n + 1)\n    is_p[0] = is_p[1] = False\n    i = 2\n    while i * i <= n:\n        if is_p[i]:\n            for m in range(i * i, n + 1, i):\n                is_p[m] = False\n        i += 1\n    return sum(is_p)",
+          "time": "O(n log log n)",
+          "space": "O(n)",
+          "why": "Each number is crossed out only a few times, and we keep one true or false value per number.",
+          "test": "assert count_primes(10) == 4\nassert count_primes(30) == 10\nassert count_primes(1) == 0\nassert count_primes(0) == 0\nassert count_primes(-5) == 0\nassert count_primes(2) == 1\nassert count_primes(100000) == 9592"
+        }
+      ],
+      "takeaway": "When you need many primes, sieve once instead of testing each number."
+    },
+    {
+      "t": "drill",
+      "lvl": "easy",
+      "title": "GCD of two numbers",
+      "tag": "gcd",
+      "stmt": "Given two whole numbers `a` and `b` (not both 0), return their greatest common divisor. Treat negatives by their size, so the answer is never negative. `gcd(a, 0)` is `abs(a)`.",
+      "ex": "12, 18  ->  6\n7, 13  ->  1\n0, 5  ->  5\n-8, 12  ->  4",
+      "hint": "Euclid: replace `(a, b)` with `(b, a % b)` until `b` is 0.",
+      "approaches": [
+        {
+          "name": "Count down",
+          "idea": "Try every number from the smaller value downwards. The first one that divides both is the answer.",
+          "code": "def gcd(a, b):\n    a, b = abs(a), abs(b)\n    if a == 0 or b == 0:\n        return a + b\n    d = min(a, b)\n    while a % d != 0 or b % d != 0:\n        d -= 1\n    return d",
+          "time": "O(min(a, b))",
+          "space": "O(1)",
+          "why": "In the worst case we try every number down to 1.",
+          "test": "assert gcd(12, 18) == 6\nassert gcd(7, 13) == 1\nassert gcd(0, 5) == 5\nassert gcd(-8, 12) == 4\nassert gcd(9, 9) == 9"
+        },
+        {
+          "name": "Euclid's algorithm",
+          "idea": "Swap the pair for `(b, a % b)` again and again. When `b` reaches 0, `a` is the GCD.",
+          "code": "def gcd(a, b):\n    a, b = abs(a), abs(b)\n    while b != 0:\n        a, b = b, a % b\n    return a",
+          "time": "O(log min(a, b))",
+          "space": "O(1)",
+          "why": "The numbers at least halve every two steps, so very few steps are needed.",
+          "test": "assert gcd(12, 18) == 6\nassert gcd(7, 13) == 1\nassert gcd(0, 5) == 5\nassert gcd(5, 0) == 5\nassert gcd(-8, 12) == 4\nassert gcd(9, 9) == 9\nassert gcd(10 ** 18, 10 ** 12) == 10 ** 12"
+        }
+      ],
+      "takeaway": "Euclid's algorithm turns a slow search into a handful of steps."
+    },
+    {
+      "t": "drill",
+      "lvl": "easy",
+      "title": "LCM of two numbers",
+      "tag": "gcd",
+      "stmt": "Given two positive whole numbers `a` and `b`, return their least common multiple: the smallest positive number that both divide. If either is 0, return 0.",
+      "ex": "4, 6  ->  12\n5, 7  ->  35\n3, 3  ->  3\n0, 9  ->  0",
+      "hint": "Use the GCD: `a * b // gcd(a, b)`.",
+      "approaches": [
+        {
+          "name": "Step through multiples",
+          "idea": "Start at the larger number and keep adding it until you land on something the smaller number also divides.",
+          "code": "def lcm(a, b):\n    if a == 0 or b == 0:\n        return 0\n    big, small = max(a, b), min(a, b)\n    m = big\n    while m % small != 0:\n        m += big\n    return m",
+          "time": "O(min(a, b))",
+          "space": "O(1)",
+          "why": "At most `small` multiples of the bigger number are checked.",
+          "test": "assert lcm(4, 6) == 12\nassert lcm(5, 7) == 35\nassert lcm(3, 3) == 3\nassert lcm(0, 9) == 0\nassert lcm(1, 8) == 8"
+        },
+        {
+          "name": "Use the GCD",
+          "idea": "Find the GCD with Euclid, then divide the product by it. Dividing before multiplying keeps the numbers smaller.",
+          "code": "def lcm(a, b):\n    if a == 0 or b == 0:\n        return 0\n    x, y = a, b\n    while y != 0:\n        x, y = y, x % y\n    return a // x * b",
+          "time": "O(log min(a, b))",
+          "space": "O(1)",
+          "why": "All the work is the GCD, which takes very few steps.",
+          "test": "assert lcm(4, 6) == 12\nassert lcm(5, 7) == 35\nassert lcm(3, 3) == 3\nassert lcm(0, 9) == 0\nassert lcm(1, 8) == 8\nassert lcm(10 ** 9, 10 ** 9 + 7) == 10 ** 9 * (10 ** 9 + 7)"
+        }
+      ],
+      "takeaway": "LCM and GCD are linked: `a * b == gcd(a, b) * lcm(a, b)`."
+    },
+    {
+      "t": "drill",
+      "lvl": "easy",
+      "title": "All divisors of a number",
+      "tag": "divisors",
+      "stmt": "Given a positive whole number `n`, return a sorted list of all its divisors.",
+      "ex": "12  ->  [1, 2, 3, 4, 6, 12]\n1  ->  [1]\n13  ->  [1, 13]",
+      "hint": "Collect pairs `d` and `n // d` up to the square root, then sort.",
+      "approaches": [
+        {
+          "name": "Try everything",
+          "idea": "Test every number from 1 to `n` and keep the ones that divide.",
+          "code": "def divisors(n):\n    return [d for d in range(1, n + 1) if n % d == 0]",
+          "time": "O(n)",
+          "space": "O(1)",
+          "why": "Every number up to `n` is tested. (The output list is not counted as extra space.)",
+          "test": "assert divisors(12) == [1, 2, 3, 4, 6, 12]\nassert divisors(1) == [1]\nassert divisors(13) == [1, 13]\nassert divisors(36) == [1, 2, 3, 4, 6, 9, 12, 18, 36]"
+        },
+        {
+          "name": "Pairs up to the square root",
+          "idea": "For each `d` while `d * d <= n`, add `d` to a small list and `n // d` to a big list (skip the partner when it equals `d`). The small list is already in order and the big list is in reverse order, so join them.",
+          "code": "def divisors(n):\n    small, big = [], []\n    d = 1\n    while d * d <= n:\n        if n % d == 0:\n            small.append(d)\n            if d != n // d:\n                big.append(n // d)\n        d += 1\n    return small + big[::-1]",
+          "time": "O(sqrt n)",
+          "space": "O(1)",
+          "why": "Only numbers up to the square root are tried, and no sort is needed. (The output lists are not counted as extra space.)",
+          "test": "assert divisors(12) == [1, 2, 3, 4, 6, 12]\nassert divisors(1) == [1]\nassert divisors(13) == [1, 13]\nassert divisors(36) == [1, 2, 3, 4, 6, 9, 12, 18, 36]\nassert divisors(100) == [1, 2, 4, 5, 10, 20, 25, 50, 100]"
+        }
+      ],
+      "takeaway": "Small divisors come out in order and their partners come out in reverse."
+    }
+  ]
+}

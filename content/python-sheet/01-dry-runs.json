@@ -1,0 +1,487 @@
+{
+ "id": "sheet-dry-runs",
+ "title": "Dry runs, edge cases & debugging",
+ "blurb": "Trace code by hand, test the tricky inputs and fix bugs with a calm method.",
+ "blocks": [
+  {
+   "t": "p",
+   "x": "Before you trust a piece of code, you should be able to say what it will do. This topic teaches you to **trace code by hand**, to pick the inputs most likely to break it, and to find and fix bugs calmly when something goes wrong. These habits save more time than any clever trick, and interviewers watch for them closely."
+  },
+  {
+   "t": "h",
+   "x": "What a dry run is"
+  },
+  {
+   "t": "p",
+   "x": "A **dry run** means running the code in your head, or on paper, one line at a time, exactly as the computer would. You do not guess what the code is *meant* to do. You follow what it *actually* says."
+  },
+  {
+   "t": "p",
+   "x": "Why bother? A dry run catches mistakes before you run anything, it shows you how a loop really behaves, and in an interview it proves you understand your own solution. Many bugs become obvious the moment you write down the values step by step."
+  },
+  {
+   "t": "code",
+   "x": "x = 5\ny = x * 2\nx = x + y\nprint(x, y)",
+   "out": "15 10",
+   "cap": "Line 2 uses x = 5, so y is 10. Line 3 then sets x to 5 + 10."
+  },
+  {
+   "t": "ul",
+   "x": [
+    "Pick a small input you can handle by hand.",
+    "Write down every variable and its starting value.",
+    "Go line by line. When a variable changes, cross out the old value and write the new one.",
+    "For loops, check the condition each time before entering the body.",
+    "Stop when the code ends, then compare the result with what you expected."
+   ],
+   "ord": true
+  },
+  {
+   "t": "note",
+   "k": "tip",
+   "x": "Use the smallest input that still exercises the code, such as a list of three items. Tracing ten items by hand is slow and you will make slips."
+  },
+  {
+   "t": "h",
+   "x": "Trace tables"
+  },
+  {
+   "t": "p",
+   "x": "A **trace table** is a grid with one column per variable and one row per step of a loop. It keeps a dry run tidy, so you never lose track of which value belongs to which step."
+  },
+  {
+   "t": "p",
+   "x": "Here is a loop that adds up the digits of a number. `n % 10` gives the last digit and `n // 10` removes it."
+  },
+  {
+   "t": "code",
+   "x": "n = 4071\ntotal = 0\nwhile n > 0:\n    d = n % 10\n    total += d\n    n //= 10\nprint(total)",
+   "out": "12",
+   "cap": "Digit sum of 4071."
+  },
+  {
+   "t": "table",
+   "head": [
+    "Step",
+    "n at start",
+    "d",
+    "total",
+    "n at end"
+   ],
+   "rows": [
+    [
+     "1",
+     "4071",
+     "1",
+     "1",
+     "407"
+    ],
+    [
+     "2",
+     "407",
+     "7",
+     "8",
+     "40"
+    ],
+    [
+     "3",
+     "40",
+     "0",
+     "8",
+     "4"
+    ],
+    [
+     "4",
+     "4",
+     "4",
+     "12",
+     "0"
+    ]
+   ]
+  },
+  {
+   "t": "p",
+   "x": "After step 4, `n` is 0, so `n > 0` is false and the loop stops. The table shows that a zero digit (step 3) is handled correctly: it adds nothing but the loop keeps going."
+  },
+  {
+   "t": "p",
+   "x": "The second example keeps a **running maximum**: the biggest value seen so far."
+  },
+  {
+   "t": "code",
+   "x": "nums = [3, 8, 2, 8, 10, 1]\nbest = nums[0]\nfor x in nums[1:]:\n    if x > best:\n        best = x\nprint(best)",
+   "out": "10"
+  },
+  {
+   "t": "table",
+   "head": [
+    "x",
+    "x > best?",
+    "best after"
+   ],
+   "rows": [
+    [
+     "(start)",
+     "",
+     "3"
+    ],
+    [
+     "8",
+     "yes (8 > 3)",
+     "8"
+    ],
+    [
+     "2",
+     "no",
+     "8"
+    ],
+    [
+     "8",
+     "no (8 is not > 8)",
+     "8"
+    ],
+    [
+     "10",
+     "yes (10 > 8)",
+     "10"
+    ],
+    [
+     "1",
+     "no",
+     "10"
+    ]
+   ]
+  },
+  {
+   "t": "note",
+   "k": "gotcha",
+   "x": "Fill in a row only after the whole loop body has run for that step. Mixing the old value of a variable with the new one in the same row is the most common tracing slip."
+  },
+  {
+   "t": "h",
+   "x": "Predict the output"
+  },
+  {
+   "t": "p",
+   "x": "These puzzles train the same skill. Try each one in your head first, then reveal the answer. They get a little harder as you go."
+  },
+  {
+   "t": "guess",
+   "code": "total = 0\nfor i in range(1, 5):\n    total += i\nprint(total)",
+   "out": "10",
+   "why": "`range(1, 5)` gives 1, 2, 3, 4. The end value 5 is not included, so the total is 1 + 2 + 3 + 4 = 10."
+  },
+  {
+   "t": "guess",
+   "code": "print(17 // 5, 17 % 5, -17 // 5)",
+   "out": "3 2 -4",
+   "why": "`//` is floor division: it rounds *down*, towards minus infinity. 17 / 5 is 3.4, which rounds down to 3. -17 / 5 is -3.4, which rounds down to -4, not -3."
+  },
+  {
+   "t": "guess",
+   "code": "for i in range(10, 0, -3):\n    print(i, end=\" \")\nprint()",
+   "out": "10 7 4 1",
+   "why": "The step is -3, so it counts down: 10, 7, 4, 1. The next value would be -2, which has passed the stop value 0, so the loop ends."
+  },
+  {
+   "t": "guess",
+   "code": "s = \"handbook\"\nprint(s[1:4], s[-3:], s[::2])",
+   "out": "and ook hnbo",
+   "why": "`s[1:4]` takes indexes 1, 2, 3. `s[-3:]` takes the last three characters. `s[::2]` takes every second character from index 0: h, n, b, o."
+  },
+  {
+   "t": "guess",
+   "code": "a = [1, 2, 3]\nb = a\nc = a[:]\nb.append(4)\nc.append(5)\nprint(a)\nprint(c)",
+   "out": "[1, 2, 3, 4]\n[1, 2, 3, 5]",
+   "why": "`b = a` does not copy the list. Both names point at the **same** list, so appending through `b` changes `a` too. `a[:]` makes a new copy, so changing `c` leaves `a` alone. `c` was copied before 4 was added."
+  },
+  {
+   "t": "guess",
+   "code": "grid = [[0] * 3] * 2\ngrid[0][0] = 7\nprint(grid)",
+   "out": "[[7, 0, 0], [7, 0, 0]]",
+   "why": "`[row] * 2` repeats the *same* inner list twice. Both rows are one object, so changing one changes both. Build a grid with `[[0] * 3 for _ in range(2)]` to get separate rows."
+  },
+  {
+   "t": "h",
+   "x": "Edge cases: inputs that break code"
+  },
+  {
+   "t": "p",
+   "x": "An **edge case** is an unusual input at the limits of what the code expects. Most code works on a typical input. Bugs hide at the edges, so test those on purpose."
+  },
+  {
+   "t": "ul",
+   "x": [
+    "**Empty input**: `[]`, `\"\"`, `0` items. Does the code crash or return a sensible value?",
+    "**One element**: `[5]`. Loops that compare neighbours often go wrong here.",
+    "**Zero**: as a value, a count or a divisor.",
+    "**Negative numbers**: does a starting value of 0 still make sense?",
+    "**Duplicates**: `[2, 2, 2]`. Is `>` or `>=` the right comparison?",
+    "**Very large values**: long lists or huge numbers. Is the code fast enough?",
+    "**Already sorted and reverse sorted** input: some methods behave very differently on these."
+   ]
+  },
+  {
+   "t": "p",
+   "x": "A good habit: before writing code, list three or four test inputs. Include one normal case, the smallest possible case, and one or two edge cases from the list above. Then run all of them together."
+  },
+  {
+   "t": "code",
+   "x": "def average(nums):\n    if not nums:\n        return 0.0\n    return sum(nums) / len(nums)\n\nfor case in [[], [4], [-2, 2], [5, 5, 5]]:\n    print(case, average(case))",
+   "out": "[] 0.0\n[4] 4.0\n[-2, 2] 0.0\n[5, 5, 5] 5.0",
+   "cap": "Without the `if not nums` check, the empty list would divide by zero."
+  },
+  {
+   "t": "note",
+   "k": "ask",
+   "x": "Interviewers often ask \"What inputs would you test?\" Answer with categories, not random numbers: empty, one item, negatives, duplicates, large input."
+  },
+  {
+   "t": "h",
+   "x": "Off-by-one errors and loop bounds"
+  },
+  {
+   "t": "p",
+   "x": "An **off-by-one error** is when a loop runs one time too many or one time too few. It is the single most common bug in beginner code. The usual cause: `range(a, b)` stops *before* `b`."
+  },
+  {
+   "t": "code",
+   "x": "n = 5\nprint(list(range(1, n)))\nprint(list(range(1, n + 1)))",
+   "out": "[1, 2, 3, 4]\n[1, 2, 3, 4, 5]"
+  },
+  {
+   "t": "table",
+   "head": [
+    "You want",
+    "Write"
+   ],
+   "rows": [
+    [
+     "1 up to n, including n",
+     "`range(1, n + 1)`"
+    ],
+    [
+     "every index of list a",
+     "`range(len(a))`"
+    ],
+    [
+     "every pair of neighbours a[i], a[i+1]",
+     "`range(len(a) - 1)`"
+    ],
+    [
+     "indexes backwards",
+     "`range(len(a) - 1, -1, -1)`"
+    ],
+    [
+     "n repeats",
+     "`range(n)`"
+    ]
+   ]
+  },
+  {
+   "t": "p",
+   "x": "Comparing neighbours is a classic place to slip. The last valid `i` is `len(a) - 2`, so `a[i + 1]` stays inside the list."
+  },
+  {
+   "t": "code",
+   "x": "a = [3, 7, 4]\nfor i in range(len(a) - 1):\n    print(a[i + 1] - a[i])",
+   "out": "4\n-3"
+  },
+  {
+   "t": "note",
+   "k": "gotcha",
+   "x": "In a `while` loop, `i <= len(a)` runs one step too far and raises `IndexError`. Valid indexes go from 0 to `len(a) - 1`, so the condition is `i < len(a)`."
+  },
+  {
+   "t": "note",
+   "k": "tip",
+   "x": "To check a bound, test the first and last loop steps only. Ask: what is `i` on the first pass, and what is it on the last pass? If both are right, the loop is right."
+  },
+  {
+   "t": "h",
+   "x": "Debugging step by step"
+  },
+  {
+   "t": "p",
+   "x": "**Debugging** means finding out why code does something you did not expect, then fixing it. Do it with a method, not by changing things at random."
+  },
+  {
+   "t": "ul",
+   "x": [
+    "**Read the error message.** Python prints a **traceback**: a list of the calls that led to the crash. Read it from the **bottom up**. The last line names the error, and the line above it shows where it happened.",
+    "**Reproduce it** with the smallest input that still fails.",
+    "**Look at the values.** Add `print` lines, or use `assert` and `breakpoint()`.",
+    "**Form a guess**, change one thing, and run again.",
+    "**Re-run your edge cases** after the fix, to be sure you did not break something else."
+   ],
+   "ord": true
+  },
+  {
+   "t": "code",
+   "x": "Traceback (most recent call last):\n  File \"app.py\", line 5, in <module>\n    print(first([]))\n  File \"app.py\", line 2, in first\n    return items[0]\nIndexError: list index out of range",
+   "cap": "A traceback. Start at the last line: an IndexError on line 2, inside first(), called with an empty list."
+  },
+  {
+   "t": "p",
+   "x": "**Print debugging** is the simplest tool: print the values inside the loop and compare them with your trace table. Label each print so you know which value is which."
+  },
+  {
+   "t": "code",
+   "x": "def count_evens(nums):\n    c = 0\n    for x in nums:\n        print(\"x =\", x, \"c =\", c)\n        if x % 2 == 0:\n            c += 1\n    return c\n\nprint(count_evens([2, 5, 8]))",
+   "out": "x = 2 c = 0\nx = 5 c = 1\nx = 8 c = 1\n2"
+  },
+  {
+   "t": "p",
+   "x": "An **assert** checks that something is true. If it is false, the program stops with an `AssertionError` right where the problem is, instead of failing later somewhere confusing."
+  },
+  {
+   "t": "code",
+   "x": "def safe_div(a, b):\n    assert b != 0, \"b must not be zero\"\n    return a / b\n\ntry:\n    safe_div(1, 0)\nexcept AssertionError as e:\n    print(\"caught:\", e)",
+   "out": "caught: b must not be zero"
+  },
+  {
+   "t": "p",
+   "x": "`breakpoint()` pauses the program and opens **pdb**, the Python debugger. While paused you can type a variable name to see its value. Useful commands: `n` (run the next line), `s` (step into a function), `c` (continue), `p x` (print x) and `q` (quit)."
+  },
+  {
+   "t": "code",
+   "x": "def total(nums):\n    s = 0\n    for x in nums:\n        breakpoint()  # pauses here each pass\n        s += x\n    return s",
+   "cap": "Not run here: breakpoint() waits for you to type commands."
+  },
+  {
+   "t": "note",
+   "k": "tip",
+   "x": "**Rubber duck debugging**: explain your code out loud, line by line, to anyone or anything, even a rubber duck. Saying what each line does often reveals the line that does not do what you thought.",
+   "title": "Talk it through"
+  },
+  {
+   "t": "note",
+   "k": "tip",
+   "x": "**Shrink the failing input.** If a list of 1,000 items fails, try the first half, then the second half. Keep the half that fails until only a few items are left. A tiny failing case is easy to trace by hand."
+  },
+  {
+   "t": "p",
+   "x": "Now practise. Each problem below gives you a short function with a bug in it. Dry run it on a small input, find the mistake, and write a fixed version."
+  },
+  {
+   "t": "drill",
+   "lvl": "beginner",
+   "title": "Fix the off-by-one sum",
+   "tag": "loop bounds",
+   "stmt": "This function should return 1 + 2 + ... + n, and 0 when n is 0 or negative. It returns the wrong answer:\n`def sum_to(n):`\n`    total = 0`\n`    for i in range(1, n):`\n`        total += i`\n`    return total`\nFind the bug and fix it.",
+   "ex": "5  ->  15\n1  ->  1\n0  ->  0",
+   "hint": "Write out what `range(1, n)` gives for n = 5. Is 5 in the list?",
+   "approaches": [
+    {
+     "name": "Fix the loop bound",
+     "idea": "`range` stops before its end value, so the loop never adds n. Change the end to `n + 1`.",
+     "code": "def sum_to(n):\n    total = 0\n    for i in range(1, n + 1):\n        total += i\n    return total",
+     "time": "O(n)",
+     "space": "O(1)",
+     "why": "The bug was an off-by-one error: `range(1, n)` stops at n - 1. The loop now runs n times, using one extra variable.",
+     "test": "assert sum_to(5) == 15\nassert sum_to(1) == 1\nassert sum_to(0) == 0\nassert sum_to(-3) == 0\nassert sum_to(100) == 5050"
+    },
+    {
+     "name": "Formula",
+     "idea": "The sum 1 + 2 + ... + n equals n * (n + 1) / 2. Guard against n below 1.",
+     "code": "def sum_to(n):\n    if n < 1:\n        return 0\n    return n * (n + 1) // 2",
+     "time": "O(1)",
+     "space": "O(1)",
+     "why": "One multiplication and one division, however large n is. The guard matters: without it, n = -3 would give 3.",
+     "test": "assert sum_to(5) == 15\nassert sum_to(1) == 1\nassert sum_to(0) == 0\nassert sum_to(-3) == 0\nassert sum_to(100) == 5050"
+    }
+   ],
+   "takeaway": "When a loop total is slightly off, check the end value of `range` first."
+  },
+  {
+   "t": "drill",
+   "lvl": "beginner",
+   "title": "Fix the max of negatives",
+   "tag": "edge cases",
+   "stmt": "This function should return the largest number in a list, or `None` for an empty list. It fails on some inputs:\n`def largest(nums):`\n`    best = 0`\n`    for x in nums:`\n`        if x > best:`\n`            best = x`\n`    return best`\nFind the inputs that break it, then fix it.",
+   "ex": "[3, 9, 4]  ->  9\n[-5, -2, -8]  ->  -2\n[]  ->  None",
+   "hint": "Trace it on `[-5, -2, -8]`. Does `best` ever change?",
+   "approaches": [
+    {
+     "name": "Start from the first item",
+     "idea": "Starting at 0 assumes some number is at least 0. Start `best` at the first real item instead, and handle the empty list first.",
+     "code": "def largest(nums):\n    if not nums:\n        return None\n    best = nums[0]\n    for x in nums[1:]:\n        if x > best:\n            best = x\n    return best",
+     "time": "O(n)",
+     "space": "O(n)",
+     "why": "One pass over the list. `nums[1:]` makes a copy, which costs O(n) extra space; loop over `nums` itself if you need O(1).",
+     "test": "assert largest([3, 9, 4]) == 9\nassert largest([-5, -2, -8]) == -2\nassert largest([]) is None\nassert largest([7]) == 7\nassert largest([0, 0]) == 0"
+    },
+    {
+     "name": "Built-in max",
+     "idea": "`max` already handles negatives. Its `default` argument covers the empty list.",
+     "code": "def largest(nums):\n    return max(nums, default=None)",
+     "time": "O(n)",
+     "space": "O(1)",
+     "why": "`max` looks at each item once and keeps only the best so far.",
+     "test": "assert largest([3, 9, 4]) == 9\nassert largest([-5, -2, -8]) == -2\nassert largest([]) is None\nassert largest([7]) == 7"
+    }
+   ],
+   "takeaway": "Never start a running max at 0: start at the first item, or at `-math.inf`."
+  },
+  {
+   "t": "drill",
+   "lvl": "easy",
+   "title": "Fix the reversed copy",
+   "tag": "aliasing",
+   "stmt": "This function should return a reversed copy of a list and leave the original unchanged. The caller's list gets reversed too:\n`def reversed_copy(a):`\n`    b = a`\n`    b.reverse()`\n`    return b`\nExplain why, and fix it.",
+   "ex": "[1, 2, 3]  ->  [3, 2, 1]  (original still [1, 2, 3])\n[]  ->  []",
+   "hint": "Does `b = a` make a new list, or a second name for the same list?",
+   "approaches": [
+    {
+     "name": "Copy first",
+     "idea": "`b = a` only makes a second name for the same list, so reversing `b` reverses the caller's list. Make a real copy with `a[:]` before reversing.",
+     "code": "def reversed_copy(a):\n    b = a[:]\n    b.reverse()\n    return b",
+     "time": "O(n)",
+     "space": "O(n)",
+     "why": "Copying and reversing each touch every item once. The new list holds n items.",
+     "test": "orig = [1, 2, 3]\nassert reversed_copy(orig) == [3, 2, 1]\nassert orig == [1, 2, 3]\nassert reversed_copy([]) == []\nassert reversed_copy([5]) == [5]"
+    },
+    {
+     "name": "Slice",
+     "idea": "The slice `a[::-1]` builds a new reversed list in one step.",
+     "code": "def reversed_copy(a):\n    return a[::-1]",
+     "time": "O(n)",
+     "space": "O(n)",
+     "why": "The slice copies all n items in reverse order into a new list.",
+     "test": "orig = [1, 2, 3]\nassert reversed_copy(orig) == [3, 2, 1]\nassert orig == [1, 2, 3]\nassert reversed_copy([]) == []\nassert reversed_copy([-1, 0]) == [0, -1]"
+    }
+   ],
+   "takeaway": "Assigning a list to a new name never copies it; use `a[:]`, `list(a)` or a slice."
+  },
+  {
+   "t": "drill",
+   "lvl": "easy",
+   "title": "Fix the palindrome index bug",
+   "tag": "indexing",
+   "stmt": "A **palindrome** reads the same forwards and backwards, like `\"level\"`. This check crashes with `IndexError`:\n`def is_pal(s):`\n`    for i in range(len(s)):`\n`        if s[i] != s[len(s) - i]:`\n`            return False`\n`    return True`\nFind the bug and fix it. The empty string counts as a palindrome.",
+   "ex": "\"level\"  ->  True\n\"abc\"  ->  False\n\"\"  ->  True",
+   "hint": "When i is 0, which index does `len(s) - i` point at? What is the last valid index?",
+   "approaches": [
+    {
+     "name": "Fix the mirror index",
+     "idea": "The partner of index i is `len(s) - 1 - i`. When i is 0, `len(s) - i` is one past the end, which crashes. Also, only the first half needs checking.",
+     "code": "def is_pal(s):\n    n = len(s)\n    for i in range(n // 2):\n        if s[i] != s[n - 1 - i]:\n            return False\n    return True",
+     "time": "O(n)",
+     "space": "O(1)",
+     "why": "The loop runs n / 2 times and uses only a counter, no extra copies.",
+     "test": "assert is_pal(\"level\") is True\nassert is_pal(\"abc\") is False\nassert is_pal(\"\") is True\nassert is_pal(\"a\") is True\nassert is_pal(\"abba\") is True\nassert is_pal(\"ab\") is False"
+    },
+    {
+     "name": "Compare with reverse",
+     "idea": "Reverse the string with a slice and compare it with the original.",
+     "code": "def is_pal(s):\n    return s == s[::-1]",
+     "time": "O(n)",
+     "space": "O(n)",
+     "why": "The slice builds a full reversed copy, so it uses n extra characters of memory.",
+     "test": "assert is_pal(\"level\") is True\nassert is_pal(\"abc\") is False\nassert is_pal(\"\") is True\nassert is_pal(\"a\") is True\nassert is_pal(\"ab\") is False"
+    }
+   ],
+   "takeaway": "The mirror of index i is `n - 1 - i`; check the first and last loop steps to catch this kind of bug."
+  }
+ ]
+}

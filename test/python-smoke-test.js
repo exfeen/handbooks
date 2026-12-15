@@ -1,0 +1,176 @@
+// Smoke test for the Python handbook (docs/python.html).
+//
+// How to run:
+//   1. python3 -m http.server 8000      (from the repo root)
+//   2. open http://localhost:8000/docs/python.html
+//   3. paste this whole file into the browser console
+//
+// Covers navigation (sidebar, previous/next), search, code copy, puzzles,
+// practice problems, the DSA Sheet and its done ticks, the start-page
+// pipeline widget, the phone drawer and layout. Prints one PASS/FAIL line per check.
+
+(async () => {
+  await document.fonts.ready;
+  const results = [];
+  const check = (name, cond, detail = "") => results.push([name, !!cond, String(detail)]);
+  const $ = (s, root = document) => root.querySelector(s);
+  const $$ = (s, root = document) => [...root.querySelectorAll(s)];
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const tick = () => sleep(80);
+  const main = $("main");
+  const heading = () => ($("main h2") || $("main h1") || {}).textContent?.trim() || "";
+  const byText = (sel, text, root = document) => $$(sel, root).find((b) => b.textContent.trim().startsWith(text));
+  const chapters = () => $$("aside nav > div > button");
+  const notCovered = (el) => {
+    el.scrollIntoView({ block: "center", behavior: "instant" });
+    const r = el.getBoundingClientRect();
+    const hit = document.elementFromPoint(r.left + Math.min(r.width / 2, 40), r.top + r.height / 2);
+    return !!hit && (el === hit || el.contains(hit));
+  };
+  // React listens for native input events; set the value through the native setter.
+  const search = $("header input");
+  const typeSearch = async (v) => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(search, v);
+    search.dispatchEvent(new Event("input", { bubbles: true }));
+    await sleep(250);
+  };
+  const isPhone = innerWidth < 768;
+  const toggle = $('[aria-label="Toggle contents"]');
+  const aside = $("aside");
+  const drawerOpen = () => !aside.classList.contains("hidden");
+
+  // --- start page
+  check("app rendered", main && aside && search && toggle);
+  check("start page title", /tokenizer/i.test(heading()), heading());
+  const stages = $$("main button").filter((b) => ["Source", "Tokens", "AST", "Bytecode", "PVM"].includes(b.textContent.trim()));
+  check("pipeline has 5 stages", stages.length === 5, stages.length);
+  if (stages.length === 5) {
+    stages[2].click(); await tick();
+    check("pipeline stage switches", stages[2].dataset.on === "true" || stages[2].getAttribute("data-on") === "true");
+  }
+
+  // --- sidebar navigation (open the drawer on phones first)
+  if (isPhone) {
+    check("drawer closed at start", !drawerOpen());
+    toggle.click(); await tick();
+    check("menu button opens drawer", drawerOpen());
+  }
+  check("21 chapters in sidebar", chapters().length === 21, chapters().length);
+  check("sheet is the first chapter", /^00\s*DSA Sheet/.test(chapters()[0].textContent.trim()), chapters()[0].textContent);
+  check("chapter link clickable", notCovered(chapters()[2]));
+  chapters()[2].click(); await tick();
+  const ch2 = chapters()[2].textContent.replace(/^\d+/, "").trim();
+  check("chapter opens", heading() === ch2, `${heading()} / ${ch2}`);
+  if (isPhone && drawerOpen()) { toggle.click(); await tick(); }
+  if (isPhone) { toggle.click(); await tick(); }
+  const sec = byText(".nav-sec", "Reading the bytecode") || (chapters()[1].click(), await tick(), byText(".nav-sec", "Reading the bytecode"));
+  check("section link present", !!sec);
+  sec.click(); await tick();
+  check("section opens", heading() === "Reading the bytecode", heading());
+  check("active section marked", byText(".nav-sec", "Reading the bytecode")?.dataset.on === "true");
+  if (isPhone) check("drawer closes after picking a section", !drawerOpen());
+
+  // --- previous / next
+  const next = $$("main button").find((b) => /^next/i.test(b.textContent.trim()));
+  check("next link present", !!next && notCovered(next));
+  next.click(); await tick();
+  check("next goes forward", heading() === "Code objects and __pycache__", heading());
+  const prev = $$("main button").find((b) => /^previous/i.test(b.textContent.trim()));
+  prev.click(); await tick();
+  check("previous goes back", heading() === "Reading the bytecode", heading());
+
+  // --- code boxes
+  const copy = $$("main button").find((b) => b.textContent.trim() === "copy");
+  check("copy button present", !!copy);
+  check("copy button visible without hover", copy && parseFloat(getComputedStyle(copy).opacity) > 0.5, copy && getComputedStyle(copy).opacity);
+  // The clipboard only accepts a real user click, so check "copy" -> "copied" by hand.
+  check("code uses a fixed-width font", /mono/i.test(getComputedStyle($("main pre")).fontFamily), getComputedStyle($("main pre")).fontFamily);
+
+  // --- search
+  if (isPhone) { toggle.click(); await tick(); }
+  check("search box clickable", notCovered(search));
+  await typeSearch("lambda");
+  const hits = $$("main button").filter((b) => /·/.test(b.textContent));
+  check("search shows results", /results? for/i.test(main.textContent) && hits.length > 0, hits.length);
+  if (isPhone) check("results not covered by drawer", notCovered(hits[0]));
+  const firstHitTitle = hits[0]?.lastElementChild?.textContent.trim();
+  hits[0].click(); await tick();
+  check("search result opens its section", heading() === firstHitTitle, `${heading()} / ${firstHitTitle}`);
+  await typeSearch("");
+
+  // --- puzzles
+  chapters()[11].click(); await tick();
+  const puzzleSec = $$(".nav-sec").find((b) => b.textContent.includes("Mutability"));
+  puzzleSec.click(); await tick();
+  const reveal = byText("main button", "reveal answer");
+  check("puzzle reveal button", !!reveal && notCovered(reveal));
+  const outsBefore = $$("main .slab-out").length;
+  reveal.click(); await tick();
+  check("reveal shows the answer", $$("main .slab-out").length > outsBefore && reveal.textContent.includes("hide"));
+  reveal.click(); await tick();
+  check("hide answer", $$("main .slab-out").length === outsBefore);
+
+  // --- practice problems
+  const practice = chapters().find((b) => b.textContent.includes("Arrays & Strings"));
+  practice.click(); await tick();
+  $$(".nav-sec").find((b) => b.textContent.includes("Warm-up")).click(); await tick();
+  const drill = $("main .drill");
+  check("practice problems listed", !!drill);
+  const hint = byText("button", "hint", drill);
+  hint.click(); await tick();
+  check("hint opens", drill.textContent.length > 0 && byText("button", "hide hint", drill) !== undefined, byText("button", "hide hint", drill)?.textContent);
+  const sol = byText("button", "solutions", drill);
+  sol.click(); await tick();
+  const tabs = $$(".appr-tab", drill);
+  check("solutions show approaches", tabs.length >= 2, tabs.length);
+  const codeBefore = $("pre", drill.querySelector(".appr-tab").closest(".drill"))?.textContent;
+  tabs[1].click(); await tick();
+  check("approach tab switches", tabs[1].dataset.on === "true" && $$("pre", drill).some((p) => p.textContent !== codeBefore));
+  check("complexity shown", $$(".cx-chip", drill).length > 0);
+
+  // --- DSA Sheet and done ticks
+  const STORE = "dsa-python-handbook:sheet-done";
+  const savedProgress = localStorage.getItem(STORE);
+  localStorage.removeItem(STORE);
+  if (isPhone && !drawerOpen()) { toggle.click(); await tick(); }
+  chapters()[0].click(); await tick(); await tick();
+  check("sheet chapter opens", heading() === "DSA Sheet", heading());
+  const chapterCount = () => chapters()[0].querySelector(".sheet-count")?.textContent || "";
+  check("sheet shows a done count", /^\d+\/\d+$/.test(chapterCount()), chapterCount());
+  const mathsNav = $$(".nav-sec").find((b) => b.textContent.startsWith("Basic maths"));
+  check("sheet topics listed", $$(".nav-sec").filter((b) => b.querySelector(".sheet-count")).length >= 8);
+  if (isPhone && !drawerOpen()) { toggle.click(); await tick(); }
+  mathsNav.click(); await tick(); await tick();
+  check("sheet section opens", heading() === "Basic maths", heading());
+  const topicTicks = $$("main h3 > .sheet-tick");
+  const drillTicks = $$("main .drill h4 > .sheet-tick");
+  check("topics have tick boxes", topicTicks.length >= 3, topicTicks.length);
+  check("problems have tick boxes", drillTicks.length === 13, drillTicks.length);
+  check("tick box clickable", notCovered(drillTicks[0]));
+  const navCount = () => mathsNav.querySelector(".sheet-count")?.textContent;
+  const before = navCount();
+  drillTicks[0].click(); await tick(); await tick();
+  check("ticking marks it done", drillTicks[0].getAttribute("aria-checked") === "true", drillTicks[0].getAttribute("aria-checked"));
+  check("sidebar count goes up", navCount() === before.replace(/^\d+/, (n) => +n + 1), `${before} -> ${navCount()}`);
+  check("progress is saved", Object.keys(JSON.parse(localStorage.getItem(STORE) || "{}")).length === 1);
+  const hint2 = byText("button", "hint", drillTicks[0].closest(".drill"));
+  hint2?.click(); await tick();
+  check("tick does not block the hint button", byText("button", "hide hint", drillTicks[0].closest(".drill")) !== undefined);
+  const nextSec = $$("main button").find((b) => /^next/i.test(b.textContent.trim()));
+  nextSec.click(); await tick(); await tick();
+  check("ticks follow the section", heading() === "Basic arrays" && $$("main .sheet-tick[aria-checked=true]").length === 0, heading());
+  const prevSec = $$("main button").find((b) => /^previous/i.test(b.textContent.trim()));
+  prevSec.click(); await tick(); await tick();
+  const again = $$("main .drill h4 > .sheet-tick")[0];
+  check("done mark kept after leaving", again?.getAttribute("aria-checked") === "true");
+  again.click(); await tick(); await tick();
+  check("unticking clears it", again.getAttribute("aria-checked") === "false" && navCount() === before, navCount());
+  if (savedProgress === null) localStorage.removeItem(STORE); else localStorage.setItem(STORE, savedProgress);
+
+  // --- layout
+  check("no horizontal overflow", document.documentElement.scrollWidth <= innerWidth, `${document.documentElement.scrollWidth} vs ${innerWidth}`);
+
+  const failed = results.filter((r) => !r[1]).length;
+  console.log(results.map(([n, p, d]) => `${p ? "PASS" : "FAIL"}  ${n}${d ? `  (${d})` : ""}`).join("\n") + `\n\n${results.length - failed} passed, ${failed} failed`);
+  return { summary: `${results.length - failed} passed, ${failed} failed @${innerWidth}px`, failures: results.filter((r) => !r[1]).map((r) => `${r[0]} (${r[2]})`) };
+})();

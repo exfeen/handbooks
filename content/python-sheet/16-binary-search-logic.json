@@ -1,0 +1,787 @@
+{
+  "id": "sheet-bs-logic",
+  "title": "Binary search: logic building",
+  "blurb": "Bounds in disguise, rotated sorted arrays, and searching on index parity.",
+  "blocks": [
+    {
+      "t": "p",
+      "x": "The previous section built plain binary search and the two bounds. This one is about **thinking with** them. Many problems that do not look like \"find `x`\" turn out to be a lower or upper bound in disguise. Then come **rotated sorted arrays**, where the list is sorted but shifted round, so only part of it is in order at any moment, and binary search still works once you learn to spot the sorted half. The section ends with a search that looks at **index parity** (whether an index is even or odd) rather than at values."
+    },
+    {
+      "t": "h",
+      "x": "Reusing lower and upper bound"
+    },
+    {
+      "t": "p",
+      "x": "Recall the definitions for a list `a` sorted in ascending order with `n` items. The **lower bound** `lb` of `x` is the first index with `a[i] >= x`, and the **upper bound** `ub` is the first index with `a[i] > x`. Both are `n` when no item qualifies. Almost every \"where in a sorted list\" question is one of these, sometimes shifted by one:"
+    },
+    {
+      "t": "table",
+      "head": [
+        "Question",
+        "Answer",
+        "When there is none"
+      ],
+      "rows": [
+        [
+          "Where should `x` be inserted to keep the list sorted?",
+          "`lb`",
+          "never: `lb` is always a valid insert position"
+        ],
+        [
+          "First index of `x`",
+          "`lb`",
+          "`lb == n` or `a[lb] != x`"
+        ],
+        [
+          "Last index of `x`",
+          "`ub - 1`",
+          "`ub == 0` or `a[ub - 1] != x`"
+        ],
+        [
+          "How many copies of `x`?",
+          "`ub - lb`",
+          "the count is 0"
+        ],
+        [
+          "**Ceil** of `x`: the smallest item `>= x`",
+          "`a[lb]`",
+          "`lb == n`"
+        ],
+        [
+          "**Floor** of `x`: the largest item `<= x`",
+          "`a[ub - 1]`",
+          "`ub == 0`"
+        ]
+      ]
+    },
+    {
+      "t": "p",
+      "x": "The floor rule needs a moment's thought. Everything before `ub` is `<= x` and everything from `ub` on is `> x`, so the last item that is `<= x` sits just before `ub`, at `ub - 1`. In the same way, the first item that is `>= x` sits exactly at `lb`."
+    },
+    {
+      "t": "code",
+      "x": "from bisect import bisect_left, bisect_right\n\na = [2, 4, 4, 4, 8, 10]\nfor x in (4, 5, 1, 11):\n    lb = bisect_left(a, x)\n    ub = bisect_right(a, x)\n    floor = a[ub - 1] if ub > 0 else None\n    ceil = a[lb] if lb < len(a) else None\n    print(x, lb, ub, ub - lb, floor, ceil)",
+      "out": "4 1 4 3 4 4\n5 4 4 0 4 8\n1 0 0 0 None 2\n11 6 6 0 10 None",
+      "cap": "Columns: x, lower bound, upper bound, count, floor, ceil. `None` marks \"no such item\"."
+    },
+    {
+      "t": "note",
+      "k": "tip",
+      "x": "If `x` is present, floor and ceil are both `x`. If it is absent, `lb == ub` and the floor and ceil are the two items either side of the gap where `x` would go."
+    },
+    {
+      "t": "note",
+      "k": "gotcha",
+      "x": "Always guard the index before reading `a[lb]` or `a[ub - 1]`. `lb` can be `n` (one past the end), and `ub - 1` can be `-1`, which Python happily reads as the **last** item instead of raising an error."
+    },
+    {
+      "t": "h",
+      "x": "Rotated sorted arrays: one half is always sorted"
+    },
+    {
+      "t": "p",
+      "x": "A **rotated sorted array** is a sorted list that has been cut at some point, with the two pieces swapped. Rotating `[0, 1, 2, 4, 5, 6, 7]` gives, for example, `[4, 5, 6, 7, 0, 1, 2]`. It is made of two sorted **runs** (stretches in order): `4 5 6 7` and `0 1 2`. Between them there is one **drop**, the only place where an item is smaller than the one before it. The smallest item, just after the drop, is called the **pivot**."
+    },
+    {
+      "t": "p",
+      "x": "Plain binary search fails here, because \"`a[mid]` is less than the target\" no longer means the target is to the right. But here is the key fact: **pick any `mid`, and at least one of the halves `a[low..mid]` and `a[mid..high]` is fully sorted.** The reason is that there is at most one drop in `a[low..high]`, and it cannot be in both halves at once. Whichever half does not hold the drop is sorted."
+    },
+    {
+      "t": "p",
+      "x": "To tell which, compare the ends of the left half. If `a[low] <= a[mid]`, the values never fell between `low` and `mid`, so the left half is sorted. Otherwise there was a drop on the left, so the right half is the sorted one."
+    },
+    {
+      "t": "code",
+      "x": "a = [4, 5, 6, 7, 0, 1, 2]\nlow, high = 0, len(a) - 1\nfor mid in (1, 3, 5):\n    if a[low] <= a[mid]:\n        print(mid, \"left sorted:\", a[low:mid + 1])\n    else:\n        print(mid, \"right sorted:\", a[mid:high + 1])",
+      "out": "1 left sorted: [4, 5]\n3 left sorted: [4, 5, 6, 7]\n5 right sorted: [1, 2]",
+      "cap": "Whatever `mid` is, one side is in order."
+    },
+    {
+      "t": "note",
+      "k": "why",
+      "x": "Why compare with `a[low]` and not just look at neighbours? Because a sorted half lets us answer \"could the target be in here?\" with two comparisons against its ends. An unsorted half gives no such cheap test, so we use the sorted half to decide and treat the other half as \"everywhere else\"."
+    },
+    {
+      "t": "h",
+      "x": "Deciding which half to search"
+    },
+    {
+      "t": "p",
+      "x": "Once you know which half is sorted, the rule is simple. Check whether the target lies within that sorted half's range of values. If it does, search there. If it does not, it can only be in the other half. Written out:"
+    },
+    {
+      "t": "ul",
+      "x": [
+        "If `a[mid] == target`, return `mid`.",
+        "If the left half is sorted (`a[low] <= a[mid]`): when `a[low] <= target < a[mid]`, go left (`high = mid - 1`); otherwise go right (`low = mid + 1`).",
+        "Otherwise the right half is sorted: when `a[mid] < target <= a[high]`, go right; otherwise go left."
+      ],
+      "ord": true
+    },
+    {
+      "t": "p",
+      "x": "Trace: search for 0 in `a = [4, 5, 6, 7, 0, 1, 2]`."
+    },
+    {
+      "t": "table",
+      "head": [
+        "Step",
+        "low",
+        "high",
+        "mid",
+        "a[mid]",
+        "Sorted half",
+        "Target inside?",
+        "Move"
+      ],
+      "rows": [
+        [
+          "1",
+          "0",
+          "6",
+          "3",
+          "7",
+          "left: 4 to 7",
+          "no",
+          "low = 4"
+        ],
+        [
+          "2",
+          "4",
+          "6",
+          "5",
+          "1",
+          "left: 0 to 1",
+          "yes (0 <= 0 < 1)",
+          "high = 4"
+        ],
+        [
+          "3",
+          "4",
+          "4",
+          "4",
+          "0",
+          "",
+          "",
+          "found, return 4"
+        ]
+      ]
+    },
+    {
+      "t": "p",
+      "x": "A second trace where the right half is the sorted one: search for 4 in `a = [6, 7, 0, 1, 2, 4, 5]`."
+    },
+    {
+      "t": "table",
+      "head": [
+        "Step",
+        "low",
+        "high",
+        "mid",
+        "a[mid]",
+        "Sorted half",
+        "Target inside?",
+        "Move"
+      ],
+      "rows": [
+        [
+          "1",
+          "0",
+          "6",
+          "3",
+          "1",
+          "right: 1 to 5",
+          "yes (1 < 4 <= 5)",
+          "low = 4"
+        ],
+        [
+          "2",
+          "4",
+          "6",
+          "5",
+          "4",
+          "",
+          "",
+          "found, return 5"
+        ]
+      ]
+    },
+    {
+      "t": "code",
+      "x": "def search_rotated(a, x):\n    low, high = 0, len(a) - 1\n    while low <= high:\n        mid = low + (high - low) // 2\n        print(low, high, mid, a[mid])\n        if a[mid] == x:\n            return mid\n        if a[low] <= a[mid]:          # left sorted\n            if a[low] <= x < a[mid]:\n                high = mid - 1\n            else:\n                low = mid + 1\n        else:                          # right sorted\n            if a[mid] < x <= a[high]:\n                low = mid + 1\n            else:\n                high = mid - 1\n    return -1\n\nprint(search_rotated([4, 5, 6, 7, 0, 1, 2], 0))\nprint(search_rotated([6, 7, 0, 1, 2, 4, 5], 4))",
+      "out": "0 6 3 7\n4 6 5 1\n4 4 4 0\n4\n0 6 3 1\n4 6 5 4\n5",
+      "cap": "The search with a print of `low high mid a[mid]` at each step, matching the two tables."
+    },
+    {
+      "t": "note",
+      "k": "gotcha",
+      "x": "Use `<=` in `a[low] <= a[mid]`, not `<`. When only one or two items are left, `low` can equal `mid`. Then the left half is the single item `a[mid]`, which is trivially sorted, and `<` would wrongly send you to the \"right sorted\" branch."
+    },
+    {
+      "t": "h",
+      "x": "The duplicates problem in rotated arrays"
+    },
+    {
+      "t": "p",
+      "x": "If values may repeat, the sorted-half test can be fooled. Look at these two rotated arrays:"
+    },
+    {
+      "t": "code",
+      "x": "for a in ([3, 1, 3, 3, 3], [3, 3, 3, 1, 3]):\n    low, high = 0, len(a) - 1\n    mid = (low + high) // 2\n    print(a, a[low], a[mid], a[high])",
+      "out": "[3, 1, 3, 3, 3] 3 3 3\n[3, 3, 3, 1, 3] 3 3 3",
+      "cap": "Same three values at `low`, `mid` and `high`, but the 1 is on opposite sides."
+    },
+    {
+      "t": "p",
+      "x": "In both, `a[low] == a[mid] == a[high]`, so no comparison of those three can say which half holds the drop. The fix is modest: if `a[mid]` is not the target, then `a[low]` and `a[high]` (which equal it) are not the target either, so drop both ends with `low += 1` and `high -= 1`, and try again. Nothing is lost, and the range still shrinks."
+    },
+    {
+      "t": "p",
+      "x": "When the three values are **not** all equal, the normal rule works again: `a[low] <= a[mid]` still proves the left half is sorted, because a drop on the left would force everything from `mid` to `high` to be equal to `a[low]`."
+    },
+    {
+      "t": "code",
+      "x": "def contains(a, x):\n    low, high, steps = 0, len(a) - 1, 0\n    while low <= high:\n        steps += 1\n        mid = low + (high - low) // 2\n        if a[mid] == x:\n            return True, steps\n        if a[low] == a[mid] == a[high]:\n            low += 1           # shrink both ends\n            high -= 1\n        elif a[low] <= a[mid]:\n            if a[low] <= x < a[mid]:\n                high = mid - 1\n            else:\n                low = mid + 1\n        else:\n            if a[mid] < x <= a[high]:\n                low = mid + 1\n            else:\n                high = mid - 1\n    return False, steps\n\nprint(contains([3, 1, 3, 3, 3], 1))\nprint(contains([1] * 30 + [2] + [1] * 9, 2))\nprint(contains([1] * 40, 2))",
+      "out": "(True, 3)\n(True, 14)\n(False, 20)",
+      "cap": "Each result is (found, steps). The last two lists have 40 items, yet need 14 and 20 steps, because most steps see three 1s and trim only one item from each end. Halving would need about 6."
+    },
+    {
+      "t": "note",
+      "k": "perf",
+      "x": "With duplicates the worst case is `O(n)`. Picture a list of all 1s with a single 2 hidden somewhere: every look at `low`, `mid` and `high` sees three 1s, so no step can rule out half, and the shrinking removes just two items at a time. No algorithm can do better in that case, since any item you skip might be the 2. With distinct values it stays `O(log n)`."
+    },
+    {
+      "t": "note",
+      "k": "ask",
+      "x": "A common follow-up to the distinct-values version is \"what if there are duplicates?\". Explain the `a[low] == a[mid] == a[high]` case, the shrink fix, and the `O(n)` worst case."
+    },
+    {
+      "t": "h",
+      "x": "Minimum and rotation count in a rotated array"
+    },
+    {
+      "t": "p",
+      "x": "The minimum of a rotated sorted array (with distinct values) is the pivot, the item just after the drop. To find it, compare `a[mid]` with the **last** item of the range, `a[high]`:"
+    },
+    {
+      "t": "ul",
+      "x": [
+        "If `a[mid] > a[high]`, the values fall somewhere between `mid` and `high`, so the drop, and the minimum after it, is to the right of `mid`. Set `low = mid + 1`.",
+        "Otherwise `a[mid..high]` is sorted, so nothing to the right of `mid` is smaller than `a[mid]`. The minimum is `mid` or to its left. Set `high = mid` (keep `mid`, it may be the answer)."
+      ]
+    },
+    {
+      "t": "p",
+      "x": "The loop runs while `low < high`, and when they meet, both point at the minimum. Trace on `a = [4, 5, 6, 7, 0, 1, 2]`:"
+    },
+    {
+      "t": "table",
+      "head": [
+        "Step",
+        "low",
+        "high",
+        "mid",
+        "a[mid]",
+        "a[high]",
+        "Move"
+      ],
+      "rows": [
+        [
+          "1",
+          "0",
+          "6",
+          "3",
+          "7",
+          "2",
+          "7 > 2, so low = 4"
+        ],
+        [
+          "2",
+          "4",
+          "6",
+          "5",
+          "1",
+          "2",
+          "1 < 2, so high = 5"
+        ],
+        [
+          "3",
+          "4",
+          "5",
+          "4",
+          "0",
+          "1",
+          "0 < 1, so high = 4"
+        ],
+        [
+          "4",
+          "4",
+          "4",
+          "",
+          "",
+          "",
+          "stop: minimum at index 4"
+        ]
+      ]
+    },
+    {
+      "t": "code",
+      "x": "def min_index(a):\n    low, high = 0, len(a) - 1\n    while low < high:\n        mid = low + (high - low) // 2\n        if a[mid] > a[high]:\n            low = mid + 1     # drop is right of mid\n        else:\n            high = mid        # mid may be the minimum\n    return low\n\nfor a in ([4, 5, 6, 7, 0, 1, 2], [0, 1, 2, 4],\n          [2, 1], [9]):\n    i = min_index(a)\n    print(a, i, a[i])",
+      "out": "[4, 5, 6, 7, 0, 1, 2] 4 0\n[0, 1, 2, 4] 0 0\n[2, 1] 1 1\n[9] 0 9"
+    },
+    {
+      "t": "p",
+      "x": "The index of the minimum has a second meaning. If a sorted list is **rotated right** once, its last item moves to the front. After `k` right rotations the original first item (the minimum) sits at index `k`. So the **rotation count** is simply the index of the minimum. A list that was never rotated (or rotated a whole number of full turns) has its minimum at index 0."
+    },
+    {
+      "t": "code",
+      "x": "s = [0, 1, 2, 4, 5, 6, 7]\nfor k in range(4):\n    r = s[-k:] + s[:-k] if k else s[:]\n    print(k, r, r.index(min(r)))",
+      "out": "0 [0, 1, 2, 4, 5, 6, 7] 0\n1 [7, 0, 1, 2, 4, 5, 6] 1\n2 [6, 7, 0, 1, 2, 4, 5] 2\n3 [5, 6, 7, 0, 1, 2, 4] 3",
+      "cap": "Rotating right by `k` puts the minimum at index `k`."
+    },
+    {
+      "t": "note",
+      "k": "why",
+      "x": "Why compare with `a[high]` instead of `a[low]`? If the range is not rotated at all, `a[low] <= a[mid]` is true but tells you nothing useful: the minimum is at `low`, on the left, yet a rotated list with the same comparison has its minimum on the right. `a[mid]` against `a[high]` gives a clean split in every case: bigger means \"go right\", otherwise \"go left, keeping mid\"."
+    },
+    {
+      "t": "h",
+      "x": "Binary search on index parity"
+    },
+    {
+      "t": "p",
+      "x": "Some sorted lists hide a pattern in the **positions** of items rather than their values. Take a sorted list where every value appears exactly twice, except one value that appears once, such as `[1, 1, 2, 2, 3, 4, 4, 5, 5]`. The pairs sit next to each other. Look at the index where each pair **starts**:"
+    },
+    {
+      "t": "table",
+      "head": [
+        "Index",
+        "0",
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "7",
+        "8"
+      ],
+      "rows": [
+        [
+          "Value",
+          "1",
+          "1",
+          "2",
+          "2",
+          "3",
+          "4",
+          "4",
+          "5",
+          "5"
+        ],
+        [
+          "Role",
+          "pair start",
+          "",
+          "pair start",
+          "",
+          "single",
+          "pair start",
+          "",
+          "pair start",
+          ""
+        ]
+      ]
+    },
+    {
+      "t": "p",
+      "x": "Before the single item, every pair starts at an **even** index (0, 2). The single item shifts everything after it by one, so after it every pair starts at an **odd** index (5, 7). That gives a yes or no test for any index `i`: \"is `a[i]` equal to its partner, where the partner of an even index is the next one and of an odd index is the one before?\" The test is True for every index left of the single item and False from the single item onwards, so binary search can find where it switches."
+    },
+    {
+      "t": "p",
+      "x": "A neat way to get the partner is `i ^ 1`. The `^` operator is **XOR** on the binary digits; with 1 it flips the lowest bit, turning an even index into the next odd one and an odd index into the previous even one: `4 ^ 1 = 5` and `5 ^ 1 = 4`."
+    },
+    {
+      "t": "code",
+      "x": "def single(a):\n    low, high = 0, len(a) - 1\n    while low < high:\n        mid = low + (high - low) // 2\n        print(low, high, mid, a[mid], a[mid ^ 1])\n        if a[mid] == a[mid ^ 1]:\n            low = mid + 1    # pairs intact so far\n        else:\n            high = mid       # single is here or left\n    return a[low]\n\nprint(single([1, 1, 2, 2, 3, 4, 4, 5, 5]))",
+      "out": "0 8 4 3 4\n0 4 2 2 2\n3 4 3 2 2\n3",
+      "cap": "Each line shows `low high mid a[mid] a[partner]`."
+    },
+    {
+      "t": "table",
+      "head": [
+        "Step",
+        "low",
+        "high",
+        "mid",
+        "Partner",
+        "Values",
+        "Pair intact?",
+        "Move"
+      ],
+      "rows": [
+        [
+          "1",
+          "0",
+          "8",
+          "4",
+          "5",
+          "3 and 4",
+          "no",
+          "high = 4"
+        ],
+        [
+          "2",
+          "0",
+          "4",
+          "2",
+          "3",
+          "2 and 2",
+          "yes",
+          "low = 3"
+        ],
+        [
+          "3",
+          "3",
+          "4",
+          "3",
+          "2",
+          "2 and 2",
+          "yes",
+          "low = 4"
+        ],
+        [
+          "4",
+          "4",
+          "4",
+          "",
+          "",
+          "",
+          "",
+          "stop: a[4] = 3"
+        ]
+      ]
+    },
+    {
+      "t": "note",
+      "k": "tip",
+      "x": "The partner index never falls off the list here. Inside the loop `mid < high`, so for an even `mid` the partner `mid + 1` is at most `high`, and for an odd `mid` the partner `mid - 1` is at least 0."
+    },
+    {
+      "t": "note",
+      "k": "why",
+      "x": "The lesson is wider than this one problem: binary search does not need sorted **values**, only a test that is False on one side of the answer and True on the other. Here the test is about pairing, not size."
+    },
+    {
+      "t": "p",
+      "x": "Now the practice. The first three drills and the last one are lower and upper bound in different clothes. The four rotated-array drills build up from searching with distinct values, to duplicates, to finding the pivot itself. The single-element drill uses the parity test."
+    },
+    {
+      "t": "drill",
+      "lvl": "beginner",
+      "title": "Search insert position",
+      "tag": "lower bound",
+      "stmt": "Given a list `a` sorted in ascending order and a number `x`, return the index where `x` should be inserted so the list stays sorted. If `x` is already in the list, return the index of its **first** occurrence. If `x` is bigger than everything, the answer is `len(a)`.",
+      "ex": "[1, 3, 5, 6], 5  ->  2\n[1, 3, 5, 6], 2  ->  1\n[1, 3, 5, 6], 7  ->  4\n[], 3  ->  0",
+      "hint": "Inserting `x` before the first item that is at least `x` keeps the order. You have seen that index before.",
+      "approaches": [
+        {
+          "name": "Linear scan",
+          "idea": "Walk from the left and stop at the first item that is `>= x`. That is the spot. If no item qualifies, `x` goes at the end.",
+          "code": "def insert_pos(a, x):\n    for i, v in enumerate(a):\n        if v >= x:\n            return i\n    return len(a)",
+          "time": "O(n)",
+          "space": "O(1)",
+          "why": "For an `x` larger than everything, every one of the `n` items is checked. One index is stored.",
+          "test": "from bisect import bisect_left\nassert insert_pos([1, 3, 5, 6], 5) == 2\nassert insert_pos([1, 3, 5, 6], 2) == 1\nassert insert_pos([1, 3, 5, 6], 7) == 4\nassert insert_pos([1, 3, 5, 6], 0) == 0\nassert insert_pos([], 3) == 0\nassert insert_pos([2, 2, 2], 2) == 0\nassert insert_pos([-4, -1], -2) == 1\nfor b in ([], [1], [1, 1, 2], [-3, 0, 0, 4, 9]):\n    for x in range(-5, 11):\n        assert insert_pos(b, x) == bisect_left(b, x)"
+        },
+        {
+          "name": "Binary search (lower bound)",
+          "idea": "The insert position is exactly the lower bound. Keep an answer variable starting at `n`; whenever `a[mid] >= x`, record `mid` and look left.",
+          "code": "def insert_pos(a, x):\n    low, high = 0, len(a) - 1\n    ans = len(a)\n    while low <= high:\n        mid = low + (high - low) // 2\n        if a[mid] >= x:\n            ans = mid\n            high = mid - 1\n        else:\n            low = mid + 1\n    return ans",
+          "time": "O(log n)",
+          "space": "O(1)",
+          "why": "Each comparison halves the range, so there are about `log₂ n` steps instead of `n`. Recognising the question as lower bound is the whole trick; no new code idea is needed.",
+          "test": "from bisect import bisect_left\nassert insert_pos([1, 3, 5, 6], 5) == 2\nassert insert_pos([1, 3, 5, 6], 2) == 1\nassert insert_pos([1, 3, 5, 6], 7) == 4\nassert insert_pos([1, 3, 5, 6], 0) == 0\nassert insert_pos([], 3) == 0\nassert insert_pos([2, 2, 2], 2) == 0\nassert insert_pos([-4, -1], -2) == 1\nfor b in ([], [1], [1, 1, 2], [-3, 0, 0, 4, 9]):\n    for x in range(-5, 11):\n        assert insert_pos(b, x) == bisect_left(b, x)"
+        }
+      ],
+      "takeaway": "\"Where would it go?\" in a sorted list is always lower bound."
+    },
+    {
+      "t": "drill",
+      "lvl": "easy",
+      "title": "Floor and ceil in a sorted array",
+      "tag": "bounds",
+      "stmt": "Given a list `a` of whole numbers that are all 0 or more, sorted in ascending order, and a number `x`, return `[floor, ceil]`. The **floor** is the largest item `<= x` and the **ceil** is the smallest item `>= x`. Use `-1` for whichever one does not exist. If `x` is in the list, both are `x`.",
+      "ex": "[1, 2, 8, 10, 10, 12, 19], 5  ->  [2, 8]\n[1, 2, 8, 10, 10, 12, 19], 10  ->  [10, 10]\n[1, 2, 8, 10, 10, 12, 19], 0  ->  [-1, 1]\n[1, 2, 8, 10, 10, 12, 19], 20  ->  [19, -1]",
+      "hint": "Two searches with answer variables. For the floor, when `a[mid] <= x`, `a[mid]` is a candidate but a bigger one may lie to the right.",
+      "approaches": [
+        {
+          "name": "Linear scan",
+          "idea": "Walk the list once. Every item `<= x` is a floor candidate, and since the list is sorted the last one seen is the largest. The first item `>= x` seen is the ceil.",
+          "code": "def floor_ceil(a, x):\n    fl, ce = -1, -1\n    for v in a:\n        if v <= x:\n            fl = v        # later ones are bigger\n        if v >= x and ce == -1:\n            ce = v        # first one is smallest\n    return [fl, ce]",
+          "time": "O(n)",
+          "space": "O(1)",
+          "why": "All `n` items are visited once, with two comparisons each. Only two values are stored. Because values are 0 or more, `-1` can safely mean \"none\".",
+          "test": "a = [1, 2, 8, 10, 10, 12, 19]\nassert floor_ceil(a, 5) == [2, 8]\nassert floor_ceil(a, 10) == [10, 10]\nassert floor_ceil(a, 0) == [-1, 1]\nassert floor_ceil(a, 20) == [19, -1]\nassert floor_ceil([], 4) == [-1, -1]\nassert floor_ceil([7], 7) == [7, 7]\nassert floor_ceil([3, 3, 3], 2) == [-1, 3]\nassert floor_ceil([0, 5], 0) == [0, 0]\ndef ref(b, x):\n    lo = [v for v in b if v <= x]\n    hi = [v for v in b if v >= x]\n    return [max(lo, default=-1), min(hi, default=-1)]\nfor b in ([], [4], [0, 0, 3], [1, 2, 8, 10, 10, 12]):\n    for x in range(-3, 15):\n        assert floor_ceil(b, x) == ref(b, x)"
+        },
+        {
+          "name": "Two binary searches",
+          "idea": "Floor: when `a[mid] <= x`, record it and search right for a larger one; otherwise search left. Ceil: when `a[mid] >= x`, record it and search left for a smaller one; otherwise search right.",
+          "code": "def floor_ceil(a, x):\n    fl, ce = -1, -1\n    low, high = 0, len(a) - 1\n    while low <= high:              # floor\n        mid = low + (high - low) // 2\n        if a[mid] <= x:\n            fl = a[mid]\n            low = mid + 1\n        else:\n            high = mid - 1\n    low, high = 0, len(a) - 1\n    while low <= high:              # ceil\n        mid = low + (high - low) // 2\n        if a[mid] >= x:\n            ce = a[mid]\n            high = mid - 1\n        else:\n            low = mid + 1\n    return [fl, ce]",
+          "time": "O(log n)",
+          "space": "O(1)",
+          "why": "Each loop halves its range, so each takes about `log₂ n` steps, and two of them are still `O(log n)`. The floor loop is upper bound minus one in disguise, and the ceil loop is lower bound. The scan is gone because sortedness lets each comparison rule out half the candidates.",
+          "test": "a = [1, 2, 8, 10, 10, 12, 19]\nassert floor_ceil(a, 5) == [2, 8]\nassert floor_ceil(a, 10) == [10, 10]\nassert floor_ceil(a, 0) == [-1, 1]\nassert floor_ceil(a, 20) == [19, -1]\nassert floor_ceil([], 4) == [-1, -1]\nassert floor_ceil([7], 7) == [7, 7]\nassert floor_ceil([3, 3, 3], 2) == [-1, 3]\nassert floor_ceil([0, 5], 0) == [0, 0]\ndef ref(b, x):\n    lo = [v for v in b if v <= x]\n    hi = [v for v in b if v >= x]\n    return [max(lo, default=-1), min(hi, default=-1)]\nfor b in ([], [4], [0, 0, 3], [1, 2, 8, 10, 10, 12]):\n    for x in range(-3, 15):\n        assert floor_ceil(b, x) == ref(b, x)"
+        }
+      ],
+      "takeaway": "Floor sits just before the upper bound and ceil sits at the lower bound; the answer variable pattern finds both directly."
+    },
+    {
+      "t": "drill",
+      "lvl": "easy",
+      "title": "First and last occurrence",
+      "tag": "bounds",
+      "stmt": "Given a list `a` sorted in ascending order and a number `x`, return `[first, last]`: the index of the first and of the last copy of `x`. If `x` does not appear, return `[-1, -1]`.",
+      "ex": "[5, 7, 7, 8, 8, 8, 10], 8  ->  [3, 5]\n[5, 7, 7, 8, 8, 8, 10], 5  ->  [0, 0]\n[5, 7, 7, 8, 8, 8, 10], 6  ->  [-1, -1]\n[2, 2, 2], 2  ->  [0, 2]",
+      "hint": "Finding one copy is not enough: if `x` fills half the list, walking out from it is slow. Search for each end separately.",
+      "approaches": [
+        {
+          "name": "Linear scan",
+          "idea": "Walk the list. The first time you meet `x`, record its index as `first`. Every time you meet `x`, update `last`.",
+          "code": "def first_last(a, x):\n    first = last = -1\n    for i, v in enumerate(a):\n        if v == x:\n            if first == -1:\n                first = i\n            last = i\n    return [first, last]",
+          "time": "O(n)",
+          "space": "O(1)",
+          "why": "Every one of the `n` items is checked once. Two indexes are stored.",
+          "test": "a = [5, 7, 7, 8, 8, 8, 10]\nassert first_last(a, 8) == [3, 5]\nassert first_last(a, 7) == [1, 2]\nassert first_last(a, 5) == [0, 0]\nassert first_last(a, 6) == [-1, -1]\nassert first_last(a, 11) == [-1, -1]\nassert first_last([], 1) == [-1, -1]\nassert first_last([2, 2, 2], 2) == [0, 2]\nassert first_last([-3, -3, 0], -3) == [0, 1]\nfor b in ([], [1], [1, 1], [0, 2, 2, 2, 5, 5, 9]):\n    for x in range(-2, 11):\n        idx = [i for i, v in enumerate(b) if v == x]\n        want = [idx[0], idx[-1]] if idx else [-1, -1]\n        assert first_last(b, x) == want"
+        },
+        {
+          "name": "Find one copy, then expand",
+          "idea": "Use plain binary search to land on any copy of `x`. Then step left while the item before is still `x`, and right while the item after is still `x`.",
+          "code": "def first_last(a, x):\n    low, high = 0, len(a) - 1\n    while low <= high:\n        mid = low + (high - low) // 2\n        if a[mid] == x:\n            i = j = mid\n            while i > 0 and a[i - 1] == x:\n                i -= 1\n            while j < len(a) - 1 and a[j + 1] == x:\n                j += 1\n            return [i, j]\n        if a[mid] < x:\n            low = mid + 1\n        else:\n            high = mid - 1\n    return [-1, -1]",
+          "time": "O(log n + k)",
+          "space": "O(1)",
+          "why": "Landing on a copy takes about `log₂ n` steps, then the expansion walks over all `k` copies of `x`. When `x` is rare this is fast, but if most of the list is `x`, `k` is close to `n` and the worst case is `O(n)` again.",
+          "test": "a = [5, 7, 7, 8, 8, 8, 10]\nassert first_last(a, 8) == [3, 5]\nassert first_last(a, 7) == [1, 2]\nassert first_last(a, 5) == [0, 0]\nassert first_last(a, 6) == [-1, -1]\nassert first_last(a, 11) == [-1, -1]\nassert first_last([], 1) == [-1, -1]\nassert first_last([2, 2, 2], 2) == [0, 2]\nassert first_last([-3, -3, 0], -3) == [0, 1]\nfor b in ([], [1], [1, 1], [0, 2, 2, 2, 5, 5, 9]):\n    for x in range(-2, 11):\n        idx = [i for i, v in enumerate(b) if v == x]\n        want = [idx[0], idx[-1]] if idx else [-1, -1]\n        assert first_last(b, x) == want"
+        },
+        {
+          "name": "Lower bound and upper bound",
+          "idea": "The first copy is at the lower bound `lb`. The last copy is just before the upper bound, at `ub - 1`. If `lb` is past the end or `a[lb]` is not `x`, then `x` is absent. One helper does both searches: `strict` chooses `>` (upper) or `>=` (lower).",
+          "code": "def bound(a, x, strict):\n    low, high, ans = 0, len(a) - 1, len(a)\n    while low <= high:\n        mid = low + (high - low) // 2\n        big = a[mid] > x if strict else a[mid] >= x\n        if big:\n            ans = mid\n            high = mid - 1\n        else:\n            low = mid + 1\n    return ans\n\ndef first_last(a, x):\n    lb = bound(a, x, False)\n    if lb == len(a) or a[lb] != x:\n        return [-1, -1]\n    return [lb, bound(a, x, True) - 1]",
+          "time": "O(log n)",
+          "space": "O(1)",
+          "why": "Two binary searches of about `log₂ n` steps each, however many copies there are. The walk over the copies is gone because each end is located directly by its own search, never by stepping.",
+          "test": "a = [5, 7, 7, 8, 8, 8, 10]\nassert first_last(a, 8) == [3, 5]\nassert first_last(a, 7) == [1, 2]\nassert first_last(a, 5) == [0, 0]\nassert first_last(a, 6) == [-1, -1]\nassert first_last(a, 11) == [-1, -1]\nassert first_last([], 1) == [-1, -1]\nassert first_last([2, 2, 2], 2) == [0, 2]\nassert first_last([-3, -3, 0], -3) == [0, 1]\nfor b in ([], [1], [1, 1], [0, 2, 2, 2, 5, 5, 9]):\n    for x in range(-2, 11):\n        idx = [i for i, v in enumerate(b) if v == x]\n        want = [idx[0], idx[-1]] if idx else [-1, -1]\n        assert first_last(b, x) == want"
+        }
+      ],
+      "takeaway": "First copy is lower bound, last copy is upper bound minus one; never walk across a run of duplicates."
+    },
+    {
+      "t": "drill",
+      "lvl": "medium",
+      "title": "Search in a rotated sorted array I",
+      "tag": "rotated array",
+      "stmt": "A list of **distinct** whole numbers was sorted in ascending order and then rotated at some unknown point (possibly not at all). Given the list `a` and a number `x`, return the index of `x`, or `-1` if it is not there. The list may be empty.",
+      "ex": "[4, 5, 6, 7, 0, 1, 2], 0  ->  4\n[4, 5, 6, 7, 0, 1, 2], 3  ->  -1\n[6, 7, 0, 1, 2, 4, 5], 4  ->  5\n[1], 1  ->  0",
+      "hint": "At any `mid`, one half is sorted. Can you tell which, and then whether `x` lies in it?",
+      "approaches": [
+        {
+          "name": "Linear scan",
+          "idea": "Ignore the structure and check every item.",
+          "code": "def search_rotated(a, x):\n    for i, v in enumerate(a):\n        if v == x:\n            return i\n    return -1",
+          "time": "O(n)",
+          "space": "O(1)",
+          "why": "In the worst case every one of the `n` items is checked. Unlike a plain sorted list, there is no early stop: a bigger item does not mean `x` is behind us.",
+          "test": "assert search_rotated([4, 5, 6, 7, 0, 1, 2], 0) == 4\nassert search_rotated([4, 5, 6, 7, 0, 1, 2], 3) == -1\nassert search_rotated([6, 7, 0, 1, 2, 4, 5], 4) == 5\nassert search_rotated([1], 1) == 0\nassert search_rotated([1], 0) == -1\nassert search_rotated([], 5) == -1\nassert search_rotated([3, 1], 1) == 1\ns = [-3, 1, 3, 5, 7, 9, 11]\nfor k in range(len(s)):\n    r = s[k:] + s[:k]\n    for x in range(-5, 13):\n        want = r.index(x) if x in r else -1\n        assert search_rotated(r, x) == want"
+        },
+        {
+          "name": "Find the pivot, then search one run",
+          "idea": "First find the index `p` of the minimum with the `a[mid] > a[high]` search. The list is then two sorted runs, `a[0..p-1]` and `a[p..n-1]`. Run an ordinary binary search on the first run, and if that misses, on the second.",
+          "code": "def bs(a, x, low, high):\n    while low <= high:\n        mid = low + (high - low) // 2\n        if a[mid] == x:\n            return mid\n        if a[mid] < x:\n            low = mid + 1\n        else:\n            high = mid - 1\n    return -1\n\ndef search_rotated(a, x):\n    low, high = 0, len(a) - 1\n    while low < high:            # find pivot\n        mid = low + (high - low) // 2\n        if a[mid] > a[high]:\n            low = mid + 1\n        else:\n            high = mid\n    p = low\n    i = bs(a, x, 0, p - 1)\n    return i if i != -1 else bs(a, x, p, len(a) - 1)",
+          "time": "O(log n)",
+          "space": "O(1)",
+          "why": "Finding the pivot halves the range each step: about `log₂ n`. Each run search is at most another `log₂ n`. Three logarithmic searches add up to `O(log n)`. Splitting the list into two sorted runs turns the problem back into plain binary search.",
+          "test": "assert search_rotated([4, 5, 6, 7, 0, 1, 2], 0) == 4\nassert search_rotated([4, 5, 6, 7, 0, 1, 2], 3) == -1\nassert search_rotated([6, 7, 0, 1, 2, 4, 5], 4) == 5\nassert search_rotated([1], 1) == 0\nassert search_rotated([1], 0) == -1\nassert search_rotated([], 5) == -1\nassert search_rotated([3, 1], 1) == 1\ns = [-3, 1, 3, 5, 7, 9, 11]\nfor k in range(len(s)):\n    r = s[k:] + s[:k]\n    for x in range(-5, 13):\n        want = r.index(x) if x in r else -1\n        assert search_rotated(r, x) == want"
+        },
+        {
+          "name": "One pass, using the sorted half",
+          "idea": "Do a single binary search. At each `mid`, decide which half is sorted with `a[low] <= a[mid]`, check whether `x` falls within that half's end values, and move into it or away from it.",
+          "code": "def search_rotated(a, x):\n    low, high = 0, len(a) - 1\n    while low <= high:\n        mid = low + (high - low) // 2\n        if a[mid] == x:\n            return mid\n        if a[low] <= a[mid]:        # left sorted\n            if a[low] <= x < a[mid]:\n                high = mid - 1\n            else:\n                low = mid + 1\n        else:                        # right sorted\n            if a[mid] < x <= a[high]:\n                low = mid + 1\n            else:\n                high = mid - 1\n    return -1",
+          "time": "O(log n)",
+          "space": "O(1)",
+          "why": "Each step does a few comparisons and discards half the range, so about `log₂ n` steps. It matches the previous approach in big O, but does one search instead of up to three, because the sorted half is spotted on the fly rather than found first.",
+          "test": "assert search_rotated([4, 5, 6, 7, 0, 1, 2], 0) == 4\nassert search_rotated([4, 5, 6, 7, 0, 1, 2], 3) == -1\nassert search_rotated([6, 7, 0, 1, 2, 4, 5], 4) == 5\nassert search_rotated([1], 1) == 0\nassert search_rotated([1], 0) == -1\nassert search_rotated([], 5) == -1\nassert search_rotated([3, 1], 1) == 1\ns = [-3, 1, 3, 5, 7, 9, 11]\nfor k in range(len(s)):\n    r = s[k:] + s[:k]\n    for x in range(-5, 13):\n        want = r.index(x) if x in r else -1\n        assert search_rotated(r, x) == want"
+        }
+      ],
+      "takeaway": "In a rotated sorted array one half is always sorted, and a sorted half can answer \"is x in here?\" with two comparisons."
+    },
+    {
+      "t": "drill",
+      "lvl": "medium",
+      "title": "Search in a rotated sorted array II",
+      "tag": "rotated, duplicates",
+      "stmt": "A list of whole numbers, **possibly with duplicates**, was sorted in ascending order and then rotated at some unknown point. Given the list `a` and a number `x`, return `True` if `x` is in the list and `False` otherwise.",
+      "ex": "[2, 5, 6, 0, 0, 1, 2], 0  ->  True\n[2, 5, 6, 0, 0, 1, 2], 3  ->  False\n[3, 1, 3, 3, 3], 1  ->  True\n[], 1  ->  False",
+      "hint": "Start from the distinct-values solution. Which case can it no longer decide, and what can you safely throw away then?",
+      "approaches": [
+        {
+          "name": "Linear scan",
+          "idea": "Check every item with Python's `in`.",
+          "code": "def contains(a, x):\n    return x in a",
+          "time": "O(n)",
+          "space": "O(1)",
+          "why": "`in` compares `x` with up to all `n` items. No extra memory is used.",
+          "test": "assert contains([2, 5, 6, 0, 0, 1, 2], 0) is True\nassert contains([2, 5, 6, 0, 0, 1, 2], 3) is False\nassert contains([3, 1, 3, 3, 3], 1) is True\nassert contains([3, 3, 3, 1, 3], 1) is True\nassert contains([1, 1, 1, 1], 2) is False\nassert contains([], 1) is False\nassert contains([5], 5) is True\nfor s in ([0, 0, 1, 2, 2, 5, 6], [1, 1, 1, 2, 1],\n          [1, 1, 1, 1, 2], [3, 3, 3, 3], [-2, 0, 0, 4]):\n    t = sorted(s)\n    for k in range(len(t)):\n        r = t[k:] + t[:k]\n        for x in range(-3, 8):\n            assert contains(r, x) == (x in r)"
+        },
+        {
+          "name": "Binary search with shrinking ends",
+          "idea": "Use the one-pass rotated search. Add one case before it: when `a[low]`, `a[mid]` and `a[high]` are all equal, you cannot tell which half is sorted, but none of them is `x` (since `a[mid]` was just checked), so move `low` up and `high` down by one and continue.",
+          "code": "def contains(a, x):\n    low, high = 0, len(a) - 1\n    while low <= high:\n        mid = low + (high - low) // 2\n        if a[mid] == x:\n            return True\n        if a[low] == a[mid] == a[high]:\n            low += 1\n            high -= 1\n        elif a[low] <= a[mid]:      # left sorted\n            if a[low] <= x < a[mid]:\n                high = mid - 1\n            else:\n                low = mid + 1\n        else:                        # right sorted\n            if a[mid] < x <= a[high]:\n                low = mid + 1\n            else:\n                high = mid - 1\n    return False",
+          "time": "O(log n) average, O(n) worst",
+          "space": "O(1)",
+          "why": "When the three values differ, a step halves the range as before, so typical inputs take about `log₂ n` steps. When they are equal, a step removes just two items, and a list such as many 1s with one 2 can force that on nearly every step, giving `O(n)`. That worst case cannot be avoided: any skipped 1 might have been the 2.",
+          "test": "assert contains([2, 5, 6, 0, 0, 1, 2], 0) is True\nassert contains([2, 5, 6, 0, 0, 1, 2], 3) is False\nassert contains([3, 1, 3, 3, 3], 1) is True\nassert contains([3, 3, 3, 1, 3], 1) is True\nassert contains([1, 1, 1, 1], 2) is False\nassert contains([], 1) is False\nassert contains([5], 5) is True\nfor s in ([0, 0, 1, 2, 2, 5, 6], [1, 1, 1, 2, 1],\n          [1, 1, 1, 1, 2], [3, 3, 3, 3], [-2, 0, 0, 4]):\n    t = sorted(s)\n    for k in range(len(t)):\n        r = t[k:] + t[:k]\n        for x in range(-3, 8):\n            assert contains(r, x) == (x in r)"
+        }
+      ],
+      "takeaway": "Duplicates can hide which half is sorted; when the ends and the middle are equal, trim both ends and accept an O(n) worst case."
+    },
+    {
+      "t": "drill",
+      "lvl": "medium",
+      "title": "Minimum in a rotated sorted array",
+      "tag": "rotated array",
+      "stmt": "A non-empty list of **distinct** whole numbers was sorted in ascending order and then rotated at some unknown point (possibly not at all). Return the smallest value.",
+      "ex": "[4, 5, 6, 7, 0, 1, 2]  ->  0\n[3, 4, 5, 1, 2]  ->  1\n[11, 13, 15, 17]  ->  11\n[5]  ->  5",
+      "hint": "Compare `a[mid]` with `a[high]`. Which result tells you the drop is to the right?",
+      "approaches": [
+        {
+          "name": "Linear scan",
+          "idea": "Python's `min` looks at every item.",
+          "code": "def find_min(a):\n    return min(a)",
+          "time": "O(n)",
+          "space": "O(1)",
+          "why": "`min` compares all `n` items once. It ignores the fact that the list is almost sorted.",
+          "test": "assert find_min([4, 5, 6, 7, 0, 1, 2]) == 0\nassert find_min([3, 4, 5, 1, 2]) == 1\nassert find_min([11, 13, 15, 17]) == 11\nassert find_min([2, 1]) == 1\nassert find_min([5]) == 5\nassert find_min([-1, -7, -4]) == -7\ns = [-5, -2, 0, 3, 8, 9, 14]\nfor k in range(len(s)):\n    r = s[k:] + s[:k]\n    assert find_min(r) == -5"
+        },
+        {
+          "name": "Binary search against the right end",
+          "idea": "Keep `low < high`. If `a[mid] > a[high]`, the drop is right of `mid`, so `low = mid + 1`. Otherwise `a[mid..high]` is sorted and the minimum is at `mid` or to its left, so `high = mid`. When they meet, that is the minimum.",
+          "code": "def find_min(a):\n    low, high = 0, len(a) - 1\n    while low < high:\n        mid = low + (high - low) // 2\n        if a[mid] > a[high]:\n            low = mid + 1\n        else:\n            high = mid\n    return a[low]",
+          "time": "O(log n)",
+          "space": "O(1)",
+          "why": "Each step removes about half the range: `log₂ n` steps. `high = mid` is safe because `mid` rounds down, so `mid < high` and the range still shrinks. The scan is gone because one comparison with the right end shows which side of the drop `mid` is on.",
+          "test": "assert find_min([4, 5, 6, 7, 0, 1, 2]) == 0\nassert find_min([3, 4, 5, 1, 2]) == 1\nassert find_min([11, 13, 15, 17]) == 11\nassert find_min([2, 1]) == 1\nassert find_min([5]) == 5\nassert find_min([-1, -7, -4]) == -7\ns = [-5, -2, 0, 3, 8, 9, 14]\nfor k in range(len(s)):\n    r = s[k:] + s[:k]\n    assert find_min(r) == -5"
+        }
+      ],
+      "takeaway": "The minimum of a rotated array is the pivot; compare the middle with the right end to see which side it lies on."
+    },
+    {
+      "t": "drill",
+      "lvl": "medium",
+      "title": "How many times is the array rotated",
+      "tag": "rotated array",
+      "stmt": "A non-empty list of **distinct** whole numbers was sorted in ascending order and then rotated to the right `k` times, where `0 <= k < n`. Each right rotation moves the last item to the front. Return `k`, which is the index of the smallest item.",
+      "ex": "[4, 5, 6, 7, 0, 1, 2]  ->  4\n[3, 4, 5, 1, 2]  ->  3\n[1, 2, 3]  ->  0\n[2, 1]  ->  1",
+      "hint": "Where does the original first item (the minimum) end up after `k` right rotations?",
+      "approaches": [
+        {
+          "name": "Linear scan for the drop",
+          "idea": "Walk the list looking for the one place where an item is smaller than the one before it. That item is the minimum, and its index is the answer. If there is no drop, the list was not rotated, so return 0.",
+          "code": "def rotations(a):\n    for i in range(1, len(a)):\n        if a[i] < a[i - 1]:\n            return i\n    return 0",
+          "time": "O(n)",
+          "space": "O(1)",
+          "why": "In the worst case (no rotation) all `n - 1` neighbouring pairs are compared. Only the loop index is stored.",
+          "test": "assert rotations([4, 5, 6, 7, 0, 1, 2]) == 4\nassert rotations([3, 4, 5, 1, 2]) == 3\nassert rotations([1, 2, 3]) == 0\nassert rotations([2, 1]) == 1\nassert rotations([9]) == 0\ns = [-6, -1, 0, 4, 7, 10]\nfor k in range(len(s)):\n    r = s[-k:] + s[:-k] if k else s[:]   # right by k\n    assert rotations(r) == k"
+        },
+        {
+          "name": "Binary search for the minimum",
+          "idea": "Run the minimum search (compare `a[mid]` with `a[high]`) and return the index where `low` and `high` meet, not the value.",
+          "code": "def rotations(a):\n    low, high = 0, len(a) - 1\n    while low < high:\n        mid = low + (high - low) // 2\n        if a[mid] > a[high]:\n            low = mid + 1\n        else:\n            high = mid\n    return low",
+          "time": "O(log n)",
+          "space": "O(1)",
+          "why": "About `log₂ n` halving steps, each with one comparison. The neighbour-by-neighbour walk is replaced by a search that discards half the list each time, using the fact that each run is sorted.",
+          "test": "assert rotations([4, 5, 6, 7, 0, 1, 2]) == 4\nassert rotations([3, 4, 5, 1, 2]) == 3\nassert rotations([1, 2, 3]) == 0\nassert rotations([2, 1]) == 1\nassert rotations([9]) == 0\ns = [-6, -1, 0, 4, 7, 10]\nfor k in range(len(s)):\n    r = s[-k:] + s[:-k] if k else s[:]   # right by k\n    assert rotations(r) == k"
+        }
+      ],
+      "takeaway": "The rotation count is just the index of the minimum, so it is the same search with a different return value."
+    },
+    {
+      "t": "drill",
+      "lvl": "medium",
+      "title": "Single element in a sorted array",
+      "tag": "index parity",
+      "stmt": "Given a sorted list `a` in which every value appears exactly twice except one value that appears exactly once, return that single value. The list always has an odd number of items, at least one.",
+      "ex": "[1, 1, 2, 2, 3, 4, 4, 5, 5]  ->  3\n[1, 1, 2, 3, 3]  ->  2\n[7]  ->  7\n[1, 1, 9]  ->  9",
+      "hint": "Before the single value, each pair starts at an even index. What happens to the pairs after it?",
+      "approaches": [
+        {
+          "name": "Scan in steps of two",
+          "idea": "Check pairs `(0, 1)`, `(2, 3)` and so on. The first pair whose two items differ starts with the single value. If every pair matches, the single value is the last item.",
+          "code": "def single(a):\n    for i in range(0, len(a) - 1, 2):\n        if a[i] != a[i + 1]:\n            return a[i]\n    return a[-1]",
+          "time": "O(n)",
+          "space": "O(1)",
+          "why": "In the worst case (single value at the end) about `n / 2` pairs are checked, which is still `O(n)`. Only the loop index is stored.",
+          "test": "assert single([1, 1, 2, 2, 3, 4, 4, 5, 5]) == 3\nassert single([1, 1, 2, 3, 3]) == 2\nassert single([7]) == 7\nassert single([0, 4, 4]) == 0\nassert single([1, 1, 9]) == 9\nassert single([-5, -5, -2, 0, 0]) == -2\nfor n in range(1, 8):\n    vals = list(range(-3, -3 + n))\n    for s in vals:\n        a = sorted(v for v in vals for _ in\n                   range(1 if v == s else 2))\n        assert single(a) == s"
+        },
+        {
+          "name": "XOR everything",
+          "idea": "`x ^ x` is 0 and `x ^ 0` is `x`, and XOR does not care about order. XOR all the items together: every pair cancels out and only the single value is left. This one does not even need the list to be sorted.",
+          "code": "def single(a):\n    r = 0\n    for v in a:\n        r ^= v      # pairs cancel to 0\n    return r",
+          "time": "O(n)",
+          "space": "O(1)",
+          "why": "One XOR per item, so `n` steps and a single stored number. It is a neat trick but no faster than the scan, because it reads every item and ignores the sorted order.",
+          "test": "assert single([1, 1, 2, 2, 3, 4, 4, 5, 5]) == 3\nassert single([1, 1, 2, 3, 3]) == 2\nassert single([7]) == 7\nassert single([0, 4, 4]) == 0\nassert single([1, 1, 9]) == 9\nassert single([-5, -5, -2, 0, 0]) == -2\nfor n in range(1, 8):\n    vals = list(range(-3, -3 + n))\n    for s in vals:\n        a = sorted(v for v in vals for _ in\n                   range(1 if v == s else 2))\n        assert single(a) == s"
+        },
+        {
+          "name": "Binary search on index parity",
+          "idea": "For an index `i`, its partner is `i ^ 1` (the next index if `i` is even, the previous if odd). Left of the single value every item equals its partner; from the single value onwards none does. Search for the first index where they differ: if `a[mid] == a[mid ^ 1]`, go right with `low = mid + 1`, else `high = mid`.",
+          "code": "def single(a):\n    low, high = 0, len(a) - 1\n    while low < high:\n        mid = low + (high - low) // 2\n        if a[mid] == a[mid ^ 1]:\n            low = mid + 1\n        else:\n            high = mid\n    return a[low]",
+          "time": "O(log n)",
+          "space": "O(1)",
+          "why": "The \"equals its partner\" test is True then False along the list, so each step halves the range: about `log₂ n` steps. The pattern in the **positions** lets us skip whole stretches of pairs at once instead of reading them.",
+          "test": "assert single([1, 1, 2, 2, 3, 4, 4, 5, 5]) == 3\nassert single([1, 1, 2, 3, 3]) == 2\nassert single([7]) == 7\nassert single([0, 4, 4]) == 0\nassert single([1, 1, 9]) == 9\nassert single([-5, -5, -2, 0, 0]) == -2\nfor n in range(1, 8):\n    vals = list(range(-3, -3 + n))\n    for s in vals:\n        a = sorted(v for v in vals for _ in\n                   range(1 if v == s else 2))\n        assert single(a) == s"
+        }
+      ],
+      "takeaway": "Binary search needs only a test that flips once along the list; here the test is whether pairs still start at even indexes."
+    },
+    {
+      "t": "drill",
+      "lvl": "easy",
+      "title": "Count occurrences in a sorted array",
+      "tag": "bounds",
+      "stmt": "Given a list `a` sorted in ascending order and a number `x`, return how many times `x` appears. Return 0 if it does not appear.",
+      "ex": "[1, 1, 2, 2, 2, 2, 3], 2  ->  4\n[1, 1, 2, 2, 2, 2, 3], 3  ->  1\n[1, 1, 2, 2, 2, 2, 3], 4  ->  0\n[], 1  ->  0",
+      "hint": "All copies of `x` sit in one block. How do you get the length of a block from its two edges?",
+      "approaches": [
+        {
+          "name": "Linear count",
+          "idea": "Walk the list and add one for every item equal to `x`.",
+          "code": "def count_occ(a, x):\n    c = 0\n    for v in a:\n        if v == x:\n            c += 1\n    return c",
+          "time": "O(n)",
+          "space": "O(1)",
+          "why": "Every one of the `n` items is compared with `x`. One counter is stored.",
+          "test": "a = [1, 1, 2, 2, 2, 2, 3]\nassert count_occ(a, 2) == 4\nassert count_occ(a, 1) == 2\nassert count_occ(a, 3) == 1\nassert count_occ(a, 4) == 0\nassert count_occ(a, 0) == 0\nassert count_occ([], 1) == 0\nassert count_occ([5, 5, 5], 5) == 3\nfor b in ([], [0], [0, 0, 1, 3, 3, 3], [-2, -2, 4]):\n    for x in range(-3, 6):\n        assert count_occ(b, x) == b.count(x)"
+        },
+        {
+          "name": "Upper bound minus lower bound",
+          "idea": "The copies of `x` occupy indexes `lb` to `ub - 1`, where `lb` and `ub` are the lower and upper bound. So the count is `ub - lb`, which is 0 automatically when `x` is absent (the two bounds are equal).",
+          "code": "def bound(a, x, strict):\n    low, high, ans = 0, len(a) - 1, len(a)\n    while low <= high:\n        mid = low + (high - low) // 2\n        big = a[mid] > x if strict else a[mid] >= x\n        if big:\n            ans = mid\n            high = mid - 1\n        else:\n            low = mid + 1\n    return ans\n\ndef count_occ(a, x):\n    return bound(a, x, True) - bound(a, x, False)",
+          "time": "O(log n)",
+          "space": "O(1)",
+          "why": "Two binary searches of about `log₂ n` steps each. The count comes from the distance between the edges of the block, so the copies themselves are never visited, however many there are.",
+          "test": "a = [1, 1, 2, 2, 2, 2, 3]\nassert count_occ(a, 2) == 4\nassert count_occ(a, 1) == 2\nassert count_occ(a, 3) == 1\nassert count_occ(a, 4) == 0\nassert count_occ(a, 0) == 0\nassert count_occ([], 1) == 0\nassert count_occ([5, 5, 5], 5) == 3\nfor b in ([], [0], [0, 0, 1, 3, 3, 3], [-2, -2, 4]):\n    for x in range(-3, 6):\n        assert count_occ(b, x) == b.count(x)"
+        },
+        {
+          "name": "Library: bisect",
+          "idea": "The same idea with the standard library: `bisect_right` minus `bisect_left`.",
+          "code": "from bisect import bisect_left, bisect_right\n\ndef count_occ(a, x):\n    return bisect_right(a, x) - bisect_left(a, x)",
+          "time": "O(log n)",
+          "space": "O(1)",
+          "why": "Two `log₂ n` searches in C, constant extra memory.",
+          "test": "a = [1, 1, 2, 2, 2, 2, 3]\nassert count_occ(a, 2) == 4\nassert count_occ(a, 1) == 2\nassert count_occ(a, 3) == 1\nassert count_occ(a, 4) == 0\nassert count_occ(a, 0) == 0\nassert count_occ([], 1) == 0\nassert count_occ([5, 5, 5], 5) == 3\nfor b in ([], [0], [0, 0, 1, 3, 3, 3], [-2, -2, 4]):\n    for x in range(-3, 6):\n        assert count_occ(b, x) == b.count(x)"
+        }
+      ],
+      "takeaway": "The count of `x` in a sorted list is upper bound minus lower bound, with no special case for absence."
+    }
+  ]
+}

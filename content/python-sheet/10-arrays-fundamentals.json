@@ -1,0 +1,665 @@
+{
+  "id": "sheet-arrays-fundamentals",
+  "title": "Arrays: fundamentals",
+  "blurb": "How lists work inside, one-pass patterns for search, maximums and streaks, and rotating in place.",
+  "blocks": [
+    {
+      "t": "p",
+      "x": "You already know how to index, traverse and reverse a list. This section goes one level deeper. First you will see how a list is laid out inside the computer, which explains why some operations are instant and others get slower as the list grows. Then come three patterns that solve a large share of beginner problems: checking items one by one, keeping a **best-so-far** value, and counting **streaks**. The section ends with **rotation**, moving every item round the list, including a neat trick that does it in place with three reversals."
+    },
+    {
+      "t": "h",
+      "x": "How a Python list is stored"
+    },
+    {
+      "t": "p",
+      "x": "Inside the computer, a list is one **contiguous block** of memory: its slots sit side by side with no gaps. A slot does not hold the value itself. It holds a **reference**, which is the address of the place where the actual object lives. That is why one list can mix numbers and text: every slot is just an address, and every address is the same size."
+    },
+    {
+      "t": "code",
+      "x": "a = [7, \"hi\", 3.5]\nprint(a[1])\nprint(type(a[0]).__name__, type(a[1]).__name__)",
+      "out": "hi\nint str"
+    },
+    {
+      "t": "p",
+      "x": "Because every slot is the same size, Python finds slot `i` with simple arithmetic: the start of the block plus `i` times the slot size. No searching is needed, so `a[i]` takes the same time whether the list has 5 items or 5 million. That is **O(1)**, or constant time."
+    },
+    {
+      "t": "table",
+      "head": [
+        "Index",
+        "0",
+        "1",
+        "2"
+      ],
+      "rows": [
+        [
+          "Slot holds",
+          "address of 7",
+          "address of \"hi\"",
+          "address of 3.5"
+        ],
+        [
+          "Slot position",
+          "start",
+          "start + 1 slot",
+          "start + 2 slots"
+        ]
+      ]
+    },
+    {
+      "t": "p",
+      "x": "The block is usually a little bigger than the list needs, so there are spare slots at the end. `append` simply fills the next spare slot, which is O(1). When the spare room runs out, Python asks for a bigger block and copies every reference across. That copy costs O(n), but it is rare: each new block is larger by a share of the current size, so the gaps between copies keep growing. Spread over many appends, the copying works out to a constant amount per append. This is called **amortised O(1)**: a single append might be slow, but a long run of appends costs O(1) each on average."
+    },
+    {
+      "t": "code",
+      "x": "cap, size, copied = 1, 0, 0\nfor _ in range(1000):\n    if size == cap:   # full: move to a block twice as big\n        copied += size\n        cap *= 2\n    size += 1\nprint(cap, copied)",
+      "out": "1024 1023",
+      "cap": "A model of growth by doubling: 1000 appends need only 1023 copies in total, about one per append. Python grows by a smaller share, but the idea is the same."
+    },
+    {
+      "t": "p",
+      "x": "The **front** of the list is a different story. `a.insert(0, x)` must shift every existing reference one slot to the right to make room, and `a.pop(0)` must shift every one to the left to close the gap. With `n` items that is `n` moves, so both are **O(n)**. Inserting or removing in the middle costs as many moves as there are items after that position."
+    },
+    {
+      "t": "code",
+      "x": "a = [10, 20, 30]\na.insert(0, 5)   # 10, 20 and 30 each move right\nprint(a)\na.pop(0)         # 10, 20 and 30 each move left\nprint(a)",
+      "out": "[5, 10, 20, 30]\n[10, 20, 30]"
+    },
+    {
+      "t": "table",
+      "head": [
+        "Operation",
+        "Cost",
+        "Why"
+      ],
+      "rows": [
+        [
+          "`a[i]`, `a[i] = x`",
+          "O(1)",
+          "address arithmetic"
+        ],
+        [
+          "`len(a)`",
+          "O(1)",
+          "the length is stored"
+        ],
+        [
+          "`a.append(x)`",
+          "O(1) amortised",
+          "fills a spare slot, rare resizes"
+        ],
+        [
+          "`a.pop()`",
+          "O(1)",
+          "drops the last slot, nothing moves"
+        ],
+        [
+          "`a.insert(0, x)`, `a.pop(0)`",
+          "O(n)",
+          "every item shifts"
+        ],
+        [
+          "`x in a`, `a.index(x)`",
+          "O(n)",
+          "checks items one by one"
+        ],
+        [
+          "`a[i:j]`",
+          "O(j - i)",
+          "copies that many references"
+        ]
+      ]
+    },
+    {
+      "t": "note",
+      "k": "perf",
+      "x": "If you need fast adds and removes at **both** ends, use `collections.deque`. Its `appendleft` and `popleft` are O(1). A list is only fast at its right end."
+    },
+    {
+      "t": "guess",
+      "code": "row = [0, 0]\ngrid = [row] * 2\ngrid[0][0] = 5\nprint(grid)",
+      "out": "[[5, 0], [5, 0]]",
+      "why": "`[row] * 2` makes a list with two slots that hold the **same** reference, the address of one inner list. Changing it through one slot shows through the other. Write `[[0, 0] for _ in range(2)]` to get two separate rows."
+    },
+    {
+      "t": "h",
+      "x": "Linear search, and when it is the only option"
+    },
+    {
+      "t": "p",
+      "x": "**Linear search** means checking items one at a time from the left, until you find what you want or run out of items. If the target is found, return its index. If not, return a signal value such as `-1`, which can never be a real index."
+    },
+    {
+      "t": "code",
+      "x": "def find(a, target):\n    for i, x in enumerate(a):\n        if x == target:\n            return i   # stop at the first match\n    return -1\n\nprint(find([4, 2, 7, 2], 2))\nprint(find([4, 2, 7, 2], 9))",
+      "out": "1\n-1"
+    },
+    {
+      "t": "p",
+      "x": "In the **worst case** (the target is missing, or sits at the very end) it looks at all `n` items, so it is O(n). In the best case the target is first and it takes one step. Going faster needs extra knowledge about the data:"
+    },
+    {
+      "t": "ul",
+      "x": [
+        "If the list is **sorted**, binary search halves the range at each step and takes O(log n).",
+        "If you will search **many times**, building a `set` or `dict` once (O(n)) makes each later lookup about O(1).",
+        "If the list is **unsorted** and you search **once**, linear search is the best possible. To be sure a target is absent, any method must look at every item at least once, and sorting first would cost O(n log n), more than the search itself."
+      ]
+    },
+    {
+      "t": "p",
+      "x": "Python's `x in a` and `a.index(x)` are linear searches written for you. Note that `a.index(x)` raises a `ValueError` when `x` is missing, rather than returning `-1`."
+    },
+    {
+      "t": "code",
+      "x": "a = [4, 2, 7]\nprint(7 in a, a.index(7))\ntry:\n    a.index(9)\nexcept ValueError:\n    print(\"not found\")",
+      "out": "True 2\nnot found"
+    },
+    {
+      "t": "note",
+      "k": "gotcha",
+      "x": "`in` on a list is O(n), but `in` on a set or dict is about O(1). Code that checks `if x in some_list` inside a loop is quietly O(n²)."
+    },
+    {
+      "t": "h",
+      "x": "Tracking a best-so-far value in one pass"
+    },
+    {
+      "t": "p",
+      "x": "Many questions ask for the biggest, smallest, first or last of something. The pattern is always the same: keep a variable holding the **best answer so far**, look at each item once, and update the variable whenever an item beats it. After one pass, the best so far is the best overall, because every item had its chance to win."
+    },
+    {
+      "t": "code",
+      "x": "a = [3, 9, 4, 9, 1]\nbest = a[0]\nfor x in a:\n    if x > best:\n        best = x\nprint(best)",
+      "out": "9"
+    },
+    {
+      "t": "p",
+      "x": "The starting value matters. A common mistake is to start at `0`. That works when the numbers are positive, but if every number is negative, no item ever beats 0 and the answer comes out as 0, a value that is not even in the list."
+    },
+    {
+      "t": "code",
+      "x": "a = [-7, -3, -5]\nbest = 0          # wrong start\nfor x in a:\n    if x > best:\n        best = x\nprint(best)\nbest = a[0]       # right start: a real item\nfor x in a:\n    if x > best:\n        best = x\nprint(best)",
+      "out": "0\n-3"
+    },
+    {
+      "t": "note",
+      "k": "tip",
+      "x": "Start with the first item, or with `float('-inf')`, a special value smaller than every number. Both are safe. Starting with the first item also forces you to decide what an empty list should return, which is a question you should answer anyway."
+    },
+    {
+      "t": "p",
+      "x": "**Second largest** needs two variables: `first`, the largest so far, and `second`, the largest value seen that is **strictly smaller** than `first`. For each item `x` there are three cases:"
+    },
+    {
+      "t": "ul",
+      "x": [
+        "`x > first`: the old leader drops to second place, so set `second = first`, then `first = x`.",
+        "`first > x > second`: `x` is a new runner-up, so set `second = x`.",
+        "Anything else (`x` equals `first`, or is no better than `second`): change nothing."
+      ],
+      "ord": true
+    },
+    {
+      "t": "p",
+      "x": "The duplicates trap hides in case 3. If an `x` equal to `first` were allowed to become `second`, then `[8, 8, 5]` would wrongly give 8. Here is a trace on `[5, 8, 8, 3, 6]`, with both variables starting at minus infinity (written -inf):"
+    },
+    {
+      "t": "table",
+      "head": [
+        "x",
+        "Case",
+        "first",
+        "second"
+      ],
+      "rows": [
+        [
+          "5",
+          "x > first",
+          "5",
+          "-inf"
+        ],
+        [
+          "8",
+          "x > first",
+          "8",
+          "5"
+        ],
+        [
+          "8",
+          "equal to first, skip",
+          "8",
+          "5"
+        ],
+        [
+          "3",
+          "not better than second",
+          "8",
+          "5"
+        ],
+        [
+          "6",
+          "first > x > second",
+          "8",
+          "6"
+        ]
+      ]
+    },
+    {
+      "t": "p",
+      "x": "The answer is 6. If `second` is still minus infinity at the end, there was no second distinct value, as in `[4, 4, 4]` or a one-item list."
+    },
+    {
+      "t": "guess",
+      "code": "a = [8, 8, 5]\nfirst = second = float('-inf')\nfor x in a:\n    if x >= first:\n        second = first\n        first = x\nprint(first, second)",
+      "out": "8 8",
+      "why": "Using `>=` lets the second 8 push the first 8 into second place. That answers \"the second item in sorted order\", not \"the second largest distinct value\". Use `>` and a separate `first > x > second` test."
+    },
+    {
+      "t": "h",
+      "x": "Counting runs and streaks"
+    },
+    {
+      "t": "p",
+      "x": "A **run** (or streak) is a stretch of matching items that sit next to each other. In `[1, 1, 0, 1, 1, 1]` the 1s form a run of 2 and then a run of 3. To find the longest run in one pass, keep two counters: `current`, the length of the run you are inside right now, and `best`, the longest run seen so far. When an item continues the run, add 1 to `current`. When it breaks the run, start `current` again. After every step, update `best`."
+    },
+    {
+      "t": "code",
+      "x": "a = [2, 2, 5, 5, 5, 2]\nbest = current = 1\nfor i in range(1, len(a)):\n    if a[i] == a[i - 1]:\n        current += 1      # run continues\n    else:\n        current = 1       # new run starts here\n    best = max(best, current)\nprint(best)",
+      "out": "3",
+      "cap": "Longest run of equal values. It assumes the list is not empty."
+    },
+    {
+      "t": "table",
+      "head": [
+        "i",
+        "a[i - 1]",
+        "a[i]",
+        "Same?",
+        "current",
+        "best"
+      ],
+      "rows": [
+        [
+          "1",
+          "2",
+          "2",
+          "yes",
+          "2",
+          "2"
+        ],
+        [
+          "2",
+          "2",
+          "5",
+          "no",
+          "1",
+          "2"
+        ],
+        [
+          "3",
+          "5",
+          "5",
+          "yes",
+          "2",
+          "2"
+        ],
+        [
+          "4",
+          "5",
+          "5",
+          "yes",
+          "3",
+          "3"
+        ],
+        [
+          "5",
+          "5",
+          "2",
+          "no",
+          "1",
+          "3"
+        ]
+      ]
+    },
+    {
+      "t": "note",
+      "k": "gotcha",
+      "x": "Update `best` on **every** step, not only when a run breaks. If the longest run is at the very end of the list, no break ever comes after it, and an update that only happens on a break would miss it."
+    },
+    {
+      "t": "note",
+      "k": "tip",
+      "x": "Some problems count runs of one particular value, such as 1s. Then a break is any other value, and `current` restarts at 0 rather than 1, because the breaking item is not part of a run at all."
+    },
+    {
+      "t": "h",
+      "x": "Rotating an array: meaning, extra array and slicing"
+    },
+    {
+      "t": "p",
+      "x": "To **left rotate** a list by one place, move every item one step to the left and wrap the first item round to the end: `[1, 2, 3, 4, 5]` becomes `[2, 3, 4, 5, 1]`. Rotating left by `k` places is the same as doing that `k` times, so by 2 it becomes `[3, 4, 5, 1, 2]`. A **right rotation** goes the other way, and rotating right by `k` equals rotating left by `n - k`."
+    },
+    {
+      "t": "p",
+      "x": "The simplest correct method uses an **extra array**. In the rotated list, position `i` holds the old item from position `(i + k) % n`. The `% n` makes the index wrap round to the start once it passes the end."
+    },
+    {
+      "t": "code",
+      "x": "a = [1, 2, 3, 4, 5]\nk, n = 2, len(a)\nb = [0] * n\nfor i in range(n):\n    b[i] = a[(i + k) % n]\nprint(b)",
+      "out": "[3, 4, 5, 1, 2]"
+    },
+    {
+      "t": "p",
+      "x": "Slicing says the same thing in one line: everything from index `k` onwards, followed by the first `k` items."
+    },
+    {
+      "t": "code",
+      "x": "a = [1, 2, 3, 4, 5]\nk = 2\nprint(a[k:] + a[:k])",
+      "out": "[3, 4, 5, 1, 2]"
+    },
+    {
+      "t": "p",
+      "x": "Rotating by `n` places brings every item back to where it started, so only the **remainder** after full turns matters. Always reduce `k` with `k % n` first. It turns a huge `k` into a small one, and it keeps slicing correct when `k` is bigger than `n`."
+    },
+    {
+      "t": "code",
+      "x": "a = [1, 2, 3, 4, 5]\nn = len(a)\nfor k in (2, 5, 7, 12):\n    r = k % n\n    print(k, r, a[r:] + a[:r])",
+      "out": "2 2 [3, 4, 5, 1, 2]\n5 0 [1, 2, 3, 4, 5]\n7 2 [3, 4, 5, 1, 2]\n12 2 [3, 4, 5, 1, 2]"
+    },
+    {
+      "t": "note",
+      "k": "gotcha",
+      "x": "`k % n` raises `ZeroDivisionError` when the list is empty, because `n` is 0. Check for an empty list before taking the remainder."
+    },
+    {
+      "t": "note",
+      "k": "perf",
+      "x": "Both the extra-array way and the slicing way are O(n) time, but they also build a second list of `n` items, so they use O(n) extra space."
+    },
+    {
+      "t": "h",
+      "x": "Rotation in place with the reversal trick"
+    },
+    {
+      "t": "p",
+      "x": "To rotate using only O(1) extra space, use three reversals. To left rotate by `k`: reverse the first `k` items, reverse the rest, then reverse the whole list. Here it is on seven items with `k = 3`:"
+    },
+    {
+      "t": "table",
+      "head": [
+        "Step",
+        "List"
+      ],
+      "rows": [
+        [
+          "Start",
+          "[1, 2, 3, 4, 5, 6, 7]"
+        ],
+        [
+          "Reverse the first 3 (indexes 0 to 2)",
+          "[3, 2, 1, 4, 5, 6, 7]"
+        ],
+        [
+          "Reverse the rest (indexes 3 to 6)",
+          "[3, 2, 1, 7, 6, 5, 4]"
+        ],
+        [
+          "Reverse everything",
+          "[4, 5, 6, 7, 1, 2, 3]"
+        ]
+      ]
+    },
+    {
+      "t": "p",
+      "x": "Why does it work? Call the first `k` items block **A** and the rest block **B**. The list is `A B`, and a left rotation by `k` wants `B A`. Reversing a whole list swaps the order of its blocks **and** turns each block backwards: reversing `A B` gives `rev(B) rev(A)`. So if each block is already backwards before the final reversal, that last step swaps the blocks and flips each one back the right way round at the same time."
+    },
+    {
+      "t": "code",
+      "x": "def reverse(a, lo, hi):\n    while lo < hi:\n        a[lo], a[hi] = a[hi], a[lo]\n        lo += 1\n        hi -= 1\n\na = [1, 2, 3, 4, 5, 6, 7]\nk = 3\nreverse(a, 0, k - 1)\nreverse(a, k, len(a) - 1)\nreverse(a, 0, len(a) - 1)\nprint(a)",
+      "out": "[4, 5, 6, 7, 1, 2, 3]"
+    },
+    {
+      "t": "note",
+      "k": "perf",
+      "x": "Each item takes part in two reversals: one inside its block and one in the full reversal. That is about `n` swaps in total, so O(n) time, and only a few index variables, so O(1) extra space."
+    },
+    {
+      "t": "note",
+      "k": "tip",
+      "x": "For a **right** rotation by `k`, do the same three reversals in a different order: the whole list first, then the first `k`, then the rest. Or simply left rotate by `n - k`."
+    },
+    {
+      "t": "guess",
+      "code": "a = [1, 2, 3, 4]\nk = 6 % len(a)\nprint(a[k:] + a[:k])",
+      "out": "[3, 4, 1, 2]",
+      "why": "`6 % 4` is 2, so rotating by 6 is the same as rotating by 2. The first full turn of 4 places changes nothing."
+    },
+    {
+      "t": "note",
+      "k": "ask",
+      "x": "Typical follow ups: do it in place with O(1) extra space; what if `k` is larger than the length; rotate right instead of left; what happens with an empty list."
+    },
+    {
+      "t": "p",
+      "x": "Time to practise. The first four drills use one-pass patterns from this section, and the last two put rotation to work, ending with the in-place version that interviewers usually want."
+    },
+    {
+      "t": "drill",
+      "lvl": "beginner",
+      "title": "Linear search",
+      "tag": "search",
+      "stmt": "Given a list `a` and a value `target`, return the index of the **first** place where `target` appears. If it does not appear (which includes an empty list), return `-1`.",
+      "ex": "[4, 2, 7, 2], 2  ->  1\n[4, 2, 7], 9  ->  -1\n[], 5  ->  -1",
+      "hint": "Check items from the left and stop as soon as one matches.",
+      "approaches": [
+        {
+          "name": "Loop with an index",
+          "idea": "Walk through the indexes from 0 upwards. Return the first index whose item equals `target`. If the loop ends without a match, the target is not there.",
+          "code": "def linear_search(a, target):\n    for i in range(len(a)):\n        if a[i] == target:\n            return i\n    return -1",
+          "time": "O(n)",
+          "space": "O(1)",
+          "why": "In the worst case the target is missing, so all `n` items are checked once. Returning early only helps when the target is near the front. Only the loop index is stored.",
+          "test": "assert linear_search([4, 2, 7, 2], 2) == 1\nassert linear_search([4, 2, 7], 9) == -1\nassert linear_search([], 5) == -1\nassert linear_search([5], 5) == 0\nassert linear_search([-1, -1], -1) == 0\nassert linear_search([1, 2, 3], 3) == 2"
+        },
+        {
+          "name": "Built-in in and index",
+          "idea": "Ask `in` whether the target exists, then ask `index` where it is. The `in` check is needed because `index` raises an error for a missing value.",
+          "code": "def linear_search(a, target):\n    if target in a:\n        return a.index(target)\n    return -1",
+          "time": "O(n)",
+          "space": "O(1)",
+          "why": "`in` and `index` are each a linear scan, so a found target can cost up to `2n` checks. Constant factors are dropped, so that is still O(n). It reads well, but the hand-written loop does the job in a single scan.",
+          "test": "assert linear_search([4, 2, 7, 2], 2) == 1\nassert linear_search([4, 2, 7], 9) == -1\nassert linear_search([], 5) == -1\nassert linear_search([5], 5) == 0\nassert linear_search([1, 2, 3], 3) == 2"
+        }
+      ],
+      "takeaway": "With no order to exploit and a single search, checking every item is the best possible, so make the loop stop at the first match."
+    },
+    {
+      "t": "drill",
+      "lvl": "beginner",
+      "title": "Largest element",
+      "tag": "best so far",
+      "stmt": "Given a list of whole numbers `a`, return its largest value. The numbers may be negative. If `a` is empty, return `None`.",
+      "ex": "[3, 9, 4]  ->  9\n[-7, -3, -5]  ->  -3\n[]  ->  None",
+      "hint": "Keep the biggest value seen so far. Start it from a real item, not from 0.",
+      "approaches": [
+        {
+          "name": "Sort and take the last",
+          "idea": "Sort a copy of the list. The largest value ends up at the end.",
+          "code": "def largest(a):\n    if not a:\n        return None\n    return sorted(a)[-1]",
+          "time": "O(n log n)",
+          "space": "O(n)",
+          "why": "Sorting needs about `n log n` comparisons, and `sorted` builds a new list of `n` items. It puts every item in order when we only want one of them, which is far more work than needed.",
+          "test": "assert largest([3, 9, 4]) == 9\nassert largest([-7, -3, -5]) == -3\nassert largest([]) is None\nassert largest([5]) == 5\nassert largest([2, 2, 2]) == 2\nassert largest([1, 2, 3]) == 3\nassert largest([3, 2, 1]) == 3"
+        },
+        {
+          "name": "One pass, best so far",
+          "idea": "Set `best` to the first item. Visit every item and replace `best` whenever an item is bigger.",
+          "code": "def largest(a):\n    if not a:\n        return None\n    best = a[0]\n    for x in a:\n        if x > best:\n            best = x\n    return best",
+          "time": "O(n)",
+          "space": "O(1)",
+          "why": "Each of the `n` items is compared with `best` once, and only `best` is stored. Compared with sorting, we never arrange the other items: we only remember the current winner.",
+          "test": "assert largest([3, 9, 4]) == 9\nassert largest([-7, -3, -5]) == -3\nassert largest([]) is None\nassert largest([5]) == 5\nassert largest([2, 2, 2]) == 2\nassert largest([1, 2, 3]) == 3\nassert largest([3, 2, 1]) == 3"
+        },
+        {
+          "name": "Built-in max",
+          "idea": "`max` runs the same one-pass loop for you. Its `default` argument gives the answer for an empty list instead of raising an error.",
+          "code": "def largest(a):\n    return max(a, default=None)",
+          "time": "O(n)",
+          "space": "O(1)",
+          "why": "`max` still has to look at all `n` items. It runs in fast C code, so it beats a Python loop in practice, but the growth is the same.",
+          "test": "assert largest([3, 9, 4]) == 9\nassert largest([-7, -3, -5]) == -3\nassert largest([]) is None\nassert largest([5]) == 5\nassert largest([2, 2, 2]) == 2"
+        }
+      ],
+      "takeaway": "Start a best-so-far from a real item (or minus infinity), never from 0, or all-negative lists break."
+    },
+    {
+      "t": "drill",
+      "lvl": "beginner",
+      "title": "Second largest element",
+      "tag": "best so far",
+      "stmt": "Given a list `a` of whole numbers that are all 0 or more, return the **second largest distinct value**: the largest value that is strictly smaller than the maximum. Copies of the maximum do not count, so `[8, 8, 5]` gives 5. If no such value exists (the list is empty, has one item, or all its items are equal), return `-1`.",
+      "ex": "[5, 8, 8, 3, 6]  ->  6\n[8, 8, 5]  ->  5\n[4, 4, 4]  ->  -1\n[7]  ->  -1",
+      "hint": "Keep two values as you go, the leader and the runner-up. Think carefully about an item that equals the leader.",
+      "approaches": [
+        {
+          "name": "Sort, then scan back from the end",
+          "idea": "Sort a copy. The maximum is the last item. Walk backwards from the second-last item and return the first value that differs from the maximum. If none differs, return -1.",
+          "code": "def second_largest(a):\n    s = sorted(a)\n    for i in range(len(s) - 2, -1, -1):\n        if s[i] != s[-1]:\n            return s[i]\n    return -1",
+          "time": "O(n log n)",
+          "space": "O(n)",
+          "why": "Sorting costs about `n log n` steps and makes a copy of `n` items. The backward scan adds at most `n` steps, which is smaller, so the sort sets the overall cost. Skipping values equal to `s[-1]` is what handles copies of the maximum. For an empty or one-item list the range is empty, so the loop never runs.",
+          "test": "assert second_largest([5, 8, 8, 3, 6]) == 6\nassert second_largest([8, 8, 5]) == 5\nassert second_largest([4, 4, 4]) == -1\nassert second_largest([7]) == -1\nassert second_largest([]) == -1\nassert second_largest([1, 2, 3, 4, 5]) == 4\nassert second_largest([5, 4, 3, 2, 1]) == 4\nassert second_largest([0, 0, 1]) == 0"
+        },
+        {
+          "name": "Two passes",
+          "idea": "First pass: find the maximum. Second pass: find the biggest value that is not equal to the maximum. Since all values are 0 or more, -1 works as the starting value for that second search and doubles as the \"none\" answer.",
+          "code": "def second_largest(a):\n    if not a:\n        return -1\n    first = max(a)\n    second = -1\n    for x in a:\n        if x != first and x > second:\n            second = x\n    return second",
+          "time": "O(n)",
+          "space": "O(1)",
+          "why": "Each pass visits `n` items, so about `2n` steps, which is O(n). Only two numbers are stored. Sorting is gone because we never needed every item in order, only the top two.",
+          "test": "assert second_largest([5, 8, 8, 3, 6]) == 6\nassert second_largest([8, 8, 5]) == 5\nassert second_largest([4, 4, 4]) == -1\nassert second_largest([7]) == -1\nassert second_largest([]) == -1\nassert second_largest([1, 2, 3, 4, 5]) == 4\nassert second_largest([5, 4, 3, 2, 1]) == 4\nassert second_largest([0, 0, 1]) == 0"
+        },
+        {
+          "name": "One pass with two variables",
+          "idea": "Keep `first` and `second`, both starting at -1. A bigger item pushes `first` down into `second`. An item strictly between them becomes the new `second`. An item equal to `first` changes nothing.",
+          "code": "def second_largest(a):\n    first = second = -1\n    for x in a:\n        if x > first:\n            second = first\n            first = x\n        elif first > x > second:\n            second = x\n    return second",
+          "time": "O(n)",
+          "space": "O(1)",
+          "why": "Each of the `n` items is compared with two stored values once, so `n` steps and O(1) space. It does the work of both passes in one go. The `first > x` half of the second test is what keeps copies of the maximum out of `second`.",
+          "test": "assert second_largest([5, 8, 8, 3, 6]) == 6\nassert second_largest([8, 8, 5]) == 5\nassert second_largest([4, 4, 4]) == -1\nassert second_largest([7]) == -1\nassert second_largest([]) == -1\nassert second_largest([1, 2, 3, 4, 5]) == 4\nassert second_largest([5, 4, 3, 2, 1]) == 4\nassert second_largest([0, 0, 1]) == 0\nassert second_largest([3, 3, 9, 9]) == 3"
+        }
+      ],
+      "takeaway": "\"Second largest\" means the second distinct value, so a tie with the leader must never move the runner-up."
+    },
+    {
+      "t": "drill",
+      "lvl": "beginner",
+      "title": "Maximum consecutive ones",
+      "tag": "streak",
+      "stmt": "Given a list `a` that contains only 0s and 1s, return the length of the longest run of 1s that sit next to each other. If there are no 1s (including an empty list), return 0.",
+      "ex": "[1, 1, 0, 1, 1, 1]  ->  3\n[0, 0]  ->  0\n[1]  ->  1",
+      "hint": "Count the current run of 1s as you walk. What should happen to that count when you meet a 0?",
+      "approaches": [
+        {
+          "name": "Count from every start",
+          "idea": "For each position, count how many 1s follow in a row starting there. Keep the biggest count.",
+          "code": "def max_ones(a):\n    best = 0\n    for i in range(len(a)):\n        run = 0\n        j = i\n        while j < len(a) and a[j] == 1:\n            run += 1\n            j += 1\n        best = max(best, run)\n    return best",
+          "time": "O(n²)",
+          "space": "O(1)",
+          "why": "There are `n` starting points, and from each the inner loop can walk up to `n` items (picture a list of all 1s), so up to `n * n` steps. Most of that is repeated work: a run of 5 gets recounted from each of its 5 positions. Only a few counters are stored.",
+          "test": "assert max_ones([1, 1, 0, 1, 1, 1]) == 3\nassert max_ones([]) == 0\nassert max_ones([0, 0]) == 0\nassert max_ones([1]) == 1\nassert max_ones([1, 1, 1, 1]) == 4\nassert max_ones([1, 0, 1, 0]) == 1\nassert max_ones([0, 1, 1]) == 2"
+        },
+        {
+          "name": "One pass with a running count",
+          "idea": "Keep `current`, the length of the run of 1s ending at this item, and `best`. A 1 adds to `current` and may raise `best`. A 0 resets `current` to 0.",
+          "code": "def max_ones(a):\n    best = current = 0\n    for x in a:\n        if x == 1:\n            current += 1\n            best = max(best, current)\n        else:\n            current = 0\n    return best",
+          "time": "O(n)",
+          "space": "O(1)",
+          "why": "Each item is looked at once and only two counters are kept. The repeated work of the first approach disappears because `current` carries the run along instead of recounting it from every start. Updating `best` right after each 1 means a run at the very end still counts.",
+          "test": "assert max_ones([1, 1, 0, 1, 1, 1]) == 3\nassert max_ones([]) == 0\nassert max_ones([0, 0]) == 0\nassert max_ones([1]) == 1\nassert max_ones([1, 1, 1, 1]) == 4\nassert max_ones([1, 0, 1, 0]) == 1\nassert max_ones([0, 1, 1]) == 2"
+        }
+      ],
+      "takeaway": "Carry a running count, reset it on a break, and update the best on every step so a run at the end is not lost."
+    },
+    {
+      "t": "drill",
+      "lvl": "beginner",
+      "title": "Left rotate an array by one",
+      "tag": "rotation",
+      "stmt": "Rotate the list `a` left by one place **in place**: every item moves one step left and the first item goes to the end. The function changes `a` and returns nothing. An empty list or a one-item list stays as it is.",
+      "ex": "[1, 2, 3, 4, 5]  ->  [2, 3, 4, 5, 1]\n[7]  ->  [7]\n[]  ->  []",
+      "hint": "Shifting left overwrites the first slot. Which single value do you need to save before you start?",
+      "approaches": [
+        {
+          "name": "Build a new list and copy back",
+          "idea": "Make the rotated list with slices, then write it back into `a` with slice assignment so the caller's list changes.",
+          "code": "def rotate_one(a):\n    if not a:\n        return\n    b = a[1:] + [a[0]]\n    a[:] = b   # copy back into the same list",
+          "time": "O(n)",
+          "space": "O(n)",
+          "why": "Building `b` copies all `n` items, and `b` is a second list of size `n`, which is the O(n) extra space. `a[:] = b` writes the values into the original list. Plain `a = b` would only rebind the local name and the caller would see no change.",
+          "test": "a = [1, 2, 3, 4, 5]\nrotate_one(a)\nassert a == [2, 3, 4, 5, 1]\na = [7]\nrotate_one(a)\nassert a == [7]\na = []\nrotate_one(a)\nassert a == []\na = [1, 2]\nassert rotate_one(a) is None and a == [2, 1]\na = [3, 3, 3]\nrotate_one(a)\nassert a == [3, 3, 3]"
+        },
+        {
+          "name": "Save, shift, place",
+          "idea": "Save `a[0]`. Move each item from index 1 onwards one slot left. Put the saved item in the last slot.",
+          "code": "def rotate_one(a):\n    if not a:\n        return\n    first = a[0]\n    for i in range(1, len(a)):\n        a[i - 1] = a[i]\n    a[-1] = first",
+          "time": "O(n)",
+          "space": "O(1)",
+          "why": "The loop moves `n - 1` items one slot each, so O(n). Only `first` is stored, because it is the one value the shifting would overwrite before we need it. This removes the second list of the previous approach.",
+          "test": "a = [1, 2, 3, 4, 5]\nrotate_one(a)\nassert a == [2, 3, 4, 5, 1]\na = [7]\nrotate_one(a)\nassert a == [7]\na = []\nrotate_one(a)\nassert a == []\na = [1, 2]\nassert rotate_one(a) is None and a == [2, 1]\na = [-1, 0, -2]\nrotate_one(a)\nassert a == [0, -2, -1]"
+        },
+        {
+          "name": "Pop and append",
+          "idea": "Remove the first item with `pop(0)` and add it to the end with `append`.",
+          "code": "def rotate_one(a):\n    if a:\n        a.append(a.pop(0))",
+          "time": "O(n)",
+          "space": "O(1)",
+          "why": "`pop(0)` shifts every remaining item one slot left, which is `n - 1` moves done inside Python, and `append` is O(1). It is exactly the shift of the previous approach, written for you.",
+          "test": "a = [1, 2, 3, 4, 5]\nrotate_one(a)\nassert a == [2, 3, 4, 5, 1]\na = [7]\nrotate_one(a)\nassert a == [7]\na = []\nrotate_one(a)\nassert a == []\na = [1, 2]\nrotate_one(a)\nassert a == [2, 1]"
+        }
+      ],
+      "takeaway": "Before overwriting slots in place, save the one value you would otherwise lose."
+    },
+    {
+      "t": "drill",
+      "lvl": "easy",
+      "title": "Left rotate an array by k places",
+      "tag": "rotation",
+      "stmt": "Rotate the list `a` left by `k` places **in place**, where `k` is 0 or more. `k` may be larger than the length of `a`, and `a` may be empty, in which case nothing changes. The function changes `a` and returns nothing.",
+      "ex": "[1, 2, 3, 4, 5, 6, 7], 3  ->  [4, 5, 6, 7, 1, 2, 3]\n[1, 2, 3], 4  ->  [2, 3, 1]\n[], 5  ->  []",
+      "hint": "Rotating by the length changes nothing, so shrink `k` first. Then picture the list as two blocks that need to swap places.",
+      "approaches": [
+        {
+          "name": "Rotate by one, k times",
+          "idea": "Reduce `k` with `k % n`, then repeat the save-shift-place rotation by one that many times.",
+          "code": "def rotate_k(a, k):\n    n = len(a)\n    if n == 0:\n        return\n    for _ in range(k % n):\n        first = a[0]\n        for i in range(1, n):\n            a[i - 1] = a[i]\n        a[-1] = first",
+          "time": "O(n · k)",
+          "space": "O(1)",
+          "why": "Each single rotation shifts `n` items, and it runs `k % n` times. Since `k % n` is less than `n`, the worst case is about `n * n` steps, O(n²). Without the `% n`, a `k` of a billion would mean a billion full shifts.",
+          "test": "a = [1, 2, 3, 4, 5, 6, 7]\nrotate_k(a, 3)\nassert a == [4, 5, 6, 7, 1, 2, 3]\na = [1, 2, 3]\nrotate_k(a, 4)\nassert a == [2, 3, 1]\na = []\nrotate_k(a, 5)\nassert a == []\na = [1, 2, 3]\nrotate_k(a, 0)\nassert a == [1, 2, 3]\na = [1, 2, 3]\nrotate_k(a, 3)\nassert a == [1, 2, 3]\na = [9]\nrotate_k(a, 10 ** 9)\nassert a == [9]\na = [1, 2, 3, 4]\nassert rotate_k(a, 10 ** 9 + 1) is None\nassert a == [2, 3, 4, 1]"
+        },
+        {
+          "name": "Slices",
+          "idea": "Reduce `k`, then build the answer as `a[k:] + a[:k]` and write it back with slice assignment.",
+          "code": "def rotate_k(a, k):\n    n = len(a)\n    if n == 0:\n        return\n    k %= n\n    a[:] = a[k:] + a[:k]",
+          "time": "O(n)",
+          "space": "O(n)",
+          "why": "The two slices together copy all `n` items once, and joining them makes a new list of size `n`, which is the O(n) space. Each item now moves once instead of `k` times.",
+          "test": "a = [1, 2, 3, 4, 5, 6, 7]\nrotate_k(a, 3)\nassert a == [4, 5, 6, 7, 1, 2, 3]\na = [1, 2, 3]\nrotate_k(a, 4)\nassert a == [2, 3, 1]\na = []\nrotate_k(a, 5)\nassert a == []\na = [1, 2, 3]\nrotate_k(a, 0)\nassert a == [1, 2, 3]\na = [1, 2, 3]\nrotate_k(a, 3)\nassert a == [1, 2, 3]\na = [9]\nrotate_k(a, 10 ** 9)\nassert a == [9]\na = [1, 2, 3, 4]\nassert rotate_k(a, 10 ** 9 + 1) is None\nassert a == [2, 3, 4, 1]"
+        },
+        {
+          "name": "Three reversals",
+          "idea": "Reduce `k`. Reverse the first `k` items, reverse the rest, then reverse the whole list. The blocks swap places and each ends up facing the right way.",
+          "code": "def reverse(a, lo, hi):\n    while lo < hi:\n        a[lo], a[hi] = a[hi], a[lo]\n        lo += 1\n        hi -= 1\n\ndef rotate_k(a, k):\n    n = len(a)\n    if n == 0:\n        return\n    k %= n\n    reverse(a, 0, k - 1)\n    reverse(a, k, n - 1)\n    reverse(a, 0, n - 1)",
+          "time": "O(n)",
+          "space": "O(1)",
+          "why": "The two block reversals together touch each item once, and the full reversal touches each again, so about `n` swaps in total. Only a few index variables are stored. The extra list of the slicing approach is gone because every move is a swap inside `a`. When `k` is 0 the first reversal does nothing and the last two cancel out.",
+          "test": "a = [1, 2, 3, 4, 5, 6, 7]\nrotate_k(a, 3)\nassert a == [4, 5, 6, 7, 1, 2, 3]\na = [1, 2, 3]\nrotate_k(a, 4)\nassert a == [2, 3, 1]\na = []\nrotate_k(a, 5)\nassert a == []\na = [1, 2, 3]\nrotate_k(a, 0)\nassert a == [1, 2, 3]\na = [1, 2, 3]\nrotate_k(a, 3)\nassert a == [1, 2, 3]\na = [9]\nrotate_k(a, 10 ** 9)\nassert a == [9]\na = [1, 2, 3, 4]\nassert rotate_k(a, 10 ** 9 + 1) is None\nassert a == [2, 3, 4, 1]"
+        }
+      ],
+      "takeaway": "Reduce `k` with `% n`, then rotate in place by reversing each block and then the whole list."
+    }
+  ]
+}

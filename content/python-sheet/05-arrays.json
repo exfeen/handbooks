@@ -1,0 +1,283 @@
+{
+  "id": "sheet-arrays",
+  "title": "Basic arrays",
+  "blurb": "Lists, indexes and loops: the habits every array problem builds on.",
+  "blocks": [
+    {
+      "t": "p",
+      "x": "An **array** is a row of values kept in order, one after another. Almost every coding problem stores its data in one, so being comfortable with arrays is the first real step in solving problems. In Python the everyday array is the **list**, written with square brackets like `[4, 8, 15]`."
+    },
+    {
+      "t": "h",
+      "x": "What a list is: indexes from 0, and negative indexes"
+    },
+    {
+      "t": "p",
+      "x": "Each item in a list has a position number called its **index**. Counting starts at **0**, not 1, so the first item is at index 0 and the last is at index `len(a) - 1`. `len(a)` tells you how many items there are."
+    },
+    {
+      "t": "code",
+      "x": "a = [4, 8, 15, 16]\nprint(a[0], a[2])\nprint(len(a))\nprint(a[len(a) - 1])",
+      "out": "4 15\n4\n16"
+    },
+    {
+      "t": "p",
+      "x": "Python also lets you count from the end with **negative indexes**. `a[-1]` is the last item, `a[-2]` the one before it, and so on."
+    },
+    {
+      "t": "code",
+      "x": "a = [4, 8, 15, 16]\nprint(a[-1], a[-2])",
+      "out": "16 15"
+    },
+    {
+      "t": "table",
+      "head": [
+        "Item",
+        "4",
+        "8",
+        "15",
+        "16"
+      ],
+      "rows": [
+        [
+          "Index",
+          "0",
+          "1",
+          "2",
+          "3"
+        ],
+        [
+          "Negative index",
+          "-4",
+          "-3",
+          "-2",
+          "-1"
+        ]
+      ]
+    },
+    {
+      "t": "note",
+      "k": "gotcha",
+      "x": "Asking for an index that does not exist, like `a[4]` on a list of 4 items, stops the program with an `IndexError`. The last valid index is always `len(a) - 1`."
+    },
+    {
+      "t": "guess",
+      "code": "a = [10, 20, 30]\nprint(a[len(a) - 1] == a[-1])",
+      "out": "True",
+      "why": "`len(a) - 1` is 2, and both `a[2]` and `a[-1]` point at the last item, 30."
+    },
+    {
+      "t": "h",
+      "x": "Traversing with for, range and enumerate"
+    },
+    {
+      "t": "p",
+      "x": "To **traverse** a list means to visit every item once, usually from left to right. There are three common ways, and each gives you something slightly different."
+    },
+    {
+      "t": "code",
+      "x": "a = [3, 1, 4]\nfor x in a:\n    print(x)",
+      "out": "3\n1\n4",
+      "cap": "Plain for: you get each value."
+    },
+    {
+      "t": "code",
+      "x": "a = [3, 1, 4]\nfor i in range(len(a)):\n    print(i, a[i])",
+      "out": "0 3\n1 1\n2 4",
+      "cap": "range(len(a)): you get each index, and look up the value."
+    },
+    {
+      "t": "code",
+      "x": "a = [3, 1, 4]\nfor i, x in enumerate(a):\n    print(i, x)",
+      "out": "0 3\n1 1\n2 4",
+      "cap": "enumerate: you get the index and the value together."
+    },
+    {
+      "t": "ul",
+      "x": [
+        "Use a plain `for x in a` when you only need the values.",
+        "Use `enumerate(a)` when you also need to know where you are.",
+        "Use `range(...)` when you need to compare neighbours like `a[i]` and `a[i + 1]`, or skip around."
+      ]
+    },
+    {
+      "t": "note",
+      "k": "tip",
+      "x": "`range(1, len(a))` starts at index 1. That is handy when each item is compared with the one before it, `a[i - 1]`."
+    },
+    {
+      "t": "h",
+      "x": "Reading versus changing in place"
+    },
+    {
+      "t": "p",
+      "x": "Some problems only **read** a list (to add it up, say). Others ask you to **change it in place**, which means editing the same list rather than building a new one. You change an item by assigning to its index."
+    },
+    {
+      "t": "code",
+      "x": "a = [1, 2, 3]\na[0] = 100\nprint(a)",
+      "out": "[100, 2, 3]"
+    },
+    {
+      "t": "p",
+      "x": "Be careful: changing the loop variable in a plain `for` loop does **not** change the list. The variable is just a name for the value, not the slot it came from. Go through the indexes instead."
+    },
+    {
+      "t": "code",
+      "x": "a = [1, 2, 3]\nfor x in a:\n    x = x * 2\nprint(a)\nfor i in range(len(a)):\n    a[i] = a[i] * 2\nprint(a)",
+      "out": "[1, 2, 3]\n[2, 4, 6]"
+    },
+    {
+      "t": "p",
+      "x": "Two names can also point at the **same** list. Changing it through one name changes what the other sees too. Use `a.copy()` (or `a[:]`) when you want a separate list."
+    },
+    {
+      "t": "code",
+      "x": "a = [1, 2, 3]\nb = a\nc = a.copy()\na[0] = 9\nprint(b, c)",
+      "out": "[9, 2, 3] [1, 2, 3]"
+    },
+    {
+      "t": "note",
+      "k": "why",
+      "x": "In place changes save memory, because no second list is made. Problems that say \"do it in place\" or \"use O(1) extra space\" want this."
+    },
+    {
+      "t": "h",
+      "x": "The two-pointer idea"
+    },
+    {
+      "t": "p",
+      "x": "A **pointer** here is just a variable holding an index. With **two pointers**, you keep one index at the left end and one at the right end, do something with both items, then move them towards each other. When they meet, you are done. It is the classic way to reverse a list in place: swap the two ends, step inwards, repeat."
+    },
+    {
+      "t": "code",
+      "x": "a = [1, 2, 3, 4, 5]\nleft, right = 0, len(a) - 1\nwhile left < right:\n    a[left], a[right] = a[right], a[left]\n    left += 1\n    right -= 1\nprint(a)",
+      "out": "[5, 4, 3, 2, 1]"
+    },
+    {
+      "t": "note",
+      "k": "tip",
+      "x": "`x, y = y, x` swaps two values in one line. Python works out the right side first, so nothing is lost."
+    },
+    {
+      "t": "note",
+      "k": "perf",
+      "x": "Two pointers visit each item at most once, so the work grows in step with the length of the list, O(n), and uses no extra list, O(1) space."
+    },
+    {
+      "t": "p",
+      "x": "Now some practice. These are short, but they build the habits every later array problem relies on: careful indexes, clean loops and handling the empty list."
+    },
+    {
+      "t": "drill",
+      "lvl": "beginner",
+      "title": "Sum of array elements",
+      "tag": "traverse",
+      "stmt": "Given a list of whole numbers `a`, return the sum of all its items. An empty list has sum 0.",
+      "ex": "[1, 2, 3, 4]  ->  10\n[]  ->  0\n[-5, 5, 7]  ->  7",
+      "hint": "Start a total at 0 and add each item to it.",
+      "approaches": [
+        {
+          "name": "Running total",
+          "idea": "Keep a total that starts at 0. Visit each item once and add it on.",
+          "code": "def array_sum(a):\n    total = 0\n    for x in a:\n        total += x\n    return total",
+          "time": "O(n)",
+          "space": "O(1)",
+          "why": "Each of the `n` items is added once, and only the total is stored.",
+          "test": "assert array_sum([1, 2, 3, 4]) == 10\nassert array_sum([]) == 0\nassert array_sum([-5, 5, 7]) == 7\nassert array_sum([42]) == 42"
+        },
+        {
+          "name": "Built-in sum",
+          "idea": "Python's `sum` does the same loop for you.",
+          "code": "def array_sum(a):\n    return sum(a)",
+          "time": "O(n)",
+          "space": "O(1)",
+          "why": "`sum` still has to visit every item once.",
+          "test": "assert array_sum([1, 2, 3, 4]) == 10\nassert array_sum([]) == 0\nassert array_sum([-5, 5, 7]) == 7"
+        }
+      ],
+      "takeaway": "A sum starts at 0, which also makes the empty list work for free."
+    },
+    {
+      "t": "drill",
+      "lvl": "beginner",
+      "title": "Count odd numbers in an array",
+      "tag": "traverse",
+      "stmt": "Given a list of whole numbers `a`, return how many of them are odd. Negative numbers count too: -3 is odd.",
+      "ex": "[1, 2, 3, 4, 5]  ->  3\n[2, 4]  ->  0\n[-3, 0]  ->  1\n[]  ->  0",
+      "hint": "A number is odd when `x % 2` is not 0.",
+      "approaches": [
+        {
+          "name": "Count while you loop",
+          "idea": "Visit each item and add one to a counter when it is odd.",
+          "code": "def count_odd(a):\n    count = 0\n    for x in a:\n        if x % 2 != 0:\n            count += 1\n    return count",
+          "time": "O(n)",
+          "space": "O(1)",
+          "why": "One check per item and a single counter.",
+          "test": "assert count_odd([1, 2, 3, 4, 5]) == 3\nassert count_odd([2, 4]) == 0\nassert count_odd([-3, 0]) == 1\nassert count_odd([]) == 0\nassert count_odd([7]) == 1"
+        }
+      ],
+      "takeaway": "Test oddness with `x % 2 != 0`, which works for negatives too."
+    },
+    {
+      "t": "drill",
+      "lvl": "beginner",
+      "title": "Check if an array is sorted",
+      "tag": "traverse",
+      "stmt": "Given a list `a`, return `True` if it is sorted in non-decreasing order (each item is at least as big as the one before it). Empty and one-item lists count as sorted.",
+      "ex": "[1, 2, 2, 5]  ->  True\n[3, 1, 2]  ->  False\n[]  ->  True\n[7]  ->  True",
+      "hint": "You only need to compare each item with its left neighbour.",
+      "approaches": [
+        {
+          "name": "Sort and compare",
+          "idea": "Make a sorted copy and check whether it equals the original.",
+          "code": "def is_sorted(a):\n    return a == sorted(a)",
+          "time": "O(n log n)",
+          "space": "O(n)",
+          "why": "Sorting takes `n log n` steps and builds a whole new list.",
+          "test": "assert is_sorted([1, 2, 2, 5]) is True\nassert is_sorted([3, 1, 2]) is False\nassert is_sorted([]) is True\nassert is_sorted([7]) is True\nassert is_sorted([-3, -1, 0]) is True"
+        },
+        {
+          "name": "Compare neighbours",
+          "idea": "Walk from index 1 to the end. If any item is smaller than the one before it, the list is not sorted. If the loop finishes, it is.",
+          "code": "def is_sorted(a):\n    for i in range(1, len(a)):\n        if a[i] < a[i - 1]:\n            return False\n    return True",
+          "time": "O(n)",
+          "space": "O(1)",
+          "why": "One pass over the list with nothing extra stored, and it can stop early.",
+          "test": "assert is_sorted([1, 2, 2, 5]) is True\nassert is_sorted([3, 1, 2]) is False\nassert is_sorted([]) is True\nassert is_sorted([7]) is True\nassert is_sorted([-3, -1, 0]) is True\nassert is_sorted([1, 2, 3, 0]) is False"
+        }
+      ],
+      "takeaway": "A list is sorted exactly when every neighbouring pair is in order."
+    },
+    {
+      "t": "drill",
+      "lvl": "beginner",
+      "title": "Reverse an array",
+      "tag": "two pointers",
+      "stmt": "Given a list `a`, reverse it **in place** (change the list itself) and also return it.",
+      "ex": "[1, 2, 3, 4]  ->  [4, 3, 2, 1]\n[7]  ->  [7]\n[]  ->  []",
+      "hint": "Swap the first and last items, then move both inwards.",
+      "approaches": [
+        {
+          "name": "Copy backwards",
+          "idea": "Build a new list by reading the old one from the end, then copy it back into the original slots.",
+          "code": "def reverse_array(a):\n    b = []\n    for i in range(len(a) - 1, -1, -1):\n        b.append(a[i])\n    for i in range(len(a)):\n        a[i] = b[i]\n    return a",
+          "time": "O(n)",
+          "space": "O(n)",
+          "why": "Two passes over the list, and the copy `b` holds all `n` items.",
+          "test": "x = [1, 2, 3, 4]\nassert reverse_array(x) == [4, 3, 2, 1]\nassert x == [4, 3, 2, 1]\nassert reverse_array([7]) == [7]\nassert reverse_array([]) == []\nassert reverse_array([-1, 0, 1]) == [1, 0, -1]"
+        },
+        {
+          "name": "Two pointers in place",
+          "idea": "Put `left` at the start and `right` at the end. Swap their items and move them one step towards each other until they meet.",
+          "code": "def reverse_array(a):\n    left, right = 0, len(a) - 1\n    while left < right:\n        a[left], a[right] = a[right], a[left]\n        left += 1\n        right -= 1\n    return a",
+          "time": "O(n)",
+          "space": "O(1)",
+          "why": "About `n / 2` swaps, and only two index variables are stored.",
+          "test": "x = [1, 2, 3, 4]\nassert reverse_array(x) == [4, 3, 2, 1]\nassert x == [4, 3, 2, 1]\ny = [1, 2, 3, 4, 5]\nreverse_array(y)\nassert y == [5, 4, 3, 2, 1]\nassert reverse_array([7]) == [7]\nassert reverse_array([]) == []\nassert reverse_array([-1, 0, 1]) == [1, 0, -1]"
+        }
+      ],
+      "takeaway": "Two pointers moving inwards reverse a list with no extra space."
+    }
+  ]
+}

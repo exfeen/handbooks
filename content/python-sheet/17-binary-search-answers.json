@@ -1,0 +1,815 @@
+{
+ "id": "sheet-bs-answers",
+ "title": "Binary search on the answer",
+ "blurb": "Binary search a range of possible answers with a yes or no check: roots, speeds, capacities and minimised maximums.",
+ "blocks": [
+  {
+   "t": "p",
+   "x": "Ordinary binary search looks for a value inside a sorted list. This section aims the same halving trick at a different target: the **answer itself**. Many problems ask for the smallest speed, the least capacity or the smallest possible maximum that makes something work. Those answers are not stored in any list, but you can test a single guess with a yes or no check, and that is enough to binary search over the whole range of possible answers."
+  },
+  {
+   "t": "p",
+   "x": "Quick recap from the fundamentals section: keep `lo` and `hi`, look at `mid = (lo + hi) // 2`, and throw away the half that cannot hold the answer. The **lower bound** of `x` is the first index whose value is `>= x`, and the **upper bound** is the first index whose value is `> x`. Both are \"the first position where a condition becomes true\", and that is exactly the shape used all through this section."
+  },
+  {
+   "t": "h",
+   "x": "The big idea: binary search the answer, not an array"
+  },
+  {
+   "t": "p",
+   "x": "Take a reader with four books of 3, 6, 7 and 11 pages who must finish them all within 8 hours. Each hour they pick one book and read up to `s` pages of it; if fewer than `s` pages are left, they finish the book and rest for the remainder of that hour. What is the smallest whole speed `s` that works?"
+  },
+  {
+   "t": "p",
+   "x": "We do not know how to compute the answer directly. But for any **guess** we can easily answer \"does speed `s` work?\": a book of `p` pages takes `p / s` hours rounded up, so add those up and compare with 8. Here is that check for every speed from 1 to 11 (at 11 pages an hour every book takes exactly one hour, so 11 surely works)."
+  },
+  {
+   "t": "code",
+   "x": "books = [3, 6, 7, 11]\nlimit = 8\n\ndef works(s):\n    hours = 0\n    for p in books:\n        hours += (p + s - 1) // s   # p / s rounded up\n    return hours <= limit\n\nrow = [\"T\" if works(s) else \"F\" for s in range(1, 12)]\nprint(\" \".join(row))",
+   "out": "F F F T T T T T T T T",
+   "cap": "Speeds 1 to 11: three failures, then nothing but successes."
+  },
+  {
+   "t": "p",
+   "x": "The results form a block of False followed by a block of True. This is what **monotonic** means here: once a speed works, every bigger speed works too, because reading faster never takes more hours. So \"what is the smallest speed that works?\" is the same question as \"where is the first T?\", and that is a lower-bound search. The only difference from before is that we search over the numbers 1 to 11 instead of over the positions of a list, and we compute each \"value\" by calling the check."
+  },
+  {
+   "t": "note",
+   "k": "why",
+   "x": "One check in the middle settles a whole half. If speed 6 works, then 7 to 11 work as well, so the best answer is 6 or smaller. If speed 6 fails, so does every speed below it. Without monotonicity a single check says nothing about its neighbours, and binary search would give wrong answers.",
+   "title": "Why halving is allowed"
+  },
+  {
+   "t": "h",
+   "x": "How to spot an answer-search problem"
+  },
+  {
+   "t": "p",
+   "x": "These problems rarely mention binary search. Look for these signs instead:"
+  },
+  {
+   "t": "ul",
+   "x": [
+    "The question asks for a **minimum** or **maximum** value: the smallest speed, the least capacity, the fewest days, the largest distance.",
+    "The wording has the shape \"smallest x such that ...\" or \"largest x such that ...\", often with **at most** or **at least** in the rules: finish in at most `h` hours, make at least `m` bouquets.",
+    "Checking one guess is easy, often a single greedy pass over the input, even though finding the best value directly looks hard.",
+    "The answer lies between two values you can name: the smallest value that could possibly work and a value that surely works. The range is often huge (up to `10^9`), which rules out trying every value.",
+    "The phrases **minimise the maximum** or **maximise the minimum**: share out work so the busiest worker finishes as early as possible, or place items so the closest pair is as far apart as possible."
+   ]
+  },
+  {
+   "t": "table",
+   "head": [
+    "Problem says",
+    "The answer x is",
+    "check(x)",
+    "Pattern"
+   ],
+   "rows": [
+    [
+     "smallest speed to finish in h hours",
+     "a speed",
+     "hours at speed x <= h",
+     "F F F T T T"
+    ],
+    [
+     "least ship capacity to deliver in d days",
+     "a capacity",
+     "days needed at capacity x <= d",
+     "F F F T T T"
+    ],
+    [
+     "fewest days to make m bouquets",
+     "a day",
+     "bouquets ready by day x >= m",
+     "F F F T T T"
+    ],
+    [
+     "largest x with x * x <= n",
+     "a root",
+     "x * x <= n",
+     "T T T F F F"
+    ]
+   ]
+  },
+  {
+   "t": "note",
+   "k": "ask",
+   "x": "Interviewers describe a minimum or maximum and wait to see whether you notice the monotonic check. Two questions open the door: \"If I guess the answer, can I check it quickly?\" and \"If a guess works, does every bigger (or smaller) guess work too?\" If both answers are yes, binary search the answer."
+  },
+  {
+   "t": "h",
+   "x": "The three ingredients: range, check, and which side to keep"
+  },
+  {
+   "t": "p",
+   "x": "Every problem in this section is solved by filling in the same three slots."
+  },
+  {
+   "t": "ul",
+   "x": [
+    "**The search range** `lo` to `hi`. `lo` is the smallest value that could possibly be the answer and `hi` is a value you are sure works. For the reader, `lo = 1` (speed 0 never finishes) and `hi = max(books)` (one hour per book is enough, as long as there are at least as many hours as books). A range that is too tight can miss the answer; a range that is too wide only costs a few extra steps, because doubling the range adds just one step.",
+    "**The feasibility function** `check(x)`, which answers yes or no for one guess, usually by acting out the rules with that guess. *Feasible* simply means \"this guess is good enough\". The check must be monotonic over the whole range.",
+    "**Which side to keep.** When you want the smallest value that works (pattern F F F T T T): if `check(mid)` is True, `mid` might be the answer but something smaller might work too, so remember `mid` and keep the left half. If it is False, `mid` and everything below it fail, so keep the right half. When you want the largest value that works (T T T F F F), the two sides swap."
+   ],
+   "ord": true
+  },
+  {
+   "t": "p",
+   "x": "Many checks divide and need to round **up**: a 7-page book at 2 pages an hour takes 4 hours, not 3. Python's `//` rounds down, so use one of the two whole-number tricks below."
+  },
+  {
+   "t": "guess",
+   "code": "print(7 // 2, -(-7 // 2), (7 + 2 - 1) // 2)",
+   "out": "3 4 4",
+   "why": "`7 // 2` rounds down to 3. `-7 // 2` rounds down to -4, and negating gives 4, which is 7 / 2 rounded up. Adding `2 - 1` before dividing also pushes any remainder over the next whole number. Both tricks stay in whole numbers, so they stay exact even for huge values, where `math.ceil(p / s)` can go wrong because `/` produces a float."
+  },
+  {
+   "t": "h",
+   "x": "A reusable template: the first value where check is True"
+  },
+  {
+   "t": "p",
+   "x": "Here is the whole method as one function. It takes the range and the check, and returns the first value that passes, or -1 if none does. The `print` shows each step so you can follow it; the example finds the smallest `x` from 1 to 10 with `x * x >= 30`."
+  },
+  {
+   "t": "code",
+   "x": "def first_true(lo, hi, check):\n    ans = -1                 # stays -1 if nothing works\n    while lo <= hi:\n        mid = (lo + hi) // 2\n        ok = check(mid)\n        print(lo, hi, mid, ok)\n        if ok:\n            ans = mid        # mid works: try smaller\n            hi = mid - 1\n        else:\n            lo = mid + 1     # mid fails: go bigger\n    return ans\n\nprint(first_true(1, 10, lambda x: x * x >= 30))",
+   "out": "1 10 5 False\n6 10 8 True\n6 7 6 True\n6",
+   "cap": "Each line shows lo, hi, mid and the check result."
+  },
+  {
+   "t": "table",
+   "head": [
+    "lo",
+    "hi",
+    "mid",
+    "mid * mid",
+    "check",
+    "What we keep"
+   ],
+   "rows": [
+    [
+     "1",
+     "10",
+     "5",
+     "25",
+     "False",
+     "5 and below fail: lo = 6"
+    ],
+    [
+     "6",
+     "10",
+     "8",
+     "64",
+     "True",
+     "ans = 8, look left: hi = 7"
+    ],
+    [
+     "6",
+     "7",
+     "6",
+     "36",
+     "True",
+     "ans = 6, look left: hi = 5"
+    ],
+    [
+     "6",
+     "5",
+     "",
+     "",
+     "",
+     "lo > hi: stop, answer 6"
+    ]
+   ]
+  },
+  {
+   "t": "p",
+   "x": "The search never tested 7, 9 or 10: each answer settled a whole block of values at once. When the loop ends, `lo` is always one more than `hi`; `lo` is the first True and `hi` the last False. That is why some people return `lo` instead of keeping `ans`. Keeping `ans` makes the \"nothing works\" case obvious."
+  },
+  {
+   "t": "p",
+   "x": "The mirror image finds the **largest** value that passes (pattern T T T F F F). On a True it remembers `mid` and moves right instead of left. Below it is used without the trace, and the quiet `first_true` solves the reader problem from the start of the section."
+  },
+  {
+   "t": "code",
+   "x": "def first_true(lo, hi, check):\n    ans = -1\n    while lo <= hi:\n        mid = (lo + hi) // 2\n        if check(mid):\n            ans, hi = mid, mid - 1\n        else:\n            lo = mid + 1\n    return ans\n\ndef last_true(lo, hi, check):\n    ans = -1\n    while lo <= hi:\n        mid = (lo + hi) // 2\n        if check(mid):\n            ans, lo = mid, mid + 1   # try bigger\n        else:\n            hi = mid - 1\n    return ans\n\nbooks = [3, 6, 7, 11]\ndef works(s):\n    return sum((p + s - 1) // s for p in books) <= 8\n\nprint(first_true(1, max(books), works))\nprint(last_true(0, 30, lambda x: x * x <= 30))\nprint(last_true(1, 10, lambda x: x > 50))",
+   "out": "4\n5\n-1",
+   "cap": "Smallest reading speed, largest x with x * x <= 30, and a range where nothing passes."
+  },
+  {
+   "t": "note",
+   "k": "gotcha",
+   "x": "Keep the pieces matched: `while lo <= hi` goes with `hi = mid - 1` and `lo = mid + 1`. If you write `hi = mid` inside a `lo <= hi` loop, then once `lo == hi == mid` nothing changes and the loop runs forever. The `while lo < hi` style with `hi = mid` is also correct, but only if you use it consistently."
+  },
+  {
+   "t": "h",
+   "x": "Cost: log of the range times the cost of one check"
+  },
+  {
+   "t": "p",
+   "x": "Each step halves the range, so a range of `R` candidate answers needs about `log₂ R` checks. A check usually walks the input once, which is `O(n)`. The total is `O(n · log R)`. Trying every candidate one by one costs `O(n · R)` instead."
+  },
+  {
+   "t": "code",
+   "x": "calls = 0\ndef check(x):\n    global calls\n    calls += 1\n    return x >= 123_456_789\n\nlo, hi, ans = 1, 10**9, -1\nwhile lo <= hi:\n    mid = (lo + hi) // 2\n    if check(mid):\n        ans, hi = mid, mid - 1\n    else:\n        lo = mid + 1\nprint(ans, calls)",
+   "out": "123456789 29",
+   "cap": "A billion candidates, about thirty checks."
+  },
+  {
+   "t": "table",
+   "head": [
+    "Range size R",
+    "Checks, trying every value",
+    "Checks, binary search"
+   ],
+   "rows": [
+    [
+     "100",
+     "up to 100",
+     "about 7"
+    ],
+    [
+     "1,000,000",
+     "up to 1,000,000",
+     "about 20"
+    ],
+    [
+     "10^9",
+     "up to 10^9",
+     "about 30"
+    ],
+    [
+     "10^18",
+     "up to 10^18",
+     "about 60"
+    ]
+   ]
+  },
+  {
+   "t": "note",
+   "k": "perf",
+   "x": "The range, not the input, goes inside the log. That is why loose but safe bounds such as `hi = sum(weights)` are fine: even a sum near `10^14` costs only about 47 checks. Spend your effort on making the check fast, not on squeezing the range."
+  },
+  {
+   "t": "h",
+   "x": "Integer square root and nth root"
+  },
+  {
+   "t": "p",
+   "x": "The **floor square root** of `n` is the largest whole number `x` with `x * x <= n`; for 30 it is 5, because 25 fits and 36 does not. That is a last-true search over `0` to `n`, and the check is monotonic because squares only grow. Everything is whole-number arithmetic, which Python does exactly at any size."
+  },
+  {
+   "t": "code",
+   "x": "def floor_sqrt(n):\n    lo, hi, ans = 0, n, 0\n    while lo <= hi:\n        mid = (lo + hi) // 2\n        if mid * mid <= n:\n            ans, lo = mid, mid + 1\n        else:\n            hi = mid - 1\n    return ans\n\nprint([floor_sqrt(n) for n in [0, 1, 8, 9, 30]])\nbig = (10**15 + 1) ** 2 - 1\nprint(floor_sqrt(big))\nprint(int(big ** 0.5))",
+   "out": "[0, 1, 2, 3, 5]\n1000000000000000\n1000000000000001",
+   "cap": "The last line is the float shortcut, and it is wrong."
+  },
+  {
+   "t": "p",
+   "x": "`big` is one less than the square of `10^15 + 1`, so its floor square root is exactly `10^15`. The float version says one more. A float keeps only about 16 significant digits, and `big` has 31, so it gets rounded before the square root is even taken. The binary search never leaves whole numbers, so it cannot make this mistake."
+  },
+  {
+   "t": "guess",
+   "code": "print(int(125 ** (1/3)))",
+   "out": "4",
+   "why": "The cube root of 125 is 5, but `1/3` cannot be stored exactly as a float, so `125 ** (1/3)` comes out as `4.999999999999999`. `int` then chops off the fraction and leaves 4. Whenever you need an exact whole-number root, search for it with whole numbers instead of trusting a float."
+  },
+  {
+   "t": "p",
+   "x": "The **nth root** of `m` works the same way with `mid ** n` in place of `mid * mid`. In Python that comparison is always exact, but it can be wasteful: with `m` near `10^9` and `n = 30`, the first guess is about `5 · 10^8`, and its 30th power has about 260 digits, all to learn \"too big\". In languages with fixed-size integers it would overflow instead. The fix is an **early exit**: multiply one factor at a time and stop the moment the product passes `m`."
+  },
+  {
+   "t": "code",
+   "x": "def compare_power(mid, n, m):\n    # 1 if mid**n > m, 0 if equal, -1 if less\n    p = 1\n    for _ in range(n):\n        p *= mid\n        if p > m:\n            return 1          # already too big: stop\n    return 0 if p == m else -1\n\nprint(compare_power(3, 4, 81))\nprint(compare_power(3, 4, 82))\nprint(compare_power(500_000_000, 30, 10**9))",
+   "out": "0\n-1\n1",
+   "cap": "The last call stops after two multiplications instead of 30."
+  },
+  {
+   "t": "p",
+   "x": "For a guess of 2 or more the product at least doubles each time, so it passes `m` within about `log₂ m` multiplications whatever `n` is. Here is the search for the 4th root of 81 over the range 2 to 81:"
+  },
+  {
+   "t": "table",
+   "head": [
+    "lo",
+    "hi",
+    "mid",
+    "mid ** 4 vs 81",
+    "Action"
+   ],
+   "rows": [
+    [
+     "2",
+     "81",
+     "41",
+     "bigger",
+     "hi = 40"
+    ],
+    [
+     "2",
+     "40",
+     "21",
+     "bigger",
+     "hi = 20"
+    ],
+    [
+     "2",
+     "20",
+     "11",
+     "bigger",
+     "hi = 10"
+    ],
+    [
+     "2",
+     "10",
+     "6",
+     "bigger (1296)",
+     "hi = 5"
+    ],
+    [
+     "2",
+     "5",
+     "3",
+     "equal (81)",
+     "return 3"
+    ]
+   ]
+  },
+  {
+   "t": "h",
+   "x": "Minimise the maximum: painter's partition and the greedy count"
+  },
+  {
+   "t": "p",
+   "x": "Boards of lengths `[10, 20, 30, 40]` stand in a row, and `k = 2` painters will paint them. Each painter takes one **contiguous** block (neighbouring boards, no gaps) and needs one unit of time per unit of length. They work at the same time, so the job is done when the painter with the **largest** block finishes. Choose the split that makes this largest block as small as possible. This is the classic *minimise the maximum* problem."
+  },
+  {
+   "t": "p",
+   "x": "Trying every split gets out of hand quickly, so flip the question around: given a time limit, **how many painters do we need** so that nobody's block goes over it? Go from left to right and keep giving boards to the current painter while their total stays within the limit. When the next board would push it over, a new painter starts with that board."
+  },
+  {
+   "t": "code",
+   "x": "def painters_needed(boards, limit):\n    count, load = 1, 0\n    for b in boards:\n        if load + b > limit:\n            count += 1        # start a new painter\n            load = 0\n        load += b\n    return count\n\nboards = [10, 20, 30, 40]\nfor limit in [40, 50, 60, 100]:\n    print(limit, painters_needed(boards, limit))",
+   "out": "40 3\n50 3\n60 2\n100 1"
+  },
+  {
+   "t": "p",
+   "x": "The greedy count for a limit of 50, board by board:"
+  },
+  {
+   "t": "table",
+   "head": [
+    "Board",
+    "Load before",
+    "Fits within 50?",
+    "Action",
+    "Painters"
+   ],
+   "rows": [
+    [
+     "10",
+     "0",
+     "yes",
+     "load = 10",
+     "1"
+    ],
+    [
+     "20",
+     "10",
+     "yes",
+     "load = 30",
+     "1"
+    ],
+    [
+     "30",
+     "30",
+     "no, 60",
+     "new painter, load = 30",
+     "2"
+    ],
+    [
+     "40",
+     "30",
+     "no, 70",
+     "new painter, load = 40",
+     "3"
+    ]
+   ]
+  },
+  {
+   "t": "p",
+   "x": "**Why greedy gives the fewest painters.** Handing the current painter every board that still fits never hurts: the next painter then starts further to the right, with less left to paint. So no other split under the same limit can use fewer painters. And the count is monotonic: a bigger limit lets each painter take at least as much, so the count never goes up. Now the answer is \"the smallest limit with `painters_needed <= k`\", a first-true search."
+  },
+  {
+   "t": "p",
+   "x": "For the range, `lo = max(boards)` (somebody has to paint the longest board, and with a smaller limit it fits nowhere) and `hi = sum(boards)` (one painter does everything). The search for `k = 2`:"
+  },
+  {
+   "t": "code",
+   "x": "def painters_needed(boards, limit):\n    count, load = 1, 0\n    for b in boards:\n        if load + b > limit:\n            count, load = count + 1, 0\n        load += b\n    return count\n\nboards, k = [10, 20, 30, 40], 2\nlo, hi, ans = max(boards), sum(boards), -1\nwhile lo <= hi:\n    mid = (lo + hi) // 2\n    need = painters_needed(boards, mid)\n    print(lo, hi, mid, need)\n    if need <= k:\n        ans, hi = mid, mid - 1   # enough: try smaller\n    else:\n        lo = mid + 1             # too many painters\nprint(\"answer\", ans)",
+   "out": "40 100 70 2\n40 69 54 3\n55 69 62 2\n55 61 58 3\n59 61 60 2\n59 59 59 3\nanswer 60",
+   "cap": "Columns: lo, hi, mid, painters needed at limit mid."
+  },
+  {
+   "t": "p",
+   "x": "The best split is `[10, 20, 30]` and `[40]`, finishing at time 60. Six checks of four boards each, instead of trying all 61 limits from 40 to 100."
+  },
+  {
+   "t": "note",
+   "k": "ask",
+   "x": "The same skeleton answers many familiar questions: \"allocate books\" (each student reads a contiguous run of books, minimise the most pages anyone reads), \"split an array into k parts with the smallest largest sum\", and the ship capacity drill below. Expect the follow-up \"why is the greedy check correct?\", and answer with the left-to-right argument above."
+  },
+  {
+   "t": "note",
+   "k": "gotcha",
+   "x": "Start `lo` at `max(boards)`, not at 0 or 1. With a limit below the longest board, the greedy count above happily puts that board alone on a painter even though it does not fit, and reports a count that is too small."
+  },
+  {
+   "t": "h",
+   "x": "Kth missing positive: counting gaps with a[i] - (i + 1)"
+  },
+  {
+   "t": "p",
+   "x": "`a` is a strictly increasing list of positive whole numbers, such as `[2, 3, 4, 7, 11]`. The numbers 1, 5, 6, 8, 9, 10, 12, ... are **missing**. The question is: what is the `k`-th missing number?"
+  },
+  {
+   "t": "p",
+   "x": "Here is the trick. If nothing were missing, the list would be `[1, 2, 3, ...]` and `a[i]` would equal `i + 1`. Every missing number below `a[i]` pushes it one place higher. So `a[i] - (i + 1)` is exactly **how many numbers are missing before a[i]**."
+  },
+  {
+   "t": "table",
+   "head": [
+    "i",
+    "a[i]",
+    "i + 1",
+    "Missing before a[i]",
+    "Which ones"
+   ],
+   "rows": [
+    [
+     "0",
+     "2",
+     "1",
+     "1",
+     "1"
+    ],
+    [
+     "1",
+     "3",
+     "2",
+     "1",
+     "1"
+    ],
+    [
+     "2",
+     "4",
+     "3",
+     "1",
+     "1"
+    ],
+    [
+     "3",
+     "7",
+     "4",
+     "3",
+     "1, 5, 6"
+    ],
+    [
+     "4",
+     "11",
+     "5",
+     "6",
+     "1, 5, 6, 8, 9, 10"
+    ]
+   ]
+  },
+  {
+   "t": "p",
+   "x": "Because the list strictly increases, this count never goes down as `i` grows, so \"missing before `a[i]` is at least `k`\" is False for a while and then True. Find the first index `lo` where it is True. Then exactly `lo` list values sit below the answer, and the numbers from 1 up to the answer contain `k` missing ones and `lo` present ones. So the answer is simply `k + lo`. If no index qualifies, `lo` ends up as `len(a)` and the same formula still works."
+  },
+  {
+   "t": "code",
+   "x": "def kth_missing(a, k):\n    lo, hi = 0, len(a) - 1\n    while lo <= hi:\n        mid = (lo + hi) // 2\n        if a[mid] - (mid + 1) >= k:\n            hi = mid - 1      # k-th gap is before a[mid]\n        else:\n            lo = mid + 1\n    return k + lo\n\na = [2, 3, 4, 7, 11]\nprint([kth_missing(a, k) for k in range(1, 8)])",
+   "out": "[1, 5, 6, 8, 9, 10, 12]",
+   "cap": "The 1st to 7th missing numbers of [2, 3, 4, 7, 11]."
+  },
+  {
+   "t": "table",
+   "head": [
+    "lo",
+    "hi",
+    "mid",
+    "a[mid]",
+    "Missing before",
+    ">= 5?",
+    "Action"
+   ],
+   "rows": [
+    [
+     "0",
+     "4",
+     "2",
+     "4",
+     "1",
+     "no",
+     "lo = 3"
+    ],
+    [
+     "3",
+     "4",
+     "3",
+     "7",
+     "3",
+     "no",
+     "lo = 4"
+    ],
+    [
+     "4",
+     "4",
+     "4",
+     "11",
+     "6",
+     "yes",
+     "hi = 3"
+    ],
+    [
+     "4",
+     "3",
+     "",
+     "",
+     "",
+     "",
+     "stop: 5 + 4 = 9"
+    ]
+   ]
+  },
+  {
+   "t": "note",
+   "k": "tip",
+   "x": "This search runs over indices, not over candidate answers, but the idea is the same as the rest of the section: build a yes or no question that flips exactly once, then find the flip. Spotting a hidden sorted quantity like `a[i] - (i + 1)` is a skill that comes up again and again."
+  },
+  {
+   "t": "p",
+   "x": "Time to practise. Every drill starts with a brute force that tries each candidate answer in turn, which is correct but slow on big ranges. Then you replace the loop over candidates with a binary search, keeping the same check. Before coding, write down the three ingredients: the range, the check, and which side to keep."
+  },
+  {
+   "t": "drill",
+   "lvl": "easy",
+   "title": "Square root of a number",
+   "tag": "answer search",
+   "stmt": "Write `floor_sqrt(n)` that returns the largest whole number `x` with `x * x <= n`, for a whole number `n >= 0` (the square root rounded down). Do not use `math.sqrt`, `math.isqrt` or `** 0.5`. `n` may be very large, for example `10^30`.",
+   "ex": "0  ->  0\n8  ->  2\n16  ->  4\n30  ->  5",
+   "hint": "Squares only grow. If `mid * mid` is already bigger than `n`, so is the square of every larger guess.",
+   "approaches": [
+    {
+     "name": "Brute force: try 0, 1, 2, ...",
+     "idea": "Start at `x = 0` and keep stepping up while the next number's square still fits. The first time it does not fit, `x` is the answer.",
+     "code": "def floor_sqrt(n):\n    x = 0\n    while (x + 1) * (x + 1) <= n:\n        x += 1            # x + 1 still fits\n    return x",
+     "time": "O(√n)",
+     "space": "O(1)",
+     "why": "The loop runs once for each whole number up to the answer, which is about `√n`. That is fine for `n` up to a few million, but for `n = 10^18` it is `10^9` steps. Only `x` is stored.",
+     "test": "import math\nassert floor_sqrt(0) == 0\nassert floor_sqrt(1) == 1\nassert floor_sqrt(8) == 2\nassert floor_sqrt(16) == 4\nassert floor_sqrt(30) == 5\nfor n in range(3000):\n    assert floor_sqrt(n) == math.isqrt(n), n"
+    },
+    {
+     "name": "Binary search on the root",
+     "idea": "The answer lies in `0` to `n`, and `x * x <= n` is True then False along that range. Find the last True: on a True remember `mid` and go right, on a False go left.",
+     "code": "def floor_sqrt(n):\n    lo, hi, ans = 0, n, 0\n    while lo <= hi:\n        mid = (lo + hi) // 2\n        if mid * mid <= n:\n            ans = mid        # fits: try bigger\n            lo = mid + 1\n        else:\n            hi = mid - 1     # too big: go smaller\n    return ans",
+     "time": "O(log n)",
+     "space": "O(1)",
+     "why": "Each step halves a range of `n + 1` candidates, so there are about `log₂ n` steps, each one multiplication. For `n = 10^18` that is about 60 steps instead of `10^9`. (For numbers far bigger than a machine word, each multiplication itself costs a little more.) Only three variables are stored.",
+     "test": "import math\nassert floor_sqrt(0) == 0\nassert floor_sqrt(1) == 1\nassert floor_sqrt(8) == 2\nassert floor_sqrt(16) == 4\nassert floor_sqrt(30) == 5\nfor n in range(3000):\n    assert floor_sqrt(n) == math.isqrt(n), n\nfor n in [10**18, 10**30 - 1, 10**30, 2**61 - 1,\n          (10**15 + 1) ** 2 - 1, (10**15 + 1) ** 2]:\n    assert floor_sqrt(n) == math.isqrt(n), n"
+    }
+   ],
+   "takeaway": "A floor root is the last value whose square fits, so it is a last-true binary search that never touches a float."
+  },
+  {
+   "t": "drill",
+   "lvl": "medium",
+   "title": "Nth root of a number",
+   "tag": "answer search",
+   "stmt": "Write `nth_root(n, m)` that returns the whole number `x` with `x ** n == m`, or -1 if no whole number works. `n >= 1` and `m >= 0`. `m` may be as large as `10^30`, so avoid floats.",
+   "ex": "n=3, m=27  ->  3\nn=4, m=69  ->  -1\nn=1, m=14  ->  14\nn=5, m=0  ->  0",
+   "hint": "Guess a root and raise it to the power `n`. Too big means look lower, too small means look higher. You can stop multiplying as soon as the product passes `m`.",
+   "approaches": [
+    {
+     "name": "Brute force: try 0, 1, 2, ...",
+     "idea": "Raise 0, 1, 2, ... to the power `n` in turn. If a power equals `m`, that number is the root. If a power goes past `m`, every later one is bigger still, so there is no exact root.",
+     "code": "def nth_root(n, m):\n    x = 0\n    while True:\n        p = x ** n\n        if p == m:\n            return x\n        if p > m:\n            return -1      # passed m: no exact root\n        x += 1",
+     "time": "O(m^(1/n) · log n)",
+     "space": "O(1)",
+     "why": "The loop stops just after the true root, which is about `m^(1/n)`, so that many guesses are tried. Python's `**` needs about `log n` multiplications per guess. For a square root of `10^18` this is `10^9` guesses, far too slow.",
+     "test": "assert nth_root(3, 27) == 3\nassert nth_root(4, 69) == -1\nassert nth_root(1, 14) == 14\nassert nth_root(5, 0) == 0\nassert nth_root(7, 1) == 1\nassert nth_root(2, 2) == -1\nassert nth_root(10, 1024) == 2\nfor n in range(1, 6):\n    roots = {x ** n: x for x in range(0, 3001)}\n    for m in range(0, 3000):\n        assert nth_root(n, m) == roots.get(m, -1), (n, m)"
+    },
+    {
+     "name": "Binary search with mid ** n",
+     "idea": "Search `0` to `m` for an exact match, like a normal binary search for a value: if `mid ** n` is too big go left, if too small go right, if equal return `mid`.",
+     "code": "def nth_root(n, m):\n    lo, hi = 0, m\n    while lo <= hi:\n        mid = (lo + hi) // 2\n        p = mid ** n\n        if p == m:\n            return mid\n        if p > m:\n            hi = mid - 1\n        else:\n            lo = mid + 1\n    return -1",
+     "time": "O(log m · log n) multiplications",
+     "space": "O(1)",
+     "why": "There are about `log₂ m` guesses and each power takes about `log n` multiplications, which is fast to count. The hidden cost is size: early guesses near `m / 2` raised to a big `n` make numbers with thousands of digits, and each multiplication of such numbers is slow. In a language with fixed-size integers they overflow.",
+     "test": "assert nth_root(3, 27) == 3\nassert nth_root(4, 69) == -1\nassert nth_root(1, 14) == 14\nassert nth_root(5, 0) == 0\nassert nth_root(7, 1) == 1\nassert nth_root(2, 2) == -1\nassert nth_root(10, 1024) == 2\nfor n in range(1, 6):\n    roots = {x ** n: x for x in range(0, 3001)}\n    for m in range(0, 3000):\n        assert nth_root(n, m) == roots.get(m, -1), (n, m)\nassert nth_root(2, 10**18) == 10**9\nassert nth_root(2, 10**18 + 1) == -1\nassert nth_root(30, 2**30) == 2\nassert nth_root(30, 10**9) == -1\nassert nth_root(3, 10**27) == 10**9\nassert nth_root(3, 10**27 + 1) == -1\nassert nth_root(1, 10**12) == 10**12\nassert nth_root(60, 3**60) == 3"
+    },
+    {
+     "name": "Binary search with an early-exit power",
+     "idea": "Handle `m` of 0 or 1 directly (their root is themselves). Otherwise any root is at least 2, so search `2` to `m`. Compare `mid ** n` with `m` by multiplying one factor at a time and stopping as soon as the product passes `m`.",
+     "code": "def nth_root(n, m):\n    if m < 2:\n        return m              # 0**n = 0, 1**n = 1\n\n    def compare(mid):         # sign of mid**n - m\n        p = 1\n        for _ in range(n):\n            p *= mid\n            if p > m:\n                return 1      # too big: stop early\n        return 0 if p == m else -1\n\n    lo, hi = 2, m\n    while lo <= hi:\n        mid = (lo + hi) // 2\n        c = compare(mid)\n        if c == 0:\n            return mid\n        if c > 0:\n            hi = mid - 1\n        else:\n            lo = mid + 1\n    return -1",
+     "time": "O(log m · min(n, log m))",
+     "space": "O(1)",
+     "why": "There are about `log₂ m` guesses. Every guess is at least 2, so the product at least doubles each multiplication and passes `m` within about `log₂ m` steps; it also stops after `n` steps. The numbers never grow much beyond `m`, so nothing gets huge and nothing would overflow.",
+     "test": "assert nth_root(3, 27) == 3\nassert nth_root(4, 69) == -1\nassert nth_root(1, 14) == 14\nassert nth_root(5, 0) == 0\nassert nth_root(7, 1) == 1\nassert nth_root(2, 2) == -1\nassert nth_root(10, 1024) == 2\nfor n in range(1, 6):\n    roots = {x ** n: x for x in range(0, 3001)}\n    for m in range(0, 3000):\n        assert nth_root(n, m) == roots.get(m, -1), (n, m)\nassert nth_root(2, 10**18) == 10**9\nassert nth_root(2, 10**18 + 1) == -1\nassert nth_root(30, 2**30) == 2\nassert nth_root(30, 10**9) == -1\nassert nth_root(3, 10**27) == 10**9\nassert nth_root(3, 10**27 + 1) == -1\nassert nth_root(1, 10**12) == 10**12\nassert nth_root(60, 3**60) == 3"
+    }
+   ],
+   "takeaway": "When the check involves a power, stop multiplying as soon as you pass the target: it keeps numbers small and is the same answer."
+  },
+  {
+   "t": "drill",
+   "lvl": "medium",
+   "title": "Smallest divisor given a threshold",
+   "tag": "answer search",
+   "stmt": "Given a non-empty list `a` of positive whole numbers and a whole number `threshold`, write `smallest_divisor(a, threshold)` that returns the smallest positive whole number `d` such that the sum of `x / d` rounded **up**, over every `x` in `a`, is at most `threshold`. For example 7 / 2 counts as 4. You may assume `len(a) <= threshold`, so an answer always exists.",
+   "ex": "[1, 2, 5, 9], threshold 6  ->  5\n[44, 22, 33, 11, 1], threshold 5  ->  44\n[2, 3, 5, 7, 11], threshold 11  ->  3",
+   "hint": "A bigger divisor never makes the sum bigger. What is the largest divisor you could ever need?",
+   "approaches": [
+    {
+     "name": "Brute force: try every divisor",
+     "idea": "Try `d = 1, 2, 3, ...` and return the first one whose rounded-up sum is small enough. `d = max(a)` always works, because then every term is 1 and the sum is `len(a)`, so the loop never needs to go further.",
+     "code": "def smallest_divisor(a, threshold):\n    def total(d):\n        return sum((x + d - 1) // d for x in a)\n\n    for d in range(1, max(a) + 1):\n        if total(d) <= threshold:\n            return d",
+     "time": "O(n · max(a))",
+     "space": "O(1)",
+     "why": "Up to `max(a)` divisors are tried, and each `total` walks all `n` numbers. With values up to `10^6` that is a million passes over the list. The generator inside `sum` keeps no list, so the extra space is constant.",
+     "test": "assert smallest_divisor([1, 2, 5, 9], 6) == 5\nassert smallest_divisor([44, 22, 33, 11, 1], 5) == 44\nassert smallest_divisor([2, 3, 5, 7, 11], 11) == 3\nassert smallest_divisor([7], 7) == 1\nassert smallest_divisor([7], 1) == 7\nassert smallest_divisor([4, 4, 4], 3) == 4\nassert smallest_divisor([4, 4, 4], 6) == 2\nassert smallest_divisor([1, 1, 1], 100) == 1\ndef _ref(a, t):\n    d = 1\n    while sum(-(-x // d) for x in a) > t:\n        d += 1\n    return d\nimport random as _r\n_r.seed(3)\nfor _ in range(300):\n    a = [_r.randint(1, 60) for _ in range(_r.randint(1, 8))]\n    t = _r.randint(len(a), 3 * len(a) + 40)\n    assert smallest_divisor(a, t) == _ref(a, t), (a, t)"
+    },
+    {
+     "name": "Binary search on the divisor",
+     "idea": "The sum only falls as `d` grows, so \"sum <= threshold\" goes F F F T T T over `1` to `max(a)`. Find the first True: on a True remember `mid` and look left, otherwise look right.",
+     "code": "def smallest_divisor(a, threshold):\n    def total(d):\n        return sum((x + d - 1) // d for x in a)\n\n    lo, hi, ans = 1, max(a), max(a)\n    while lo <= hi:\n        mid = (lo + hi) // 2\n        if total(mid) <= threshold:\n            ans = mid          # small enough: try smaller\n            hi = mid - 1\n        else:\n            lo = mid + 1       # sum too big: bigger d\n    return ans",
+     "time": "O(n · log max(a))",
+     "space": "O(1)",
+     "why": "The range has `max(a)` candidates, so there are about `log₂ max(a)` checks, and each check is one `O(n)` pass. For values up to `10^6` that is 20 passes instead of a million. The check is unchanged; only the order of the guesses changed.",
+     "test": "assert smallest_divisor([1, 2, 5, 9], 6) == 5\nassert smallest_divisor([44, 22, 33, 11, 1], 5) == 44\nassert smallest_divisor([2, 3, 5, 7, 11], 11) == 3\nassert smallest_divisor([7], 7) == 1\nassert smallest_divisor([7], 1) == 7\nassert smallest_divisor([4, 4, 4], 3) == 4\nassert smallest_divisor([4, 4, 4], 6) == 2\nassert smallest_divisor([1, 1, 1], 100) == 1\ndef _ref(a, t):\n    d = 1\n    while sum(-(-x // d) for x in a) > t:\n        d += 1\n    return d\nimport random as _r\n_r.seed(3)\nfor _ in range(300):\n    a = [_r.randint(1, 60) for _ in range(_r.randint(1, 8))]\n    t = _r.randint(len(a), 3 * len(a) + 40)\n    assert smallest_divisor(a, t) == _ref(a, t), (a, t)\nbig = [10**9] * 5\nassert smallest_divisor(big, 5) == 10**9\nassert smallest_divisor(big, 10) == 5 * 10**8"
+    }
+   ],
+   "takeaway": "If a bigger guess can only make the check easier, replace \"try every value\" with a first-true binary search over the same values."
+  },
+  {
+   "t": "drill",
+   "lvl": "hard",
+   "title": "Koko eating bananas",
+   "tag": "answer search",
+   "stmt": "There are piles of bananas, `piles[i]` in pile `i`. Koko eats at a fixed speed of `k` bananas an hour: each hour she picks one pile and eats `k` bananas from it, or the whole pile if fewer than `k` are left, and then waits until the hour ends. Write `min_eating_speed(piles, h)` that returns the smallest whole speed `k >= 1` that finishes every pile within `h` hours. `piles` is not empty, every pile is positive, and `len(piles) <= h`, so an answer exists.",
+   "ex": "[3, 6, 7, 11], h=8  ->  4\n[30, 11, 23, 4, 20], h=5  ->  30\n[30, 11, 23, 4, 20], h=6  ->  23",
+   "hint": "At speed `k` a pile of `p` takes `p / k` hours rounded up. Eating faster never takes longer, and no speed above the biggest pile is ever needed.",
+   "approaches": [
+    {
+     "name": "Brute force: try every speed",
+     "idea": "Try `k = 1, 2, 3, ...` up to `max(piles)` and return the first speed whose total hours are at most `h`. `max(piles)` always works, because then every pile takes one hour.",
+     "code": "def min_eating_speed(piles, h):\n    def hours(k):\n        return sum((p + k - 1) // k for p in piles)\n\n    for k in range(1, max(piles) + 1):\n        if hours(k) <= h:\n            return k",
+     "time": "O(n · max(piles))",
+     "space": "O(1)",
+     "why": "Up to `max(piles)` speeds are tried, and each one adds up `n` piles. With piles of `10^9` bananas this would never finish. Only a running total is kept.",
+     "test": "assert min_eating_speed([3, 6, 7, 11], 8) == 4\nassert min_eating_speed([30, 11, 23, 4, 20], 5) == 30\nassert min_eating_speed([30, 11, 23, 4, 20], 6) == 23\nassert min_eating_speed([1], 1) == 1\nassert min_eating_speed([9], 3) == 3\nassert min_eating_speed([5, 5, 5], 3) == 5\nassert min_eating_speed([5, 5, 5], 100) == 1\ndef _ref(piles, h):\n    k = 1\n    while sum(-(-p // k) for p in piles) > h:\n        k += 1\n    return k\nimport random as _r\n_r.seed(5)\nfor _ in range(300):\n    piles = [_r.randint(1, 50) for _ in range(_r.randint(1, 7))]\n    h = _r.randint(len(piles), 4 * len(piles) + 30)\n    assert min_eating_speed(piles, h) == _ref(piles, h)"
+    },
+    {
+     "name": "Binary search on the speed",
+     "idea": "Search `1` to `max(piles)`. If Koko finishes at speed `mid`, remember it and try slower (left half); if she does not, she must eat faster (right half).",
+     "code": "def min_eating_speed(piles, h):\n    def hours(k):\n        return sum((p + k - 1) // k for p in piles)\n\n    lo, hi = 1, max(piles)\n    ans = hi\n    while lo <= hi:\n        mid = (lo + hi) // 2\n        if hours(mid) <= h:\n            ans = mid          # fast enough: try slower\n            hi = mid - 1\n        else:\n            lo = mid + 1       # too slow\n    return ans",
+     "time": "O(n · log max(piles))",
+     "space": "O(1)",
+     "why": "About `log₂ max(piles)` speeds are checked, at most 30 for piles up to `10^9`, and each check is one `O(n)` pass over the piles. Halving the speed range is what removes the huge factor of the brute force.",
+     "test": "assert min_eating_speed([3, 6, 7, 11], 8) == 4\nassert min_eating_speed([30, 11, 23, 4, 20], 5) == 30\nassert min_eating_speed([30, 11, 23, 4, 20], 6) == 23\nassert min_eating_speed([1], 1) == 1\nassert min_eating_speed([9], 3) == 3\nassert min_eating_speed([5, 5, 5], 3) == 5\nassert min_eating_speed([5, 5, 5], 100) == 1\ndef _ref(piles, h):\n    k = 1\n    while sum(-(-p // k) for p in piles) > h:\n        k += 1\n    return k\nimport random as _r\n_r.seed(5)\nfor _ in range(300):\n    piles = [_r.randint(1, 50) for _ in range(_r.randint(1, 7))]\n    h = _r.randint(len(piles), 4 * len(piles) + 30)\n    assert min_eating_speed(piles, h) == _ref(piles, h)\nassert min_eating_speed([10**9] * 3, 3) == 10**9\nassert min_eating_speed([10**9], 2) == 5 * 10**8\nassert min_eating_speed([10**9], 10**9) == 1"
+    }
+   ],
+   "takeaway": "Koko is the smallest-divisor problem in disguise: a rounded-up sum that only shrinks as the guess grows."
+  },
+  {
+   "t": "drill",
+   "lvl": "hard",
+   "title": "Minimum days to make m bouquets",
+   "tag": "answer search",
+   "stmt": "Flowers stand in a row and flower `i` opens on day `bloom[i]`. A bouquet needs `k` **adjacent** flowers that have all opened, and each flower can go into only one bouquet. Write `min_days(bloom, m, k)` that returns the smallest day on which `m` bouquets can be made, or -1 if that never happens (which is exactly when `m * k > len(bloom)`). `bloom` is not empty, and `m` and `k` are at least 1.",
+   "ex": "[1, 10, 3, 10, 2], m=3, k=1  ->  3\n[1, 10, 3, 10, 2], m=3, k=2  ->  -1\n[7, 7, 7, 7, 12, 7, 7], m=2, k=3  ->  12",
+   "hint": "Fix a day. Walk the row counting the current run of open flowers; each time the run reaches `k`, that is one bouquet and the run starts again from zero.",
+   "approaches": [
+    {
+     "name": "Brute force: try every day",
+     "idea": "If `m * k` is more than the number of flowers, return -1. Otherwise try each day from the earliest bloom to the latest and count the bouquets with the run-counting walk. The first day with enough bouquets is the answer; the last day always has enough, because every flower is open.",
+     "code": "def min_days(bloom, m, k):\n    if m * k > len(bloom):\n        return -1\n\n    def bouquets(day):\n        made = run = 0\n        for b in bloom:\n            run = run + 1 if b <= day else 0\n            if run == k:          # one bouquet done\n                made += 1\n                run = 0\n        return made\n\n    for day in range(min(bloom), max(bloom) + 1):\n        if bouquets(day) >= m:\n            return day",
+     "time": "O(n · (max - min))",
+     "space": "O(1)",
+     "why": "There are `max(bloom) - min(bloom) + 1` days to try, and each count walks all `n` flowers. With bloom days up to `10^9` that is hopeless. The walk only keeps two counters.",
+     "test": "assert min_days([1, 10, 3, 10, 2], 3, 1) == 3\nassert min_days([1, 10, 3, 10, 2], 3, 2) == -1\nassert min_days([7, 7, 7, 7, 12, 7, 7], 2, 3) == 12\nassert min_days([5], 1, 1) == 5\nassert min_days([5], 1, 2) == -1\nassert min_days([4, 4, 4], 1, 3) == 4\nassert min_days([3, 1, 2], 3, 1) == 3\nassert min_days([1, 2, 3, 4], 1, 2) == 2\ndef _ref(bloom, m, k):\n    if m * k > len(bloom):\n        return -1\n    for day in sorted(set(bloom)):\n        made = run = 0\n        for b in bloom:\n            run = run + 1 if b <= day else 0\n            if run == k:\n                made, run = made + 1, 0\n        if made >= m:\n            return day\nimport random as _r\n_r.seed(7)\nfor _ in range(300):\n    n = _r.randint(1, 10)\n    bloom = [_r.randint(1, 30) for _ in range(n)]\n    m, k = _r.randint(1, 4), _r.randint(1, 4)\n    assert min_days(bloom, m, k) == _ref(bloom, m, k)"
+    },
+    {
+     "name": "Binary search on the day",
+     "idea": "Flowers never close again, so a later day can only make more bouquets: \"bouquets(day) >= m\" goes F F F T T T. Search `min(bloom)` to `max(bloom)` for the first True, after the same impossibility test.",
+     "code": "def min_days(bloom, m, k):\n    if m * k > len(bloom):\n        return -1\n\n    def bouquets(day):\n        made = run = 0\n        for b in bloom:\n            run = run + 1 if b <= day else 0\n            if run == k:\n                made += 1\n                run = 0\n        return made\n\n    lo, hi = min(bloom), max(bloom)\n    ans = hi\n    while lo <= hi:\n        mid = (lo + hi) // 2\n        if bouquets(mid) >= m:\n            ans = mid          # enough: try earlier\n            hi = mid - 1\n        else:\n            lo = mid + 1       # wait longer\n    return ans",
+     "time": "O(n · log(max - min))",
+     "space": "O(1)",
+     "why": "Halving the range of days needs about `log₂(max - min)` checks, at most 30 for days up to `10^9`, and each check is one `O(n)` walk. The early `m * k` test matters: without it the search would return the last day even when no day works.",
+     "test": "assert min_days([1, 10, 3, 10, 2], 3, 1) == 3\nassert min_days([1, 10, 3, 10, 2], 3, 2) == -1\nassert min_days([7, 7, 7, 7, 12, 7, 7], 2, 3) == 12\nassert min_days([5], 1, 1) == 5\nassert min_days([5], 1, 2) == -1\nassert min_days([4, 4, 4], 1, 3) == 4\nassert min_days([3, 1, 2], 3, 1) == 3\nassert min_days([1, 2, 3, 4], 1, 2) == 2\ndef _ref(bloom, m, k):\n    if m * k > len(bloom):\n        return -1\n    for day in sorted(set(bloom)):\n        made = run = 0\n        for b in bloom:\n            run = run + 1 if b <= day else 0\n            if run == k:\n                made, run = made + 1, 0\n        if made >= m:\n            return day\nimport random as _r\n_r.seed(7)\nfor _ in range(300):\n    n = _r.randint(1, 10)\n    bloom = [_r.randint(1, 30) for _ in range(n)]\n    m, k = _r.randint(1, 4), _r.randint(1, 4)\n    assert min_days(bloom, m, k) == _ref(bloom, m, k)\nassert min_days([10**9, 1, 10**9], 1, 3) == 10**9\nassert min_days([10**9, 1, 10**9], 2, 1) == 10**9\nassert min_days([10**9, 1, 2], 1, 2) == 2"
+    }
+   ],
+   "takeaway": "Rule out the impossible case first, then binary search the day with a single pass that counts runs."
+  },
+  {
+   "t": "drill",
+   "lvl": "hard",
+   "title": "Capacity to ship packages within d days",
+   "tag": "answer search",
+   "stmt": "Packages with weights `weights[i]` must be shipped **in the given order** within `days` days. Each day the ship takes the next packages in order, as many as fit without the total going over its capacity; packages are never split. Write `ship_within_days(weights, days)` that returns the least capacity that ships everything within `days` days. `weights` is not empty, every weight is positive, and `days >= 1`.",
+   "ex": "[1, 2, 3, 4, 5, 6, 7, 8, 9, 10], days=5  ->  15\n[3, 2, 2, 4, 1, 4], days=3  ->  6\n[1, 2, 3, 1, 1], days=4  ->  3",
+   "hint": "The ship must at least carry the heaviest package, and a capacity equal to the total weight does the job in one day. For a fixed capacity, load greedily and count the days.",
+   "approaches": [
+    {
+     "name": "Brute force: try every capacity",
+     "idea": "For each capacity from `max(weights)` up to `sum(weights)`, count the days by loading greedily: keep adding packages to today's load until the next one does not fit, then start a new day. Return the first capacity that needs at most `days` days.",
+     "code": "def ship_within_days(weights, days):\n    def days_needed(cap):\n        count, load = 1, 0\n        for w in weights:\n            if load + w > cap:\n                count += 1      # next day\n                load = 0\n            load += w\n        return count\n\n    for cap in range(max(weights), sum(weights) + 1):\n        if days_needed(cap) <= days:\n            return cap",
+     "time": "O(n · (sum - max))",
+     "space": "O(1)",
+     "why": "There are `sum - max + 1` capacities to try and each greedy count is one pass over `n` packages. With 50,000 packages of up to 500 each, the sum is up to 25 million, so that is millions of passes.",
+     "test": "assert ship_within_days(list(range(1, 11)), 5) == 15\nassert ship_within_days([3, 2, 2, 4, 1, 4], 3) == 6\nassert ship_within_days([1, 2, 3, 1, 1], 4) == 3\nassert ship_within_days([5], 1) == 5\nassert ship_within_days([5], 3) == 5\nassert ship_within_days([2, 2, 2, 2], 1) == 8\nassert ship_within_days([2, 2, 2, 2], 4) == 2\nassert ship_within_days([1, 9, 1], 2) == 10\ndef _ref(w, d):\n    from itertools import combinations\n    n, best = len(w), sum(w)\n    for cuts in range(min(d, n)):\n        for cs in combinations(range(1, n), cuts):\n            ps = [0, *cs, n]\n            worst = max(sum(w[ps[i]:ps[i + 1]])\n                        for i in range(len(ps) - 1))\n            best = min(best, worst)\n    return best\nimport random as _r\n_r.seed(9)\nfor _ in range(200):\n    w = [_r.randint(1, 20) for _ in range(_r.randint(1, 7))]\n    d = _r.randint(1, 8)\n    assert ship_within_days(w, d) == _ref(w, d), (w, d)"
+    },
+    {
+     "name": "Binary search on the capacity",
+     "idea": "A bigger ship never needs more days, so \"days_needed(cap) <= days\" goes F F F T T T. Search `max(weights)` to `sum(weights)` for the first True.",
+     "code": "def ship_within_days(weights, days):\n    def days_needed(cap):\n        count, load = 1, 0\n        for w in weights:\n            if load + w > cap:\n                count += 1\n                load = 0\n            load += w\n        return count\n\n    lo, hi = max(weights), sum(weights)\n    ans = hi\n    while lo <= hi:\n        mid = (lo + hi) // 2\n        if days_needed(mid) <= days:\n            ans = mid          # fits in time: try smaller\n            hi = mid - 1\n        else:\n            lo = mid + 1       # too many days\n    return ans",
+     "time": "O(n · log(sum))",
+     "space": "O(1)",
+     "why": "The range has about `sum(weights)` capacities, so about `log₂(sum)` greedy counts are needed, around 25 for a sum of 25 million. Each count is still one `O(n)` pass; only the number of passes shrank.",
+     "test": "assert ship_within_days(list(range(1, 11)), 5) == 15\nassert ship_within_days([3, 2, 2, 4, 1, 4], 3) == 6\nassert ship_within_days([1, 2, 3, 1, 1], 4) == 3\nassert ship_within_days([5], 1) == 5\nassert ship_within_days([5], 3) == 5\nassert ship_within_days([2, 2, 2, 2], 1) == 8\nassert ship_within_days([2, 2, 2, 2], 4) == 2\nassert ship_within_days([1, 9, 1], 2) == 10\ndef _ref(w, d):\n    from itertools import combinations\n    n, best = len(w), sum(w)\n    for cuts in range(min(d, n)):\n        for cs in combinations(range(1, n), cuts):\n            ps = [0, *cs, n]\n            worst = max(sum(w[ps[i]:ps[i + 1]])\n                        for i in range(len(ps) - 1))\n            best = min(best, worst)\n    return best\nimport random as _r\n_r.seed(9)\nfor _ in range(200):\n    w = [_r.randint(1, 20) for _ in range(_r.randint(1, 7))]\n    d = _r.randint(1, 8)\n    assert ship_within_days(w, d) == _ref(w, d), (w, d)\nassert ship_within_days([10**9] * 4, 2) == 2 * 10**9\nassert ship_within_days([10**9] * 4, 1) == 4 * 10**9"
+    }
+   ],
+   "takeaway": "Splitting an ordered list into at most d groups with the smallest largest sum is always: greedy count plus binary search on the limit."
+  },
+  {
+   "t": "drill",
+   "lvl": "hard",
+   "title": "Kth missing positive number",
+   "tag": "answer search",
+   "stmt": "`a` is a list of positive whole numbers in strictly increasing order (it may be empty). Write `find_kth_missing(a, k)` that returns the `k`-th positive whole number that is **not** in `a`, counting from 1. `k >= 1`.",
+   "ex": "[2, 3, 4, 7, 11], k=5  ->  9\n[1, 2, 3, 4], k=2  ->  6\n[], k=3  ->  3",
+   "hint": "With no gaps, `a[i]` would be `i + 1`. So how many numbers are missing before `a[i]`, and does that count ever go down?",
+   "approaches": [
+    {
+     "name": "Brute force: try every number",
+     "idea": "Put the list in a set. Walk the numbers 1, 2, 3, ... and count down `k` each time a number is not in the set. The number that brings `k` to zero is the answer.",
+     "code": "def find_kth_missing(a, k):\n    present = set(a)\n    x = 0\n    while k > 0:\n        x += 1\n        if x not in present:\n            k -= 1             # x is missing\n    return x",
+     "time": "O(n + k)",
+     "space": "O(n)",
+     "why": "The answer is at most `n + k`, because at most `n` numbers can be in the way, so the loop runs at most `n + k` times with `O(1)` set lookups. Building the set costs `O(n)` time and `O(n)` space.",
+     "test": "assert find_kth_missing([2, 3, 4, 7, 11], 5) == 9\nassert find_kth_missing([1, 2, 3, 4], 2) == 6\nassert find_kth_missing([], 3) == 3\nassert find_kth_missing([5], 1) == 1\nassert find_kth_missing([5], 4) == 4\nassert find_kth_missing([5], 5) == 6\nassert find_kth_missing([1], 1) == 2\ndef _ref(a, k):\n    s, x = set(a), 0\n    while k:\n        x += 1\n        if x not in s:\n            k -= 1\n    return x\nimport random as _r\n_r.seed(13)\nfor _ in range(400):\n    pool = list(range(1, 40))\n    a = sorted(_r.sample(pool, _r.randint(0, 20)))\n    k = _r.randint(1, 30)\n    assert find_kth_missing(a, k) == _ref(a, k), (a, k)"
+    },
+    {
+     "name": "One pass that shifts the answer",
+     "idea": "Start by assuming the answer is `k`, as if nothing were in the way. Walk the list: each value at or below the current answer takes up one of the numbers we counted, so the answer moves up by one. Once a value is bigger than the answer, every later value is too, so stop.",
+     "code": "def find_kth_missing(a, k):\n    for x in a:\n        if x <= k:\n            k += 1             # x was in the way\n        else:\n            break\n    return k",
+     "time": "O(n)",
+     "space": "O(1)",
+     "why": "At most one look at each of the `n` values. The set is gone because the list is sorted: we only ever compare against the current answer.",
+     "test": "assert find_kth_missing([2, 3, 4, 7, 11], 5) == 9\nassert find_kth_missing([1, 2, 3, 4], 2) == 6\nassert find_kth_missing([], 3) == 3\nassert find_kth_missing([5], 1) == 1\nassert find_kth_missing([5], 4) == 4\nassert find_kth_missing([5], 5) == 6\nassert find_kth_missing([1], 1) == 2\ndef _ref(a, k):\n    s, x = set(a), 0\n    while k:\n        x += 1\n        if x not in s:\n            k -= 1\n    return x\nimport random as _r\n_r.seed(13)\nfor _ in range(400):\n    pool = list(range(1, 40))\n    a = sorted(_r.sample(pool, _r.randint(0, 20)))\n    k = _r.randint(1, 30)\n    assert find_kth_missing(a, k) == _ref(a, k), (a, k)"
+    },
+    {
+     "name": "Binary search on missing counts",
+     "idea": "`a[i] - (i + 1)` is how many numbers are missing before `a[i]`, and it never decreases. Find the first index `lo` where that count is at least `k`. Then `lo` list values are below the answer, so the answer is `k + lo`.",
+     "code": "def find_kth_missing(a, k):\n    lo, hi = 0, len(a) - 1\n    while lo <= hi:\n        mid = (lo + hi) // 2\n        if a[mid] - (mid + 1) >= k:\n            hi = mid - 1       # gap is before a[mid]\n        else:\n            lo = mid + 1\n    return k + lo",
+     "time": "O(log n)",
+     "space": "O(1)",
+     "why": "Each step halves the range of indices, so there are about `log₂ n` steps, each `O(1)`. The missing count can be worked out at any index without a walk, which is what lets us skip the linear pass.",
+     "test": "assert find_kth_missing([2, 3, 4, 7, 11], 5) == 9\nassert find_kth_missing([1, 2, 3, 4], 2) == 6\nassert find_kth_missing([], 3) == 3\nassert find_kth_missing([5], 1) == 1\nassert find_kth_missing([5], 4) == 4\nassert find_kth_missing([5], 5) == 6\nassert find_kth_missing([1], 1) == 2\ndef _ref(a, k):\n    s, x = set(a), 0\n    while k:\n        x += 1\n        if x not in s:\n            k -= 1\n    return x\nimport random as _r\n_r.seed(13)\nfor _ in range(400):\n    pool = list(range(1, 40))\n    a = sorted(_r.sample(pool, _r.randint(0, 20)))\n    k = _r.randint(1, 30)\n    assert find_kth_missing(a, k) == _ref(a, k), (a, k)"
+    }
+   ],
+   "takeaway": "When a derived quantity like a[i] - (i + 1) is sorted, you can binary search on it even if the question is about values that are not in the list."
+  },
+  {
+   "t": "drill",
+   "lvl": "hard",
+   "title": "Painter's partition",
+   "tag": "answer search",
+   "stmt": "`boards[i]` is the length of board `i` in a row. `k` painters work at the same time; each needs 1 unit of time per unit of length and paints one **contiguous** block of boards (if there are more painters than boards, some paint nothing). Write `painters_partition(boards, k)` that returns the least time needed to paint every board, which is the smallest possible value of the largest block. `boards` is not empty, every length is positive, and `k >= 1`.",
+   "ex": "[10, 20, 30, 40], k=2  ->  60\n[5, 5, 5, 5], k=2  ->  10\n[7, 2, 5, 10, 8], k=2  ->  18\n[7, 2, 5, 10, 8], k=5  ->  10",
+   "hint": "Fix a time limit and hand boards out greedily from the left. How many painters does that take? A bigger limit never needs more painters.",
+   "approaches": [
+    {
+     "name": "Brute force: try every time limit",
+     "idea": "The answer is at least the longest board and at most the total length. Try each limit in that range in order, and for each one count painters greedily: keep giving boards to the current painter until the next one would go over, then start a new painter. Return the first limit that needs at most `k` painters.",
+     "code": "def painters_partition(boards, k):\n    def needed(limit):\n        count, load = 1, 0\n        for b in boards:\n            if load + b > limit:\n                count += 1     # new painter\n                load = 0\n            load += b\n        return count\n\n    for limit in range(max(boards), sum(boards) + 1):\n        if needed(limit) <= k:\n            return limit",
+     "time": "O(n · (sum - max))",
+     "space": "O(1)",
+     "why": "There are `sum - max + 1` limits and each greedy count walks all `n` boards. With long boards the range of limits is enormous. Only a count and a load are kept.",
+     "test": "assert painters_partition([10, 20, 30, 40], 2) == 60\nassert painters_partition([5, 5, 5, 5], 2) == 10\nassert painters_partition([10, 20, 30, 40], 1) == 100\nassert painters_partition([7, 2, 5, 10, 8], 2) == 18\nassert painters_partition([7, 2, 5, 10, 8], 5) == 10\nassert painters_partition([7, 2, 5, 10, 8], 9) == 10\nassert painters_partition([4], 3) == 4\nfrom functools import lru_cache\ndef _ref(b, k):\n    INF = float(\"inf\")\n    @lru_cache(None)\n    def go(i, left):\n        if i == len(b):\n            return 0\n        if left == 0:\n            return INF\n        best, s = INF, 0\n        for j in range(i, len(b)):\n            s += b[j]\n            best = min(best, max(s, go(j + 1, left - 1)))\n        return best\n    return go(0, k)\nimport random as _r\n_r.seed(17)\nfor _ in range(250):\n    b = [_r.randint(1, 25) for _ in range(_r.randint(1, 8))]\n    k = _r.randint(1, 6)\n    assert painters_partition(b, k) == _ref(b, k), (b, k)"
+    },
+    {
+     "name": "Binary search on the time limit",
+     "idea": "The greedy count never rises as the limit grows, so \"needed(limit) <= k\" goes F F F T T T over `max(boards)` to `sum(boards)`. Find the first True: on a True remember `mid` and try a smaller limit, otherwise a bigger one.",
+     "code": "def painters_partition(boards, k):\n    def needed(limit):\n        count, load = 1, 0\n        for b in boards:\n            if load + b > limit:\n                count += 1\n                load = 0\n            load += b\n        return count\n\n    lo, hi = max(boards), sum(boards)\n    ans = hi\n    while lo <= hi:\n        mid = (lo + hi) // 2\n        if needed(mid) <= k:\n            ans = mid          # enough painters: tighten\n            hi = mid - 1\n        else:\n            lo = mid + 1       # too many: loosen\n    return ans",
+     "time": "O(n · log(sum))",
+     "space": "O(1)",
+     "why": "About `log₂(sum - max)` limits are checked, each with one `O(n)` greedy pass. Starting `lo` at `max(boards)` keeps the greedy count honest, because every single board fits under every limit we try.",
+     "test": "assert painters_partition([10, 20, 30, 40], 2) == 60\nassert painters_partition([5, 5, 5, 5], 2) == 10\nassert painters_partition([10, 20, 30, 40], 1) == 100\nassert painters_partition([7, 2, 5, 10, 8], 2) == 18\nassert painters_partition([7, 2, 5, 10, 8], 5) == 10\nassert painters_partition([7, 2, 5, 10, 8], 9) == 10\nassert painters_partition([4], 3) == 4\nfrom functools import lru_cache\ndef _ref(b, k):\n    INF = float(\"inf\")\n    @lru_cache(None)\n    def go(i, left):\n        if i == len(b):\n            return 0\n        if left == 0:\n            return INF\n        best, s = INF, 0\n        for j in range(i, len(b)):\n            s += b[j]\n            best = min(best, max(s, go(j + 1, left - 1)))\n        return best\n    return go(0, k)\nimport random as _r\n_r.seed(17)\nfor _ in range(250):\n    b = [_r.randint(1, 25) for _ in range(_r.randint(1, 8))]\n    k = _r.randint(1, 6)\n    assert painters_partition(b, k) == _ref(b, k), (b, k)\nassert painters_partition([10**9] * 6, 3) == 2 * 10**9\nassert painters_partition([10**9] * 6, 6) == 10**9"
+    }
+   ],
+   "takeaway": "Minimise the maximum: binary search the maximum, and check each guess with a greedy count of how many groups it needs."
+  }
+ ]
+}

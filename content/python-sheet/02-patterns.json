@@ -1,0 +1,1103 @@
+{
+ "id": "sheet-patterns",
+ "title": "Pattern printing",
+ "blurb": "Print shapes with nested loops and learn to turn a picture into rules.",
+ "blocks": [
+  {
+   "t": "p",
+   "x": "A **pattern problem** asks you to print a shape, such as a triangle of stars or a pyramid of numbers, for a given size `n`. The shapes look like art, but each one is really a small logic puzzle. To solve it you must spot a rule (how many characters go in each row, and which ones), then turn that rule into **nested loops**, which means one loop placed inside another. This is the same skill you will use later for grids, matrices and many array problems, so patterns are a gentle place to practise it."
+  },
+  {
+   "t": "h",
+   "x": "The four-step method"
+  },
+  {
+   "t": "p",
+   "x": "Almost every pattern can be solved with the same four steps. Learn them once and reuse them every time."
+  },
+  {
+   "t": "ul",
+   "x": [
+    "**Count the rows.** The **outer loop** runs once per row. If the shape has `n` rows, loop `for i in range(1, n + 1)`.",
+    "**Count the columns.** The **inner loop** runs inside the outer one and prints the characters of a single row.",
+    "**Write down what goes in row `i`.** Make a small table: row number, how many spaces, how many stars. Then look for a formula in terms of `i` and `n`.",
+    "**Print, then move to a new line.** After the inner loop finishes, call `print()` once so the next row starts on a fresh line."
+   ],
+   "ord": true
+  },
+  {
+   "t": "p",
+   "x": "Here is the table for a right triangle with `n = 4`. Row `i` has exactly `i` stars and no spaces, so the inner loop runs `i` times."
+  },
+  {
+   "t": "table",
+   "head": [
+    "Row i",
+    "Spaces",
+    "Stars",
+    "Printed"
+   ],
+   "rows": [
+    [
+     "1",
+     "0",
+     "1",
+     "`*`"
+    ],
+    [
+     "2",
+     "0",
+     "2",
+     "`**`"
+    ],
+    [
+     "3",
+     "0",
+     "3",
+     "`***`"
+    ],
+    [
+     "4",
+     "0",
+     "4",
+     "`****`"
+    ]
+   ]
+  },
+  {
+   "t": "code",
+   "x": "n = 4\nfor i in range(1, n + 1):      # one pass per row\n    for j in range(i):         # i stars in row i\n        print(\"*\", end=\"\")\n    print()                    # finish the row",
+   "out": "*\n**\n***\n****",
+   "cap": "Outer loop for rows, inner loop for columns."
+  },
+  {
+   "t": "note",
+   "k": "tip",
+   "x": "Counting rows from 1 often makes the formula easier to read: row `i` has `i` stars. Counting from 0 works too, but then row `i` has `i + 1` stars. Pick one style and stick with it."
+  },
+  {
+   "t": "note",
+   "k": "perf",
+   "x": "A shape with `n` rows and up to `n` characters per row prints about `n × n` characters, so the time is **O(n²)**. The extra memory is **O(1)** when you print one character at a time, or **O(n)** if you build a whole row as a string first.",
+   "title": "How fast is it?"
+  },
+  {
+   "t": "h",
+   "x": "print() details that make patterns easy"
+  },
+  {
+   "t": "p",
+   "x": "`print()` normally adds a new line at the end. Two keyword arguments change that:"
+  },
+  {
+   "t": "ul",
+   "x": [
+    "`end` sets what is printed after the text. `end=\"\"` means \"print nothing extra\", so the next `print` continues on the same line.",
+    "`sep` sets what goes between several values. `print(1, 2, 3, sep=\"-\")` prints `1-2-3`."
+   ]
+  },
+  {
+   "t": "code",
+   "x": "print(\"a\", end=\"\")\nprint(\"b\", end=\"\")\nprint()                 # move to the next line\nprint(1, 2, 3, sep=\"-\")\nprint(1, 2, 3)          # default sep is one space",
+   "out": "ab\n1-2-3\n1 2 3"
+  },
+  {
+   "t": "p",
+   "x": "Python can also **repeat a string** with `*`. `\"*\" * 3` gives `\"***\"`, and `\" \" * 0` gives an empty string. This often replaces a whole inner loop."
+  },
+  {
+   "t": "code",
+   "x": "n = 3\nfor i in range(1, n + 1):\n    print(\"*\" * i)",
+   "out": "*\n**\n***",
+   "cap": "String repetition replaces the inner loop."
+  },
+  {
+   "t": "p",
+   "x": "A third style is to **build the row as a string** first, then print it once. This is handy when a row mixes different pieces, and it lets you call `rstrip()` to remove spaces at the end of the line."
+  },
+  {
+   "t": "code",
+   "x": "for i in range(1, 4):\n    row = \"\"\n    for j in range(1, i + 1):\n        row += str(j)          # glue digits together\n    print(row)",
+   "out": "1\n12\n123"
+  },
+  {
+   "t": "note",
+   "k": "gotcha",
+   "x": "Forgetting the plain `print()` after the inner loop puts every star on one long line. Putting it inside the inner loop puts every star on its own line. It belongs after the inner loop, inside the outer one."
+  },
+  {
+   "t": "guess",
+   "code": "for i in range(3):\n    print(i, end=\" \")\nprint(\"done\")",
+   "out": "0 1 2 done",
+   "why": "Each `print(i, end=\" \")` prints a number followed by a space instead of a new line, so all of them share one line. The last `print` then adds `done` and finally the new line."
+  },
+  {
+   "t": "h",
+   "x": "Spaces before stars: centring a shape"
+  },
+  {
+   "t": "p",
+   "x": "A **pyramid** is a triangle sitting in the middle of the line. To push stars towards the middle you print some **leading spaces** (spaces before the first star). Again, make a table for `n = 4`."
+  },
+  {
+   "t": "table",
+   "head": [
+    "Row i",
+    "Spaces (n - i)",
+    "Stars (2*i - 1)",
+    "Printed"
+   ],
+   "rows": [
+    [
+     "1",
+     "3",
+     "1",
+     "`   *`"
+    ],
+    [
+     "2",
+     "2",
+     "3",
+     "`  ***`"
+    ],
+    [
+     "3",
+     "1",
+     "5",
+     "` *****`"
+    ],
+    [
+     "4",
+     "0",
+     "7",
+     "`*******`"
+    ]
+   ]
+  },
+  {
+   "t": "p",
+   "x": "Spaces go down by one each row, so they are `n - i`. Stars go up by two each row (one more on each side), starting at 1, so they are `2*i - 1`."
+  },
+  {
+   "t": "code",
+   "x": "n = 4\nfor i in range(1, n + 1):\n    spaces = \" \" * (n - i)\n    stars = \"*\" * (2 * i - 1)\n    print(spaces + stars)",
+   "out": "   *\n  ***\n *****\n*******",
+   "cap": "A centred pyramid."
+  },
+  {
+   "t": "note",
+   "k": "why",
+   "x": "You never need spaces *after* the last star. The line simply ends there. Trailing spaces are invisible on screen but they make exact-output tests fail, so leave them out.",
+   "title": "Why no spaces on the right?"
+  },
+  {
+   "t": "p",
+   "x": "A **right-aligned** triangle uses the same idea with one star per step instead of two: `n - i` spaces, then `i` stars."
+  },
+  {
+   "t": "h",
+   "x": "Mirroring and combining shapes"
+  },
+  {
+   "t": "p",
+   "x": "Many shapes are just two simpler shapes stuck together. A **diamond** is a pyramid followed by an upside-down pyramid. For the bottom half, run the row counter backwards with `range(n - 1, 0, -1)` and reuse exactly the same formulas."
+  },
+  {
+   "t": "code",
+   "x": "n = 3\nfor i in range(1, n + 1):          # top half\n    print(\" \" * (n - i) + \"*\" * (2 * i - 1))\nfor i in range(n - 1, 0, -1):      # bottom half\n    print(\" \" * (n - i) + \"*\" * (2 * i - 1))",
+   "out": "  *\n ***\n*****\n ***\n  *",
+   "cap": "Same row formula, counted up then down."
+  },
+  {
+   "t": "p",
+   "x": "A shape is **symmetric** when its left half is a mirror image of its right half. You can often print the left part, then some middle spaces, then the left part again (or reversed). When a shape is symmetric top to bottom, write a helper that prints row `i`, then call it with `i` going up and then going down."
+  },
+  {
+   "t": "note",
+   "k": "tip",
+   "x": "When a picture looks hard, cover half of it with your hand. The half you can still see is usually a pattern you already know."
+  },
+  {
+   "t": "h",
+   "x": "Numbers and letters instead of stars"
+  },
+  {
+   "t": "p",
+   "x": "Swap the star for something that depends on the row or column:"
+  },
+  {
+   "t": "ul",
+   "x": [
+    "Print `j` (the column number) to get `1`, `12`, `123`.",
+    "Print `i` (the row number) to get `1`, `22`, `333`.",
+    "Keep a **counter** outside both loops and add 1 every time you print, so numbers keep going across rows.",
+    "Print `(i + j) % 2` to alternate between `0` and `1`. The `%` operator gives the remainder after division, and the remainder by 2 is always 0 or 1."
+   ]
+  },
+  {
+   "t": "p",
+   "x": "For letters, every character has a number code. `ord(\"A\")` gives `65` and `chr(65)` gives `\"A\"`. So `chr(ord(\"A\") + k)` is the letter `k` places after A."
+  },
+  {
+   "t": "code",
+   "x": "print(ord(\"A\"), chr(66))\nfor i in range(3):\n    row = \"\"\n    for k in range(i + 1):\n        row += chr(ord(\"A\") + k)\n    print(row)",
+   "out": "65 B\nA\nAB\nABC"
+  },
+  {
+   "t": "code",
+   "x": "count = 1\nfor i in range(1, 4):\n    row = []\n    for j in range(i):\n        row.append(str(count))\n        count += 1             # never reset between rows\n    print(\" \".join(row))",
+   "out": "1\n2 3\n4 5 6",
+   "cap": "A counter that keeps going across rows."
+  },
+  {
+   "t": "guess",
+   "code": "for i in range(1, 4):\n    print(str(i) * i)",
+   "out": "1\n22\n333",
+   "why": "`str(i)` turns the number into text, and repeating text with `*` copies it. So row 2 is `\"2\" * 2`, which is `22`."
+  },
+  {
+   "t": "h",
+   "x": "Hollow shapes"
+  },
+  {
+   "t": "p",
+   "x": "A **hollow** shape prints only its outline. The method is the same nested loop, but inside it you ask: \"is this position on the border?\" If yes, print a star. If no, print a space."
+  },
+  {
+   "t": "p",
+   "x": "For a square of size `n` with rows `r` and columns `c` counted from 0, a cell is on the border when `r == 0`, `r == n - 1`, `c == 0` or `c == n - 1`."
+  },
+  {
+   "t": "code",
+   "x": "n = 4\nfor r in range(n):\n    row = \"\"\n    for c in range(n):\n        edge = r in (0, n - 1) or c in (0, n - 1)\n        row += \"*\" if edge else \" \"\n    print(row)",
+   "out": "****\n*  *\n*  *\n****",
+   "cap": "Star on the border, space inside."
+  },
+  {
+   "t": "note",
+   "k": "gotcha",
+   "x": "Check the smallest sizes. With `n = 1` a hollow square is just `*`, and with `n = 2` there is no inside at all. A good border test handles both without special cases."
+  },
+  {
+   "t": "p",
+   "x": "The same \"ask a question about each cell\" idea draws diagonals (`c == r`), crosses (`r == n // 2 or c == n // 2`) and many other shapes. When there is no simple row formula, test each cell."
+  },
+  {
+   "t": "p",
+   "x": "Time to practise. The drills start with single loops and plain stars, then add spaces, numbers, letters, mirrors and hollow outlines. For each one, write the row table first, then code it. Every solution prints with `print()` and leaves no spaces at the end of a line."
+  },
+  {
+   "t": "drill",
+   "lvl": "beginner",
+   "title": "Pattern 1: Solid square",
+   "tag": "square",
+   "stmt": "Print a square of `n` rows with `n` stars in each row. The example is for n = 4.",
+   "ex": "****\n****\n****\n****",
+   "hint": "Every row is the same. Only the number of rows and columns matters.",
+   "approaches": [
+    {
+     "name": "Nested loops",
+     "idea": "The outer loop makes n rows. The inner loop prints n stars on the current row.",
+     "code": "def pattern(n):\n    for i in range(n):          # rows\n        for j in range(n):      # columns\n            print(\"*\", end=\"\")\n        print()",
+     "time": "O(n²)",
+     "space": "O(1)",
+     "why": "Row and column counts are both n and do not depend on each other. The outer loop runs n times and each row prints at most about n characters, so the total work is about n × n, which is O(n²).",
+     "test": "import io, contextlib\n\ndef run(a0):\n    buf = io.StringIO()\n    with contextlib.redirect_stdout(buf):\n        pattern(a0)\n    return buf.getvalue()\n\nassert run(1) == (\n    \"*\\n\"\n)\nassert run(4) == (\n    \"****\\n\"\n    \"****\\n\"\n    \"****\\n\"\n    \"****\\n\"\n)"
+    },
+    {
+     "name": "String repetition",
+     "idea": "`\"*\" * n` builds a whole row at once, so only one loop is needed.",
+     "code": "def pattern(n):\n    row = \"*\" * n\n    for _ in range(n):\n        print(row)",
+     "time": "O(n²)",
+     "space": "O(n)",
+     "why": "The row is built once and printed n times. Printing still writes n × n characters, so it is O(n²) time, with O(n) memory for the row string.",
+     "test": "import io, contextlib\n\ndef run(a0):\n    buf = io.StringIO()\n    with contextlib.redirect_stdout(buf):\n        pattern(a0)\n    return buf.getvalue()\n\nassert run(1) == (\n    \"*\\n\"\n)\nassert run(4) == (\n    \"****\\n\"\n    \"****\\n\"\n    \"****\\n\"\n    \"****\\n\"\n)"
+    }
+   ],
+   "takeaway": "Outer loop for rows, inner loop for columns: that is the skeleton of every pattern."
+  },
+  {
+   "t": "drill",
+   "lvl": "beginner",
+   "title": "Pattern 2: Solid rectangle",
+   "tag": "rectangle",
+   "stmt": "Print a rectangle with `rows` rows and `cols` stars per row. The example is for rows = 3, cols = 5.",
+   "ex": "*****\n*****\n*****",
+   "hint": "This is the square again, but the two loops now use different limits.",
+   "approaches": [
+    {
+     "name": "Nested loops",
+     "idea": "The outer loop uses `rows`, the inner loop uses `cols`.",
+     "code": "def pattern(rows, cols):\n    for i in range(rows):\n        for j in range(cols):\n            print(\"*\", end=\"\")\n        print()",
+     "time": "O(rows × cols)",
+     "space": "O(1)",
+     "why": "Each of the `rows` rows prints `cols` stars, so the work is rows × cols. It is not always square, so write both sizes in the answer.",
+     "test": "import io, contextlib\n\ndef run(a0, a1):\n    buf = io.StringIO()\n    with contextlib.redirect_stdout(buf):\n        pattern(a0, a1)\n    return buf.getvalue()\n\nassert run(1, 1) == (\n    \"*\\n\"\n)\nassert run(3, 5) == (\n    \"*****\\n\"\n    \"*****\\n\"\n    \"*****\\n\"\n)\nassert run(2, 4) == (\n    \"****\\n\"\n    \"****\\n\"\n)"
+    }
+   ],
+   "takeaway": "Each loop has its own limit: rows control the outer loop, columns the inner one."
+  },
+  {
+   "t": "drill",
+   "lvl": "beginner",
+   "title": "Pattern 3: Right triangle of stars",
+   "tag": "triangle",
+   "stmt": "Print a right-angled triangle: row 1 has one star, row 2 has two, and so on up to `n`. The example is for n = 4.",
+   "ex": "*\n**\n***\n****",
+   "hint": "How many stars are in row i?",
+   "approaches": [
+    {
+     "name": "Nested loops",
+     "idea": "Row i has exactly i stars, so the inner loop runs i times.",
+     "code": "def pattern(n):\n    for i in range(1, n + 1):\n        for j in range(i):      # i stars in row i\n            print(\"*\", end=\"\")\n        print()",
+     "time": "O(n²)",
+     "space": "O(1)",
+     "why": "The inner loop depends on the row: 1 + 2 + ... + n = n(n + 1) / 2 stars in total. That is about n² / 2, which is still O(n²).",
+     "test": "import io, contextlib\n\ndef run(a0):\n    buf = io.StringIO()\n    with contextlib.redirect_stdout(buf):\n        pattern(a0)\n    return buf.getvalue()\n\nassert run(1) == (\n    \"*\\n\"\n)\nassert run(4) == (\n    \"*\\n\"\n    \"**\\n\"\n    \"***\\n\"\n    \"****\\n\"\n)"
+    },
+    {
+     "name": "String repetition",
+     "idea": "Print `\"*\" * i` for each row.",
+     "code": "def pattern(n):\n    for i in range(1, n + 1):\n        print(\"*\" * i)",
+     "time": "O(n²)",
+     "space": "O(n)",
+     "why": "Same number of stars printed, just built with repetition. O(n²) time and an O(n) row string.",
+     "test": "import io, contextlib\n\ndef run(a0):\n    buf = io.StringIO()\n    with contextlib.redirect_stdout(buf):\n        pattern(a0)\n    return buf.getvalue()\n\nassert run(1) == (\n    \"*\\n\"\n)\nassert run(4) == (\n    \"*\\n\"\n    \"**\\n\"\n    \"***\\n\"\n    \"****\\n\"\n)"
+    }
+   ],
+   "takeaway": "When the inner limit depends on `i`, the shape grows row by row."
+  },
+  {
+   "t": "drill",
+   "lvl": "beginner",
+   "title": "Pattern 4: Number triangle 1, 12, 123",
+   "tag": "numbers",
+   "stmt": "Print a triangle where row `i` shows the numbers 1 to `i` with no spaces. The example is for n = 4.",
+   "ex": "1\n12\n123\n1234",
+   "hint": "Print the column number instead of a star.",
+   "approaches": [
+    {
+     "name": "Nested loops",
+     "idea": "The inner loop counts j from 1 to i and prints j.",
+     "code": "def pattern(n):\n    for i in range(1, n + 1):\n        for j in range(1, i + 1):\n            print(j, end=\"\")\n        print()",
+     "time": "O(n²)",
+     "space": "O(1)",
+     "why": "Same shape as the star triangle, so the same O(n²) count. The column number j becomes the printed value.",
+     "test": "import io, contextlib\n\ndef run(a0):\n    buf = io.StringIO()\n    with contextlib.redirect_stdout(buf):\n        pattern(a0)\n    return buf.getvalue()\n\nassert run(1) == (\n    \"1\\n\"\n)\nassert run(4) == (\n    \"1\\n\"\n    \"12\\n\"\n    \"123\\n\"\n    \"1234\\n\"\n)"
+    },
+    {
+     "name": "Join a range",
+     "idea": "Turn each number into text and join them with an empty string.",
+     "code": "def pattern(n):\n    for i in range(1, n + 1):\n        nums = range(1, i + 1)\n        print(\"\".join(str(j) for j in nums))",
+     "time": "O(n²)",
+     "space": "O(n)",
+     "why": "`\"\".join` glues the pieces together in one go. O(n²) characters in total, O(n) for the row.",
+     "test": "import io, contextlib\n\ndef run(a0):\n    buf = io.StringIO()\n    with contextlib.redirect_stdout(buf):\n        pattern(a0)\n    return buf.getvalue()\n\nassert run(1) == (\n    \"1\\n\"\n)\nassert run(4) == (\n    \"1\\n\"\n    \"12\\n\"\n    \"123\\n\"\n    \"1234\\n\"\n)"
+    }
+   ],
+   "takeaway": "The column index is itself a useful value to print."
+  },
+  {
+   "t": "drill",
+   "lvl": "beginner",
+   "title": "Pattern 5: Number triangle 1, 22, 333",
+   "tag": "numbers",
+   "stmt": "Print a triangle where row `i` shows the number `i`, written `i` times. The example is for n = 4.",
+   "ex": "1\n22\n333\n4444",
+   "hint": "Which loop variable stays the same along a row?",
+   "approaches": [
+    {
+     "name": "Nested loops",
+     "idea": "Print the row number i, i times.",
+     "code": "def pattern(n):\n    for i in range(1, n + 1):\n        for j in range(i):\n            print(i, end=\"\")\n        print()",
+     "time": "O(n²)",
+     "space": "O(1)",
+     "why": "The row number stays fixed while the inner loop runs, so every character in the row is the same. O(n²) characters in total.",
+     "test": "import io, contextlib\n\ndef run(a0):\n    buf = io.StringIO()\n    with contextlib.redirect_stdout(buf):\n        pattern(a0)\n    return buf.getvalue()\n\nassert run(1) == (\n    \"1\\n\"\n)\nassert run(4) == (\n    \"1\\n\"\n    \"22\\n\"\n    \"333\\n\"\n    \"4444\\n\"\n)"
+    }
+   ],
+   "takeaway": "Printing `i` repeats across a row; printing `j` changes across a row."
+  },
+  {
+   "t": "drill",
+   "lvl": "beginner",
+   "title": "Pattern 6: Inverted star triangle",
+   "tag": "triangle",
+   "stmt": "Print a right triangle upside down: `n` stars in the first row, one fewer each row, down to one. The example is for n = 4.",
+   "ex": "****\n***\n**\n*",
+   "hint": "Run the row counter backwards, or use n - i + 1.",
+   "approaches": [
+    {
+     "name": "Count down",
+     "idea": "Loop i from n down to 1 and print i stars.",
+     "code": "def pattern(n):\n    for i in range(n, 0, -1):   # n, n-1, ..., 1\n        print(\"*\" * i)",
+     "time": "O(n²)",
+     "space": "O(n)",
+     "why": "`range(n, 0, -1)` counts down, so the star count shrinks. The total is still n(n + 1) / 2 stars, which is O(n²).",
+     "test": "import io, contextlib\n\ndef run(a0):\n    buf = io.StringIO()\n    with contextlib.redirect_stdout(buf):\n        pattern(a0)\n    return buf.getvalue()\n\nassert run(1) == (\n    \"*\\n\"\n)\nassert run(4) == (\n    \"****\\n\"\n    \"***\\n\"\n    \"**\\n\"\n    \"*\\n\"\n)"
+    },
+    {
+     "name": "Formula",
+     "idea": "Keep i going up but print n - i + 1 stars.",
+     "code": "def pattern(n):\n    for i in range(1, n + 1):\n        for j in range(n - i + 1):\n            print(\"*\", end=\"\")\n        print()",
+     "time": "O(n²)",
+     "space": "O(1)",
+     "why": "When i is 1 the row has n stars, when i is n it has 1. Same O(n²) total.",
+     "test": "import io, contextlib\n\ndef run(a0):\n    buf = io.StringIO()\n    with contextlib.redirect_stdout(buf):\n        pattern(a0)\n    return buf.getvalue()\n\nassert run(1) == (\n    \"*\\n\"\n)\nassert run(4) == (\n    \"****\\n\"\n    \"***\\n\"\n    \"**\\n\"\n    \"*\\n\"\n)"
+    }
+   ],
+   "takeaway": "An upside-down shape is the same shape with the row counter reversed."
+  },
+  {
+   "t": "drill",
+   "lvl": "beginner",
+   "title": "Pattern 7: Inverted number triangle",
+   "tag": "numbers",
+   "stmt": "Print row 1 as `1` to `n`, row 2 as `1` to `n - 1`, and so on until a single `1`. The example is for n = 4.",
+   "ex": "1234\n123\n12\n1",
+   "hint": "Combine the 1, 12, 123 idea with counting down.",
+   "approaches": [
+    {
+     "name": "Nested loops",
+     "idea": "For each row length k from n down to 1, print 1 to k.",
+     "code": "def pattern(n):\n    for k in range(n, 0, -1):\n        for j in range(1, k + 1):\n            print(j, end=\"\")\n        print()",
+     "time": "O(n²)",
+     "space": "O(1)",
+     "why": "Row lengths are n, n - 1, ..., 1, so the total is n(n + 1) / 2 digits, O(n²).",
+     "test": "import io, contextlib\n\ndef run(a0):\n    buf = io.StringIO()\n    with contextlib.redirect_stdout(buf):\n        pattern(a0)\n    return buf.getvalue()\n\nassert run(1) == (\n    \"1\\n\"\n)\nassert run(4) == (\n    \"1234\\n\"\n    \"123\\n\"\n    \"12\\n\"\n    \"1\\n\"\n)"
+    }
+   ],
+   "takeaway": "Two small ideas (column numbers and counting down) combine into a new pattern."
+  },
+  {
+   "t": "drill",
+   "lvl": "beginner",
+   "title": "Pattern 8: Right-aligned triangle",
+   "tag": "spaces",
+   "stmt": "Print a triangle whose right edge is straight: row `i` has `n - i` spaces, then `i` stars. The example is for n = 4.",
+   "ex": "   *\n  **\n ***\n****",
+   "hint": "Write the table: spaces go down while stars go up.",
+   "approaches": [
+    {
+     "name": "Two inner loops",
+     "idea": "First an inner loop for spaces, then one for stars.",
+     "code": "def pattern(n):\n    for i in range(1, n + 1):\n        for _ in range(n - i):\n            print(\" \", end=\"\")\n        for _ in range(i):\n            print(\"*\", end=\"\")\n        print()",
+     "time": "O(n²)",
+     "space": "O(1)",
+     "why": "Every row prints exactly n characters (spaces plus stars), so the total is n × n, O(n²).",
+     "test": "import io, contextlib\n\ndef run(a0):\n    buf = io.StringIO()\n    with contextlib.redirect_stdout(buf):\n        pattern(a0)\n    return buf.getvalue()\n\nassert run(1) == (\n    \"*\\n\"\n)\nassert run(4) == (\n    \"   *\\n\"\n    \"  **\\n\"\n    \" ***\\n\"\n    \"****\\n\"\n)"
+    },
+    {
+     "name": "Repetition",
+     "idea": "Join a block of spaces and a block of stars.",
+     "code": "def pattern(n):\n    for i in range(1, n + 1):\n        print(\" \" * (n - i) + \"*\" * i)",
+     "time": "O(n²)",
+     "space": "O(n)",
+     "why": "Same characters, built with repetition. O(n²) time, O(n) for the row.",
+     "test": "import io, contextlib\n\ndef run(a0):\n    buf = io.StringIO()\n    with contextlib.redirect_stdout(buf):\n        pattern(a0)\n    return buf.getvalue()\n\nassert run(1) == (\n    \"*\\n\"\n)\nassert run(4) == (\n    \"   *\\n\"\n    \"  **\\n\"\n    \" ***\\n\"\n    \"****\\n\"\n)"
+    }
+   ],
+   "takeaway": "Leading spaces push a shape to the right without changing its stars."
+  },
+  {
+   "t": "drill",
+   "lvl": "beginner",
+   "title": "Pattern 9: Star pyramid",
+   "tag": "pyramid",
+   "stmt": "Print a centred pyramid of `n` rows: row `i` has `n - i` spaces and `2*i - 1` stars. The example is for n = 4.",
+   "ex": "   *\n  ***\n *****\n*******",
+   "hint": "Stars grow by two each row: one on each side.",
+   "approaches": [
+    {
+     "name": "Nested loops",
+     "idea": "Print the spaces, then the stars, then end the line.",
+     "code": "def pattern(n):\n    for i in range(1, n + 1):\n        for _ in range(n - i):\n            print(\" \", end=\"\")\n        for _ in range(2 * i - 1):\n            print(\"*\", end=\"\")\n        print()",
+     "time": "O(n²)",
+     "space": "O(1)",
+     "why": "Each row has (n - i) + (2i - 1) = n + i - 1 characters, at most 2n - 1. With n rows that is O(n²).",
+     "test": "import io, contextlib\n\ndef run(a0):\n    buf = io.StringIO()\n    with contextlib.redirect_stdout(buf):\n        pattern(a0)\n    return buf.getvalue()\n\nassert run(1) == (\n    \"*\\n\"\n)\nassert run(4) == (\n    \"   *\\n\"\n    \"  ***\\n\"\n    \" *****\\n\"\n    \"*******\\n\"\n)"
+    },
+    {
+     "name": "Repetition",
+     "idea": "Build the row from two repeated strings.",
+     "code": "def pattern(n):\n    for i in range(1, n + 1):\n        print(\" \" * (n - i) + \"*\" * (2 * i - 1))",
+     "time": "O(n²)",
+     "space": "O(n)",
+     "why": "The formulas are the same, just written in one line. O(n²) time.",
+     "test": "import io, contextlib\n\ndef run(a0):\n    buf = io.StringIO()\n    with contextlib.redirect_stdout(buf):\n        pattern(a0)\n    return buf.getvalue()\n\nassert run(1) == (\n    \"*\\n\"\n)\nassert run(4) == (\n    \"   *\\n\"\n    \"  ***\\n\"\n    \" *****\\n\"\n    \"*******\\n\"\n)"
+    }
+   ],
+   "takeaway": "Spaces `n - i` and stars `2*i - 1` centre any pyramid."
+  },
+  {
+   "t": "drill",
+   "lvl": "beginner",
+   "title": "Pattern 10: Inverted pyramid",
+   "tag": "pyramid",
+   "stmt": "Print the star pyramid upside down: the widest row first, the single star last. The example is for n = 4.",
+   "ex": "*******\n *****\n  ***\n   *",
+   "hint": "Reuse the pyramid formulas with the row counter going down.",
+   "approaches": [
+    {
+     "name": "Count down",
+     "idea": "Loop i from n down to 1 with the pyramid formulas.",
+     "code": "def pattern(n):\n    for i in range(n, 0, -1):\n        print(\" \" * (n - i) + \"*\" * (2 * i - 1))",
+     "time": "O(n²)",
+     "space": "O(n)",
+     "why": "Only the order of rows changes, so the total work is the same as the pyramid, O(n²).",
+     "test": "import io, contextlib\n\ndef run(a0):\n    buf = io.StringIO()\n    with contextlib.redirect_stdout(buf):\n        pattern(a0)\n    return buf.getvalue()\n\nassert run(1) == (\n    \"*\\n\"\n)\nassert run(4) == (\n    \"*******\\n\"\n    \" *****\\n\"\n    \"  ***\\n\"\n    \"   *\\n\"\n)"
+    }
+   ],
+   "takeaway": "Flipping a shape vertically only changes the direction of the outer loop."
+  },
+  {
+   "t": "drill",
+   "lvl": "beginner",
+   "title": "Pattern 11: Letter triangle A, AB, ABC",
+   "tag": "letters",
+   "stmt": "Print a triangle where row `i` shows the first `i` capital letters. The example is for n = 4.",
+   "ex": "A\nAB\nABC\nABCD",
+   "hint": "`chr(ord(\"A\") + k)` is the letter k places after A.",
+   "approaches": [
+    {
+     "name": "chr and ord",
+     "idea": "The inner loop counts k from 0 and turns it into a letter.",
+     "code": "def pattern(n):\n    for i in range(1, n + 1):\n        for k in range(i):\n            print(chr(ord(\"A\") + k), end=\"\")\n        print()",
+     "time": "O(n²)",
+     "space": "O(1)",
+     "why": "The star triangle with letters in place of stars. O(n²) characters for n up to 26.",
+     "test": "import io, contextlib\n\ndef run(a0):\n    buf = io.StringIO()\n    with contextlib.redirect_stdout(buf):\n        pattern(a0)\n    return buf.getvalue()\n\nassert run(1) == (\n    \"A\\n\"\n)\nassert run(4) == (\n    \"A\\n\"\n    \"AB\\n\"\n    \"ABC\\n\"\n    \"ABCD\\n\"\n)"
+    },
+    {
+     "name": "Slice the alphabet",
+     "idea": "`string.ascii_uppercase` holds A to Z, so row i is its first i letters.",
+     "code": "import string\n\ndef pattern(n):\n    abc = string.ascii_uppercase\n    for i in range(1, n + 1):\n        print(abc[:i])",
+     "time": "O(n²)",
+     "space": "O(n)",
+     "why": "A slice copies i letters, so the total is still O(n²). This version reads nicely but only works up to 26.",
+     "test": "import io, contextlib\n\ndef run(a0):\n    buf = io.StringIO()\n    with contextlib.redirect_stdout(buf):\n        pattern(a0)\n    return buf.getvalue()\n\nassert run(1) == (\n    \"A\\n\"\n)\nassert run(4) == (\n    \"A\\n\"\n    \"AB\\n\"\n    \"ABC\\n\"\n    \"ABCD\\n\"\n)"
+    }
+   ],
+   "takeaway": "Letters are just numbers in disguise: `ord` and `chr` convert between them."
+  },
+  {
+   "t": "drill",
+   "lvl": "beginner",
+   "title": "Pattern 12: Letter triangle A, BB, CCC",
+   "tag": "letters",
+   "stmt": "Print a triangle where row `i` shows the `i`-th letter of the alphabet `i` times. The example is for n = 4.",
+   "ex": "A\nBB\nCCC\nDDDD",
+   "hint": "The letter depends on the row only.",
+   "approaches": [
+    {
+     "name": "Row letter",
+     "idea": "Work out the row's letter once, then repeat it.",
+     "code": "def pattern(n):\n    for i in range(n):\n        letter = chr(ord(\"A\") + i)\n        print(letter * (i + 1))",
+     "time": "O(n²)",
+     "space": "O(n)",
+     "why": "Rows are counted from 0 here, so row i has i + 1 copies of its letter. O(n²) characters in total.",
+     "test": "import io, contextlib\n\ndef run(a0):\n    buf = io.StringIO()\n    with contextlib.redirect_stdout(buf):\n        pattern(a0)\n    return buf.getvalue()\n\nassert run(1) == (\n    \"A\\n\"\n)\nassert run(4) == (\n    \"A\\n\"\n    \"BB\\n\"\n    \"CCC\\n\"\n    \"DDDD\\n\"\n)"
+    }
+   ],
+   "takeaway": "If every character in a row is the same, compute it once per row."
+  },
+  {
+   "t": "drill",
+   "lvl": "easy",
+   "title": "Pattern 13: Binary triangle 1, 01, 101",
+   "tag": "parity",
+   "stmt": "Print a triangle of 0s and 1s. Row `i` has `i` digits and the digits alternate. Odd rows start with 1, even rows start with 0. The example is for n = 5.",
+   "ex": "1\n01\n101\n0101\n10101",
+   "hint": "Look at `(i + j) % 2` for row i and column j, both counted from 1.",
+   "approaches": [
+    {
+     "name": "Parity of i + j",
+     "idea": "A digit is 1 when i + j is even and 0 when it is odd.",
+     "code": "def pattern(n):\n    for i in range(1, n + 1):\n        row = \"\"\n        for j in range(1, i + 1):\n            row += \"1\" if (i + j) % 2 == 0 else \"0\"\n        print(row)",
+     "time": "O(n²)",
+     "space": "O(n)",
+     "why": "Moving one step right or down flips the parity of i + j, so the digits alternate both ways. O(n²) digits.",
+     "test": "import io, contextlib\n\ndef run(a0):\n    buf = io.StringIO()\n    with contextlib.redirect_stdout(buf):\n        pattern(a0)\n    return buf.getvalue()\n\nassert run(1) == (\n    \"1\\n\"\n)\nassert run(4) == (\n    \"1\\n\"\n    \"01\\n\"\n    \"101\\n\"\n    \"0101\\n\"\n)"
+    },
+    {
+     "name": "Flip a start value",
+     "idea": "Pick the row's first digit, then flip it after each print.",
+     "code": "def pattern(n):\n    for i in range(1, n + 1):\n        bit = 1 if i % 2 == 1 else 0\n        for _ in range(i):\n            print(bit, end=\"\")\n            bit = 1 - bit       # 0 -> 1, 1 -> 0\n        print()",
+     "time": "O(n²)",
+     "space": "O(1)",
+     "why": "`1 - bit` switches between 0 and 1. Same O(n²) work, no string needed.",
+     "test": "import io, contextlib\n\ndef run(a0):\n    buf = io.StringIO()\n    with contextlib.redirect_stdout(buf):\n        pattern(a0)\n    return buf.getvalue()\n\nassert run(1) == (\n    \"1\\n\"\n)\nassert run(4) == (\n    \"1\\n\"\n    \"01\\n\"\n    \"101\\n\"\n    \"0101\\n\"\n)"
+    }
+   ],
+   "takeaway": "`% 2` turns any counting pattern into an alternating one."
+  },
+  {
+   "t": "drill",
+   "lvl": "easy",
+   "title": "Pattern 14: Inverted letter triangle",
+   "tag": "letters",
+   "stmt": "Print `n` letters starting at A in the first row, then one fewer each row, down to just `A`. The example is for n = 4.",
+   "ex": "ABCD\nABC\nAB\nA",
+   "hint": "Count the row length down and print letters from A.",
+   "approaches": [
+    {
+     "name": "Count down",
+     "idea": "For each length k from n down to 1, print the first k letters.",
+     "code": "def pattern(n):\n    for k in range(n, 0, -1):\n        row = \"\"\n        for c in range(k):\n            row += chr(ord(\"A\") + c)\n        print(row)",
+     "time": "O(n²)",
+     "space": "O(n)",
+     "why": "Row lengths are n down to 1, adding up to n(n + 1) / 2 letters, O(n²).",
+     "test": "import io, contextlib\n\ndef run(a0):\n    buf = io.StringIO()\n    with contextlib.redirect_stdout(buf):\n        pattern(a0)\n    return buf.getvalue()\n\nassert run(1) == (\n    \"A\\n\"\n)\nassert run(4) == (\n    \"ABCD\\n\"\n    \"ABC\\n\"\n    \"AB\\n\"\n    \"A\\n\"\n)"
+    }
+   ],
+   "takeaway": "Combine two known moves: letters from `chr`, rows from counting down."
+  },
+  {
+   "t": "drill",
+   "lvl": "easy",
+   "title": "Pattern 15: Letters from the end",
+   "tag": "letters",
+   "stmt": "Row `i` shows the last `i` letters of the first `n` capital letters, in order. For n = 4 the letters are A to D, so the rows are D, CD, BCD, ABCD.",
+   "ex": "D\nCD\nBCD\nABCD",
+   "hint": "Which letter does row i start with?",
+   "approaches": [
+    {
+     "name": "Start letter",
+     "idea": "Row i starts at letter index n - i and runs to n - 1.",
+     "code": "def pattern(n):\n    for i in range(1, n + 1):\n        row = \"\"\n        for k in range(n - i, n):\n            row += chr(ord(\"A\") + k)\n        print(row)",
+     "time": "O(n²)",
+     "space": "O(n)",
+     "why": "The start moves one letter left each row, so each row is one letter longer. O(n²) letters in total.",
+     "test": "import io, contextlib\n\ndef run(a0):\n    buf = io.StringIO()\n    with contextlib.redirect_stdout(buf):\n        pattern(a0)\n    return buf.getvalue()\n\nassert run(1) == (\n    \"A\\n\"\n)\nassert run(4) == (\n    \"D\\n\"\n    \"CD\\n\"\n    \"BCD\\n\"\n    \"ABCD\\n\"\n)"
+    }
+   ],
+   "takeaway": "Changing where the inner loop starts is as useful as changing where it stops."
+  },
+  {
+   "t": "drill",
+   "lvl": "easy",
+   "title": "Pattern 16: Floyd's triangle",
+   "tag": "counter",
+   "stmt": "Print the numbers 1, 2, 3, ... in a triangle: one number in row 1, two in row 2, and so on, separated by single spaces. The example is for n = 4.",
+   "ex": "1\n2 3\n4 5 6\n7 8 9 10",
+   "hint": "Use a counter that lives outside both loops.",
+   "approaches": [
+    {
+     "name": "Running counter",
+     "idea": "Increase one counter every time a number is printed and never reset it.",
+     "code": "def pattern(n):\n    count = 1\n    for i in range(1, n + 1):\n        row = []\n        for _ in range(i):\n            row.append(str(count))\n            count += 1\n        print(\" \".join(row))",
+     "time": "O(n²)",
+     "space": "O(n)",
+     "why": "The counter carries on from row to row. There are n(n + 1) / 2 numbers in total, so O(n²) work.",
+     "test": "import io, contextlib\n\ndef run(a0):\n    buf = io.StringIO()\n    with contextlib.redirect_stdout(buf):\n        pattern(a0)\n    return buf.getvalue()\n\nassert run(1) == (\n    \"1\\n\"\n)\nassert run(4) == (\n    \"1\\n\"\n    \"2 3\\n\"\n    \"4 5 6\\n\"\n    \"7 8 9 10\\n\"\n)"
+    }
+   ],
+   "takeaway": "Some values depend on how much has been printed so far, not just on i and j."
+  },
+  {
+   "t": "drill",
+   "lvl": "easy",
+   "title": "Pattern 17: Checkerboard",
+   "tag": "parity",
+   "stmt": "Print an `n` by `n` board where cells alternate between `#` and `.` along rows and columns, starting with `#` in the top-left corner. The example is for n = 4.",
+   "ex": "#.#.\n.#.#\n#.#.\n.#.#",
+   "hint": "Same trick as the binary triangle, but on a square.",
+   "approaches": [
+    {
+     "name": "Parity of r + c",
+     "idea": "Print `#` when r + c is even, otherwise `.`.",
+     "code": "def pattern(n):\n    for r in range(n):\n        row = \"\"\n        for c in range(n):\n            row += \"#\" if (r + c) % 2 == 0 else \".\"\n        print(row)",
+     "time": "O(n²)",
+     "space": "O(n)",
+     "why": "Every step right or down changes r + c by one, which flips even and odd. n × n cells, O(n²).",
+     "test": "import io, contextlib\n\ndef run(a0):\n    buf = io.StringIO()\n    with contextlib.redirect_stdout(buf):\n        pattern(a0)\n    return buf.getvalue()\n\nassert run(1) == (\n    \"#\\n\"\n)\nassert run(4) == (\n    \"#.#.\\n\"\n    \".#.#\\n\"\n    \"#.#.\\n\"\n    \".#.#\\n\"\n)"
+    }
+   ],
+   "takeaway": "A rule about each cell (r, c) can describe a whole picture."
+  },
+  {
+   "t": "drill",
+   "lvl": "easy",
+   "title": "Pattern 18: Half diamond",
+   "tag": "mirror",
+   "stmt": "Print stars growing from 1 to `n` and then shrinking back to 1, all left-aligned. There are `2n - 1` rows. The example is for n = 3.",
+   "ex": "*\n**\n***\n**\n*",
+   "hint": "It is a right triangle followed by an inverted one, sharing the widest row.",
+   "approaches": [
+    {
+     "name": "Two loops",
+     "idea": "Count up from 1 to n, then down from n - 1 to 1.",
+     "code": "def pattern(n):\n    for i in range(1, n + 1):\n        print(\"*\" * i)\n    for i in range(n - 1, 0, -1):\n        print(\"*\" * i)",
+     "time": "O(n²)",
+     "space": "O(n)",
+     "why": "The two halves together print about n² stars, so O(n²) time.",
+     "test": "import io, contextlib\n\ndef run(a0):\n    buf = io.StringIO()\n    with contextlib.redirect_stdout(buf):\n        pattern(a0)\n    return buf.getvalue()\n\nassert run(1) == (\n    \"*\\n\"\n)\nassert run(4) == (\n    \"*\\n\"\n    \"**\\n\"\n    \"***\\n\"\n    \"****\\n\"\n    \"***\\n\"\n    \"**\\n\"\n    \"*\\n\"\n)"
+    },
+    {
+     "name": "One loop",
+     "idea": "Loop over all 2n - 1 rows and work out the width from the row number.",
+     "code": "def pattern(n):\n    for r in range(1, 2 * n):\n        stars = r if r <= n else 2 * n - r\n        print(\"*\" * stars)",
+     "time": "O(n²)",
+     "space": "O(n)",
+     "why": "After the middle row the width is 2n - r, which shrinks by one each row. Same O(n²) work in one loop.",
+     "test": "import io, contextlib\n\ndef run(a0):\n    buf = io.StringIO()\n    with contextlib.redirect_stdout(buf):\n        pattern(a0)\n    return buf.getvalue()\n\nassert run(1) == (\n    \"*\\n\"\n)\nassert run(4) == (\n    \"*\\n\"\n    \"**\\n\"\n    \"***\\n\"\n    \"****\\n\"\n    \"***\\n\"\n    \"**\\n\"\n    \"*\\n\"\n)"
+    }
+   ],
+   "takeaway": "A shape that grows then shrinks is two loops, or one loop with an if."
+  },
+  {
+   "t": "drill",
+   "lvl": "easy",
+   "title": "Pattern 19: Diamond",
+   "tag": "mirror",
+   "stmt": "Print a diamond: a star pyramid of `n` rows followed by an upside-down pyramid of `n - 1` rows. The example is for n = 3.",
+   "ex": "  *\n ***\n*****\n ***\n  *",
+   "hint": "Use the pyramid formula for both halves.",
+   "approaches": [
+    {
+     "name": "Pyramid twice",
+     "idea": "A helper prints row i; call it with i going up, then down.",
+     "code": "def pattern(n):\n    def row(i):\n        print(\" \" * (n - i) + \"*\" * (2 * i - 1))\n    for i in range(1, n + 1):\n        row(i)\n    for i in range(n - 1, 0, -1):\n        row(i)",
+     "time": "O(n²)",
+     "space": "O(n)",
+     "why": "There are 2n - 1 rows, each at most 2n - 1 characters wide, so O(n²).",
+     "test": "import io, contextlib\n\ndef run(a0):\n    buf = io.StringIO()\n    with contextlib.redirect_stdout(buf):\n        pattern(a0)\n    return buf.getvalue()\n\nassert run(1) == (\n    \"*\\n\"\n)\nassert run(3) == (\n    \"  *\\n\"\n    \" ***\\n\"\n    \"*****\\n\"\n    \" ***\\n\"\n    \"  *\\n\"\n)"
+    }
+   ],
+   "takeaway": "Write the row once as a helper, then reuse it in both directions."
+  },
+  {
+   "t": "drill",
+   "lvl": "easy",
+   "title": "Pattern 20: Hollow square",
+   "tag": "hollow",
+   "stmt": "Print the outline of an `n` by `n` square: stars on the border, spaces inside. The example is for n = 4.",
+   "ex": "****\n*  *\n*  *\n****",
+   "hint": "A cell is on the border if it is in the first or last row or column.",
+   "approaches": [
+    {
+     "name": "Border test",
+     "idea": "Check each cell and print a star only on the edge.",
+     "code": "def pattern(n):\n    for r in range(n):\n        row = \"\"\n        for c in range(n):\n            edge = r in (0, n - 1) or c in (0, n - 1)\n            row += \"*\" if edge else \" \"\n        print(row)",
+     "time": "O(n²)",
+     "space": "O(n)",
+     "why": "Every cell is visited once, n × n cells, O(n²). Inner rows end with a star, so there are no trailing spaces.",
+     "test": "import io, contextlib\n\ndef run(a0):\n    buf = io.StringIO()\n    with contextlib.redirect_stdout(buf):\n        pattern(a0)\n    return buf.getvalue()\n\nassert run(1) == (\n    \"*\\n\"\n)\nassert run(4) == (\n    \"****\\n\"\n    \"*  *\\n\"\n    \"*  *\\n\"\n    \"****\\n\"\n)"
+    },
+    {
+     "name": "Row by type",
+     "idea": "First and last rows are full; the others are star, gap, star.",
+     "code": "def pattern(n):\n    for r in range(n):\n        if r == 0 or r == n - 1:\n            print(\"*\" * n)\n        else:\n            print(\"*\" + \" \" * (n - 2) + \"*\")",
+     "time": "O(n²)",
+     "space": "O(n)",
+     "why": "Only two kinds of row exist, so build each with repetition. Still O(n²) characters printed.",
+     "test": "import io, contextlib\n\ndef run(a0):\n    buf = io.StringIO()\n    with contextlib.redirect_stdout(buf):\n        pattern(a0)\n    return buf.getvalue()\n\nassert run(1) == (\n    \"*\\n\"\n)\nassert run(4) == (\n    \"****\\n\"\n    \"*  *\\n\"\n    \"*  *\\n\"\n    \"****\\n\"\n)"
+    }
+   ],
+   "takeaway": "Hollow means: test whether the cell is on the border."
+  },
+  {
+   "t": "drill",
+   "lvl": "easy",
+   "title": "Pattern 21: Hollow right triangle",
+   "tag": "hollow",
+   "stmt": "Print the outline of the right triangle: the left edge, the slanted edge and the full bottom row. The example is for n = 5.",
+   "ex": "*\n**\n* *\n*  *\n*****",
+   "hint": "In row i (from 1), the stars are at the first and the last position, except on the last row.",
+   "approaches": [
+    {
+     "name": "Cases per row",
+     "idea": "Row 1 is one star, the last row is full, others are star, gap, star.",
+     "code": "def pattern(n):\n    for i in range(1, n + 1):\n        if i == 1:\n            print(\"*\")\n        elif i == n:\n            print(\"*\" * n)\n        else:\n            print(\"*\" + \" \" * (i - 2) + \"*\")",
+     "time": "O(n²)",
+     "space": "O(n)",
+     "why": "Row i has i characters with i - 2 spaces inside. The total is still about n² / 2, O(n²).",
+     "test": "import io, contextlib\n\ndef run(a0):\n    buf = io.StringIO()\n    with contextlib.redirect_stdout(buf):\n        pattern(a0)\n    return buf.getvalue()\n\nassert run(1) == (\n    \"*\\n\"\n)\nassert run(2) == (\n    \"*\\n\"\n    \"**\\n\"\n)\nassert run(5) == (\n    \"*\\n\"\n    \"**\\n\"\n    \"* *\\n\"\n    \"*  *\\n\"\n    \"*****\\n\"\n)"
+    }
+   ],
+   "takeaway": "Hollow shapes often split into a few kinds of row."
+  },
+  {
+   "t": "drill",
+   "lvl": "easy",
+   "title": "Pattern 22: Number crown",
+   "tag": "mirror",
+   "stmt": "Row `i` shows 1 to `i`, then a gap of `2*(n - i)` spaces, then `i` down to 1. The last row has no gap. The example is for n = 4 (works for n up to 9).",
+   "ex": "1      1\n12    21\n123  321\n12344321",
+   "hint": "Make a table of the left part, the gap and the right part.",
+   "approaches": [
+    {
+     "name": "Three parts",
+     "idea": "Build the left numbers, the gap and the mirrored numbers, then join them.",
+     "code": "def pattern(n):\n    for i in range(1, n + 1):\n        left = \"\".join(str(j) for j in range(1, i + 1))\n        gap = \" \" * (2 * (n - i))\n        print(left + gap + left[::-1])",
+     "time": "O(n²)",
+     "space": "O(n)",
+     "why": "`left[::-1]` reverses the text, so the right side mirrors the left. Every row is 2n characters, so O(n²).",
+     "test": "import io, contextlib\n\ndef run(a0):\n    buf = io.StringIO()\n    with contextlib.redirect_stdout(buf):\n        pattern(a0)\n    return buf.getvalue()\n\nassert run(1) == (\n    \"11\\n\"\n)\nassert run(4) == (\n    \"1      1\\n\"\n    \"12    21\\n\"\n    \"123  321\\n\"\n    \"12344321\\n\"\n)"
+    }
+   ],
+   "takeaway": "Symmetric rows are left part, middle, and the left part reversed."
+  },
+  {
+   "t": "drill",
+   "lvl": "easy",
+   "title": "Pattern 23: Letter pyramid A, ABA, ABCBA",
+   "tag": "letters",
+   "stmt": "Print a centred pyramid of letters. Row `i` counts up from A to the `i`-th letter and back down again. The example is for n = 4.",
+   "ex": "   A\n  ABA\n ABCBA\nABCDCBA",
+   "hint": "Leading spaces are `n - i`, like the star pyramid.",
+   "approaches": [
+    {
+     "name": "Up then down",
+     "idea": "Build the rising letters, then add them reversed without repeating the peak.",
+     "code": "def pattern(n):\n    for i in range(1, n + 1):\n        up = \"\"\n        for k in range(i):\n            up += chr(ord(\"A\") + k)\n        print(\" \" * (n - i) + up + up[-2::-1])",
+     "time": "O(n²)",
+     "space": "O(n)",
+     "why": "`up[-2::-1]` reads the letters backwards starting from the one before the peak. Each row has 2i - 1 letters, O(n²) in total.",
+     "test": "import io, contextlib\n\ndef run(a0):\n    buf = io.StringIO()\n    with contextlib.redirect_stdout(buf):\n        pattern(a0)\n    return buf.getvalue()\n\nassert run(1) == (\n    \"A\\n\"\n)\nassert run(4) == (\n    \"   A\\n\"\n    \"  ABA\\n\"\n    \" ABCBA\\n\"\n    \"ABCDCBA\\n\"\n)"
+    }
+   ],
+   "takeaway": "A palindrome row (same both ways) is half a row plus its reverse."
+  },
+  {
+   "t": "drill",
+   "lvl": "easy",
+   "title": "Pattern 24: Number pyramid 1, 121, 12321",
+   "tag": "numbers",
+   "stmt": "Print a centred pyramid where row `i` counts up from 1 to `i` and back down to 1. The example is for n = 4 (works for n up to 9).",
+   "ex": "   1\n  121\n 12321\n1234321",
+   "hint": "This is the letter pyramid with digits.",
+   "approaches": [
+    {
+     "name": "Two inner loops",
+     "idea": "Print the spaces, count up, then count down from i - 1.",
+     "code": "def pattern(n):\n    for i in range(1, n + 1):\n        print(\" \" * (n - i), end=\"\")\n        for j in range(1, i + 1):\n            print(j, end=\"\")\n        for j in range(i - 1, 0, -1):\n            print(j, end=\"\")\n        print()",
+     "time": "O(n²)",
+     "space": "O(1)",
+     "why": "The middle digit is printed by the first loop only, so it is not doubled. Each row is at most 2n - 1 characters, O(n²).",
+     "test": "import io, contextlib\n\ndef run(a0):\n    buf = io.StringIO()\n    with contextlib.redirect_stdout(buf):\n        pattern(a0)\n    return buf.getvalue()\n\nassert run(1) == (\n    \"1\\n\"\n)\nassert run(4) == (\n    \"   1\\n\"\n    \"  121\\n\"\n    \" 12321\\n\"\n    \"1234321\\n\"\n)"
+    }
+   ],
+   "takeaway": "Count up, then count down from one less, to avoid repeating the middle."
+  },
+  {
+   "t": "drill",
+   "lvl": "medium",
+   "title": "Pattern 25: Plus sign",
+   "tag": "cells",
+   "stmt": "Print a plus sign inside an `n` by `n` grid (n odd): stars on the middle row and the middle column. The example is for n = 5.",
+   "ex": "  *\n  *\n*****\n  *\n  *",
+   "hint": "The middle index is `n // 2`.",
+   "approaches": [
+    {
+     "name": "Cell test",
+     "idea": "A cell gets a star if it is in the middle row or the middle column.",
+     "code": "def pattern(n):\n    mid = n // 2\n    for r in range(n):\n        row = \"\"\n        for c in range(n):\n            row += \"*\" if mid in (r, c) else \" \"\n        print(row.rstrip())",
+     "time": "O(n²)",
+     "space": "O(n)",
+     "why": "Each of the n × n cells is tested once, O(n²). `rstrip()` removes the spaces after the middle star.",
+     "test": "import io, contextlib\n\ndef run(a0):\n    buf = io.StringIO()\n    with contextlib.redirect_stdout(buf):\n        pattern(a0)\n    return buf.getvalue()\n\nassert run(1) == (\n    \"*\\n\"\n)\nassert run(5) == (\n    \"  *\\n\"\n    \"  *\\n\"\n    \"*****\\n\"\n    \"  *\\n\"\n    \"  *\\n\"\n)"
+    }
+   ],
+   "takeaway": "Pick a rule for each cell, then clean the end of the row with `rstrip`."
+  },
+  {
+   "t": "drill",
+   "lvl": "medium",
+   "title": "Pattern 26: X shape",
+   "tag": "cells",
+   "stmt": "Print an X inside an `n` by `n` grid: stars on both diagonals. The example is for n = 5.",
+   "ex": "*   *\n * *\n  *\n * *\n*   *",
+   "hint": "One diagonal has `c == r`, the other has `c == n - 1 - r`.",
+   "approaches": [
+    {
+     "name": "Diagonal test",
+     "idea": "Print a star if the cell lies on either diagonal.",
+     "code": "def pattern(n):\n    for r in range(n):\n        row = \"\"\n        for c in range(n):\n            on = c == r or c == n - 1 - r\n            row += \"*\" if on else \" \"\n        print(row.rstrip())",
+     "time": "O(n²)",
+     "space": "O(n)",
+     "why": "The main diagonal is where row and column match. The other runs from top-right to bottom-left, where they add up to n - 1. n × n cells, O(n²).",
+     "test": "import io, contextlib\n\ndef run(a0):\n    buf = io.StringIO()\n    with contextlib.redirect_stdout(buf):\n        pattern(a0)\n    return buf.getvalue()\n\nassert run(1) == (\n    \"*\\n\"\n)\nassert run(4) == (\n    \"*  *\\n\"\n    \" **\\n\"\n    \" **\\n\"\n    \"*  *\\n\"\n)\nassert run(5) == (\n    \"*   *\\n\"\n    \" * *\\n\"\n    \"  *\\n\"\n    \" * *\\n\"\n    \"*   *\\n\"\n)"
+    }
+   ],
+   "takeaway": "Diagonals are simple equations between r and c."
+  },
+  {
+   "t": "drill",
+   "lvl": "medium",
+   "title": "Pattern 27: Hourglass",
+   "tag": "mirror",
+   "stmt": "Print an inverted pyramid of `n` rows, then a pyramid from row 2 to `n` underneath, so the single star in the middle is shared. The example is for n = 3.",
+   "ex": "*****\n ***\n  *\n ***\n*****",
+   "hint": "Pyramid rows counted down, then up again starting at 2.",
+   "approaches": [
+    {
+     "name": "Down then up",
+     "idea": "Use the pyramid row formula with i going n to 1, then 2 to n.",
+     "code": "def pattern(n):\n    def row(i):\n        print(\" \" * (n - i) + \"*\" * (2 * i - 1))\n    for i in range(n, 0, -1):\n        row(i)\n    for i in range(2, n + 1):\n        row(i)",
+     "time": "O(n²)",
+     "space": "O(n)",
+     "why": "It is the diamond with its halves swapped. 2n - 1 rows of at most 2n - 1 characters, O(n²).",
+     "test": "import io, contextlib\n\ndef run(a0):\n    buf = io.StringIO()\n    with contextlib.redirect_stdout(buf):\n        pattern(a0)\n    return buf.getvalue()\n\nassert run(1) == (\n    \"*\\n\"\n)\nassert run(3) == (\n    \"*****\\n\"\n    \" ***\\n\"\n    \"  *\\n\"\n    \" ***\\n\"\n    \"*****\\n\"\n)"
+    }
+   ],
+   "takeaway": "Once you have a row helper, many shapes are just different orders of rows."
+  },
+  {
+   "t": "drill",
+   "lvl": "medium",
+   "title": "Pattern 28: Hollow pyramid",
+   "tag": "hollow",
+   "stmt": "Print the outline of the star pyramid: two slanted edges and a full base. The example is for n = 4.",
+   "ex": "   *\n  * *\n *   *\n*******",
+   "hint": "Row 1 is one star. Middle rows are star, gap of `2*i - 3`, star.",
+   "approaches": [
+    {
+     "name": "Row types",
+     "idea": "Handle the top, the middle rows and the base separately.",
+     "code": "def pattern(n):\n    for i in range(1, n + 1):\n        pad = \" \" * (n - i)\n        if i == 1:\n            print(pad + \"*\")\n        elif i == n:\n            print(\"*\" * (2 * n - 1))\n        else:\n            gap = \" \" * (2 * i - 3)\n            print(pad + \"*\" + gap + \"*\")",
+     "time": "O(n²)",
+     "space": "O(n)",
+     "why": "A solid row has 2i - 1 characters. Removing the two edge stars leaves 2i - 3 for the gap. O(n²) characters in total.",
+     "test": "import io, contextlib\n\ndef run(a0):\n    buf = io.StringIO()\n    with contextlib.redirect_stdout(buf):\n        pattern(a0)\n    return buf.getvalue()\n\nassert run(1) == (\n    \"*\\n\"\n)\nassert run(2) == (\n    \" *\\n\"\n    \"***\\n\"\n)\nassert run(4) == (\n    \"   *\\n\"\n    \"  * *\\n\"\n    \" *   *\\n\"\n    \"*******\\n\"\n)"
+    }
+   ],
+   "takeaway": "Hollow = full width minus the two edge stars."
+  },
+  {
+   "t": "drill",
+   "lvl": "medium",
+   "title": "Pattern 29: Hollow diamond",
+   "tag": "hollow",
+   "stmt": "Print only the outline of the diamond from Pattern 19. The example is for n = 4.",
+   "ex": "   *\n  * *\n *   *\n*     *\n *   *\n  * *\n   *",
+   "hint": "Reuse the hollow pyramid rows, but without the full base.",
+   "approaches": [
+    {
+     "name": "Row helper",
+     "idea": "A helper prints the outline row for i; call it up then down.",
+     "code": "def pattern(n):\n    def row(i):\n        pad = \" \" * (n - i)\n        if i == 1:\n            print(pad + \"*\")\n        else:\n            gap = \" \" * (2 * i - 3)\n            print(pad + \"*\" + gap + \"*\")\n    for i in range(1, n + 1):\n        row(i)\n    for i in range(n - 1, 0, -1):\n        row(i)",
+     "time": "O(n²)",
+     "space": "O(n)",
+     "why": "Every row is a pyramid row with the inside replaced by spaces. 2n - 1 rows, O(n²).",
+     "test": "import io, contextlib\n\ndef run(a0):\n    buf = io.StringIO()\n    with contextlib.redirect_stdout(buf):\n        pattern(a0)\n    return buf.getvalue()\n\nassert run(1) == (\n    \"*\\n\"\n)\nassert run(4) == (\n    \"   *\\n\"\n    \"  * *\\n\"\n    \" *   *\\n\"\n    \"*     *\\n\"\n    \" *   *\\n\"\n    \"  * *\\n\"\n    \"   *\\n\"\n)"
+    }
+   ],
+   "takeaway": "Combining two ideas (hollow and mirror) is usually just reusing a helper."
+  },
+  {
+   "t": "drill",
+   "lvl": "medium",
+   "title": "Pattern 30: Symmetric void",
+   "tag": "mirror",
+   "stmt": "Print `2n` rows. The top half starts with `n` stars, a gap, and `n` stars, and the stars shrink by one on each side every row while the gap grows by two. The bottom half is the top half upside down. The example is for n = 4.",
+   "ex": "********\n***  ***\n**    **\n*      *\n*      *\n**    **\n***  ***\n********",
+   "hint": "Row i of the top half (from 0) has `n - i` stars on each side and a gap of `2*i`.",
+   "approaches": [
+    {
+     "name": "Row helper",
+     "idea": "Print stars, gap, stars for i going up, then the same rows going down.",
+     "code": "def pattern(n):\n    def row(i):\n        side = \"*\" * (n - i)\n        print(side + \" \" * (2 * i) + side)\n    for i in range(n):\n        row(i)\n    for i in range(n - 1, -1, -1):\n        row(i)",
+     "time": "O(n²)",
+     "space": "O(n)",
+     "why": "Every row is exactly 2n characters wide, and there are 2n rows, so 4n² characters, O(n²).",
+     "test": "import io, contextlib\n\ndef run(a0):\n    buf = io.StringIO()\n    with contextlib.redirect_stdout(buf):\n        pattern(a0)\n    return buf.getvalue()\n\nassert run(1) == (\n    \"**\\n\"\n    \"**\\n\"\n)\nassert run(4) == (\n    \"********\\n\"\n    \"***  ***\\n\"\n    \"**    **\\n\"\n    \"*      *\\n\"\n    \"*      *\\n\"\n    \"**    **\\n\"\n    \"***  ***\\n\"\n    \"********\\n\"\n)"
+    }
+   ],
+   "takeaway": "Track two quantities per row (side and gap) and check they always add up to the width."
+  },
+  {
+   "t": "drill",
+   "lvl": "medium",
+   "title": "Pattern 31: Butterfly",
+   "tag": "mirror",
+   "stmt": "Print `2n` rows shaped like a butterfly: row `i` of the top half has `i` stars, a gap of `2*(n - i)` spaces and `i` stars. The bottom half mirrors it. The example is for n = 4.",
+   "ex": "*      *\n**    **\n***  ***\n********\n********\n***  ***\n**    **\n*      *",
+   "hint": "This is the symmetric void with the halves swapped.",
+   "approaches": [
+    {
+     "name": "Row helper",
+     "idea": "Stars grow while the gap shrinks, then the rows repeat in reverse.",
+     "code": "def pattern(n):\n    def row(i):\n        wing = \"*\" * i\n        print(wing + \" \" * (2 * (n - i)) + wing)\n    for i in range(1, n + 1):\n        row(i)\n    for i in range(n, 0, -1):\n        row(i)",
+     "time": "O(n²)",
+     "space": "O(n)",
+     "why": "Each row is 2n characters, and there are 2n rows, so O(n²). The middle two rows have no gap and print 2n stars.",
+     "test": "import io, contextlib\n\ndef run(a0):\n    buf = io.StringIO()\n    with contextlib.redirect_stdout(buf):\n        pattern(a0)\n    return buf.getvalue()\n\nassert run(1) == (\n    \"**\\n\"\n    \"**\\n\"\n)\nassert run(4) == (\n    \"*      *\\n\"\n    \"**    **\\n\"\n    \"***  ***\\n\"\n    \"********\\n\"\n    \"********\\n\"\n    \"***  ***\\n\"\n    \"**    **\\n\"\n    \"*      *\\n\"\n)"
+    }
+   ],
+   "takeaway": "Many pretty shapes are the same row rule run in a different order."
+  },
+  {
+   "t": "drill",
+   "lvl": "medium",
+   "title": "Pattern 32: Zig-zag wave",
+   "tag": "cells",
+   "stmt": "Print a three-row wave of width `n`. Going across, the star moves bottom, middle, top, middle, bottom, and so on, so the column `c` has its star in row 2, 1, 0, 1 for `c % 4` equal to 0, 1, 2, 3. The example is for n = 9.",
+   "ex": "  *   *\n * * * *\n*   *   *",
+   "hint": "Work out, for each column, which row holds the star.",
+   "approaches": [
+    {
+     "name": "Cell test",
+     "idea": "For each of the three rows, test every column against the rule.",
+     "code": "def pattern(n):\n    height = [2, 1, 0, 1]       # row of the star\n    for r in range(3):\n        row = \"\"\n        for c in range(n):\n            on = height[c % 4] == r\n            row += \"*\" if on else \" \"\n        print(row.rstrip())",
+     "time": "O(n)",
+     "space": "O(n)",
+     "why": "There are only 3 rows, so the work is 3 × n cells, which is O(n), not O(n²). The list maps each column (mod 4) to its row.",
+     "test": "import io, contextlib\n\ndef run(a0):\n    buf = io.StringIO()\n    with contextlib.redirect_stdout(buf):\n        pattern(a0)\n    return buf.getvalue()\n\nassert run(1) == (\n    \"\\n\"\n    \"\\n\"\n    \"*\\n\"\n)\nassert run(5) == (\n    \"  *\\n\"\n    \" * *\\n\"\n    \"*   *\\n\"\n)\nassert run(9) == (\n    \"  *   *\\n\"\n    \" * * * *\\n\"\n    \"*   *   *\\n\"\n)"
+    }
+   ],
+   "takeaway": "A repeating shape can be described by a small lookup list and `%`."
+  },
+  {
+   "t": "drill",
+   "lvl": "medium",
+   "title": "Pattern 33: Concentric number square",
+   "tag": "cells",
+   "stmt": "Print a square of size `2n - 1` where the outer ring is all `n`, the next ring is `n - 1`, and so on down to `1` in the centre. The example is for n = 4 (works for n up to 9).",
+   "ex": "4444444\n4333334\n4322234\n4321234\n4322234\n4333334\n4444444",
+   "hint": "How far is each cell from the nearest edge?",
+   "approaches": [
+    {
+     "name": "Distance to edge",
+     "idea": "The value is n minus the cell's distance to the nearest edge.",
+     "code": "def pattern(n):\n    size = 2 * n - 1\n    for r in range(size):\n        row = \"\"\n        for c in range(size):\n            d = min(r, c, size - 1 - r, size - 1 - c)\n            row += str(n - d)\n        print(row)",
+     "time": "O(n²)",
+     "space": "O(n)",
+     "why": "Cells on the border have distance 0, the next ring 1, and so on. `min` picks the closest of the four edges. (2n - 1)² cells is O(n²).",
+     "test": "import io, contextlib\n\ndef run(a0):\n    buf = io.StringIO()\n    with contextlib.redirect_stdout(buf):\n        pattern(a0)\n    return buf.getvalue()\n\nassert run(1) == (\n    \"1\\n\"\n)\nassert run(4) == (\n    \"4444444\\n\"\n    \"4333334\\n\"\n    \"4322234\\n\"\n    \"4321234\\n\"\n    \"4322234\\n\"\n    \"4333334\\n\"\n    \"4444444\\n\"\n)"
+    }
+   ],
+   "takeaway": "When a picture has rings, think in terms of distance from the edge."
+  },
+  {
+   "t": "drill",
+   "lvl": "medium",
+   "title": "Pattern 34: Pascal's triangle",
+   "tag": "math",
+   "stmt": "Print the first `n` rows of Pascal's triangle, left-aligned with single spaces. Each row starts and ends with 1, and every inner number is the sum of the two numbers above it. The example is for n = 5.",
+   "ex": "1\n1 1\n1 2 1\n1 3 3 1\n1 4 6 4 1",
+   "hint": "Build each row from the one before it.",
+   "approaches": [
+    {
+     "name": "Build from the previous row",
+     "idea": "Start with [1]. The next row is 1, then sums of neighbouring pairs, then 1.",
+     "code": "def pattern(n):\n    row = [1]\n    for _ in range(n):\n        print(\" \".join(map(str, row)))\n        pairs = zip(row, row[1:])\n        row = [1] + [a + b for a, b in pairs] + [1]",
+     "time": "O(n²)",
+     "space": "O(n)",
+     "why": "`zip(row, row[1:])` gives each number paired with its right neighbour. Row i has i numbers, so the total work is O(n²).",
+     "test": "import io, contextlib\n\ndef run(a0):\n    buf = io.StringIO()\n    with contextlib.redirect_stdout(buf):\n        pattern(a0)\n    return buf.getvalue()\n\nassert run(1) == (\n    \"1\\n\"\n)\nassert run(5) == (\n    \"1\\n\"\n    \"1 1\\n\"\n    \"1 2 1\\n\"\n    \"1 3 3 1\\n\"\n    \"1 4 6 4 1\\n\"\n)"
+    },
+    {
+     "name": "Multiply along the row",
+     "idea": "In row r, each value equals the previous one times (r - k) / (k + 1).",
+     "code": "def pattern(n):\n    for r in range(n):\n        val, row = 1, []\n        for k in range(r + 1):\n            row.append(str(val))\n            val = val * (r - k) // (k + 1)\n        print(\" \".join(row))",
+     "time": "O(n²)",
+     "space": "O(1)",
+     "why": "This formula comes from the counting numbers C(r, k). It needs no previous row, so the extra memory is just the row being printed. Still O(n²).",
+     "test": "import io, contextlib\n\ndef run(a0):\n    buf = io.StringIO()\n    with contextlib.redirect_stdout(buf):\n        pattern(a0)\n    return buf.getvalue()\n\nassert run(1) == (\n    \"1\\n\"\n)\nassert run(5) == (\n    \"1\\n\"\n    \"1 1\\n\"\n    \"1 2 1\\n\"\n    \"1 3 3 1\\n\"\n    \"1 4 6 4 1\\n\"\n)"
+    }
+   ],
+   "takeaway": "Some patterns are about the numbers, not the shape: find the rule that produces each value."
+  }
+ ]
+}

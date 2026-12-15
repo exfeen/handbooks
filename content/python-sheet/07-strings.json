@@ -1,0 +1,449 @@
+{
+  "id": "sheet-strings",
+  "title": "Basic strings",
+  "blurb": "Index, slice, search and count text, then solve the classic string problems.",
+  "blocks": [
+    {
+      "t": "p",
+      "x": "A **string** is a piece of text: letters, digits, spaces and symbols written inside quotes, such as `\"hello\"`. Almost every program reads or prints text, so strings show up everywhere, from checking a password to counting words in a file. In this section you will learn how strings are stored, the handful of tools you use most, and the common patterns behind string problems."
+    },
+    {
+      "t": "h",
+      "x": "Strings are immutable sequences"
+    },
+    {
+      "t": "p",
+      "x": "A string is a **sequence**: an ordered row of **characters** (single letters, digits, spaces or symbols). Each character has a position called an **index**. Counting starts at `0`, so the first character is `s[0]`. Negative indexes count from the end, so `s[-1]` is the last character. `len(s)` gives the number of characters."
+    },
+    {
+      "t": "p",
+      "x": "A **slice** `s[start:stop]` copies the part from `start` up to, but not including, `stop`. You can leave either side out, and a third number sets the step: `s[::-1]` walks backwards and gives a reversed copy."
+    },
+    {
+      "t": "code",
+      "x": "s = \"python\"\nprint(len(s))\nprint(s[0], s[-1])\nprint(s[1:4])\nprint(s[:2], s[4:])\nprint(s[::-1])",
+      "out": "6\np n\nyth\npy on\nnohtyp",
+      "cap": "Indexing, slicing and len"
+    },
+    {
+      "t": "p",
+      "x": "Strings are **immutable**, which means they cannot be changed in place. You cannot replace one character inside an existing string. Instead you build a new string from pieces of the old one."
+    },
+    {
+      "t": "code",
+      "x": "s = \"python\"\ntry:\n    s[0] = \"P\"\nexcept TypeError as err:\n    print(\"Error:\", err)\nfixed = \"P\" + s[1:]\nprint(fixed)",
+      "out": "Error: 'str' object does not support item assignment\nPython",
+      "cap": "You make a new string instead of editing the old one"
+    },
+    {
+      "t": "note",
+      "k": "gotcha",
+      "x": "Reading past the end with an index, like `s[10]` on a 6-letter string, raises an `IndexError`. A slice is more forgiving: `s[2:100]` simply stops at the end of the string."
+    },
+    {
+      "t": "guess",
+      "code": "s = \"hello\"\nprint(s[1:100])\nprint(len(s[5:]))",
+      "out": "ello\n0",
+      "why": "Slices never raise an error for out-of-range positions. `s[1:100]` stops at the end, and `s[5:]` starts right after the last character, so it is the empty string with length 0."
+    },
+    {
+      "t": "h",
+      "x": "Common string methods"
+    },
+    {
+      "t": "p",
+      "x": "A **method** is a function that belongs to a value, called with a dot: `s.lower()`. String methods never change the original string (it is immutable). They always **return a new value**, so remember to store or print the result."
+    },
+    {
+      "t": "code",
+      "x": "s = \"  Hello World  \"\nprint(s.strip())\nprint(s.strip().lower())\nprint(s.strip().upper())\nwords = \"red,green,blue\".split(\",\")\nprint(words)\nprint(\" - \".join(words))\nprint(\"banana\".find(\"an\"), \"banana\".find(\"x\"))\nprint(\"banana\".replace(\"a\", \"o\"))\nprint(\"abc123\".isalnum(), \"123\".isdigit())\nprint(\"12a\".isdigit(), \"a b\".isalnum())",
+      "out": "Hello World\nhello world\nHELLO WORLD\n['red', 'green', 'blue']\nred - green - blue\n1 -1\nbonono\nTrue True\nFalse False",
+      "cap": "The methods you will reach for most often"
+    },
+    {
+      "t": "table",
+      "head": [
+        "Method",
+        "What it does"
+      ],
+      "rows": [
+        [
+          "`s.lower()` / `s.upper()`",
+          "Copy with all letters made small / capital"
+        ],
+        [
+          "`s.strip()`",
+          "Copy with spaces (and newlines) removed from both ends"
+        ],
+        [
+          "`s.split(sep)`",
+          "Cut into a list of pieces at each `sep`; with no argument it splits on any run of spaces"
+        ],
+        [
+          "`sep.join(items)`",
+          "Glue a list of strings together with `sep` between them"
+        ],
+        [
+          "`s.find(sub)`",
+          "Index of the first match, or `-1` if there is none"
+        ],
+        [
+          "`s.replace(old, new)`",
+          "Copy with every `old` swapped for `new`"
+        ],
+        [
+          "`s.isdigit()`",
+          "`True` if the string is not empty and every character is a digit"
+        ],
+        [
+          "`s.isalnum()`",
+          "`True` if the string is not empty and every character is a letter or digit"
+        ]
+      ]
+    },
+    {
+      "t": "note",
+      "k": "tip",
+      "x": "`join` is called on the **separator**, not on the list: `\", \".join(names)`. It reads oddly at first, but it means any separator works, including the empty string `\"\"`."
+    },
+    {
+      "t": "h",
+      "x": "Building strings efficiently"
+    },
+    {
+      "t": "p",
+      "x": "Because strings are immutable, `result += ch` cannot add to the existing string. Python makes a brand new string and copies everything across each time. In a loop that adds `n` characters, the copying adds up to roughly `1 + 2 + ... + n` steps, which is **O(n^2)** (time that grows with the square of the length) in the worst case."
+    },
+    {
+      "t": "p",
+      "x": "The better habit is to collect the pieces in a **list** (lists *can* grow in place cheaply) and call `\"\".join(pieces)` once at the end. That copies each character only once, which is **O(n)**."
+    },
+    {
+      "t": "code",
+      "x": "# slow pattern: a new string every time\nslow = \"\"\nfor i in range(5):\n    slow += str(i)\n\n# fast pattern: collect, then join once\nparts = []\nfor i in range(5):\n    parts.append(str(i))\nfast = \"\".join(parts)\n\nprint(slow, fast, slow == fast)",
+      "out": "01234 01234 True",
+      "cap": "Same result, very different cost on long strings"
+    },
+    {
+      "t": "note",
+      "k": "perf",
+      "x": "CPython (the usual Python) can sometimes speed up `+=` on strings behind the scenes, but this is not guaranteed and other Pythons do not do it. Using a list and `join` is fast everywhere, so make it your default."
+    },
+    {
+      "t": "h",
+      "x": "Characters and numbers with ord and chr"
+    },
+    {
+      "t": "p",
+      "x": "Inside the computer every character is stored as a number called its **code point**. `ord(ch)` gives the number for a character and `chr(n)` turns a number back into a character. Lowercase letters `a` to `z` have consecutive numbers, as do `A` to `Z` and the digits `0` to `9`, which makes some neat tricks possible."
+    },
+    {
+      "t": "code",
+      "x": "print(ord(\"a\"), ord(\"A\"), ord(\"0\"))\nprint(chr(98))\n# position of a letter in the alphabet (a = 0)\nprint(ord(\"c\") - ord(\"a\"))\n# shift a letter forward by 3\nprint(chr(ord(\"a\") + 3))\n# value of a digit character\nprint(ord(\"7\") - ord(\"0\"))",
+      "out": "97 65 48\nb\n2\nd\n7",
+      "cap": "Turning characters into numbers and back"
+    },
+    {
+      "t": "note",
+      "k": "why",
+      "x": "The `ord(ch) - ord(\"a\")` trick turns a lowercase letter into a number from 0 to 25. That is perfect for using a fixed list of 26 counters instead of a dictionary."
+    },
+    {
+      "t": "h",
+      "x": "Comparing and sorting strings"
+    },
+    {
+      "t": "p",
+      "x": "Strings compare **character by character** using their code points, like a dictionary but with a twist: all capital letters come before all lowercase ones, because `ord(\"Z\")` (90) is smaller than `ord(\"a\")` (97). `==` checks whether two strings hold exactly the same characters."
+    },
+    {
+      "t": "code",
+      "x": "print(\"apple\" < \"banana\")\nprint(\"Zebra\" < \"apple\")\nprint(\"cat\" == \"Cat\")\nprint(sorted(\"banana\"))\nprint(\"\".join(sorted(\"banana\")))\nwords = [\"pear\", \"Banana\", \"apple\"]\nprint(sorted(words))\nprint(sorted(words, key=str.lower))\nprint(sorted(words, key=len))",
+      "out": "True\nTrue\nFalse\n['a', 'a', 'a', 'b', 'n', 'n']\naaabnn\n['Banana', 'apple', 'pear']\n['apple', 'Banana', 'pear']\n['pear', 'apple', 'Banana']",
+      "cap": "sorted works on strings and lists of strings"
+    },
+    {
+      "t": "p",
+      "x": "`sorted(s)` on a string returns a **list** of characters, so join it back if you want a string. The `key` argument tells `sorted` what to compare: `key=str.lower` ignores case, `key=len` sorts by length."
+    },
+    {
+      "t": "guess",
+      "code": "print(\"10\" < \"9\")\nprint(sorted([\"10\", \"9\", \"100\"]))",
+      "out": "True\n['10', '100', '9']",
+      "why": "These are strings, not numbers. Comparison looks at the first character: `\"1\"` comes before `\"9\"`, so `\"10\"` is smaller than `\"9\"`. Convert with `int()` when you want numeric order."
+    },
+    {
+      "t": "h",
+      "x": "Counting characters"
+    },
+    {
+      "t": "p",
+      "x": "Many string problems come down to \"how many times does each character appear?\". A **dictionary** (a set of key and value pairs) is the natural tool: the key is the character and the value is its count. Python's `collections.Counter` does the same job in one line."
+    },
+    {
+      "t": "code",
+      "x": "from collections import Counter\n\ncounts = {}\nfor ch in \"hello\":\n    counts[ch] = counts.get(ch, 0) + 1\nprint(counts)\n\nc = Counter(\"hello\")\nprint(c[\"l\"], c[\"z\"])\nprint(c.most_common(1))",
+      "out": "{'h': 1, 'e': 1, 'l': 2, 'o': 1}\n2 0\n[('l', 2)]",
+      "cap": "A dictionary by hand, then Counter"
+    },
+    {
+      "t": "p",
+      "x": "When you know the input is only lowercase letters, a list of 26 zeros works too, using the `ord` trick from earlier."
+    },
+    {
+      "t": "code",
+      "x": "counts = [0] * 26\nfor ch in \"abacab\":\n    counts[ord(ch) - ord(\"a\")] += 1\nprint(counts[:4])",
+      "out": "[3, 2, 1, 0]",
+      "cap": "Fixed-size counting for lowercase letters"
+    },
+    {
+      "t": "note",
+      "k": "tip",
+      "x": "`counts.get(ch, 0)` returns `0` when `ch` is not a key yet, so you do not need a separate `if` to start a new count."
+    },
+    {
+      "t": "p",
+      "x": "Time to practise. Each problem below uses one or two of the ideas above. Try it yourself first, then compare with the worked approaches, which start simple and then improve."
+    },
+    {
+      "t": "drill",
+      "lvl": "beginner",
+      "title": "Reverse a string",
+      "tag": "slicing",
+      "stmt": "Given a string `s`, return a new string with the characters in reverse order.",
+      "ex": "\"hello\"  ->  \"olleh\"\n\"ab\"  ->  \"ba\"\n\"\"  ->  \"\"",
+      "hint": "Walk from the last index down to the first, or let a slice with a negative step do the walking.",
+      "approaches": [
+        {
+          "name": "Loop and join",
+          "idea": "Visit the characters from the last one to the first, collect them in a list, then join the list into one string.",
+          "code": "def reverse_string(s):\n    parts = []\n    for i in range(len(s) - 1, -1, -1):\n        parts.append(s[i])\n    return \"\".join(parts)",
+          "time": "O(n)",
+          "space": "O(n)",
+          "why": "Each of the n characters is visited once and copied once. The list and the answer both hold n characters.",
+          "test": "assert reverse_string(\"hello\") == \"olleh\"\nassert reverse_string(\"\") == \"\"\nassert reverse_string(\"a\") == \"a\"\nassert reverse_string(\"ab\") == \"ba\""
+        },
+        {
+          "name": "Slice with step -1",
+          "idea": "A slice with step `-1` starts at the end and moves backwards, giving the reversed copy in one expression.",
+          "code": "def reverse_string(s):\n    return s[::-1]",
+          "time": "O(n)",
+          "space": "O(n)",
+          "why": "Python still copies every character once, but does it in fast built-in code. The new string needs n characters of space.",
+          "test": "assert reverse_string(\"hello\") == \"olleh\"\nassert reverse_string(\"\") == \"\"\nassert reverse_string(\"a\") == \"a\"\nassert reverse_string(\"racecar\") == \"racecar\""
+        }
+      ],
+      "takeaway": "`s[::-1]` is the idiomatic way to reverse a string in Python."
+    },
+    {
+      "t": "drill",
+      "lvl": "easy",
+      "title": "Palindrome check",
+      "tag": "two pointers",
+      "stmt": "A **palindrome** reads the same forwards and backwards. Given a string `s`, return `True` if it is a palindrome after ignoring case and ignoring every character that is not a letter or digit. Otherwise return `False`. An empty string counts as a palindrome.",
+      "ex": "\"A man, a plan, a canal: Panama\"  ->  True\n\"race a car\"  ->  False\n\"\"  ->  True",
+      "hint": "First decide which characters matter. Then compare the first useful character with the last one and move inwards.",
+      "approaches": [
+        {
+          "name": "Clean, then compare",
+          "idea": "Build a cleaned string holding only the letters and digits, in lowercase. It is a palindrome if it equals its own reverse.",
+          "code": "def is_palindrome(s):\n    kept = [ch.lower() for ch in s if ch.isalnum()]\n    clean = \"\".join(kept)\n    return clean == clean[::-1]",
+          "time": "O(n)",
+          "space": "O(n)",
+          "why": "One pass to clean and one to reverse and compare. The cleaned copy and its reverse take extra space that grows with n.",
+          "test": "assert is_palindrome(\"A man, a plan, a canal: Panama\")\nassert not is_palindrome(\"race a car\")\nassert is_palindrome(\"\")\nassert is_palindrome(\"a\")\nassert is_palindrome(\".,!\")\nassert not is_palindrome(\"ab\")"
+        },
+        {
+          "name": "Two pointers",
+          "idea": "Keep one index `i` at the start and one `j` at the end. Skip characters that are not letters or digits. Compare the two lowercase characters, and if they match, move both pointers inwards. Stop when they meet.",
+          "code": "def is_palindrome(s):\n    i, j = 0, len(s) - 1\n    while i < j:\n        if not s[i].isalnum():\n            i += 1\n        elif not s[j].isalnum():\n            j -= 1\n        elif s[i].lower() != s[j].lower():\n            return False\n        else:\n            i += 1\n            j -= 1\n    return True",
+          "time": "O(n)",
+          "space": "O(1)",
+          "why": "Every step moves at least one pointer, so there are at most n steps. Only two index variables are stored, no copies of the string.",
+          "test": "assert is_palindrome(\"A man, a plan, a canal: Panama\")\nassert not is_palindrome(\"race a car\")\nassert is_palindrome(\"\")\nassert is_palindrome(\"a\")\nassert is_palindrome(\".,!\")\nassert not is_palindrome(\"0P\")"
+        }
+      ],
+      "takeaway": "Two pointers moving inwards check a palindrome without making a copy."
+    },
+    {
+      "t": "drill",
+      "lvl": "easy",
+      "title": "Largest odd number in a string",
+      "tag": "greedy",
+      "stmt": "You are given `num`, a string of digits with no leading zeros. Look at its **prefixes** (pieces that start at the first character, such as `\"3\"`, `\"35\"`, `\"354\"`). Return the largest prefix that is an odd number, as a string. If there is none, return `\"\"`.",
+      "ex": "\"52\"  ->  \"5\"\n\"4206\"  ->  \"\"\n\"35427\"  ->  \"35427\"",
+      "hint": "A number is odd when its **last** digit is odd. A longer prefix is always a larger number.",
+      "approaches": [
+        {
+          "name": "Try every prefix",
+          "idea": "Start with the whole string and shorten it one character at a time. The first prefix whose value is odd is the answer, because longer prefixes are larger.",
+          "code": "def largest_odd(num):\n    for end in range(len(num), 0, -1):\n        prefix = num[:end]\n        if int(prefix) % 2 == 1:\n            return prefix\n    return \"\"",
+          "time": "O(n^2)",
+          "space": "O(n)",
+          "why": "There are up to n prefixes, and slicing and converting each one takes up to n steps. Each prefix copy needs up to n characters.",
+          "test": "assert largest_odd(\"52\") == \"5\"\nassert largest_odd(\"4206\") == \"\"\nassert largest_odd(\"35427\") == \"35427\"\nassert largest_odd(\"\") == \"\"\nassert largest_odd(\"7\") == \"7\"\nassert largest_odd(\"8\") == \"\""
+        },
+        {
+          "name": "Find the last odd digit",
+          "idea": "Only the last digit decides odd or even. Scan from the right for the first odd digit; everything up to and including it is the longest odd prefix.",
+          "code": "def largest_odd(num):\n    for i in range(len(num) - 1, -1, -1):\n        if int(num[i]) % 2 == 1:\n            return num[:i + 1]\n    return \"\"",
+          "time": "O(n)",
+          "space": "O(n)",
+          "why": "One scan from the right, then a single slice. The returned slice may be as long as the input.",
+          "test": "assert largest_odd(\"52\") == \"5\"\nassert largest_odd(\"4206\") == \"\"\nassert largest_odd(\"35427\") == \"35427\"\nassert largest_odd(\"\") == \"\"\nassert largest_odd(\"7\") == \"7\"\nassert largest_odd(\"10\") == \"1\""
+        }
+      ],
+      "takeaway": "Look for the one property that decides the answer (here, the last digit) before trying every option."
+    },
+    {
+      "t": "drill",
+      "lvl": "easy",
+      "title": "Longest common prefix",
+      "tag": "scanning",
+      "stmt": "Given a list of strings `words`, return the longest string that every word starts with. Return `\"\"` if they share no prefix or the list is empty.",
+      "ex": "[\"flower\", \"flow\", \"flight\"]  ->  \"fl\"\n[\"dog\", \"racecar\", \"car\"]  ->  \"\"\n[\"alone\"]  ->  \"alone\"",
+      "hint": "Compare the words one column at a time: first letters, then second letters, and stop at the first mismatch.",
+      "approaches": [
+        {
+          "name": "Column by column",
+          "idea": "Use the first word as a guide. For each position `i`, check that every other word is long enough and has the same character there. The first failure tells you where the prefix ends.",
+          "code": "def common_prefix(words):\n    if not words:\n        return \"\"\n    first = words[0]\n    for i in range(len(first)):\n        for w in words[1:]:\n            if i >= len(w) or w[i] != first[i]:\n                return first[:i]\n    return first",
+          "time": "O(n * m)",
+          "space": "O(m)",
+          "why": "n is the number of words and m the length of the first word. In the worst case every character of every word is checked once. The answer is a slice of up to m characters.",
+          "test": "assert common_prefix([\"flower\", \"flow\", \"flight\"]) == \"fl\"\nassert common_prefix([\"dog\", \"racecar\", \"car\"]) == \"\"\nassert common_prefix([]) == \"\"\nassert common_prefix([\"alone\"]) == \"alone\"\nassert common_prefix([\"\", \"abc\"]) == \"\"\nassert common_prefix([\"ab\", \"ab\"]) == \"ab\""
+        },
+        {
+          "name": "Sort, then compare two",
+          "idea": "After sorting, the first and last words are the most different. Any prefix they share is shared by every word in between, so compare just those two.",
+          "code": "def common_prefix(words):\n    if not words:\n        return \"\"\n    words = sorted(words)\n    a, b = words[0], words[-1]\n    i = 0\n    while i < len(a) and i < len(b) and a[i] == b[i]:\n        i += 1\n    return a[:i]",
+          "time": "O(n * m log n)",
+          "space": "O(n)",
+          "why": "Sorting does about n log n comparisons, and comparing two words can take up to m steps. The sorted copy of the list holds n references.",
+          "test": "assert common_prefix([\"flower\", \"flow\", \"flight\"]) == \"fl\"\nassert common_prefix([\"dog\", \"racecar\", \"car\"]) == \"\"\nassert common_prefix([]) == \"\"\nassert common_prefix([\"alone\"]) == \"alone\"\nassert common_prefix([\"\", \"abc\"]) == \"\"\nassert common_prefix([\"abc\", \"abd\", \"ab\"]) == \"ab\""
+        }
+      ],
+      "takeaway": "Scan column by column and stop at the first mismatch; there is no need to look further."
+    },
+    {
+      "t": "drill",
+      "lvl": "beginner",
+      "title": "Isomorphic strings",
+      "tag": "hash map",
+      "stmt": "Two strings `s` and `t` are **isomorphic** if you can swap each character of `s` for a character of `t` to turn `s` into `t`. Every copy of a character must turn into the same character, and two different characters may not turn into the same one. Return `True` if they are isomorphic.",
+      "ex": "\"egg\", \"add\"  ->  True\n\"foo\", \"bar\"  ->  False\n\"paper\", \"title\"  ->  True\n\"badc\", \"baba\"  ->  False",
+      "hint": "Keep a record of which character each one has been paired with, in both directions.",
+      "approaches": [
+        {
+          "name": "Compare first-seen positions",
+          "idea": "Replace each character by the index where it first appears. `\"egg\"` becomes `[0, 1, 1]` and so does `\"add\"`. Two strings are isomorphic exactly when these patterns match.",
+          "code": "def is_isomorphic(s, t):\n    if len(s) != len(t):\n        return False\n    ps = [s.index(ch) for ch in s]\n    pt = [t.index(ch) for ch in t]\n    return ps == pt",
+          "time": "O(n^2)",
+          "space": "O(n)",
+          "why": "`index` searches from the start, which can take n steps, and it runs for each of the n characters. The two pattern lists hold n numbers each.",
+          "test": "assert is_isomorphic(\"egg\", \"add\")\nassert not is_isomorphic(\"foo\", \"bar\")\nassert is_isomorphic(\"paper\", \"title\")\nassert not is_isomorphic(\"badc\", \"baba\")\nassert is_isomorphic(\"\", \"\")\nassert not is_isomorphic(\"ab\", \"a\")"
+        },
+        {
+          "name": "Two dictionaries",
+          "idea": "Walk both strings together. One dictionary remembers what each `s` character maps to, the other remembers which `s` character each `t` character came from. Any clash means the answer is `False`.",
+          "code": "def is_isomorphic(s, t):\n    if len(s) != len(t):\n        return False\n    s_to_t, t_to_s = {}, {}\n    for a, b in zip(s, t):\n        if s_to_t.get(a, b) != b:\n            return False\n        if t_to_s.get(b, a) != a:\n            return False\n        s_to_t[a] = b\n        t_to_s[b] = a\n    return True",
+          "time": "O(n)",
+          "space": "O(k)",
+          "why": "One pass over the strings with constant-time dictionary lookups. The dictionaries hold at most k entries, where k is the number of different characters.",
+          "test": "assert is_isomorphic(\"egg\", \"add\")\nassert not is_isomorphic(\"foo\", \"bar\")\nassert is_isomorphic(\"paper\", \"title\")\nassert not is_isomorphic(\"badc\", \"baba\")\nassert is_isomorphic(\"\", \"\")\nassert is_isomorphic(\"a\", \"z\")"
+        }
+      ],
+      "takeaway": "A mapping must be checked in both directions to be sure it is one to one."
+    },
+    {
+      "t": "drill",
+      "lvl": "easy",
+      "title": "Rotate string",
+      "tag": "string trick",
+      "stmt": "A **shift** moves the first character of `s` to the end, so `\"abcde\"` becomes `\"bcdea\"`. Given `s` and `goal`, return `True` if some number of shifts (zero or more) turns `s` into `goal`.",
+      "ex": "\"abcde\", \"cdeab\"  ->  True\n\"abcde\", \"abced\"  ->  False\n\"\", \"\"  ->  True",
+      "hint": "Write `s` twice in a row and look at what appears inside it.",
+      "approaches": [
+        {
+          "name": "Try every rotation",
+          "idea": "Build each rotation `s[k:] + s[:k]` for `k` from 0 to `len(s) - 1` and compare it with `goal`. Strings of different lengths can never match.",
+          "code": "def can_rotate(s, goal):\n    if len(s) != len(goal):\n        return False\n    if s == goal:\n        return True\n    for k in range(len(s)):\n        if s[k:] + s[:k] == goal:\n            return True\n    return False",
+          "time": "O(n^2)",
+          "space": "O(n)",
+          "why": "There are n rotations and building and comparing each one takes n steps. Only one rotation is stored at a time.",
+          "test": "assert can_rotate(\"abcde\", \"cdeab\")\nassert not can_rotate(\"abcde\", \"abced\")\nassert can_rotate(\"\", \"\")\nassert can_rotate(\"a\", \"a\")\nassert not can_rotate(\"ab\", \"abc\")"
+        },
+        {
+          "name": "Search inside s + s",
+          "idea": "Every rotation of `s` appears as a piece of `s + s`. So `goal` is a rotation exactly when the lengths match and `goal in s + s`.",
+          "code": "def can_rotate(s, goal):\n    return len(s) == len(goal) and goal in s + s",
+          "time": "O(n^2) worst, about O(n) in practice",
+          "space": "O(n)",
+          "why": "Building `s + s` is O(n). Python's substring search is very fast on real inputs, though its worst case is higher. The doubled string uses 2n characters.",
+          "test": "assert can_rotate(\"abcde\", \"cdeab\")\nassert not can_rotate(\"abcde\", \"abced\")\nassert can_rotate(\"\", \"\")\nassert can_rotate(\"a\", \"a\")\nassert not can_rotate(\"ab\", \"abc\")\nassert can_rotate(\"aab\", \"baa\")"
+        }
+      ],
+      "takeaway": "Doubling a string turns every rotation into a simple substring search."
+    },
+    {
+      "t": "drill",
+      "lvl": "beginner",
+      "title": "Valid anagram",
+      "tag": "counting",
+      "stmt": "Two strings are **anagrams** if one is a rearrangement of the other, using every character the same number of times. Given `s` and `t`, return `True` if they are anagrams.",
+      "ex": "\"listen\", \"silent\"  ->  True\n\"rat\", \"car\"  ->  False\n\"\", \"\"  ->  True",
+      "hint": "Anagrams look the same once their characters are put in order. They also have identical character counts.",
+      "approaches": [
+        {
+          "name": "Sort both",
+          "idea": "Sort the characters of each string. Anagrams give exactly the same sorted list.",
+          "code": "def is_anagram(s, t):\n    return sorted(s) == sorted(t)",
+          "time": "O(n log n)",
+          "space": "O(n)",
+          "why": "Sorting n characters takes about n log n steps. Each sorted list holds n characters.",
+          "test": "assert is_anagram(\"listen\", \"silent\")\nassert not is_anagram(\"rat\", \"car\")\nassert is_anagram(\"\", \"\")\nassert is_anagram(\"a\", \"a\")\nassert not is_anagram(\"a\", \"ab\")"
+        },
+        {
+          "name": "Count characters",
+          "idea": "Count each character of `s` up, and each character of `t` down. If every count ends at zero, the strings are anagrams.",
+          "code": "def is_anagram(s, t):\n    if len(s) != len(t):\n        return False\n    counts = {}\n    for ch in s:\n        counts[ch] = counts.get(ch, 0) + 1\n    for ch in t:\n        counts[ch] = counts.get(ch, 0) - 1\n    return all(v == 0 for v in counts.values())",
+          "time": "O(n)",
+          "space": "O(k)",
+          "why": "Two passes over the strings and one over the counts. The dictionary holds one entry per different character, k of them.",
+          "test": "assert is_anagram(\"listen\", \"silent\")\nassert not is_anagram(\"rat\", \"car\")\nassert is_anagram(\"\", \"\")\nassert is_anagram(\"a\", \"a\")\nassert not is_anagram(\"aab\", \"abb\")"
+        }
+      ],
+      "takeaway": "Counting beats sorting when you only need to know \"same characters, same amounts\"."
+    },
+    {
+      "t": "drill",
+      "lvl": "easy",
+      "title": "Sort characters by frequency",
+      "tag": "counting",
+      "stmt": "Given a string `s`, return a new string where characters that appear more often come first, with all copies of a character kept together. When two characters have the same count, put the one with the smaller code point first (so `\"A\"` before `\"a\"`, and `\"a\"` before `\"b\"`).",
+      "ex": "\"tree\"  ->  \"eert\"\n\"cccaaa\"  ->  \"aaaccc\"\n\"Aabb\"  ->  \"bbAa\"",
+      "hint": "Count first. Then you need an order on the characters: by count from high to low, and by character for ties.",
+      "approaches": [
+        {
+          "name": "Count, then sort",
+          "idea": "Count each character, then sort the distinct characters with the key `(-count, ch)`. The minus sign puts larger counts first, and `ch` breaks ties in alphabetical order. Repeat each character by its count and join.",
+          "code": "from collections import Counter\n\ndef sort_by_freq(s):\n    counts = Counter(s)\n    order = sorted(counts, key=lambda ch: (-counts[ch], ch))\n    return \"\".join(ch * counts[ch] for ch in order)",
+          "time": "O(n + k log k)",
+          "space": "O(n)",
+          "why": "Counting is one pass. Sorting the k distinct characters costs k log k. The answer holds n characters.",
+          "test": "assert sort_by_freq(\"tree\") == \"eert\"\nassert sort_by_freq(\"cccaaa\") == \"aaaccc\"\nassert sort_by_freq(\"Aabb\") == \"bbAa\"\nassert sort_by_freq(\"\") == \"\"\nassert sort_by_freq(\"z\") == \"z\""
+        },
+        {
+          "name": "Buckets by count",
+          "idea": "No character can appear more than n times. Make a list of buckets where bucket `c` holds the characters seen exactly `c` times. Read the buckets from the biggest count down, sorting the few characters inside each bucket for the tie rule.",
+          "code": "from collections import Counter\n\ndef sort_by_freq(s):\n    counts = Counter(s)\n    buckets = [[] for _ in range(len(s) + 1)]\n    for ch, c in counts.items():\n        buckets[c].append(ch)\n    parts = []\n    for c in range(len(s), 0, -1):\n        for ch in sorted(buckets[c]):\n            parts.append(ch * c)\n    return \"\".join(parts)",
+          "time": "O(n + k log k)",
+          "space": "O(n)",
+          "why": "Counting and walking the n + 1 buckets are both O(n). Sorting inside buckets is at most k log k in total. Buckets and the answer use O(n) space.",
+          "test": "assert sort_by_freq(\"tree\") == \"eert\"\nassert sort_by_freq(\"cccaaa\") == \"aaaccc\"\nassert sort_by_freq(\"Aabb\") == \"bbAa\"\nassert sort_by_freq(\"\") == \"\"\nassert sort_by_freq(\"z\") == \"z\"\nassert sort_by_freq(\"abcabca\") == \"aaabbcc\""
+        }
+      ],
+      "takeaway": "A sort key that is a tuple lets you sort by one thing, then break ties by another."
+    }
+  ]
+}

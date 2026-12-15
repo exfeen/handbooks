@@ -1,0 +1,722 @@
+{
+  "id": "sheet-bs-fundamentals",
+  "title": "Binary search: fundamentals",
+  "blurb": "Halving a sorted search space: the loop, its traps, recursion, and lower and upper bound.",
+  "blocks": [
+    {
+      "t": "p",
+      "x": "**Binary search** finds a value in a **sorted** list by looking at the middle item and throwing away the half that cannot hold the answer. Each look halves the work, so even a list of a billion items needs only about 30 looks. This section builds the idea from a guessing game, writes the standard loop and traces it by hand, shows where off-by-one bugs and infinite loops come from, and then defines **lower bound** and **upper bound**, the two questions that most binary search problems quietly reduce to."
+    },
+    {
+      "t": "h",
+      "x": "The idea: halve the search space"
+    },
+    {
+      "t": "p",
+      "x": "Think of the game where a friend picks a whole number from 1 to 100 and you guess. After each guess they say \"higher\", \"lower\" or \"correct\". The smart opening guess is 50. If they say \"higher\", every number from 1 to 50 is now ruled out with a single question, and only 51 to 100 remain. Guess the middle of what is left, and keep going."
+    },
+    {
+      "t": "p",
+      "x": "The set of places the answer could still be is called the **search space**. Binary search keeps it as a range of indexes and halves it with every comparison. It only works because the list is sorted: if the middle item is smaller than the target, then every item to its left is smaller too, so the whole left half can be dropped without looking at it."
+    },
+    {
+      "t": "code",
+      "x": "secret = 73\nlow, high = 1, 100\nguesses = []\nwhile True:\n    guess = (low + high) // 2\n    guesses.append(guess)\n    if guess == secret:\n        break\n    if guess < secret:\n        low = guess + 1    # say \"higher\"\n    else:\n        high = guess - 1   # say \"lower\"\nprint(guesses)\nprint(\"found in\", len(guesses), \"guesses\")",
+      "out": "[50, 75, 62, 68, 71, 73]\nfound in 6 guesses",
+      "cap": "Always guessing the middle of what is left finds 73 in 6 guesses. No number from 1 to 100 ever needs more than 7."
+    },
+    {
+      "t": "p",
+      "x": "Why is this `O(log n)`? Start with `n` candidates. After one comparison at most `n / 2` remain, after two at most `n / 4`, and after `k` comparisons at most `n / 2ᵏ`. The search must end once a single candidate is left, which happens when `2ᵏ` reaches `n`, that is when `k` is about `log₂ n`. The **logarithm** `log₂ n` simply answers the question \"how many times can I halve `n` before I reach 1?\""
+    },
+    {
+      "t": "code",
+      "x": "for n in (1, 10, 100, 1000, 10**6, 10**9):\n    # worst case: floor(log2 n) + 1 looks\n    print(n, n.bit_length())",
+      "out": "1 1\n10 4\n100 7\n1000 10\n1000000 20\n1000000000 30",
+      "cap": "`n.bit_length()` is the number of binary digits in `n`, which equals the worst-case number of looks."
+    },
+    {
+      "t": "table",
+      "head": [
+        "n (items)",
+        "Linear search, worst case",
+        "Binary search, worst case"
+      ],
+      "rows": [
+        [
+          "1",
+          "1",
+          "1"
+        ],
+        [
+          "10",
+          "10",
+          "4"
+        ],
+        [
+          "100",
+          "100",
+          "7"
+        ],
+        [
+          "1,000",
+          "1,000",
+          "10"
+        ],
+        [
+          "1,000,000",
+          "1,000,000",
+          "20"
+        ],
+        [
+          "1,000,000,000",
+          "1,000,000,000",
+          "30"
+        ]
+      ]
+    },
+    {
+      "t": "note",
+      "k": "why",
+      "x": "Doubling the input adds just **one** step to binary search, while it doubles the work of a linear scan. That is the whole appeal of logarithmic time: growth in the data barely shows in the running time."
+    },
+    {
+      "t": "note",
+      "k": "gotcha",
+      "x": "Binary search on an **unsorted** list does not raise an error. It just returns wrong answers, because the rule \"smaller in the middle means smaller on the left\" no longer holds. Make sure the data is sorted, or sort it first for `O(n log n)`."
+    },
+    {
+      "t": "h",
+      "x": "The iterative template with low, high and mid"
+    },
+    {
+      "t": "p",
+      "x": "Three index variables do all the work. `low` is the first index still in the search space, `high` is the last, and `mid` is the index halfway between them. The loop keeps one promise, called the **invariant**: if the target is anywhere in the list, it is somewhere in `a[low..high]` (both ends included). Each step compares `a[mid]` with the target and does one of three things:"
+    },
+    {
+      "t": "ul",
+      "x": [
+        "`a[mid] == target`: found it, return `mid`.",
+        "`a[mid] < target`: the target is bigger, so it must be to the right of `mid`. Set `low = mid + 1`.",
+        "`a[mid] > target`: the target is smaller, so it must be to the left of `mid`. Set `high = mid - 1`."
+      ],
+      "ord": true
+    },
+    {
+      "t": "p",
+      "x": "If `low` ever passes `high`, the range is empty, the promise says the target is nowhere, and we return `-1`."
+    },
+    {
+      "t": "code",
+      "x": "def binary_search(a, target):\n    low, high = 0, len(a) - 1\n    while low <= high:\n        mid = low + (high - low) // 2\n        if a[mid] == target:\n            return mid\n        if a[mid] < target:\n            low = mid + 1    # drop mid and left\n        else:\n            high = mid - 1   # drop mid and right\n    return -1\n\na = [2, 5, 8, 12, 16, 23, 38, 56, 72, 91]\nprint(binary_search(a, 23))\nprint(binary_search(a, 10))",
+      "out": "5\n-1",
+      "cap": "The standard loop. Both `+ 1` and `- 1` remove `mid`, which has just been checked."
+    },
+    {
+      "t": "p",
+      "x": "Here is a trace for a **hit**, searching for 23 in `a = [2, 5, 8, 12, 16, 23, 38, 56, 72, 91]` (indexes 0 to 9):"
+    },
+    {
+      "t": "table",
+      "head": [
+        "Step",
+        "low",
+        "high",
+        "mid",
+        "a[mid]",
+        "Decision"
+      ],
+      "rows": [
+        [
+          "1",
+          "0",
+          "9",
+          "4",
+          "16",
+          "16 < 23, so low = 5"
+        ],
+        [
+          "2",
+          "5",
+          "9",
+          "7",
+          "56",
+          "56 > 23, so high = 6"
+        ],
+        [
+          "3",
+          "5",
+          "6",
+          "5",
+          "23",
+          "equal, return 5"
+        ]
+      ]
+    },
+    {
+      "t": "p",
+      "x": "And a trace for a **miss**, searching for 10 in the same list. Watch `low` and `high` close in on the gap between 8 and 12, then cross:"
+    },
+    {
+      "t": "table",
+      "head": [
+        "Step",
+        "low",
+        "high",
+        "mid",
+        "a[mid]",
+        "Decision"
+      ],
+      "rows": [
+        [
+          "1",
+          "0",
+          "9",
+          "4",
+          "16",
+          "16 > 10, so high = 3"
+        ],
+        [
+          "2",
+          "0",
+          "3",
+          "1",
+          "5",
+          "5 < 10, so low = 2"
+        ],
+        [
+          "3",
+          "2",
+          "3",
+          "2",
+          "8",
+          "8 < 10, so low = 3"
+        ],
+        [
+          "4",
+          "3",
+          "3",
+          "3",
+          "12",
+          "12 > 10, so high = 2"
+        ],
+        [
+          "5",
+          "3",
+          "2",
+          "",
+          "",
+          "low > high, return -1"
+        ]
+      ]
+    },
+    {
+      "t": "code",
+      "x": "a = [2, 5, 8, 12, 16, 23, 38, 56, 72, 91]\nlow, high, target = 0, len(a) - 1, 10\nwhile low <= high:\n    mid = low + (high - low) // 2\n    print(low, high, mid, a[mid])\n    if a[mid] == target:\n        break\n    if a[mid] < target:\n        low = mid + 1\n    else:\n        high = mid - 1\nprint(\"end:\", low, high)",
+      "out": "0 9 4 16\n0 3 1 5\n2 3 2 8\n3 3 3 12\nend: 3 2",
+      "cap": "The miss trace, printed by the code itself."
+    },
+    {
+      "t": "note",
+      "k": "tip",
+      "x": "When a search misses, `low` finishes at the index where the target **would** go to keep the list sorted (3 here, between 8 and 12). That small fact is the seed of lower bound, later in this section."
+    },
+    {
+      "t": "note",
+      "k": "perf",
+      "x": "Each step does a constant amount of work and halves the range, so the loop runs at most about `log₂ n + 1` times: `O(log n)` time. It stores only three indexes: `O(1)` extra space."
+    },
+    {
+      "t": "h",
+      "x": "Loop condition, infinite loops and off-by-one errors"
+    },
+    {
+      "t": "p",
+      "x": "Most binary search bugs come from the boundaries. An **off-by-one error** is a mistake where an index or a limit is wrong by exactly one: checking one item too few, one too many, or reading just past the end. To avoid them, decide what `low` and `high` mean and keep every line consistent with that choice. There are two common styles:"
+    },
+    {
+      "t": "table",
+      "head": [
+        "Style",
+        "Start",
+        "Search space",
+        "Loop",
+        "Moves"
+      ],
+      "rows": [
+        [
+          "Closed range",
+          "`high = n - 1`",
+          "`a[low..high]`, both ends included",
+          "`while low <= high`",
+          "`low = mid + 1` or `high = mid - 1`"
+        ],
+        [
+          "Half-open range",
+          "`high = n`",
+          "`a[low..high-1]`, `high` excluded",
+          "`while low < high`",
+          "`low = mid + 1` or `high = mid`"
+        ]
+      ]
+    },
+    {
+      "t": "p",
+      "x": "In the closed style the range still has one item when `low == high`, so the loop must use `<=` or it would skip that last item. In the half-open style `high` points one past the last candidate, so the range is empty when `low == high`, and `<` is right. Mixing the two styles is the classic bug. Here `high = len(a)` (half-open) is paired with `<=` (closed), and the search reads past the end:"
+    },
+    {
+      "t": "code",
+      "x": "a = [1, 3, 5]\nlow, high, target = 0, len(a), 9   # wrong high\ntry:\n    while low <= high:\n        mid = (low + high) // 2\n        if a[mid] < target:\n            low = mid + 1\n        else:\n            high = mid - 1\nexcept IndexError:\n    print(\"read a[3]: past the end\")",
+      "out": "read a[3]: past the end",
+      "cap": "The range grew to include index 3, which does not exist."
+    },
+    {
+      "t": "p",
+      "x": "An **infinite loop** happens when a step can leave the range the same size. The rule that prevents it: **every step must remove at least one index**. The update `low = mid` breaks that rule. With two items left, `mid` rounds down to `low`, so `low = mid` changes nothing and the loop spins for ever."
+    },
+    {
+      "t": "guess",
+      "code": "a = [1, 3]\nlow, high, target = 0, 1, 3\nsteps = 0\nwhile low < high and steps < 5:  # cap it\n    mid = (low + high) // 2\n    if a[mid] < target:\n        low = mid       # bug: keeps mid\n    else:\n        high = mid\n    steps += 1\nprint(low, high, steps)",
+      "out": "0 1 5",
+      "why": "`mid` is `(0 + 1) // 2 = 0`, and `a[0] = 1 < 3`, so `low` is set to 0, which it already was. Nothing changes, and only the `steps < 5` cap stops the loop. Since `a[mid] < target` means `mid` itself is not the answer, the fix is `low = mid + 1`."
+    },
+    {
+      "t": "ul",
+      "x": [
+        "Pick a style (closed or half-open) and write down what `low` and `high` mean before coding.",
+        "Check that each branch removes `mid` or at least shrinks the range.",
+        "Test the tiny cases by hand: an empty list, one item, two items, and a target smaller than everything and bigger than everything.",
+        "After the loop, ask what `low` and `high` hold, and whether the answer you return can be `n` or `-1`."
+      ]
+    },
+    {
+      "t": "note",
+      "k": "tip",
+      "x": "If `low = mid` really is what you need (some searches keep `mid` as a candidate), round `mid` **up** instead: `mid = low + (high - low + 1) // 2`. Then two items give `mid = high`, and `low = mid` does shrink the range."
+    },
+    {
+      "t": "h",
+      "x": "Computing mid safely"
+    },
+    {
+      "t": "p",
+      "x": "The obvious formula is `mid = (low + high) // 2`. In Python it is perfectly correct, because Python integers grow as large as needed and never **overflow** (run out of room). In languages such as C, C++ and Java, a normal `int` holds 32 bits, so the biggest value is 2,147,483,647. If `low` and `high` are both large, their sum can pass that limit and wrap round to a negative number, giving a negative `mid` and a crash. The fix is to add half the **distance** to `low` instead:"
+    },
+    {
+      "t": "code",
+      "x": "def as_int32(x):\n    # what a 32-bit int would hold\n    return (x + 2**31) % 2**32 - 2**31\n\nlow, high = 1_500_000_000, 2_000_000_000\nprint((low + high) // 2)\nprint(as_int32(low + high) // 2)\nprint(low + (high - low) // 2)",
+      "out": "1750000000\n-397483648\n1750000000",
+      "cap": "Python gets the right answer either way. The middle line shows what an overflowing 32-bit sum would produce."
+    },
+    {
+      "t": "p",
+      "x": "`high - low` is never bigger than `high`, so it cannot overflow, and `low + (high - low) // 2` is always between `low` and `high`. In Python both formulas give the same `mid` for non-negative indexes. Many people still write the safe form out of habit, and interviewers like to see that you know why it exists."
+    },
+    {
+      "t": "note",
+      "k": "ask",
+      "x": "\"Why not `(low + high) / 2`?\" is a common follow-up. Answer: in fixed-size integer languages the sum can overflow; Python integers cannot, but the safe form costs nothing. Also note that `/` gives a float in Python, so use `//`."
+    },
+    {
+      "t": "h",
+      "x": "The recursive version"
+    },
+    {
+      "t": "p",
+      "x": "Binary search can also be written with **recursion**, a function that calls itself on a smaller problem. Each call checks the middle and then calls itself on just one half. The **base case**, where the recursion stops, is an empty range (`low > high`)."
+    },
+    {
+      "t": "code",
+      "x": "def search(a, target, low, high):\n    if low > high:\n        return -1              # empty range\n    mid = low + (high - low) // 2\n    if a[mid] == target:\n        return mid\n    if a[mid] < target:\n        return search(a, target, mid + 1, high)\n    return search(a, target, low, mid - 1)\n\na = [2, 5, 8, 12, 16, 23, 38, 56, 72, 91]\nprint(search(a, 72, 0, len(a) - 1))\nprint(search(a, 1, 0, len(a) - 1))",
+      "out": "8\n-1",
+      "cap": "Same decisions as the loop, with the new range passed as arguments."
+    },
+    {
+      "t": "p",
+      "x": "The time is still `O(log n)`, but the space is not `O(1)` any more. Each call waits for the next one to return, and every waiting call keeps a **stack frame** (a small record of its arguments and where to resume). The calls go about `log₂ n` deep, so the extra space is `O(log n)`."
+    },
+    {
+      "t": "code",
+      "x": "def depth(low, high, d=1):\n    # how deep a miss goes (target too big)\n    if low > high:\n        return d\n    mid = low + (high - low) // 2\n    return depth(mid + 1, high, d + 1)\n\nfor n in (10, 1000, 10**6):\n    print(n, depth(0, n - 1))",
+      "out": "10 5\n1000 11\n1000000 21",
+      "cap": "Even for a million items the recursion is only about 21 calls deep, far below Python's default limit of 1000."
+    },
+    {
+      "t": "note",
+      "k": "tip",
+      "x": "Prefer the loop in interviews and real code: it uses `O(1)` space and has no call overhead. The recursive form is worth knowing because it shows the \"solve one half\" structure clearly, and it is the shape of divide and conquer algorithms such as merge sort."
+    },
+    {
+      "t": "h",
+      "x": "Lower bound and upper bound"
+    },
+    {
+      "t": "p",
+      "x": "Plain binary search answers \"is `x` here, and where?\". With duplicates, \"where\" becomes vague, and when `x` is missing, we often still want a useful position. Two precise questions fix this. For a list `a` sorted in ascending order with `n` items:"
+    },
+    {
+      "t": "ul",
+      "x": [
+        "**Lower bound** of `x`: the **first index `i` with `a[i] >= x`**. If no item is `>= x`, the answer is `n`.",
+        "**Upper bound** of `x`: the **first index `i` with `a[i] > x`**. If no item is `> x`, the answer is `n`."
+      ]
+    },
+    {
+      "t": "p",
+      "x": "Returning `n` for \"none\" is deliberate: it is the index just past the end, which is exactly where `x` would be inserted. Here are both bounds on `a = [1, 3, 3, 3, 7, 9]`:"
+    },
+    {
+      "t": "table",
+      "head": [
+        "x",
+        "Lower bound",
+        "Upper bound",
+        "Meaning"
+      ],
+      "rows": [
+        [
+          "3",
+          "1",
+          "4",
+          "the 3s sit at indexes 1 to 3"
+        ],
+        [
+          "4",
+          "4",
+          "4",
+          "4 is missing; it would go before 7"
+        ],
+        [
+          "0",
+          "0",
+          "0",
+          "smaller than everything"
+        ],
+        [
+          "9",
+          "5",
+          "6",
+          "9 is the last item"
+        ],
+        [
+          "10",
+          "6",
+          "6",
+          "bigger than everything, so `n`"
+        ]
+      ]
+    },
+    {
+      "t": "p",
+      "x": "Notice that `upper - lower` is the number of copies of `x`, and the two bounds are equal exactly when `x` is absent."
+    },
+    {
+      "t": "p",
+      "x": "Why can binary search find these? Look at the test `a[i] >= x` for every index. Because the list is sorted, the answers form one block of False followed by one block of True, such as `F F F T T T`. A yes or no test whose answers switch only once like this is called **monotonic**. Lower bound is \"the first True\", and binary search can find a single switch point by halving."
+    },
+    {
+      "t": "p",
+      "x": "The easiest way to write it is the **answer variable** pattern. Keep `ans`, the best answer found so far, starting at `n`. When `a[mid] >= x`, `mid` might be the answer, so record it and keep looking **left** for an earlier one. Otherwise `mid` and everything before it fail the test, so look right."
+    },
+    {
+      "t": "code",
+      "x": "def lower_bound(a, x):\n    low, high, ans = 0, len(a) - 1, len(a)\n    while low <= high:\n        mid = low + (high - low) // 2\n        if a[mid] >= x:\n            ans = mid          # candidate\n            high = mid - 1     # try further left\n        else:\n            low = mid + 1\n    return ans\n\ndef upper_bound(a, x):\n    low, high, ans = 0, len(a) - 1, len(a)\n    while low <= high:\n        mid = low + (high - low) // 2\n        if a[mid] > x:         # the only change\n            ans = mid\n            high = mid - 1\n        else:\n            low = mid + 1\n    return ans\n\na = [1, 3, 3, 3, 7, 9]\nfor x in (3, 4, 0, 9, 10):\n    print(x, lower_bound(a, x), upper_bound(a, x))",
+      "out": "3 1 4\n4 4 4\n0 0 0\n9 5 6\n10 6 6",
+      "cap": "The two functions differ only in `>=` versus `>`."
+    },
+    {
+      "t": "p",
+      "x": "Trace of `lower_bound(a, 3)` on `a = [1, 3, 3, 3, 7, 9]`. Even after finding a 3 at index 2, the search carries on to the left in case there is an earlier one:"
+    },
+    {
+      "t": "table",
+      "head": [
+        "Step",
+        "low",
+        "high",
+        "mid",
+        "a[mid]",
+        "a[mid] >= 3?",
+        "ans",
+        "Move"
+      ],
+      "rows": [
+        [
+          "1",
+          "0",
+          "5",
+          "2",
+          "3",
+          "yes",
+          "2",
+          "high = 1"
+        ],
+        [
+          "2",
+          "0",
+          "1",
+          "0",
+          "1",
+          "no",
+          "2",
+          "low = 1"
+        ],
+        [
+          "3",
+          "1",
+          "1",
+          "1",
+          "3",
+          "yes",
+          "1",
+          "high = 0"
+        ],
+        [
+          "4",
+          "1",
+          "0",
+          "",
+          "",
+          "",
+          "1",
+          "stop, return 1"
+        ]
+      ]
+    },
+    {
+      "t": "p",
+      "x": "And `upper_bound(a, 3)`, which skips over the 3s to the first bigger item:"
+    },
+    {
+      "t": "table",
+      "head": [
+        "Step",
+        "low",
+        "high",
+        "mid",
+        "a[mid]",
+        "a[mid] > 3?",
+        "ans",
+        "Move"
+      ],
+      "rows": [
+        [
+          "1",
+          "0",
+          "5",
+          "2",
+          "3",
+          "no",
+          "6",
+          "low = 3"
+        ],
+        [
+          "2",
+          "3",
+          "5",
+          "4",
+          "7",
+          "yes",
+          "4",
+          "high = 3"
+        ],
+        [
+          "3",
+          "3",
+          "3",
+          "3",
+          "3",
+          "no",
+          "4",
+          "low = 4"
+        ],
+        [
+          "4",
+          "4",
+          "3",
+          "",
+          "",
+          "",
+          "4",
+          "stop, return 4"
+        ]
+      ]
+    },
+    {
+      "t": "p",
+      "x": "The same search can be written in the half-open style with no answer variable. The range `[low, high)` always contains the answer, and `low` and `high` meet on it:"
+    },
+    {
+      "t": "code",
+      "x": "def lower_bound(a, x):\n    low, high = 0, len(a)\n    while low < high:\n        mid = low + (high - low) // 2\n        if a[mid] >= x:\n            high = mid       # mid may be the answer\n        else:\n            low = mid + 1\n    return low\n\nprint(lower_bound([1, 3, 3, 3, 7, 9], 3))\nprint(lower_bound([1, 3, 3, 3, 7, 9], 10))\nprint(lower_bound([], 5))",
+      "out": "1\n6\n0",
+      "cap": "`high = mid` keeps `mid` in the range, which is safe because `mid` rounds down, so the range still shrinks."
+    },
+    {
+      "t": "note",
+      "k": "tip",
+      "x": "The answer variable pattern is the one to reach for first. It works for any \"first index where the test is True\" or \"last index where it is True\" question, and you never have to reason about where `low` ends up.",
+      "title": "Keep an answer variable"
+    },
+    {
+      "t": "note",
+      "k": "gotcha",
+      "x": "Lower bound may return `n`, which is not a valid index. Before reading `a[i]`, check `i < len(a)`."
+    },
+    {
+      "t": "h",
+      "x": "Python's bisect module"
+    },
+    {
+      "t": "p",
+      "x": "Python's standard library already has both bounds in the `bisect` module. `bisect_left(a, x)` is lower bound and `bisect_right(a, x)` is upper bound, with exactly the same answers, including `n` for \"none\". Plain `bisect(a, x)` is another name for `bisect_right`. They are written in C, so they are also faster than a hand-written loop."
+    },
+    {
+      "t": "code",
+      "x": "from bisect import bisect_left, bisect_right\n\na = [1, 3, 3, 3, 7, 9]\nprint(bisect_left(a, 3), bisect_right(a, 3))\nprint(bisect_left(a, 4), bisect_right(a, 4))\nprint(bisect_left(a, 10))\n# count of 3s\nprint(bisect_right(a, 3) - bisect_left(a, 3))\n# search only a[2:5] with lo and hi\nprint(bisect_left(a, 3, 2, 5))",
+      "out": "1 4\n4 4\n6\n3\n2",
+      "cap": "The optional `lo` and `hi` arguments limit the search to `a[lo:hi]` without copying."
+    },
+    {
+      "t": "p",
+      "x": "`insort(a, x)` inserts `x` at its `bisect_right` position, keeping the list sorted. Finding the spot is `O(log n)`, but the insert itself shifts items, so the whole call is `O(n)`."
+    },
+    {
+      "t": "code",
+      "x": "from bisect import insort\n\na = [1, 4, 9]\ninsort(a, 5)\ninsort(a, 0)\nprint(a)",
+      "out": "[0, 1, 4, 5, 9]"
+    },
+    {
+      "t": "guess",
+      "code": "from bisect import bisect\n\nprint(bisect([1, 2, 2, 3], 2))",
+      "out": "3",
+      "why": "`bisect` is the same as `bisect_right`, so it returns the index just after the last 2, which is 3. Use `bisect_left` if you want the first 2."
+    },
+    {
+      "t": "note",
+      "k": "ask",
+      "x": "Interviewers usually want the loop written by hand, then may ask \"is there a library for this?\". Mention `bisect_left` and `bisect_right`, and be ready to say which one matches lower bound. Since Python 3.10 both accept a `key=` function, like `sorted`."
+    },
+    {
+      "t": "p",
+      "x": "Time to practise. The first drill is the plain search from the template. The next two are the bounds: write them with the answer variable pattern, then test them against `bisect` in your head. Every later binary search problem leans on these three."
+    },
+    {
+      "t": "drill",
+      "lvl": "beginner",
+      "title": "Search x in a sorted array",
+      "tag": "binary search",
+      "stmt": "Given a list `a` of distinct whole numbers sorted in ascending order and a number `x`, return the index of `x` in `a`, or `-1` if `x` is not in the list. The list may be empty.",
+      "ex": "[2, 5, 8, 12, 16, 23], 23  ->  5\n[2, 5, 8, 12, 16, 23], 10  ->  -1\n[7], 7  ->  0\n[], 4  ->  -1",
+      "hint": "Compare `x` with the middle item. Which half can you rule out?",
+      "approaches": [
+        {
+          "name": "Linear scan",
+          "idea": "Check items from the left. Because the list is sorted, you can stop early as soon as an item is bigger than `x`: everything after it is bigger too.",
+          "code": "def search(a, x):\n    for i, v in enumerate(a):\n        if v == x:\n            return i\n        if v > x:\n            break    # x cannot appear later\n    return -1",
+          "time": "O(n)",
+          "space": "O(1)",
+          "why": "In the worst case (`x` is larger than everything) all `n` items are checked. The early stop helps only when `x` is small; it does not change the worst case. Just one index is stored.",
+          "test": "a = [2, 5, 8, 12, 16, 23]\nassert search(a, 23) == 5\nassert search(a, 2) == 0\nassert search(a, 10) == -1\nassert search(a, 99) == -1\nassert search(a, 1) == -1\nassert search([], 4) == -1\nassert search([7], 7) == 0\nassert search([7], 3) == -1\nassert search([-9, -4, 0, 3], -4) == 1\nfor n in range(8):\n    b = list(range(0, 2 * n, 2))\n    for x in range(-1, 2 * n + 1):\n        want = b.index(x) if x in b else -1\n        assert search(b, x) == want"
+        },
+        {
+          "name": "Recursive binary search",
+          "idea": "Check the middle of `a[low..high]`. If it is the target, done. Otherwise call the function again on the one half that could still hold `x`. An empty range means `x` is absent.",
+          "code": "def search(a, x, low=0, high=None):\n    if high is None:\n        high = len(a) - 1\n    if low > high:\n        return -1\n    mid = low + (high - low) // 2\n    if a[mid] == x:\n        return mid\n    if a[mid] < x:\n        return search(a, x, mid + 1, high)\n    return search(a, x, low, mid - 1)",
+          "time": "O(log n)",
+          "space": "O(log n)",
+          "why": "Each call halves the range, so there are at most about `log₂ n + 1` calls, each doing constant work. The sortedness lets one comparison discard half the items, which is what beats the linear scan. The space is the call stack: up to `log₂ n` frames waiting at once.",
+          "test": "a = [2, 5, 8, 12, 16, 23]\nassert search(a, 23) == 5\nassert search(a, 2) == 0\nassert search(a, 10) == -1\nassert search(a, 99) == -1\nassert search(a, 1) == -1\nassert search([], 4) == -1\nassert search([7], 7) == 0\nassert search([7], 3) == -1\nassert search([-9, -4, 0, 3], -4) == 1\nfor n in range(8):\n    b = list(range(0, 2 * n, 2))\n    for x in range(-1, 2 * n + 1):\n        want = b.index(x) if x in b else -1\n        assert search(b, x) == want"
+        },
+        {
+          "name": "Iterative binary search",
+          "idea": "The same halving with a `while` loop. `low` and `high` mark the closed range still in play; each step either returns or moves one end past `mid`.",
+          "code": "def search(a, x):\n    low, high = 0, len(a) - 1\n    while low <= high:\n        mid = low + (high - low) // 2\n        if a[mid] == x:\n            return mid\n        if a[mid] < x:\n            low = mid + 1\n        else:\n            high = mid - 1\n    return -1",
+          "time": "O(log n)",
+          "space": "O(1)",
+          "why": "The loop runs at most about `log₂ n + 1` times because the range halves each time. Replacing recursion with a loop removes the stack frames, so only three indexes are stored.",
+          "test": "a = [2, 5, 8, 12, 16, 23]\nassert search(a, 23) == 5\nassert search(a, 2) == 0\nassert search(a, 10) == -1\nassert search(a, 99) == -1\nassert search(a, 1) == -1\nassert search([], 4) == -1\nassert search([7], 7) == 0\nassert search([7], 3) == -1\nassert search([-9, -4, 0, 3], -4) == 1\nfor n in range(8):\n    b = list(range(0, 2 * n, 2))\n    for x in range(-1, 2 * n + 1):\n        want = b.index(x) if x in b else -1\n        assert search(b, x) == want"
+        }
+      ],
+      "takeaway": "Binary search turns one comparison into a decision about half the list, which is only valid because the list is sorted."
+    },
+    {
+      "t": "drill",
+      "lvl": "easy",
+      "title": "Lower bound",
+      "tag": "answer variable",
+      "stmt": "Given a list `a` sorted in ascending order (duplicates allowed) and a number `x`, return the **lower bound** of `x`: the smallest index `i` with `a[i] >= x`. If every item is smaller than `x`, return `n`, the length of the list.",
+      "ex": "[1, 3, 3, 3, 7, 9], 3  ->  1\n[1, 3, 3, 3, 7, 9], 4  ->  4\n[1, 3, 3, 3, 7, 9], 10  ->  6\n[], 5  ->  0",
+      "hint": "When `a[mid] >= x`, `mid` could be the answer, but there might be an earlier one. Remember it and keep searching left.",
+      "approaches": [
+        {
+          "name": "Linear scan",
+          "idea": "Walk from the left and return the first index whose item is at least `x`. If the loop finishes, no item qualified, so return `n`.",
+          "code": "def lower_bound(a, x):\n    for i, v in enumerate(a):\n        if v >= x:\n            return i\n    return len(a)",
+          "time": "O(n)",
+          "space": "O(1)",
+          "why": "When `x` is bigger than everything, all `n` items are checked before returning `n`. Only the loop index is stored.",
+          "test": "from bisect import bisect_left\na = [1, 3, 3, 3, 7, 9]\nassert lower_bound(a, 3) == 1\nassert lower_bound(a, 4) == 4\nassert lower_bound(a, 0) == 0\nassert lower_bound(a, 10) == 6\nassert lower_bound([], 5) == 0\nassert lower_bound([2], 2) == 0\nassert lower_bound([2], 3) == 1\nassert lower_bound([4, 4, 4], 4) == 0\nlists = ([], [1], [1, 1, 1], [1, 3, 3, 3, 7, 9],\n         [-5, -5, 0, 2], [1, 2, 3, 4, 5])\nfor b in lists:\n    for x in range(-7, 12):\n        assert lower_bound(b, x) == bisect_left(b, x)"
+        },
+        {
+          "name": "Binary search with an answer variable",
+          "idea": "Start `ans` at `n`. If `a[mid] >= x`, record `ans = mid` and search left (`high = mid - 1`) for an earlier index. Otherwise everything up to `mid` is too small, so search right.",
+          "code": "def lower_bound(a, x):\n    low, high = 0, len(a) - 1\n    ans = len(a)\n    while low <= high:\n        mid = low + (high - low) // 2\n        if a[mid] >= x:\n            ans = mid\n            high = mid - 1\n        else:\n            low = mid + 1\n    return ans",
+          "time": "O(log n)",
+          "space": "O(1)",
+          "why": "The test `a[i] >= x` is False for a block of indexes and then True for the rest, so each comparison tells us which side of the switch `mid` is on and halves the range. That gives about `log₂ n` steps instead of `n`. Four variables are stored.",
+          "test": "from bisect import bisect_left\na = [1, 3, 3, 3, 7, 9]\nassert lower_bound(a, 3) == 1\nassert lower_bound(a, 4) == 4\nassert lower_bound(a, 0) == 0\nassert lower_bound(a, 10) == 6\nassert lower_bound([], 5) == 0\nassert lower_bound([2], 2) == 0\nassert lower_bound([2], 3) == 1\nassert lower_bound([4, 4, 4], 4) == 0\nlists = ([], [1], [1, 1, 1], [1, 3, 3, 3, 7, 9],\n         [-5, -5, 0, 2], [1, 2, 3, 4, 5])\nfor b in lists:\n    for x in range(-7, 12):\n        assert lower_bound(b, x) == bisect_left(b, x)"
+        },
+        {
+          "name": "Library: bisect_left",
+          "idea": "`bisect.bisect_left` computes exactly the lower bound, including `n` when nothing qualifies.",
+          "code": "from bisect import bisect_left\n\ndef lower_bound(a, x):\n    return bisect_left(a, x)",
+          "time": "O(log n)",
+          "space": "O(1)",
+          "why": "It runs the same halving search, written in C, so it has the same `log₂ n` step count with a smaller constant. Use it in real code once you can write the loop yourself.",
+          "test": "from bisect import bisect_left\na = [1, 3, 3, 3, 7, 9]\nassert lower_bound(a, 3) == 1\nassert lower_bound(a, 4) == 4\nassert lower_bound(a, 0) == 0\nassert lower_bound(a, 10) == 6\nassert lower_bound([], 5) == 0\nassert lower_bound([2], 2) == 0\nassert lower_bound([2], 3) == 1\nassert lower_bound([4, 4, 4], 4) == 0\nlists = ([], [1], [1, 1, 1], [1, 3, 3, 3, 7, 9],\n         [-5, -5, 0, 2], [1, 2, 3, 4, 5])\nfor b in lists:\n    for x in range(-7, 12):\n        assert lower_bound(b, x) == bisect_left(b, x)"
+        }
+      ],
+      "takeaway": "Lower bound is \"the first index where a sorted yes or no test turns True\", and the answer variable pattern finds it without fuss."
+    },
+    {
+      "t": "drill",
+      "lvl": "easy",
+      "title": "Upper bound",
+      "tag": "answer variable",
+      "stmt": "Given a list `a` sorted in ascending order (duplicates allowed) and a number `x`, return the **upper bound** of `x`: the smallest index `i` with `a[i] > x` (strictly greater). If no item is greater than `x`, return `n`, the length of the list.",
+      "ex": "[1, 3, 3, 3, 7, 9], 3  ->  4\n[1, 3, 3, 3, 7, 9], 4  ->  4\n[1, 3, 3, 3, 7, 9], 9  ->  6\n[4, 4, 4], 4  ->  3",
+      "hint": "It is lower bound with one character changed. Which one, and what happens to items equal to `x`?",
+      "approaches": [
+        {
+          "name": "Linear scan",
+          "idea": "Return the first index whose item is strictly greater than `x`; if none, return `n`.",
+          "code": "def upper_bound(a, x):\n    for i, v in enumerate(a):\n        if v > x:\n            return i\n    return len(a)",
+          "time": "O(n)",
+          "space": "O(1)",
+          "why": "If every item is `<= x`, the loop visits all `n` items. Nothing but the loop index is stored.",
+          "test": "from bisect import bisect_right\na = [1, 3, 3, 3, 7, 9]\nassert upper_bound(a, 3) == 4\nassert upper_bound(a, 4) == 4\nassert upper_bound(a, 0) == 0\nassert upper_bound(a, 9) == 6\nassert upper_bound([], 5) == 0\nassert upper_bound([2], 2) == 1\nassert upper_bound([2], 1) == 0\nassert upper_bound([4, 4, 4], 4) == 3\nlists = ([], [1], [1, 1, 1], [1, 3, 3, 3, 7, 9],\n         [-5, -5, 0, 2], [1, 2, 3, 4, 5])\nfor b in lists:\n    for x in range(-7, 12):\n        assert upper_bound(b, x) == bisect_right(b, x)"
+        },
+        {
+          "name": "Binary search with an answer variable",
+          "idea": "Same as lower bound, but the test is `a[mid] > x`. Items equal to `x` now count as \"too small\", so the search moves right past all copies of `x`.",
+          "code": "def upper_bound(a, x):\n    low, high = 0, len(a) - 1\n    ans = len(a)\n    while low <= high:\n        mid = low + (high - low) // 2\n        if a[mid] > x:\n            ans = mid\n            high = mid - 1\n        else:\n            low = mid + 1\n    return ans",
+          "time": "O(log n)",
+          "space": "O(1)",
+          "why": "`a[i] > x` is also False then True along a sorted list, so halving finds the switch in about `log₂ n` steps. Only four variables are kept.",
+          "test": "from bisect import bisect_right\na = [1, 3, 3, 3, 7, 9]\nassert upper_bound(a, 3) == 4\nassert upper_bound(a, 4) == 4\nassert upper_bound(a, 0) == 0\nassert upper_bound(a, 9) == 6\nassert upper_bound([], 5) == 0\nassert upper_bound([2], 2) == 1\nassert upper_bound([2], 1) == 0\nassert upper_bound([4, 4, 4], 4) == 3\nlists = ([], [1], [1, 1, 1], [1, 3, 3, 3, 7, 9],\n         [-5, -5, 0, 2], [1, 2, 3, 4, 5])\nfor b in lists:\n    for x in range(-7, 12):\n        assert upper_bound(b, x) == bisect_right(b, x)"
+        },
+        {
+          "name": "Library: bisect_right",
+          "idea": "`bisect.bisect_right` is the upper bound, with `n` meaning \"none\".",
+          "code": "from bisect import bisect_right\n\ndef upper_bound(a, x):\n    return bisect_right(a, x)",
+          "time": "O(log n)",
+          "space": "O(1)",
+          "why": "The same halving search in C: `log₂ n` steps, constant extra memory.",
+          "test": "from bisect import bisect_right\na = [1, 3, 3, 3, 7, 9]\nassert upper_bound(a, 3) == 4\nassert upper_bound(a, 4) == 4\nassert upper_bound(a, 0) == 0\nassert upper_bound(a, 9) == 6\nassert upper_bound([], 5) == 0\nassert upper_bound([2], 2) == 1\nassert upper_bound([2], 1) == 0\nassert upper_bound([4, 4, 4], 4) == 3\nlists = ([], [1], [1, 1, 1], [1, 3, 3, 3, 7, 9],\n         [-5, -5, 0, 2], [1, 2, 3, 4, 5])\nfor b in lists:\n    for x in range(-7, 12):\n        assert upper_bound(b, x) == bisect_right(b, x)"
+        }
+      ],
+      "takeaway": "Lower and upper bound differ only in `>=` versus `>`, and that single choice decides whether copies of `x` are included or skipped."
+    }
+  ]
+}

@@ -1,0 +1,390 @@
+{
+  "id": "sheet-hashing-subarrays",
+  "title": "Hashing: subarrays & sequences",
+  "blurb": "Sets for consecutive runs, and prefix sums or XORs with a dict to find subarrays in one pass.",
+  "blocks": [
+    {
+      "t": "p",
+      "x": "Many array questions ask about **runs** of values: the longest run of consecutive numbers, or the subarrays whose sum (or XOR) equals some target. Checking every run by hand is slow. This section shows how a set or a dict turns those questions into a single pass. The trick each time is to remember something about what you have already seen, so that one quick lookup replaces an inner loop."
+    },
+    {
+      "t": "h",
+      "x": "Recap: dicts and sets as instant lookups"
+    },
+    {
+      "t": "p",
+      "x": "This builds on **Basic hashing** earlier in the sheet, which covers what hashing is, frequency counting and `Counter`. The one fact you need here: asking whether a key is in a `set` or `dict`, or reading and updating its value, takes O(1) time on average, however big the collection is. A list needs O(n) for the same `in` check, because it looks at items one by one."
+    },
+    {
+      "t": "code",
+      "x": "seen = {3, 7, 10}\nprint(7 in seen, 8 in seen)\ncount = {}\nfor x in [5, 1, 5, 5]:\n    count[x] = count.get(x, 0) + 1\nprint(count)",
+      "out": "True False\n{5: 3, 1: 1}",
+      "cap": "`get(x, 0)` gives 0 for a key that is not there yet."
+    },
+    {
+      "t": "note",
+      "k": "tip",
+      "x": "If the recap felt shaky, go back to **Basic hashing** first. Every idea below is a dict or set lookup used in a clever place."
+    },
+    {
+      "t": "h",
+      "x": "Sets for membership, and finding where a sequence starts"
+    },
+    {
+      "t": "p",
+      "x": "A **consecutive sequence** is a group of values like 1, 2, 3, 4 where each is one more than the last. They may be scattered anywhere in the list. To find the longest, put every value into a set. Then, from a value `x`, keep asking whether `x + 1`, `x + 2` and so on are in the set."
+    },
+    {
+      "t": "p",
+      "x": "The catch is **where** to start counting. If you start from every value, the run 1, 2, 3, 4 gets walked from 1, then again from 2, then from 3, which is wasteful. So only start at a value `x` when `x - 1` is **not** in the set. Such an `x` is the **start** of its sequence; nothing comes before it."
+    },
+    {
+      "t": "code",
+      "x": "nums = [100, 4, 200, 1, 3, 2]\ns = set(nums)\nfor x in s:\n    if x - 1 in s:\n        continue          # not a start\n    length = 1\n    while x + length in s:\n        length += 1\n    print(\"start\", x, \"length\", length)",
+      "out": "start 1 length 4\nstart 100 length 1\nstart 200 length 1",
+      "cap": "2, 3 and 4 are skipped because the value before each is present. A set promises no order, so the starts could print in a different order."
+    },
+    {
+      "t": "note",
+      "k": "why",
+      "x": "Why is this O(n) when there is a loop inside a loop? The inner `while` only runs from a start, and it walks through that one sequence. Every value belongs to exactly one sequence, so across the whole run the inner loop steps over each value at most once. That is at most `n` steps for the outer loop plus `n` for all the inner loops together: O(n) in total."
+    },
+    {
+      "t": "guess",
+      "code": "nums = [1, 2, 2, 3]\ns = set(nums)\nprint(len(nums), len(s), sorted(s))",
+      "out": "4 3 [1, 2, 3]",
+      "why": "A set keeps each value once, so the duplicate 2 disappears. That is helpful here: duplicates never make a sequence longer."
+    },
+    {
+      "t": "h",
+      "x": "Prefix sums"
+    },
+    {
+      "t": "p",
+      "x": "A **prefix sum** is the running total of a list from its start. We store it in a list `prefix` that is one longer than `a`: `prefix[0]` is 0 (the sum of nothing), and `prefix[i + 1] = prefix[i] + a[i]`. So `prefix[i]` is the sum of the first `i` items. For `a = [3, -1, 4, 2]`:"
+    },
+    {
+      "t": "table",
+      "head": [
+        "i",
+        "a[i]",
+        "prefix[i + 1]",
+        "meaning"
+      ],
+      "rows": [
+        [
+          "",
+          "",
+          "prefix[0] = 0",
+          "sum of nothing"
+        ],
+        [
+          "0",
+          "3",
+          "3",
+          "3"
+        ],
+        [
+          "1",
+          "-1",
+          "2",
+          "3 + -1"
+        ],
+        [
+          "2",
+          "4",
+          "6",
+          "3 + -1 + 4"
+        ],
+        [
+          "3",
+          "2",
+          "8",
+          "3 + -1 + 4 + 2"
+        ]
+      ]
+    },
+    {
+      "t": "p",
+      "x": "Now any subarray sum is one subtraction. The sum of `a[i..j]` (both ends included) is `prefix[j + 1] - prefix[i]`: the total up to the end of the run, minus the total of everything before it."
+    },
+    {
+      "t": "code",
+      "x": "a = [3, -1, 4, 2]\nprefix = [0]\nfor x in a:\n    prefix.append(prefix[-1] + x)\nprint(prefix)\ni, j = 1, 3\nprint(prefix[j + 1] - prefix[i], sum(a[i:j + 1]))",
+      "out": "[0, 3, 2, 6, 8]\n5 5",
+      "cap": "The sum of a[1..3] is 8 - 3 = 5, the same as -1 + 4 + 2."
+    },
+    {
+      "t": "note",
+      "k": "tip",
+      "x": "`itertools.accumulate(a, initial=0)` builds the same prefix list in one line."
+    },
+    {
+      "t": "h",
+      "x": "The key idea: two prefix sums that differ by k"
+    },
+    {
+      "t": "p",
+      "x": "Turn the subtraction round. If `prefix[j] - prefix[i] = k`, then the run between them (from position `i` up to position `j - 1`) has sum `k`. So as you scan the list keeping a running sum `s`, you can ask: **have I seen a running sum of exactly `s - k` before?** If yes, the stretch since that moment sums to `k`. A dict answers that in O(1)."
+    },
+    {
+      "t": "p",
+      "x": "What you store in the dict depends on the question:"
+    },
+    {
+      "t": "ul",
+      "x": [
+        "**Longest** subarray with sum `k`: store the **first** index where each running sum appears, and never overwrite it. The earliest start gives the longest run. Start with `{0: -1}`, meaning the empty prefix ends just before index 0.",
+        "**Number** of subarrays with sum `k`: store **how many times** each running sum has appeared. Each earlier appearance is the start of a different subarray. Start with `{0: 1}` for the empty prefix."
+      ]
+    },
+    {
+      "t": "p",
+      "x": "Trace of the longest version on `a = [2, -1, 3, -2, 1, 1]` with `k = 3`:"
+    },
+    {
+      "t": "code",
+      "x": "a, k = [2, -1, 3, -2, 1, 1], 3\nfirst = {0: -1}\ns = best = 0\nfor j, x in enumerate(a):\n    s += x\n    if s - k in first:\n        length = j - first[s - k]\n        best = max(best, length)\n        print(j, \"sum\", s, \"found length\", length)\n    else:\n        print(j, \"sum\", s, \"need\", s - k, \"not seen\")\n    if s not in first:\n        first[s] = j\nprint(\"best\", best)",
+      "out": "0 sum 2 need -1 not seen\n1 sum 1 need -2 not seen\n2 sum 4 found length 1\n3 sum 2 need -1 not seen\n4 sum 3 found length 5\n5 sum 4 found length 4\nbest 5",
+      "cap": "At j = 4 the running sum is 3 and 0 was seen at index -1, so a[0..4] has sum 3."
+    },
+    {
+      "t": "note",
+      "k": "gotcha",
+      "x": "Write `if s not in first` before storing. If you overwrite with a later index, the runs you find get shorter. At j = 3 above, the running sum 2 comes back, but the dict keeps index 0. If a later step needed 2, index 0 would give a longer run than index 3."
+    },
+    {
+      "t": "p",
+      "x": "Trace of the counting version on `[3, 0, 0, 3]` with `k = 3`. The zeros make the same running sum appear several times, and each time is a different start:"
+    },
+    {
+      "t": "code",
+      "x": "a, k = [3, 0, 0, 3], 3\nseen = {0: 1}\ns = total = 0\nfor x in a:\n    s += x\n    total += seen.get(s - k, 0)\n    seen[s] = seen.get(s, 0) + 1\n    print(\"sum\", s, \"total\", total, seen)",
+      "out": "sum 3 total 1 {0: 1, 3: 1}\nsum 3 total 2 {0: 1, 3: 2}\nsum 3 total 3 {0: 1, 3: 3}\nsum 6 total 6 {0: 1, 3: 3, 6: 1}",
+      "cap": "The last 3 pairs with three earlier running sums of 3, giving [0, 0, 3], [0, 3] and [3]."
+    },
+    {
+      "t": "h",
+      "x": "Why sliding window only works for non-negative numbers"
+    },
+    {
+      "t": "p",
+      "x": "A **sliding window** keeps a run `a[left..right]` and its sum. Move `right` forward to add an item; while the sum is too big, move `left` forward to drop items. It needs only O(1) extra space, so it is tempting."
+    },
+    {
+      "t": "p",
+      "x": "It relies on one promise: **adding an item never makes the sum smaller, and dropping one never makes it bigger**. That holds when every number is 0 or more. Then, once the sum is above `k`, growing the window to the right can only make it worse, so dropping from the left is the only useful move. With negative numbers the promise breaks: a later negative could bring the sum back down to `k`, but the window has already thrown away the items it needed."
+    },
+    {
+      "t": "code",
+      "x": "def window(a, k):\n    left = s = best = 0\n    for right, x in enumerate(a):\n        s += x\n        while s > k and left <= right:\n            s -= a[left]\n            left += 1\n        if s == k:\n            best = max(best, right - left + 1)\n    return best\n\ndef prefix_way(a, k):\n    first, s, best = {0: -1}, 0, 0\n    for j, x in enumerate(a):\n        s += x\n        if s - k in first:\n            best = max(best, j - first[s - k])\n        first.setdefault(s, j)\n    return best\n\nbad, good = [3, 4, -4, 2], [1, 2, 1, 1]\nprint(window(bad, 5), prefix_way(bad, 5))\nprint(window(good, 3), prefix_way(good, 3))",
+      "out": "0 4\n2 2",
+      "cap": "First line: the whole list sums to 5, but the window dropped the 3 too early. Second line: no negatives, so both agree."
+    },
+    {
+      "t": "note",
+      "k": "why",
+      "x": "In `[3, 4, -4, 2]`, after 3 and 4 the sum is 7, which is above 5, so the window drops the 3. The -4 that would have balanced it arrives later, and the window never gets the 3 back."
+    },
+    {
+      "t": "h",
+      "x": "Prefix XOR, and why x ^ k lookups work"
+    },
+    {
+      "t": "p",
+      "x": "**XOR** (`^`) compares bits and gives 1 where they differ. It has a handy property: it is **its own inverse**. `x ^ y ^ y` is `x` again, because `y ^ y` is 0. So XOR plays the role that both adding and subtracting play for sums."
+    },
+    {
+      "t": "code",
+      "x": "x, y = 13, 6\nprint(x ^ y, x ^ y ^ y)",
+      "out": "11 13"
+    },
+    {
+      "t": "p",
+      "x": "A **prefix XOR** is the running XOR from the start. The XOR of a run `a[i..j]` is `px[j + 1] ^ px[i]`, because XOR-ing the shared front part twice cancels it. We want that to equal `k`. XOR both sides with `px[i]` and with `k`, and the condition becomes `px[i] = px[j + 1] ^ k`. So while scanning, with running XOR `x`, look up how many earlier prefixes equal `x ^ k`. It is the same pattern as for sums, with `^ k` in place of `- k`."
+    },
+    {
+      "t": "code",
+      "x": "a, k = [4, 2, 2, 6, 4], 6\nseen = {0: 1}\nx = total = 0\nfor v in a:\n    x ^= v\n    found = seen.get(x ^ k, 0)\n    total += found\n    seen[x] = seen.get(x, 0) + 1\n    print(v, \"xor\", x, \"look for\", x ^ k, \"+\", found)\nprint(\"total\", total)",
+      "out": "4 xor 4 look for 2 + 0\n2 xor 6 look for 0 + 1\n2 xor 4 look for 2 + 0\n6 xor 2 look for 4 + 2\n4 xor 6 look for 0 + 1\ntotal 4",
+      "cap": "The four runs are [4, 2], [4, 2, 2, 6, 4], [2, 2, 6] and [6]."
+    },
+    {
+      "t": "note",
+      "k": "gotcha",
+      "x": "Do the lookup **before** adding the current running value to the dict. Otherwise, when `k` is 0, the current prefix would pair with itself and count an empty run."
+    },
+    {
+      "t": "p",
+      "x": "Time to practise. Each problem starts with the plain approach that checks every run, then uses a set or a dict to remove the inner loop."
+    },
+    {
+      "t": "drill",
+      "lvl": "medium",
+      "title": "Longest consecutive sequence",
+      "tag": "set",
+      "stmt": "Given a list of whole numbers `nums` in any order, return the length of the longest group of values that form a run `x, x + 1, x + 2, ...`. The values can be anywhere in the list. Duplicates count once. Return 0 for an empty list.",
+      "ex": "[100, 4, 200, 1, 3, 2]  ->  4\n[1, 2, 2, 3]  ->  3\n[]  ->  0",
+      "hint": "Only begin counting at a value whose predecessor is missing.",
+      "approaches": [
+        {
+          "name": "Count up from every value",
+          "idea": "For every value `x`, count how far the run `x, x + 1, ...` goes by checking each next value with `in` on the list.",
+          "code": "def longest_consecutive(nums):\n    best = 0\n    for x in nums:\n        length = 1\n        while x + length in nums:\n            length += 1\n        best = max(best, length)\n    return best",
+          "time": "O(n³)",
+          "space": "O(1)",
+          "why": "There are `n` starting values, a run can be up to `n` long, and each `in` check on a list scans up to `n` items. That gives `n * n * n` in the worst case, such as an already sorted run.",
+          "test": "assert longest_consecutive([100, 4, 200, 1, 3, 2]) == 4\nassert longest_consecutive([]) == 0\nassert longest_consecutive([7]) == 1\nassert longest_consecutive([5, 5, 5]) == 1\nassert longest_consecutive([1, 2, 2, 3]) == 3\nassert longest_consecutive([0, -1, -3, -2, 5]) == 4\nassert longest_consecutive([9, 1, 4, 7, 3, 2, 8, 6, 5]) == 9\nassert longest_consecutive([10, 30, 20]) == 1"
+        },
+        {
+          "name": "Sort, then walk",
+          "idea": "Sort the values. Walk through them: skip an exact duplicate, extend the run if the value is one more than the previous, otherwise start a new run.",
+          "code": "def longest_consecutive(nums):\n    if not nums:\n        return 0\n    a = sorted(nums)\n    best = length = 1\n    for i in range(1, len(a)):\n        if a[i] == a[i - 1]:\n            continue          # duplicate\n        if a[i] == a[i - 1] + 1:\n            length += 1\n        else:\n            length = 1\n        best = max(best, length)\n    return best",
+          "time": "O(n log n)",
+          "space": "O(n)",
+          "why": "Sorting costs `n log n` and the walk is one pass. Once sorted, a run sits in neighbouring places, so no searching is needed. `sorted` makes a new list of size `n`.",
+          "test": "assert longest_consecutive([100, 4, 200, 1, 3, 2]) == 4\nassert longest_consecutive([]) == 0\nassert longest_consecutive([7]) == 1\nassert longest_consecutive([5, 5, 5]) == 1\nassert longest_consecutive([1, 2, 2, 3]) == 3\nassert longest_consecutive([0, -1, -3, -2, 5]) == 4\nassert longest_consecutive([9, 1, 4, 7, 3, 2, 8, 6, 5]) == 9\nassert longest_consecutive([10, 30, 20]) == 1"
+        },
+        {
+          "name": "Set with sequence starts",
+          "idea": "Put all values in a set. For each value `x` with no `x - 1` in the set, count up while `x + length` is in the set.",
+          "code": "def longest_consecutive(nums):\n    s = set(nums)\n    best = 0\n    for x in s:\n        if x - 1 in s:\n            continue          # not a start\n        length = 1\n        while x + length in s:\n            length += 1\n        best = max(best, length)\n    return best",
+          "time": "O(n)",
+          "space": "O(n)",
+          "why": "Building the set is O(n). Each value is stepped over by the inner loop at most once, from its own sequence start, so all the inner loops together are O(n). Set lookups are O(1) on average. The set itself holds up to `n` values.",
+          "test": "assert longest_consecutive([100, 4, 200, 1, 3, 2]) == 4\nassert longest_consecutive([]) == 0\nassert longest_consecutive([7]) == 1\nassert longest_consecutive([5, 5, 5]) == 1\nassert longest_consecutive([1, 2, 2, 3]) == 3\nassert longest_consecutive([0, -1, -3, -2, 5]) == 4\nassert longest_consecutive([9, 1, 4, 7, 3, 2, 8, 6, 5]) == 9\nassert longest_consecutive([10, 30, 20]) == 1"
+        }
+      ],
+      "takeaway": "Start work only where a sequence starts, and every item is visited a constant number of times."
+    },
+    {
+      "t": "drill",
+      "lvl": "medium",
+      "title": "Longest subarray with sum k",
+      "tag": "prefix sums",
+      "stmt": "Given a list of whole numbers `a` (which may include negatives and zeros) and a whole number `k`, return the length of the longest subarray (run of neighbouring items) whose sum is exactly `k`. Return 0 if there is none.",
+      "ex": "[2, -1, 3, -2, 1, 1], k = 3  ->  5\n[1, 2, 1, 1], k = 3  ->  2\n[1, 2, 3], k = 7  ->  0",
+      "hint": "If the running sum now is `s`, which earlier running sum would make the stretch in between add up to `k`?",
+      "approaches": [
+        {
+          "name": "Try every start",
+          "idea": "For each start `i`, extend to the right keeping a running sum, and record the length whenever the sum equals `k`.",
+          "code": "def longest_sum_k(a, k):\n    best = 0\n    for i in range(len(a)):\n        s = 0\n        for j in range(i, len(a)):\n            s += a[j]\n            if s == k:\n                best = max(best, j - i + 1)\n    return best",
+          "time": "O(n²)",
+          "space": "O(1)",
+          "why": "There are about `n²/2` start and end pairs, each handled in O(1) thanks to the running sum.",
+          "test": "assert longest_sum_k([2, -1, 3, -2, 1, 1], 3) == 5\nassert longest_sum_k([3, 4, -4, 2], 5) == 4\nassert longest_sum_k([1, 2, 3], 7) == 0\nassert longest_sum_k([], 0) == 0\nassert longest_sum_k([5], 5) == 1\nassert longest_sum_k([0, 0, 0], 0) == 3\nassert longest_sum_k([-1, 1, -1, 1], 0) == 4\nassert longest_sum_k([1, 2, 1, 1], 3) == 2\nassert longest_sum_k([-5, 8, -14, 2, 4, 12], -5) == 5"
+        },
+        {
+          "name": "Prefix sums with first index",
+          "idea": "Keep the running sum `s` and a dict from each running sum to the **first** index where it appeared, starting with `{0: -1}`. If `s - k` is in the dict, the run after that index sums to `k`. Store `s` only if it is new.",
+          "code": "def longest_sum_k(a, k):\n    first = {0: -1}\n    s = best = 0\n    for j, x in enumerate(a):\n        s += x\n        if s - k in first:\n            best = max(best, j - first[s - k])\n        if s not in first:\n            first[s] = j    # keep the earliest\n    return best",
+          "time": "O(n)",
+          "space": "O(n)",
+          "why": "One pass with O(1) dict work per item. The dict replaces the inner loop: instead of trying every start, we look up the one start that matters, the earliest. It can hold up to `n + 1` running sums.",
+          "test": "assert longest_sum_k([2, -1, 3, -2, 1, 1], 3) == 5\nassert longest_sum_k([3, 4, -4, 2], 5) == 4\nassert longest_sum_k([1, 2, 3], 7) == 0\nassert longest_sum_k([], 0) == 0\nassert longest_sum_k([5], 5) == 1\nassert longest_sum_k([0, 0, 0], 0) == 3\nassert longest_sum_k([-1, 1, -1, 1], 0) == 4\nassert longest_sum_k([1, 2, 1, 1], 3) == 2\nassert longest_sum_k([-5, 8, -14, 2, 4, 12], -5) == 5"
+        },
+        {
+          "name": "Sliding window (non-negative input only)",
+          "idea": "Only when every number is 0 or more (and `k` is 0 or more): grow the window to the right, and while its sum is above `k`, drop items from the left. Record the length whenever the sum equals `k`. With negatives this gives wrong answers, as shown in the topic above.",
+          "code": "def longest_sum_k(a, k):\n    # assumes every value in a is >= 0\n    left = s = best = 0\n    for right, x in enumerate(a):\n        s += x\n        while s > k and left <= right:\n            s -= a[left]\n            left += 1\n        if s == k:\n            best = max(best, right - left + 1)\n    return best",
+          "time": "O(n)",
+          "space": "O(1)",
+          "why": "`right` moves forward `n` times and `left` also moves forward at most `n` times in total, so about `2n` steps. Only a few numbers are stored, which beats the dict's O(n) space, but the method is only correct when no value is negative.",
+          "test": "assert longest_sum_k([1, 2, 1, 1], 3) == 2\nassert longest_sum_k([2, 3, 5, 1, 9], 10) == 3\nassert longest_sum_k([1, 2, 3], 7) == 0\nassert longest_sum_k([], 4) == 0\nassert longest_sum_k([4], 4) == 1\nassert longest_sum_k([0, 0, 0], 0) == 3\nassert longest_sum_k([1, 0, 0, 2, 0], 2) == 4\nassert longest_sum_k([5, 5, 5], 5) == 1"
+        }
+      ],
+      "takeaway": "Prefix sums plus a dict of first positions handle any numbers; the window is a space saver for non-negative input only."
+    },
+    {
+      "t": "drill",
+      "lvl": "medium",
+      "title": "Largest subarray with sum 0",
+      "tag": "prefix sums",
+      "stmt": "Given a list of whole numbers `a`, return the length of the longest subarray whose sum is 0. Return 0 if there is none.",
+      "ex": "[15, -2, 2, -8, 1, 7, 10, 23]  ->  5\n[1, -1]  ->  2\n[1, 2, 3]  ->  0",
+      "hint": "Two equal running sums mean the stretch between them adds up to 0.",
+      "approaches": [
+        {
+          "name": "Try every start",
+          "idea": "For each start, extend to the right keeping a running sum, and record the length whenever it is 0.",
+          "code": "def longest_zero_sum(a):\n    best = 0\n    for i in range(len(a)):\n        s = 0\n        for j in range(i, len(a)):\n            s += a[j]\n            if s == 0:\n                best = max(best, j - i + 1)\n    return best",
+          "time": "O(n²)",
+          "space": "O(1)",
+          "why": "About `n²/2` start and end pairs, each O(1) with the running sum.",
+          "test": "assert longest_zero_sum([15, -2, 2, -8, 1, 7, 10, 23]) == 5\nassert longest_zero_sum([1, 2, 3]) == 0\nassert longest_zero_sum([]) == 0\nassert longest_zero_sum([0]) == 1\nassert longest_zero_sum([0, 0, 0]) == 3\nassert longest_zero_sum([1, -1]) == 2\nassert longest_zero_sum([3, 1, -1, -3, 5]) == 4\nassert longest_zero_sum([-4, 4, -4, 4]) == 4"
+        },
+        {
+          "name": "First index of each running sum",
+          "idea": "This is the previous problem with `k = 0`, so we look up `s` itself. Store the first index of each running sum, starting with `{0: -1}`. When the same running sum comes back, everything since its first appearance sums to 0.",
+          "code": "def longest_zero_sum(a):\n    first = {0: -1}\n    s = best = 0\n    for j, x in enumerate(a):\n        s += x\n        if s in first:\n            best = max(best, j - first[s])\n        else:\n            first[s] = j\n    return best",
+          "time": "O(n)",
+          "space": "O(n)",
+          "why": "One pass with O(1) average dict work per item, replacing the inner loop of the first approach. The dict holds up to `n + 1` sums.",
+          "test": "assert longest_zero_sum([15, -2, 2, -8, 1, 7, 10, 23]) == 5\nassert longest_zero_sum([1, 2, 3]) == 0\nassert longest_zero_sum([]) == 0\nassert longest_zero_sum([0]) == 1\nassert longest_zero_sum([0, 0, 0]) == 3\nassert longest_zero_sum([1, -1]) == 2\nassert longest_zero_sum([3, 1, -1, -3, 5]) == 4\nassert longest_zero_sum([-4, 4, -4, 4]) == 4"
+        }
+      ],
+      "takeaway": "A repeated running sum means a zero-sum stretch, and the first repeat position gives the longest one."
+    },
+    {
+      "t": "drill",
+      "lvl": "medium",
+      "title": "Count subarrays with a given sum",
+      "tag": "prefix sums",
+      "stmt": "Given a list of whole numbers `a` (which may include negatives and zeros) and a whole number `k`, return how many subarrays have sum exactly `k`. Subarrays at different positions count separately, even if they hold the same values.",
+      "ex": "[1, 1, 1], k = 2  ->  2\n[1, 2, 3], k = 3  ->  2\n[3, 0, 0, 3], k = 3  ->  6",
+      "hint": "Keep a count of how many times each running sum has appeared so far.",
+      "approaches": [
+        {
+          "name": "Try every start",
+          "idea": "For each start, extend to the right with a running sum, and add one to the answer each time the sum equals `k`.",
+          "code": "def count_sum_k(a, k):\n    count = 0\n    for i in range(len(a)):\n        s = 0\n        for j in range(i, len(a)):\n            s += a[j]\n            if s == k:\n                count += 1\n    return count",
+          "time": "O(n²)",
+          "space": "O(1)",
+          "why": "About `n²/2` start and end pairs, each O(1).",
+          "test": "def slow(a, k):\n    n = len(a)\n    return sum(sum(a[i:j]) == k\n               for i in range(n) for j in range(i + 1, n + 1))\n\nassert count_sum_k([1, 1, 1], 2) == 2\nassert count_sum_k([1, 2, 3], 3) == 2\nassert count_sum_k([3, 0, 0, 3], 3) == 6\nassert count_sum_k([], 0) == 0\nassert count_sum_k([5], 5) == 1\nassert count_sum_k([0, 0, 0], 0) == 6\nassert count_sum_k([1, -1, 1, -1], 0) == 4\nassert count_sum_k([2, 4], 1) == 0\nimport random\nrandom.seed(11)\nfor _ in range(300):\n    xs = [random.randint(-3, 3) for _ in range(8)]\n    k = random.randint(-3, 3)\n    assert count_sum_k(xs, k) == slow(xs, k)"
+        },
+        {
+          "name": "Prefix sums with counts",
+          "idea": "Keep the running sum `s` and a dict counting how often each running sum has appeared, starting with `{0: 1}`. Before recording `s`, add the number of earlier running sums equal to `s - k`: each one starts a subarray ending here with sum `k`.",
+          "code": "def count_sum_k(a, k):\n    seen = {0: 1}\n    s = count = 0\n    for x in a:\n        s += x\n        count += seen.get(s - k, 0)\n        seen[s] = seen.get(s, 0) + 1\n    return count",
+          "time": "O(n)",
+          "space": "O(n)",
+          "why": "One pass with O(1) average dict work per item. Instead of trying every start, one lookup tells us how many valid starts there are. The dict holds up to `n + 1` sums.",
+          "test": "def slow(a, k):\n    n = len(a)\n    return sum(sum(a[i:j]) == k\n               for i in range(n) for j in range(i + 1, n + 1))\n\nassert count_sum_k([1, 1, 1], 2) == 2\nassert count_sum_k([1, 2, 3], 3) == 2\nassert count_sum_k([3, 0, 0, 3], 3) == 6\nassert count_sum_k([], 0) == 0\nassert count_sum_k([5], 5) == 1\nassert count_sum_k([0, 0, 0], 0) == 6\nassert count_sum_k([1, -1, 1, -1], 0) == 4\nassert count_sum_k([2, 4], 1) == 0\nimport random\nrandom.seed(11)\nfor _ in range(300):\n    xs = [random.randint(-3, 3) for _ in range(8)]\n    k = random.randint(-3, 3)\n    assert count_sum_k(xs, k) == slow(xs, k)"
+        }
+      ],
+      "takeaway": "For counting, store how many times each running sum appeared, not where."
+    },
+    {
+      "t": "drill",
+      "lvl": "hard",
+      "title": "Count subarrays with XOR k",
+      "tag": "prefix XOR",
+      "stmt": "Given a list of non-negative whole numbers `a` and a non-negative whole number `k`, return how many subarrays have an XOR of all their items equal to `k`.",
+      "ex": "[4, 2, 2, 6, 4], k = 6  ->  4\n[5, 6, 7, 8, 9], k = 5  ->  2\n[1, 1, 1], k = 1  ->  4",
+      "hint": "XOR undoes itself. If the running XOR now is `x`, which earlier running XOR would leave exactly `k` in between?",
+      "approaches": [
+        {
+          "name": "Try every start",
+          "idea": "For each start, extend to the right keeping a running XOR, and count each time it equals `k`.",
+          "code": "def count_xor_k(a, k):\n    count = 0\n    for i in range(len(a)):\n        x = 0\n        for j in range(i, len(a)):\n            x ^= a[j]\n            if x == k:\n                count += 1\n    return count",
+          "time": "O(n²)",
+          "space": "O(1)",
+          "why": "About `n²/2` start and end pairs, each O(1) thanks to the running XOR.",
+          "test": "def slow(a, k):\n    count = 0\n    for i in range(len(a)):\n        x = 0\n        for j in range(i, len(a)):\n            x ^= a[j]\n            count += x == k\n    return count\n\nassert count_xor_k([4, 2, 2, 6, 4], 6) == 4\nassert count_xor_k([5, 6, 7, 8, 9], 5) == 2\nassert count_xor_k([], 0) == 0\nassert count_xor_k([3], 3) == 1\nassert count_xor_k([3], 0) == 0\nassert count_xor_k([0, 0, 0], 0) == 6\nassert count_xor_k([1, 1, 1], 1) == 4\nimport random\nrandom.seed(5)\nfor _ in range(300):\n    xs = [random.randint(0, 7) for _ in range(8)]\n    k = random.randint(0, 7)\n    assert count_xor_k(xs, k) == slow(xs, k)"
+        },
+        {
+          "name": "Prefix XOR with counts",
+          "idea": "Keep the running XOR `x` and a dict counting each running XOR seen, starting with `{0: 1}`. A run ending here has XOR `k` exactly when the earlier prefix equals `x ^ k`, so add that count, then record `x`.",
+          "code": "def count_xor_k(a, k):\n    seen = {0: 1}\n    x = count = 0\n    for v in a:\n        x ^= v\n        count += seen.get(x ^ k, 0)\n        seen[x] = seen.get(x, 0) + 1\n    return count",
+          "time": "O(n)",
+          "space": "O(n)",
+          "why": "One pass with O(1) average dict work per item. Because XOR is its own inverse, `x ^ k` names the one prefix value that works, so a lookup replaces the inner loop. The dict holds up to `n + 1` values.",
+          "test": "def slow(a, k):\n    count = 0\n    for i in range(len(a)):\n        x = 0\n        for j in range(i, len(a)):\n            x ^= a[j]\n            count += x == k\n    return count\n\nassert count_xor_k([4, 2, 2, 6, 4], 6) == 4\nassert count_xor_k([5, 6, 7, 8, 9], 5) == 2\nassert count_xor_k([], 0) == 0\nassert count_xor_k([3], 3) == 1\nassert count_xor_k([3], 0) == 0\nassert count_xor_k([0, 0, 0], 0) == 6\nassert count_xor_k([1, 1, 1], 1) == 4\nimport random\nrandom.seed(5)\nfor _ in range(300):\n    xs = [random.randint(0, 7) for _ in range(8)]\n    k = random.randint(0, 7)\n    assert count_xor_k(xs, k) == slow(xs, k)"
+        }
+      ],
+      "takeaway": "Any operation that can be undone (subtraction for sums, XOR for XOR) turns run questions into prefix lookups."
+    }
+  ]
+}

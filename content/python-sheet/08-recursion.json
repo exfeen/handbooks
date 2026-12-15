@@ -1,0 +1,549 @@
+{
+  "id": "sheet-recursion",
+  "title": "Basic recursion",
+  "blurb": "Functions that call themselves: base cases, the call stack, and your first recursive problems.",
+  "blocks": [
+    {
+      "t": "p",
+      "x": "**Recursion** is when a function solves a problem by calling itself on a smaller version of the same problem. It sounds like a trick, but it is one of the most useful ideas in programming: trees, searching, sorting and many puzzle problems are much easier to write recursively. This section explains how recursion works step by step, then gives you plenty of small problems to practise on."
+    },
+    {
+      "t": "h",
+      "x": "Recursion theory"
+    },
+    {
+      "t": "p",
+      "x": "A recursive function has two parts:"
+    },
+    {
+      "t": "ul",
+      "x": [
+        "**Base case**: the smallest input, answered directly without calling the function again. This is what makes the recursion stop.",
+        "**Recursive case**: the function calls itself with a smaller input, and uses that answer to build its own."
+      ],
+      "ord": true
+    },
+    {
+      "t": "code",
+      "x": "def countdown(n):\n    if n == 0:          # base case\n        print(\"Go!\")\n        return\n    print(n)\n    countdown(n - 1)    # recursive case\n\ncountdown(3)",
+      "out": "3\n2\n1\nGo!",
+      "cap": "Each call handles one number, then hands the rest to a smaller call"
+    },
+    {
+      "t": "p",
+      "x": "How does Python keep track of all these calls? It uses the **call stack**: a pile of notes, one per function call that has started but not finished. Each note (called a **frame**) remembers that call's own variables and where to continue. A new call is placed on top. When a call returns, its note is removed and the call underneath carries on from where it paused."
+    },
+    {
+      "t": "p",
+      "x": "The trace below prints a line when each call starts and when it returns. The indent shows how deep the stack is."
+    },
+    {
+      "t": "code",
+      "x": "def fact(n, depth=0):\n    pad = \"  \" * depth\n    print(pad + f\"fact({n}) called\")\n    if n <= 1:\n        print(pad + \"base case, return 1\")\n        return 1\n    result = n * fact(n - 1, depth + 1)\n    print(pad + f\"fact({n}) returns {result}\")\n    return result\n\nfact(3)",
+      "out": "fact(3) called\n  fact(2) called\n    fact(1) called\n    base case, return 1\n  fact(2) returns 2\nfact(3) returns 6",
+      "cap": "Calls go down until the base case, then answers come back up"
+    },
+    {
+      "t": "p",
+      "x": "Notice the shape: the calls go **down** first (3, 2, 1), and only when the base case returns do the multiplications happen on the way back **up**. `fact(3)` waits for `fact(2)`, which waits for `fact(1)`."
+    },
+    {
+      "t": "p",
+      "x": "Every frame takes memory, so the stack cannot grow forever. If the base case is missing or never reached, the calls pile up until Python stops them with a `RecursionError`. This is called a **stack overflow**. Python sets a **recursion limit**, usually 1000 frames, to stop a runaway function from crashing the program."
+    },
+    {
+      "t": "code",
+      "x": "def forever(n):\n    return forever(n + 1)   # no base case!\n\ntry:\n    forever(0)\nexcept RecursionError:\n    print(\"RecursionError: the stack got too deep\")",
+      "out": "RecursionError: the stack got too deep",
+      "cap": "A missing base case ends in a RecursionError"
+    },
+    {
+      "t": "note",
+      "k": "gotcha",
+      "x": "You can raise the limit with `sys.setrecursionlimit`, but that only hides the problem and can crash Python if the real stack runs out. If you need thousands of levels, a loop is usually the better tool."
+    },
+    {
+      "t": "guess",
+      "code": "def show(n):\n    if n == 0:\n        return\n    show(n - 1)\n    print(n)\n\nshow(3)",
+      "out": "1\n2\n3",
+      "why": "The `print` comes **after** the recursive call. `show(3)` first waits for `show(2)`, which waits for `show(1)`, which waits for `show(0)`. Printing happens on the way back up, so the smallest number prints first."
+    },
+    {
+      "t": "h",
+      "x": "Recursion with parameters"
+    },
+    {
+      "t": "p",
+      "x": "There are two common styles of recursive function, and it helps to know both. We will use them on the same task: add up the numbers from 1 to n."
+    },
+    {
+      "t": "p",
+      "x": "In the **parameterised** style, the answer so far travels down as an extra argument (often called an **accumulator**). When the base case is reached, the full answer is already in that argument, so it is printed or returned straight away."
+    },
+    {
+      "t": "code",
+      "x": "def sum_param(i, total):\n    if i < 1:\n        print(total)      # the answer is ready here\n        return\n    sum_param(i - 1, total + i)\n\nsum_param(5, 0)",
+      "out": "15",
+      "cap": "Parameterised: carry the running total downwards"
+    },
+    {
+      "t": "p",
+      "x": "In the **functional** style, each call **returns** its answer, and the caller combines it with its own piece. Nothing extra is passed down; the answer is built on the way back up."
+    },
+    {
+      "t": "code",
+      "x": "def sum_func(n):\n    if n < 1:\n        return 0\n    return n + sum_func(n - 1)\n\nprint(sum_func(5))",
+      "out": "15",
+      "cap": "Functional: return the answer and combine on the way up"
+    },
+    {
+      "t": "table",
+      "head": [
+        "",
+        "Parameterised",
+        "Functional"
+      ],
+      "rows": [
+        [
+          "Where the answer lives",
+          "In an argument passed down",
+          "In return values passed up"
+        ],
+        [
+          "Work happens",
+          "Before the recursive call",
+          "After the recursive call returns"
+        ],
+        [
+          "Good for",
+          "Printing or collecting results as you go",
+          "Building a value from smaller answers"
+        ]
+      ]
+    },
+    {
+      "t": "note",
+      "k": "tip",
+      "x": "If you find yourself wanting a variable that \"remembers\" something across calls, add it as a parameter. If the answer for `n` is easy to build from the answer for `n - 1`, the functional style is usually shorter."
+    },
+    {
+      "t": "h",
+      "x": "Tracing a recursion by hand"
+    },
+    {
+      "t": "p",
+      "x": "When recursion feels confusing, trace it on paper. Write each call on its own row, note what it is waiting for, and fill in the return values from the bottom row upwards. Here is `sum_func(4)`:"
+    },
+    {
+      "t": "table",
+      "head": [
+        "Call",
+        "Waits for",
+        "Returns"
+      ],
+      "rows": [
+        [
+          "`sum_func(4)`",
+          "`4 + sum_func(3)`",
+          "4 + 6 = **10**"
+        ],
+        [
+          "`sum_func(3)`",
+          "`3 + sum_func(2)`",
+          "3 + 3 = **6**"
+        ],
+        [
+          "`sum_func(2)`",
+          "`2 + sum_func(1)`",
+          "2 + 1 = **3**"
+        ],
+        [
+          "`sum_func(1)`",
+          "`1 + sum_func(0)`",
+          "1 + 0 = **1**"
+        ],
+        [
+          "`sum_func(0)`",
+          "nothing (base case)",
+          "**0**"
+        ]
+      ]
+    },
+    {
+      "t": "p",
+      "x": "Read the first two columns top to bottom (the calls going down), then the last column bottom to top (the answers coming back). That is exactly the order the computer follows."
+    },
+    {
+      "t": "h",
+      "x": "Multiple recursive calls: the Fibonacci tree"
+    },
+    {
+      "t": "p",
+      "x": "Some recursive functions call themselves **more than once**. The **Fibonacci numbers** start `0, 1`, and each next number is the sum of the two before it: `0, 1, 1, 2, 3, 5, 8, ...`. So `fib(n) = fib(n - 1) + fib(n - 2)`, which is two calls."
+    },
+    {
+      "t": "p",
+      "x": "Two calls per step make a **recursion tree** instead of a straight line. Printing each call with an indent shows the tree for `fib(4)`:"
+    },
+    {
+      "t": "code",
+      "x": "def fib_tree(n, depth=0):\n    print(\"  \" * depth + f\"fib({n})\")\n    if n < 2:\n        return n\n    a = fib_tree(n - 1, depth + 1)\n    b = fib_tree(n - 2, depth + 1)\n    return a + b\n\nfib_tree(4)",
+      "out": "fib(4)\n  fib(3)\n    fib(2)\n      fib(1)\n      fib(0)\n    fib(1)\n  fib(2)\n    fib(1)\n    fib(0)",
+      "cap": "fib(2) is worked out twice, and fib(1) three times"
+    },
+    {
+      "t": "p",
+      "x": "The same small answers are worked out again and again. Counting the calls shows how quickly this grows:"
+    },
+    {
+      "t": "code",
+      "x": "calls = 0\n\ndef fib(n):\n    global calls\n    calls += 1\n    if n < 2:\n        return n\n    return fib(n - 1) + fib(n - 2)\n\nfor n in (10, 20):\n    calls = 0\n    print(n, fib(n), calls)",
+      "out": "10 55 177\n20 6765 21891",
+      "cap": "Over a hundred times more calls for twice the n"
+    },
+    {
+      "t": "note",
+      "k": "perf",
+      "x": "Plain recursive Fibonacci takes roughly **O(2^n)** time (it about doubles with each extra step of n). `fib(40)` already needs hundreds of millions of calls. The fix is to stop repeating work, shown next."
+    },
+    {
+      "t": "h",
+      "x": "Memoisation preview with lru_cache"
+    },
+    {
+      "t": "p",
+      "x": "**Memoisation** means remembering answers you have already worked out, so each one is computed only once. Python can do this for you: put the **decorator** `@lru_cache` (a line that wraps extra behaviour around a function) above the function, from the `functools` module."
+    },
+    {
+      "t": "code",
+      "x": "from functools import lru_cache\n\n@lru_cache(maxsize=None)\ndef fib(n):\n    if n < 2:\n        return n\n    return fib(n - 1) + fib(n - 2)\n\nprint(fib(80))\nprint(fib.cache_info().misses)",
+      "out": "23416728348467685\n81",
+      "cap": "Each value from fib(0) to fib(80) is computed once"
+    },
+    {
+      "t": "p",
+      "x": "`misses` counts the times the cache did not have an answer yet, so the function body ran. It ran just 81 times, once for each n from 0 to 80, instead of billions. The time drops from O(2^n) to **O(n)**. You will meet this idea properly later as **dynamic programming**."
+    },
+    {
+      "t": "h",
+      "x": "Recursion or a loop?"
+    },
+    {
+      "t": "p",
+      "x": "Anything recursion can do, a loop with your own stack can do too. Pick the one that makes the code clearest."
+    },
+    {
+      "t": "ul",
+      "x": [
+        "**Recursion fits well** when the problem is naturally made of smaller copies of itself: trees, nested lists, trying all choices (backtracking), and divide-and-conquer sorts.",
+        "**A loop fits better** for simple straight-line repetition, like summing a list or counting down, especially when the input can be very large.",
+        "In Python each call has a real cost and the depth is limited to about 1000, so for deep, simple repetition prefer a loop.",
+        "If recursion repeats the same work (like Fibonacci), add memoisation or switch to a loop that builds answers from the bottom up."
+      ]
+    },
+    {
+      "t": "p",
+      "x": "Now practise. Every problem below has at least one recursive solution. For each one, ask yourself: what is the base case, and how does the problem get smaller?"
+    },
+    {
+      "t": "drill",
+      "lvl": "beginner",
+      "title": "Sum of first N numbers (recursive)",
+      "tag": "functional",
+      "stmt": "Given a whole number `n`, return `1 + 2 + ... + n` using recursion. If `n` is 0 or negative, return 0.",
+      "ex": "5  ->  15\n1  ->  1\n0  ->  0",
+      "hint": "The sum up to n is n plus the sum up to n - 1. What is the sum up to 0?",
+      "approaches": [
+        {
+          "name": "Functional recursion",
+          "idea": "Base case: for `n < 1` the sum is 0. Otherwise return `n` plus the sum up to `n - 1`.",
+          "code": "def sum_to(n):\n    if n < 1:\n        return 0\n    return n + sum_to(n - 1)",
+          "time": "O(n)",
+          "space": "O(n)",
+          "why": "There is one call for each number from n down to 0. Each waiting call keeps a frame on the stack, so the stack holds about n frames.",
+          "test": "assert sum_to(5) == 15\nassert sum_to(1) == 1\nassert sum_to(0) == 0\nassert sum_to(-3) == 0\nassert sum_to(100) == 5050"
+        },
+        {
+          "name": "Parameterised recursion",
+          "idea": "Carry the running total in a second argument. When the count reaches 0, the total is the answer.",
+          "code": "def sum_to(n, total=0):\n    if n < 1:\n        return total\n    return sum_to(n - 1, total + n)",
+          "time": "O(n)",
+          "space": "O(n)",
+          "why": "Still one call per number. Python does not remove finished frames early, so the stack still grows to about n.",
+          "test": "assert sum_to(5) == 15\nassert sum_to(1) == 1\nassert sum_to(0) == 0\nassert sum_to(-3) == 0\nassert sum_to(100) == 5050"
+        },
+        {
+          "name": "Formula",
+          "idea": "For comparison: the sum 1 to n is `n * (n + 1) // 2`, worked out with no repetition at all.",
+          "code": "def sum_to(n):\n    if n < 1:\n        return 0\n    return n * (n + 1) // 2",
+          "time": "O(1)",
+          "space": "O(1)",
+          "why": "A fixed number of arithmetic steps, whatever n is.",
+          "test": "assert sum_to(5) == 15\nassert sum_to(1) == 1\nassert sum_to(0) == 0\nassert sum_to(-3) == 0\nassert sum_to(10**6) == 500000500000"
+        }
+      ],
+      "takeaway": "The same recursion can be written in functional or parameterised style; both shrink n by one each call."
+    },
+    {
+      "t": "drill",
+      "lvl": "beginner",
+      "title": "Factorial (recursive)",
+      "tag": "functional",
+      "stmt": "The **factorial** of `n`, written `n!`, is `1 * 2 * ... * n`, and `0!` is defined as 1. Given `n >= 0`, return `n!` using recursion.",
+      "ex": "5  ->  120\n0  ->  1\n1  ->  1",
+      "hint": "n! equals n times (n - 1)!. Which small values can you answer directly?",
+      "approaches": [
+        {
+          "name": "Recursion",
+          "idea": "Base case: `0!` and `1!` are both 1. Otherwise multiply `n` by the factorial of `n - 1`.",
+          "code": "def factorial(n):\n    if n <= 1:\n        return 1\n    return n * factorial(n - 1)",
+          "time": "O(n)",
+          "space": "O(n)",
+          "why": "One call per number from n down to 1, and all of them wait on the stack at once.",
+          "test": "assert factorial(5) == 120\nassert factorial(0) == 1\nassert factorial(1) == 1\nassert factorial(10) == 3628800"
+        },
+        {
+          "name": "Loop",
+          "idea": "For comparison: multiply a running product by 2, 3, ..., n.",
+          "code": "def factorial(n):\n    result = 1\n    for i in range(2, n + 1):\n        result *= i\n    return result",
+          "time": "O(n)",
+          "space": "O(1)",
+          "why": "Same number of multiplications, but no stack of waiting calls.",
+          "test": "assert factorial(5) == 120\nassert factorial(0) == 1\nassert factorial(1) == 1\nassert factorial(20) == 2432902008176640000"
+        }
+      ],
+      "takeaway": "Factorial is the textbook example of \"answer for n built from the answer for n - 1\"."
+    },
+    {
+      "t": "drill",
+      "lvl": "beginner",
+      "title": "Sum of array elements (recursive)",
+      "tag": "index",
+      "stmt": "Given a list of numbers `arr`, return the sum of all its elements using recursion. The sum of an empty list is 0.",
+      "ex": "[1, 2, 3]  ->  6\n[5]  ->  5\n[]  ->  0",
+      "hint": "The sum of a list is its first element plus the sum of the rest.",
+      "approaches": [
+        {
+          "name": "Recursion with slicing",
+          "idea": "Base case: an empty list sums to 0. Otherwise add the first element to the sum of `arr[1:]`.",
+          "code": "def array_sum(arr):\n    if not arr:\n        return 0\n    return arr[0] + array_sum(arr[1:])",
+          "time": "O(n^2)",
+          "space": "O(n^2)",
+          "why": "Each slice `arr[1:]` copies the rest of the list, and there are n slices of sizes n-1, n-2, and so on. All those copies can be alive at once on the stack.",
+          "test": "assert array_sum([1, 2, 3]) == 6\nassert array_sum([5]) == 5\nassert array_sum([]) == 0\nassert array_sum([-1, -2, 4]) == 1"
+        },
+        {
+          "name": "Recursion with an index",
+          "idea": "Instead of copying, pass the position `i` you are up to. Base case: when `i` reaches the end, there is nothing left to add.",
+          "code": "def array_sum(arr, i=0):\n    if i == len(arr):\n        return 0\n    return arr[i] + array_sum(arr, i + 1)",
+          "time": "O(n)",
+          "space": "O(n)",
+          "why": "One call per element and no copying. The stack holds about n frames.",
+          "test": "assert array_sum([1, 2, 3]) == 6\nassert array_sum([5]) == 5\nassert array_sum([]) == 0\nassert array_sum([-1, -2, 4]) == 1\nassert array_sum([0, 0, 0]) == 0"
+        }
+      ],
+      "takeaway": "Pass an index instead of slicing so recursion does not copy the list each time."
+    },
+    {
+      "t": "drill",
+      "lvl": "beginner",
+      "title": "Reverse a string (recursive)",
+      "tag": "two pointers",
+      "stmt": "Given a string `s`, return it reversed, using recursion.",
+      "ex": "\"hello\"  ->  \"olleh\"\n\"a\"  ->  \"a\"\n\"\"  ->  \"\"",
+      "hint": "The reverse of a string is the reverse of everything after the first character, followed by the first character.",
+      "approaches": [
+        {
+          "name": "Recursion with slicing",
+          "idea": "Base case: a string of length 0 or 1 is its own reverse. Otherwise reverse `s[1:]` and put `s[0]` on the end.",
+          "code": "def rev(s):\n    if len(s) <= 1:\n        return s\n    return rev(s[1:]) + s[0]",
+          "time": "O(n^2)",
+          "space": "O(n^2)",
+          "why": "Each call slices and joins strings of length up to n, and there are n calls. The slices waiting on the stack add up to about n^2 / 2 characters.",
+          "test": "assert rev(\"hello\") == \"olleh\"\nassert rev(\"a\") == \"a\"\nassert rev(\"\") == \"\"\nassert rev(\"ab\") == \"ba\""
+        },
+        {
+          "name": "Swap ends recursively",
+          "idea": "Turn the string into a list of characters. A helper swaps the characters at `i` and `j`, then recurses on `i + 1` and `j - 1`. Base case: the pointers meet or cross.",
+          "code": "def rev(s):\n    chars = list(s)\n\n    def swap(i, j):\n        if i >= j:\n            return\n        chars[i], chars[j] = chars[j], chars[i]\n        swap(i + 1, j - 1)\n\n    swap(0, len(chars) - 1)\n    return \"\".join(chars)",
+          "time": "O(n)",
+          "space": "O(n)",
+          "why": "About n / 2 swaps, each constant time. The list of characters and the stack of about n / 2 calls both grow with n.",
+          "test": "assert rev(\"hello\") == \"olleh\"\nassert rev(\"a\") == \"a\"\nassert rev(\"\") == \"\"\nassert rev(\"ab\") == \"ba\"\nassert rev(\"abcd\") == \"dcba\""
+        }
+      ],
+      "takeaway": "Swapping the two ends and recursing on the middle is the recursive form of two pointers."
+    },
+    {
+      "t": "drill",
+      "lvl": "beginner",
+      "title": "Palindrome string (recursive)",
+      "tag": "two pointers",
+      "stmt": "Given a string `s`, return `True` if it reads exactly the same forwards and backwards (capital letters count as different), using recursion. The empty string is a palindrome.",
+      "ex": "\"madam\"  ->  True\n\"ab\"  ->  False\n\"\"  ->  True",
+      "hint": "Compare the outermost pair of characters. If they match, the answer depends only on the inside.",
+      "approaches": [
+        {
+          "name": "Recursion with slicing",
+          "idea": "Base case: a string of length 0 or 1 is a palindrome. If the first and last characters differ, it is not. Otherwise check the middle `s[1:-1]`.",
+          "code": "def is_pal(s):\n    if len(s) <= 1:\n        return True\n    if s[0] != s[-1]:\n        return False\n    return is_pal(s[1:-1])",
+          "time": "O(n^2)",
+          "space": "O(n^2)",
+          "why": "About n / 2 calls, each copying a slice of up to n characters.",
+          "test": "assert is_pal(\"madam\")\nassert not is_pal(\"ab\")\nassert is_pal(\"\")\nassert is_pal(\"a\")\nassert is_pal(\"abba\")\nassert not is_pal(\"Aa\")"
+        },
+        {
+          "name": "Recursion with two indexes",
+          "idea": "Pass the left index `i` and right index `j`. Base case: `i >= j` means every pair matched.",
+          "code": "def is_pal(s, i=0, j=None):\n    if j is None:\n        j = len(s) - 1\n    if i >= j:\n        return True\n    if s[i] != s[j]:\n        return False\n    return is_pal(s, i + 1, j - 1)",
+          "time": "O(n)",
+          "space": "O(n)",
+          "why": "At most n / 2 calls with constant work each and no copying. The stack holds up to n / 2 frames.",
+          "test": "assert is_pal(\"madam\")\nassert not is_pal(\"ab\")\nassert is_pal(\"\")\nassert is_pal(\"a\")\nassert is_pal(\"abba\")\nassert not is_pal(\"abca\")"
+        }
+      ],
+      "takeaway": "Shrink from both ends at once; indexes avoid the cost of slicing."
+    },
+    {
+      "t": "drill",
+      "lvl": "easy",
+      "title": "Prime check (recursive)",
+      "tag": "divisors",
+      "stmt": "A **prime** is a whole number greater than 1 whose only divisors are 1 and itself. Given a whole number `n`, return `True` if it is prime, checking possible divisors recursively.",
+      "ex": "7  ->  True\n9  ->  False\n1  ->  False",
+      "hint": "If n has a divisor bigger than its square root, it also has one smaller. So you only need to try d while d * d <= n.",
+      "approaches": [
+        {
+          "name": "Recursive trial division",
+          "idea": "Try divisors starting at `d = 2`. If `d * d > n`, no divisor was found, so `n` is prime. If `d` divides `n`, it is not prime. Otherwise try `d + 1`.",
+          "code": "def is_prime(n, d=2):\n    if n < 2:\n        return False\n    if d * d > n:\n        return True\n    if n % d == 0:\n        return False\n    return is_prime(n, d + 1)",
+          "time": "O(sqrt n)",
+          "space": "O(sqrt n)",
+          "why": "d only goes up to the square root of n, one call each. Every call waits on the stack, so the depth is also about sqrt n.",
+          "test": "assert is_prime(7)\nassert not is_prime(9)\nassert not is_prime(1)\nassert not is_prime(0)\nassert not is_prime(-7)\nassert is_prime(2)\nassert is_prime(7919)\nassert not is_prime(25)"
+        },
+        {
+          "name": "Loop",
+          "idea": "For comparison: the same idea with a `while` loop, which needs no stack and works for very large n.",
+          "code": "def is_prime(n):\n    if n < 2:\n        return False\n    d = 2\n    while d * d <= n:\n        if n % d == 0:\n            return False\n        d += 1\n    return True",
+          "time": "O(sqrt n)",
+          "space": "O(1)",
+          "why": "Same divisors are tried, but only one variable is stored.",
+          "test": "assert is_prime(7)\nassert not is_prime(9)\nassert not is_prime(1)\nassert not is_prime(0)\nassert not is_prime(-7)\nassert is_prime(1000003)"
+        }
+      ],
+      "takeaway": "A loop variable becomes a parameter when you turn a loop into recursion."
+    },
+    {
+      "t": "drill",
+      "lvl": "easy",
+      "title": "Reverse an array (recursive)",
+      "tag": "two pointers",
+      "stmt": "Given a list `arr`, reverse it **in place** (change the list itself rather than making a new one) using recursion, and return it.",
+      "ex": "[1, 2, 3]  ->  [3, 2, 1]\n[1, 2, 3, 4]  ->  [4, 3, 2, 1]\n[]  ->  []",
+      "hint": "Swap the first and last items, then do the same for the part in between.",
+      "approaches": [
+        {
+          "name": "Recursive swap",
+          "idea": "Swap `arr[i]` and `arr[j]`, then recurse with `i + 1` and `j - 1`. Base case: `i >= j`, nothing left to swap.",
+          "code": "def reverse_list(arr, i=0, j=None):\n    if j is None:\n        j = len(arr) - 1\n    if i >= j:\n        return arr\n    arr[i], arr[j] = arr[j], arr[i]\n    return reverse_list(arr, i + 1, j - 1)",
+          "time": "O(n)",
+          "space": "O(n)",
+          "why": "About n / 2 swaps. No extra list is made, but the recursion stack holds about n / 2 frames.",
+          "test": "assert reverse_list([1, 2, 3]) == [3, 2, 1]\nassert reverse_list([1, 2, 3, 4]) == [4, 3, 2, 1]\nassert reverse_list([]) == []\nassert reverse_list([7]) == [7]\na = [1, 2]\nreverse_list(a)\nassert a == [2, 1]"
+        },
+        {
+          "name": "Recursion with one index",
+          "idea": "Use only `i`; the partner position is `len(arr) - 1 - i`. Stop once `i` reaches the middle.",
+          "code": "def reverse_list(arr, i=0):\n    n = len(arr)\n    if i >= n // 2:\n        return arr\n    arr[i], arr[n - 1 - i] = arr[n - 1 - i], arr[i]\n    return reverse_list(arr, i + 1)",
+          "time": "O(n)",
+          "space": "O(n)",
+          "why": "Same n / 2 swaps and n / 2 stack frames, with one fewer parameter.",
+          "test": "assert reverse_list([1, 2, 3]) == [3, 2, 1]\nassert reverse_list([1, 2, 3, 4]) == [4, 3, 2, 1]\nassert reverse_list([]) == []\nassert reverse_list([7]) == [7]"
+        }
+      ],
+      "takeaway": "Recursion with two pointers reverses in place without building a second list."
+    },
+    {
+      "t": "drill",
+      "lvl": "beginner",
+      "title": "Sorted array check (recursive)",
+      "tag": "index",
+      "stmt": "Given a list of numbers `arr`, return `True` if it is sorted in non-decreasing order (each item is less than or equal to the next), using recursion. Empty and one-item lists are sorted.",
+      "ex": "[1, 2, 2, 3]  ->  True\n[3, 1]  ->  False\n[]  ->  True",
+      "hint": "A list is sorted if its first two items are in order and the list from the second item onwards is sorted.",
+      "approaches": [
+        {
+          "name": "Recursion with an index",
+          "idea": "Check the pair at `i` and `i + 1`. If they are out of order, return `False`. Otherwise move on to `i + 1`. Base case: fewer than two items remain from `i`.",
+          "code": "def is_sorted(arr, i=0):\n    if i >= len(arr) - 1:\n        return True\n    if arr[i] > arr[i + 1]:\n        return False\n    return is_sorted(arr, i + 1)",
+          "time": "O(n)",
+          "space": "O(n)",
+          "why": "At most n - 1 pair checks, one per call, and up to n frames on the stack.",
+          "test": "assert is_sorted([1, 2, 2, 3])\nassert not is_sorted([3, 1])\nassert is_sorted([])\nassert is_sorted([5])\nassert not is_sorted([1, 3, 2])\nassert is_sorted([-5, -1, 0])"
+        }
+      ],
+      "takeaway": "Recursion can stop early: the first bad pair answers the whole question."
+    },
+    {
+      "t": "drill",
+      "lvl": "beginner",
+      "title": "Sum of digits (recursive)",
+      "tag": "digits",
+      "stmt": "Given a whole number `n`, return the sum of its digits using recursion. For a negative number, ignore the minus sign.",
+      "ex": "1234  ->  10\n7  ->  7\n-56  ->  11",
+      "hint": "`n % 10` is the last digit and `n // 10` is the number without it.",
+      "approaches": [
+        {
+          "name": "Recursion",
+          "idea": "Make `n` positive first. Base case: 0 has digit sum 0. Otherwise add the last digit to the digit sum of the rest.",
+          "code": "def digit_sum(n):\n    n = abs(n)\n    if n == 0:\n        return 0\n    return n % 10 + digit_sum(n // 10)",
+          "time": "O(d)",
+          "space": "O(d)",
+          "why": "d is the number of digits. One call per digit, all waiting on the stack.",
+          "test": "assert digit_sum(1234) == 10\nassert digit_sum(7) == 7\nassert digit_sum(0) == 0\nassert digit_sum(-56) == 11\nassert digit_sum(1000) == 1"
+        }
+      ],
+      "takeaway": "Dropping the last digit with `// 10` is a natural way to make a number smaller."
+    },
+    {
+      "t": "drill",
+      "lvl": "easy",
+      "title": "Fibonacci number",
+      "tag": "memoisation",
+      "stmt": "The Fibonacci numbers are `F(0) = 0`, `F(1) = 1`, and `F(n) = F(n - 1) + F(n - 2)` after that. Given `n >= 0`, return `F(n)`.",
+      "ex": "0  ->  0\n2  ->  1\n10  ->  55",
+      "hint": "Start from the definition. Then notice which values are worked out more than once.",
+      "approaches": [
+        {
+          "name": "Plain recursion",
+          "idea": "Write the definition directly: two base cases, and two recursive calls otherwise.",
+          "code": "def fib(n):\n    if n < 2:\n        return n\n    return fib(n - 1) + fib(n - 2)",
+          "time": "O(2^n)",
+          "space": "O(n)",
+          "why": "Each call makes two more, so the number of calls about doubles as n grows by one. The stack is only as deep as the longest chain, n.",
+          "test": "assert fib(0) == 0\nassert fib(1) == 1\nassert fib(2) == 1\nassert fib(10) == 55\nassert fib(20) == 6765"
+        },
+        {
+          "name": "Memoised recursion",
+          "idea": "Same code, but `lru_cache` remembers each answer, so every `fib(k)` is computed only once.",
+          "code": "from functools import lru_cache\n\n@lru_cache(maxsize=None)\ndef fib(n):\n    if n < 2:\n        return n\n    return fib(n - 1) + fib(n - 2)",
+          "time": "O(n)",
+          "space": "O(n)",
+          "why": "Each value from 0 to n is computed once. The cache holds n values and the stack goes n deep.",
+          "test": "assert fib(0) == 0\nassert fib(1) == 1\nassert fib(10) == 55\nassert fib(50) == 12586269025"
+        },
+        {
+          "name": "Loop with two variables",
+          "idea": "Only the last two numbers are ever needed. Keep them in `a` and `b` and slide forward n times.",
+          "code": "def fib(n):\n    a, b = 0, 1\n    for _ in range(n):\n        a, b = b, a + b\n    return a",
+          "time": "O(n)",
+          "space": "O(1)",
+          "why": "n simple steps and just two variables, with no stack and no cache.",
+          "test": "assert fib(0) == 0\nassert fib(1) == 1\nassert fib(10) == 55\nassert fib(90) == 2880067194370816120"
+        }
+      ],
+      "takeaway": "When recursion repeats the same calls, remember the answers or build them bottom-up."
+    }
+  ]
+}

@@ -1,0 +1,271 @@
+#!/usr/bin/env python3
+"""Build the "DSA Sheet" chapter of docs/python.html from content/python-sheet/.
+
+The handbook is a compiled single-file app. Its chapters live in one array
+literal (``d=[...]``) inside the bundled script. This script turns the JSON
+files in content/python-sheet/ into one chapter object and writes it at the
+front of that array, between /*sheet:start*/ and /*sheet:end*/ markers, so
+running it again replaces the previous copy.
+
+Usage:
+    python3 .github/scripts/build_python_sheet.py --check   # validate and run every example
+    python3 .github/scripts/build_python_sheet.py           # check, then write docs/python.html
+"""
+
+import json
+import re
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+CONTENT = ROOT / "content" / "python-sheet"
+HANDBOOK = ROOT / "docs" / "python.html"
+
+CHAPTER = {
+    "id": "sheet",
+    "num": "00",
+    "title": "DSA Sheet",
+    "kicker": "Step-by-step practice: each topic in plain English, then problems with worked solutions",
+}
+
+BLOCK_FIELDS = {
+    "p": {"x"},
+    "h": {"x"},
+    "code": {"x"},
+    "ul": {"x"},
+    "table": {"head", "rows"},
+    "note": {"k", "x"},
+    "guess": {"code", "out", "why"},
+    "drill": {"lvl", "title", "stmt", "approaches"},
+}
+OPTIONAL_FIELDS = {
+    "code": {"out", "cap", "norun"},
+    "ul": {"ord"},
+    "note": {"title"},
+    "drill": {"tag", "ex", "hint", "takeaway"},
+}
+NOTE_KINDS = {"tip", "gotcha", "why", "ask", "perf"}
+LEVELS = {"beginner", "easy", "medium", "hard"}
+APPROACH_FIELDS = {"name", "idea", "code", "time", "space", "why"}
+BUILD_ONLY = {"test", "norun"}  # used by the checker, never shipped
+
+HOME_PATCHES = [
+    ("useState)({chapter:0,section:-1})", "useState)({chapter:0,section:-1,home:!0})"),
+    ("g=(e,n)=>{t({chapter:e,section:n})", "g=(e,n,h)=>{t({chapter:e,section:n,home:!!h})"),
+    ("onClick:()=>g(0,-1)", "onClick:()=>g(0,-1,1)"),
+    ("e.chapter===0?(0,b.jsxs)(`div`,{className:`max-w-[880px]`", "e.home?(0,b.jsxs)(`div`,{className:`max-w-[880px]`"),
+]
+
+
+def load_sections():
+    files = sorted(CONTENT.glob("*.json"))
+    if not files:
+        sys.exit(f"no content in {CONTENT}")
+    return [(f.name, json.loads(f.read_text(encoding="utf-8"))) for f in files]
+
+
+def text_fields(obj):
+    if isinstance(obj, str):
+        yield obj
+    elif isinstance(obj, list):
+        for v in obj:
+            yield from text_fields(v)
+    elif isinstance(obj, dict):
+        for k, v in obj.items():
+            if k not in ("code", "x", "out", "test", "ex") or not isinstance(v, str):
+                yield from text_fields(v)
+            elif k == "x":
+                yield v
+
+
+def run_python(source, timeout=20):
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp) / "snippet.py"
+        path.write_text(source, encoding="utf-8")
+        try:
+            res = subprocess.run([sys.executable, "-I", str(path)], capture_output=True, text=True,
+                                 timeout=timeout, cwd=tmp, stdin=subprocess.DEVNULL)
+        except subprocess.TimeoutExpired:
+            return None, "timed out"
+        return res.returncode, (res.stdout, res.stderr)
+
+
+def check(sections, run=True):
+    errors = []
+    seen_sections, seen_titles = set(), set()
+    counts = {"sections": 0, "topics": 0, "problems": 0, "runs": 0}
+
+    for fname, sec in sections:
+        where = fname
+        for key in ("id", "title", "blurb", "blocks"):
+            if not sec.get(key):
+                errors.append(f"{where}: section is missing '{key}'")
+        if not str(sec.get("id", "")).startswith("sheet-"):
+            errors.append(f"{where}: section id must start with 'sheet-'")
+        if sec.get("id") in seen_sections:
+            errors.append(f"{where}: duplicate section id {sec.get('id')}")
+        seen_sections.add(sec.get("id"))
+        counts["sections"] += 1
+
+        for i, b in enumerate(sec.get("blocks", [])):
+            at = f"{where} block {i} ({b.get('t')})"
+            t = b.get("t")
+            if t not in BLOCK_FIELDS:
+                errors.append(f"{at}: unknown block type")
+                continue
+            missing = BLOCK_FIELDS[t] - b.keys()
+            extra = b.keys() - BLOCK_FIELDS[t] - OPTIONAL_FIELDS.get(t, set()) - {"t"}
+            if missing:
+                errors.append(f"{at}: missing {sorted(missing)}")
+            if extra:
+                errors.append(f"{at}: unexpected {sorted(extra)}")
+            if t == "h":
+                counts["topics"] += 1
+            if t == "note" and b.get("k") not in NOTE_KINDS:
+                errors.append(f"{at}: note k must be one of {sorted(NOTE_KINDS)}")
+            if t == "ul" and not (isinstance(b.get("x"), list) and b["x"]):
+                errors.append(f"{at}: ul.x must be a non-empty list")
+            if t == "table":
+                width = len(b.get("head", []))
+                if any(len(r) != width for r in b.get("rows", [])):
+                    errors.append(f"{at}: every row needs {width} cells")
+
+            if t == "drill":
+                counts["problems"] += 1
+                at = f"{where} drill '{b.get('title')}'"
+                if b.get("lvl") not in LEVELS:
+                    errors.append(f"{at}: lvl must be one of {sorted(LEVELS)}")
+                if b.get("title") in seen_titles:
+                    errors.append(f"{at}: duplicate problem title")
+                seen_titles.add(b.get("title"))
+                for j, a in enumerate(b.get("approaches", [])):
+                    miss = APPROACH_FIELDS - a.keys()
+                    if miss:
+                        errors.append(f"{at} approach {j}: missing {sorted(miss)}")
+                    extra = a.keys() - APPROACH_FIELDS - BUILD_ONLY
+                    if extra:
+                        errors.append(f"{at} approach {j}: unexpected {sorted(extra)}")
+                    if run and not a.get("norun"):
+                        if not a.get("test"):
+                            errors.append(f"{at} approach '{a.get('name')}': needs a 'test' with asserts")
+                            continue
+                        code, out = run_python(a["code"] + "\n\n" + a["test"])
+                        counts["runs"] += 1
+                        if code != 0:
+                            detail = out if isinstance(out, str) else out[1].strip().splitlines()[-3:]
+                            errors.append(f"{at} approach '{a.get('name')}': test failed: {detail}")
+
+            if run and t in ("code", "guess") and not b.get("norun") and (t == "guess" or "out" in b):
+                src = b["code"] if t == "guess" else b["x"]
+                code, out = run_python(src)
+                counts["runs"] += 1
+                if code != 0:
+                    detail = out if isinstance(out, str) else out[1].strip().splitlines()[-3:]
+                    errors.append(f"{at}: example failed to run: {detail}")
+                elif out[0].rstrip() != b["out"].rstrip():
+                    errors.append(f"{at}: printed output differs.\n  expected: {b['out']!r}\n  actual:   {out[0]!r}")
+
+        for s in text_fields(sec):
+            if "—" in s:
+                errors.append(f"{where}: avoid em dashes in prose: {s[:60]!r}")
+                break
+    return errors, counts
+
+
+# The app's text renderer understands only `code` and **bold**. Single-star
+# italics would show their asterisks, and code marks inside bold break the bold,
+# so prose is normalised here (the source files keep their markup).
+CODE_FIELDS = {"code", "out", "ex"}
+ITALIC = re.compile(r"(?<![*\w])\*(?=\S)([^*\n]+?)(?<=\S)\*(?![*\w])")
+BOLD = re.compile(r"\*\*([^*]+)\*\*")
+
+
+def plain_prose(text):
+    parts = re.split(r"(`[^`]+`)", text)
+    out = []
+    for i, part in enumerate(parts):
+        out.append(part if i % 2 else ITALIC.sub(r"\1", part))
+    text = "".join(out)
+    return BOLD.sub(lambda m: "**" + m.group(1).replace("`", "") + "**", text)
+
+
+def strip_build_fields(obj, key=None, block=None):
+    if isinstance(obj, dict):
+        kind = obj.get("t", block)
+        return {k: strip_build_fields(v, k, kind) for k, v in obj.items() if k not in BUILD_ONLY}
+    if isinstance(obj, list):
+        return [strip_build_fields(v, key, block) for v in obj]
+    if isinstance(obj, str) and key not in CODE_FIELDS and not (block == "code" and key == "x") and key not in ("t", "k", "lvl", "id"):
+        return plain_prose(obj)
+    return obj
+
+
+def manifest(sections):
+    """Per section: the topic headings and problem titles that get a done mark."""
+    out = []
+    for _, sec in sections:
+        items = [{"k": "h", "x": b["x"]} for b in sec["blocks"] if b["t"] == "h"]
+        items += [{"k": "drill", "x": b["title"]} for b in sec["blocks"] if b["t"] == "drill"]
+        out.append({"id": sec["id"], "title": sec["title"], "items": items})
+    return out
+
+
+def build(sections):
+    chapter = dict(CHAPTER, sections=[strip_build_fields(s) for _, s in sections])
+    literal = json.dumps(chapter, ensure_ascii=False, separators=(",", ":"))
+    # Keep the payload from closing the surrounding <script> element.
+    literal = literal.replace("</", "<\\/")
+    html = HANDBOOK.read_text(encoding="utf-8")
+    block = "/*sheet:start*/" + literal + ",/*sheet:end*/"
+    if "/*sheet:start*/" in html:
+        html = re.sub(r"/\*sheet:start\*/.*?/\*sheet:end\*/", lambda _: block, html, count=1, flags=re.S)
+    else:
+        anchor = "d=[{id:`runtime`"
+        if html.count(anchor) != 1:
+            sys.exit("could not find the chapter list in docs/python.html")
+        html = html.replace(anchor, "d=[" + block + "{id:`runtime`", 1)
+
+    # The app shows its start page for "chapter 0, no section". With the sheet
+    # as chapter 0 that hid the sheet's own overview, so give the start page an
+    # explicit `home` flag, set on first load and by the header title button.
+    for old, new in HOME_PATCHES:
+        if new in html:
+            continue
+        if html.count(old) != 1:
+            sys.exit(f"could not apply start-page patch: {old!r}")
+        html = html.replace(old, new, 1)
+
+    data = json.dumps(manifest(sections), ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
+    tag = f'<script id="sheet-manifest" type="application/json">{data}</script>'
+    if 'id="sheet-manifest"' in html:
+        html = re.sub(r'<script id="sheet-manifest" type="application/json">.*?</script>', lambda _: tag, html, count=1, flags=re.S)
+    else:
+        html = html.replace("</head>", tag + "\n</head>", 1)
+    js = (CONTENT / "progress.js").read_text(encoding="utf-8").replace("</", "<\\/")
+    script = f'<script id="sheet-progress">{js}</script>'
+    if 'id="sheet-progress"' in html:
+        html = re.sub(r'<script id="sheet-progress">.*?</script>', lambda _: script, html, count=1, flags=re.S)
+    else:
+        html = html.replace("</body>", script + "\n</body>", 1)
+    HANDBOOK.write_text(html, encoding="utf-8")
+
+
+def main():
+    only_check = "--check" in sys.argv
+    sections = load_sections()
+    errors, counts = check(sections, run=True)
+    print(f"{counts['sections']} sections, {counts['topics']} topics, {counts['problems']} problems, {counts['runs']} snippets run")
+    if errors:
+        print(f"\n{len(errors)} problem(s):")
+        for e in errors:
+            print(" -", e)
+        sys.exit(1)
+    if not only_check:
+        build(sections)
+        print(f"wrote {HANDBOOK.relative_to(ROOT)}")
+
+
+if __name__ == "__main__":
+    main()

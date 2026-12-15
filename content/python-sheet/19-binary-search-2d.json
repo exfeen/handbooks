@@ -1,0 +1,421 @@
+{
+ "id": "sheet-bs-2d",
+ "title": "Binary search: 2D arrays",
+ "blurb": "Flattened search, staircase search, row counting, 2D peaks and the matrix median.",
+ "blocks": [
+  {
+   "t": "p",
+   "x": "A **matrix** (or 2D array) is a grid of values, stored in Python as a list of rows. `mat[r][c]` is the value in row `r` and column `c`; here `n` is the number of rows and `m` the number of columns. When the rows, the columns or both are sorted, binary search still works, but you have to decide **what** you search: one long imaginary list, each row on its own, a column index, or a value. This section shows all four, building on the 1D searches from the earlier binary search sections (lower bound, upper bound and binary search on the answer)."
+  },
+  {
+   "t": "h",
+   "x": "A sorted matrix as one flattened list"
+  },
+  {
+   "t": "p",
+   "x": "Suppose each row is sorted and the first value of each row is bigger than the last value of the row above. Then reading the matrix row by row, left to right, gives one sorted list of `n · m` values. You do not need to build that list. Give each cell a position `k` from `0` to `n · m - 1` in reading order, and convert it back to a cell when you need the value:"
+  },
+  {
+   "t": "ul",
+   "x": [
+    "row `= k // m`: every full row before it holds `m` values.",
+    "column `= k % m`: what is left over after those full rows."
+   ]
+  },
+  {
+   "t": "p",
+   "x": "Divide by `m`, the number of **columns**, not by the number of rows. Now run an ordinary binary search on `0..n · m - 1`."
+  },
+  {
+   "t": "code",
+   "x": "mat = [[1, 3, 5, 7],\n       [10, 11, 16, 20],\n       [23, 30, 34, 60]]\nn, m = len(mat), len(mat[0])\ntarget = 16\nlo, hi = 0, n * m - 1\nwhile lo <= hi:\n    mid = (lo + hi) // 2\n    r, c = mid // m, mid % m\n    v = mat[r][c]\n    print(f\"lo={lo} hi={hi} mid={mid} -> \"\n          f\"({r}, {c}) = {v}\")\n    if v == target:\n        print(\"found at\", (r, c))\n        break\n    if v < target:\n        lo = mid + 1\n    else:\n        hi = mid - 1",
+   "out": "lo=0 hi=11 mid=5 -> (1, 1) = 11\nlo=6 hi=11 mid=8 -> (2, 0) = 23\nlo=6 hi=7 mid=6 -> (1, 2) = 16\nfound at (1, 2)",
+   "cap": "Position 5 is row 5 // 4 = 1, column 5 % 4 = 1."
+  },
+  {
+   "t": "table",
+   "head": [
+    "lo",
+    "hi",
+    "mid",
+    "Cell",
+    "Value",
+    "Move"
+   ],
+   "rows": [
+    [
+     "0",
+     "11",
+     "5",
+     "(1, 1)",
+     "11",
+     "11 < 16: lo = 6"
+    ],
+    [
+     "6",
+     "11",
+     "8",
+     "(2, 0)",
+     "23",
+     "23 > 16: hi = 7"
+    ],
+    [
+     "6",
+     "7",
+     "6",
+     "(1, 2)",
+     "16",
+     "found"
+    ]
+   ]
+  },
+  {
+   "t": "p",
+   "x": "**Cost.** `O(log(n · m))` time, which equals `O(log n + log m)`, and `O(1)` space. That is the same as first binary searching for the right row, then searching inside it."
+  },
+  {
+   "t": "guess",
+   "code": "n, m = 3, 4\nk = 9\nprint(k // m, k % m)\nprint(k // n, k % n)",
+   "out": "2 1\n3 0",
+   "why": "A 3 by 4 matrix has 4 values per row, so position 9 is row 2, column 1. Dividing by the number of rows instead gives row 3, which does not even exist. The divisor is always the row length."
+  },
+  {
+   "t": "h",
+   "x": "Staircase search from the top-right corner"
+  },
+  {
+   "t": "p",
+   "x": "A weaker promise: every row is sorted left to right and every column is sorted top to bottom, but a row can start lower than the previous row ends. The flattened list is no longer sorted. Instead, start at the **top-right** corner and compare that cell with the target:"
+  },
+  {
+   "t": "ul",
+   "x": [
+    "Equal: found.",
+    "Cell **bigger** than the target: everything below it in this column is even bigger, so the whole column is useless. Move **left**.",
+    "Cell **smaller** than the target: everything to its left in this row is even smaller, so the whole row is useless. Move **down**."
+   ]
+  },
+  {
+   "t": "p",
+   "x": "Each step throws away one full row or one full column, and there are only `n` rows and `m` columns, so there are at most `n + m` steps: `O(n + m)` time, `O(1)` space. The path looks like a staircase going down and to the left."
+  },
+  {
+   "t": "code",
+   "x": "def staircase(mat, target):\n    r, c = 0, len(mat[0]) - 1\n    while r < len(mat) and c >= 0:\n        v = mat[r][c]\n        print(f\"  ({r}, {c}) = {v}\")\n        if v == target:\n            return True\n        if v > target:\n            c -= 1       # drop this column\n        else:\n            r += 1       # drop this row\n    return False\n\nmat = [[1, 4, 7, 11],\n       [2, 5, 8, 12],\n       [3, 6, 9, 16],\n       [10, 13, 14, 17]]\nprint(\"target 9:\")\nprint(staircase(mat, 9))\nprint(\"target 15:\")\nprint(staircase(mat, 15))",
+   "out": "target 9:\n  (0, 3) = 11\n  (0, 2) = 7\n  (1, 2) = 8\n  (2, 2) = 9\nTrue\ntarget 15:\n  (0, 3) = 11\n  (1, 3) = 12\n  (2, 3) = 16\n  (2, 2) = 9\n  (3, 2) = 14\nFalse",
+   "cap": "Looking for 15, the walk leaves the bottom of the grid, so 15 is not there."
+  },
+  {
+   "t": "note",
+   "k": "why",
+   "x": "Why not start at the top-left? There, both moving right and moving down make the value bigger, so a comparison does not tell you which way to go. At the top-right corner one direction goes down in value (left) and the other goes up (down), so every comparison has exactly one sensible move. The bottom-left corner works for the same reason.",
+   "title": "Why the corner matters"
+  },
+  {
+   "t": "note",
+   "k": "perf",
+   "x": "Binary searching every row would cost `O(n log m)`. The staircase is `O(n + m)`. For a square `n` by `n` grid that is `O(n log n)` against `O(n)`, so the staircase wins. For a very wide, short matrix (say 3 rows of a million) the row-by-row binary search wins."
+  },
+  {
+   "t": "h",
+   "x": "Counting with upper bound in each sorted row"
+  },
+  {
+   "t": "p",
+   "x": "Many matrix problems need \"how many values are `<= x`?\". If each row is sorted, the **upper bound** of `x` in a row (the first index whose value is bigger than `x`) is exactly how many values in that row are `<= x`. Add that up over all rows. Python's `bisect.bisect_right(row, x)` returns the upper bound; it is the same binary search you wrote by hand in the fundamentals section."
+  },
+  {
+   "t": "code",
+   "x": "from bisect import bisect_left, bisect_right\n\ndef upper_bound(row, x):\n    lo, hi = 0, len(row)\n    while lo < hi:\n        mid = (lo + hi) // 2\n        if row[mid] <= x:\n            lo = mid + 1\n        else:\n            hi = mid\n    return lo\n\nmat = [[1, 3, 5],\n       [2, 6, 9],\n       [3, 6, 9]]\nprint([upper_bound(row, 6) for row in mat])\nprint(sum(bisect_right(row, 6) for row in mat))\n\nrow = [0, 0, 1, 1, 1]\nfirst_one = bisect_left(row, 1)\nprint(first_one, len(row) - first_one)",
+   "out": "[3, 2, 2]\n7\n2 3",
+   "cap": "Values <= 6: three in row 0, two in row 1, two in row 2."
+  },
+  {
+   "t": "p",
+   "x": "The last two lines show the same idea for a row of 0s followed by 1s: the **lower bound** of 1 (the first index whose value is at least 1) is where the 1s start, so the number of 1s is `m` minus that index. Counting over the whole matrix costs `O(n log m)`: one `O(log m)` search per row."
+  },
+  {
+   "t": "h",
+   "x": "A 2D peak by binary searching the columns"
+  },
+  {
+   "t": "p",
+   "x": "In a matrix where no two side-by-side or up-and-down neighbours are equal, a **2D peak** is a cell bigger than its up to four neighbours (cells outside the grid count as minus infinity). The 1D trick was: look at the middle, step towards the bigger neighbour. In 2D, apply it to **columns**:"
+  },
+  {
+   "t": "ul",
+   "x": [
+    "Take the middle column `c` and find the row `r` of its **largest** value, in `O(n)`. That cell beats its neighbours above and below, because it is the biggest in its column.",
+    "Compare it with its left and right neighbours. If it beats both, it is a peak.",
+    "Otherwise, move to the side of the bigger neighbour: `hi = c - 1` for left, `lo = c + 1` for right."
+   ],
+   "ord": true
+  },
+  {
+   "t": "note",
+   "k": "why",
+   "x": "Say the right neighbour is bigger. Start there and keep stepping to any bigger neighbour. Values strictly rise, so the walk never repeats a cell and must stop, and where it stops is a peak. Could the walk cross back into column `c`? No: the walk started at a value bigger than the column maximum, every later value is even bigger, and every cell of column `c` is at most that maximum. So a peak exists on the right side.",
+   "title": "Why the bigger side always has a peak"
+  },
+  {
+   "t": "code",
+   "x": "NEG = float(\"-inf\")\n\ndef find_peak_2d(mat):\n    n, m = len(mat), len(mat[0])\n    lo, hi = 0, m - 1\n    while lo <= hi:\n        c = (lo + hi) // 2\n        r = max(range(n), key=lambda i: mat[i][c])\n        v = mat[r][c]\n        left = mat[r][c - 1] if c > 0 else NEG\n        right = mat[r][c + 1] if c < m - 1 else NEG\n        print(f\"column {c}: max {v} at row {r},\",\n              f\"left {left}, right {right}\")\n        if v > left and v > right:\n            return [r, c]\n        if left > v:\n            hi = c - 1\n        else:\n            lo = c + 1\n\nmat = [[1, 4, 3, 2, 9],\n       [2, 5, 6, 7, 8],\n       [3, 2, 1, 0, 10]]\nprint(find_peak_2d(mat))",
+   "out": "column 2: max 6 at row 1, left 5, right 7\ncolumn 3: max 7 at row 1, left 6, right 8\ncolumn 4: max 10 at row 2, left 0, right -inf\n[2, 4]",
+   "cap": "Each step costs O(n) for the column maximum, and there are O(log m) steps."
+  },
+  {
+   "t": "p",
+   "x": "In the trace, 6 loses to 7 on its right, then 7 loses to 8, then 10 in the last column beats 0 on its left and the outside on its right. Total cost `O(n log m)` time and `O(1)` space. If the matrix has many more columns than rows, this is the right way round; otherwise search the rows instead and get `O(m log n)`."
+  },
+  {
+   "t": "h",
+   "x": "Matrix median: binary search on the value"
+  },
+  {
+   "t": "p",
+   "x": "Each row is sorted, the total count `n · m` is odd, and you want the median, the value that would sit in the middle if all values were sorted. Sorting everything costs `O(nm log(nm))`. Instead, binary search the **value** itself, using counting from the previous topic."
+  },
+  {
+   "t": "p",
+   "x": "With `t = n · m` values, the median is at position `t // 2` (from 0) in sorted order, so exactly `t // 2` values come before it. That means the median is the **smallest** `x` such that at least `t // 2 + 1` values are `<= x`. The count only grows as `x` grows, so this is a first-yes search. The range is from the smallest first value of any row to the largest last value."
+  },
+  {
+   "t": "p",
+   "x": "Trace on `[[1, 3, 5], [2, 6, 9], [3, 6, 9]]`. Sorted, the values are `1 2 3 3 5 6 6 9 9`, so the median is 5 and you need a count of at least `9 // 2 + 1 = 5`."
+  },
+  {
+   "t": "table",
+   "head": [
+    "lo",
+    "hi",
+    "mid",
+    "Count <= mid (per row)",
+    "Total",
+    "Move"
+   ],
+   "rows": [
+    [
+     "1",
+     "9",
+     "5",
+     "3 + 1 + 1",
+     "5",
+     "yes: ans = 5, hi = 4"
+    ],
+    [
+     "1",
+     "4",
+     "2",
+     "1 + 1 + 0",
+     "2",
+     "no: lo = 3"
+    ],
+    [
+     "3",
+     "4",
+     "3",
+     "2 + 1 + 1",
+     "4",
+     "no: lo = 4"
+    ],
+    [
+     "4",
+     "4",
+     "4",
+     "2 + 1 + 1",
+     "4",
+     "no: lo = 5, stop"
+    ]
+   ]
+  },
+  {
+   "t": "code",
+   "x": "from bisect import bisect_right\n\ndef matrix_median(mat):\n    n, m = len(mat), len(mat[0])\n    need = n * m // 2 + 1\n    lo = min(row[0] for row in mat)\n    hi = max(row[-1] for row in mat)\n    ans = hi\n    while lo <= hi:\n        mid = (lo + hi) // 2\n        cnt = sum(bisect_right(row, mid) for row in mat)\n        print(f\"mid={mid} count={cnt}\")\n        if cnt >= need:\n            ans = mid\n            hi = mid - 1\n        else:\n            lo = mid + 1\n    return ans\n\nprint(matrix_median([[1, 3, 5], [2, 6, 9], [3, 6, 9]]))",
+   "out": "mid=5 count=5\nmid=2 count=2\nmid=3 count=4\nmid=4 count=4\n5",
+   "cap": "Matches the table: 4 has only four values at or below it, 5 has five."
+  },
+  {
+   "t": "note",
+   "k": "why",
+   "x": "The search runs over every whole number in the range, not just values in the matrix, so can it return a number that is not there? No. The count only changes at values that are in the matrix, so the smallest `x` where it reaches `need` is one of them.",
+   "title": "Why the answer is always a real entry"
+  },
+  {
+   "t": "note",
+   "k": "perf",
+   "x": "Each probe counts with one `bisect_right` per row, `O(n log m)`, and there are `O(log R)` probes, where `R` is the range of values. Total `O(n log m log R)` time and `O(1)` extra space. For a 1000 by 1000 matrix that is about 1000 · 10 · 32 steps, against a million values to sort."
+  },
+  {
+   "t": "p",
+   "x": "Time to practise. Before writing code, decide what you are binary searching: a flattened position, a row, a column, or a value. Then trace the first example by hand."
+  },
+  {
+   "t": "drill",
+   "lvl": "medium",
+   "title": "Row with the most 1s",
+   "tag": "2D binary search",
+   "stmt": "Write `row_with_max_ones(mat)`. Every row of `mat` has the same length and holds only 0s followed by 1s (sorted). Return the index of the row with the most 1s. On a tie, return the smallest index. If there are no 1s at all, or the matrix is empty, return -1.",
+   "ex": "[[0, 1, 1], [1, 1, 1], [0, 0, 1]]  ->  1\n[[1, 1], [1, 1]]  ->  0\n[[0, 0], [0, 0]]  ->  -1",
+   "hint": "In a sorted 0/1 row, the number of 1s is the row length minus the index of the first 1.",
+   "approaches": [
+    {
+     "name": "Count every row",
+     "idea": "Count the 1s in each row with `sum`. Keep the best count and its row, and only replace it on a strictly bigger count, so ties keep the earlier row.",
+     "code": "def row_with_max_ones(mat):\n    best, best_row = 0, -1\n    for r, row in enumerate(mat):\n        ones = sum(row)\n        if ones > best:      # strictly more: ties keep r\n            best, best_row = ones, r\n    return best_row",
+     "time": "O(n·m)",
+     "space": "O(1)",
+     "why": "Every one of the `n · m` cells is added once. Only the best count and row are stored.",
+     "test": "assert row_with_max_ones([[0, 1, 1], [1, 1, 1], [0, 0, 1]]) == 1\nassert row_with_max_ones([[0, 0], [0, 0]]) == -1\nassert row_with_max_ones([]) == -1\nassert row_with_max_ones([[]]) == -1\nassert row_with_max_ones([[1, 1], [1, 1]]) == 0\nassert row_with_max_ones([[0, 0, 1], [0, 1, 1], [0, 1, 1]]) == 1\nassert row_with_max_ones([[0], [1], [1]]) == 1\nimport random as _r\n_r.seed(4)\nfor _ in range(300):\n    n, m = _r.randint(1, 6), _r.randint(1, 6)\n    mat = []\n    for _ in range(n):\n        z = _r.randint(0, m)\n        mat.append([0] * z + [1] * (m - z))\n    counts = [sum(row) for row in mat]\n    want = -1 if max(counts) == 0 else counts.index(max(counts))\n    assert row_with_max_ones([r[:] for r in mat]) == want, mat"
+    },
+    {
+     "name": "Lower bound in each row",
+     "idea": "Each row is sorted, so `bisect_left(row, 1)` finds where the 1s start in `O(log m)`. The count is `m` minus that index.",
+     "code": "from bisect import bisect_left\n\ndef row_with_max_ones(mat):\n    best, best_row = 0, -1\n    for r, row in enumerate(mat):\n        ones = len(row) - bisect_left(row, 1)\n        if ones > best:\n            best, best_row = ones, r\n    return best_row",
+     "time": "O(n log m)",
+     "space": "O(1)",
+     "why": "There are `n` rows and each search halves a row of length `m`, so `O(log m)` per row. The binary search replaces reading every cell of a row with about `log m` reads.",
+     "test": "assert row_with_max_ones([[0, 1, 1], [1, 1, 1], [0, 0, 1]]) == 1\nassert row_with_max_ones([[0, 0], [0, 0]]) == -1\nassert row_with_max_ones([]) == -1\nassert row_with_max_ones([[]]) == -1\nassert row_with_max_ones([[1, 1], [1, 1]]) == 0\nassert row_with_max_ones([[0, 0, 1], [0, 1, 1], [0, 1, 1]]) == 1\nassert row_with_max_ones([[0], [1], [1]]) == 1\nimport random as _r\n_r.seed(4)\nfor _ in range(300):\n    n, m = _r.randint(1, 6), _r.randint(1, 6)\n    mat = []\n    for _ in range(n):\n        z = _r.randint(0, m)\n        mat.append([0] * z + [1] * (m - z))\n    counts = [sum(row) for row in mat]\n    want = -1 if max(counts) == 0 else counts.index(max(counts))\n    assert row_with_max_ones([r[:] for r in mat]) == want, mat"
+    },
+    {
+     "name": "Staircase from the top-right",
+     "idea": "Keep a column pointer `c`, starting at the last column. For each row, move `c` left while the cell is 1, and record that row as the best each time `c` moves. `c` never moves right, because only a row with more 1s is interesting. A tied row cannot move `c`, so the earlier row stays the answer.",
+     "code": "def row_with_max_ones(mat):\n    if not mat or not mat[0]:\n        return -1\n    best_row = -1\n    c = len(mat[0]) - 1\n    for r, row in enumerate(mat):\n        while c >= 0 and row[c] == 1:\n            c -= 1           # this row has more 1s\n            best_row = r\n    return best_row",
+     "time": "O(n + m)",
+     "space": "O(1)",
+     "why": "The row loop runs `n` times. The pointer `c` only moves left and can move at most `m` times in total across all rows, so the inner loop adds `O(m)` overall, not per row.",
+     "test": "assert row_with_max_ones([[0, 1, 1], [1, 1, 1], [0, 0, 1]]) == 1\nassert row_with_max_ones([[0, 0], [0, 0]]) == -1\nassert row_with_max_ones([]) == -1\nassert row_with_max_ones([[]]) == -1\nassert row_with_max_ones([[1, 1], [1, 1]]) == 0\nassert row_with_max_ones([[0, 0, 1], [0, 1, 1], [0, 1, 1]]) == 1\nassert row_with_max_ones([[0], [1], [1]]) == 1\nimport random as _r\n_r.seed(4)\nfor _ in range(300):\n    n, m = _r.randint(1, 6), _r.randint(1, 6)\n    mat = []\n    for _ in range(n):\n        z = _r.randint(0, m)\n        mat.append([0] * z + [1] * (m - z))\n    counts = [sum(row) for row in mat]\n    want = -1 if max(counts) == 0 else counts.index(max(counts))\n    assert row_with_max_ones([r[:] for r in mat]) == want, mat"
+    }
+   ],
+   "takeaway": "Sorted rows let you count by finding a boundary, and a shared pointer that only moves one way can make the whole scan O(n + m)."
+  },
+  {
+   "t": "drill",
+   "lvl": "medium",
+   "title": "Search in a 2D matrix",
+   "tag": "2D binary search",
+   "stmt": "Write `search_matrix(mat, target)` that returns `True` if `target` is in `mat`, else `False`. Each row is sorted in increasing order, and the first value of each row is bigger than the last value of the row before. The matrix may be empty (`[]` or `[[]]`).",
+   "ex": "[[1, 3, 5, 7], [10, 11, 16, 20], [23, 30, 34, 60]], 16  ->  True\nsame matrix, 13  ->  False\n[], 3  ->  False",
+   "hint": "Reading row by row gives one sorted list. Which cell is position k of that list?",
+   "approaches": [
+    {
+     "name": "Check every cell",
+     "idea": "Look at each cell in turn and stop as soon as you see the target.",
+     "code": "def search_matrix(mat, target):\n    for row in mat:\n        for v in row:\n            if v == target:\n                return True\n    return False",
+     "time": "O(n·m)",
+     "space": "O(1)",
+     "why": "In the worst case (target missing) every one of the `n · m` cells is compared once. No extra storage.",
+     "test": "mat = [[1, 3, 5, 7], [10, 11, 16, 20], [23, 30, 34, 60]]\nassert search_matrix(mat, 16) is True\nassert search_matrix(mat, 13) is False\nassert search_matrix(mat, 1) is True\nassert search_matrix(mat, 60) is True\nassert search_matrix(mat, 0) is False\nassert search_matrix(mat, 61) is False\nassert search_matrix([], 3) is False\nassert search_matrix([[]], 3) is False\nassert search_matrix([[5]], 5) is True\nassert search_matrix([[-4], [-2], [3]], -2) is True\nimport random as _r\n_r.seed(8)\nfor _ in range(300):\n    n, m = _r.randint(1, 5), _r.randint(1, 5)\n    vals = sorted(_r.sample(range(-40, 40), n * m))\n    g = [vals[i * m:(i + 1) * m] for i in range(n)]\n    t = _r.randint(-42, 42)\n    assert search_matrix(g, t) is (t in vals), (g, t)"
+    },
+    {
+     "name": "Binary search the flattened list",
+     "idea": "Treat the matrix as one sorted list of length `n · m` without building it. For position `mid`, the cell is `mat[mid // m][mid % m]`. Run a normal binary search.",
+     "code": "def search_matrix(mat, target):\n    if not mat or not mat[0]:\n        return False\n    n, m = len(mat), len(mat[0])\n    lo, hi = 0, n * m - 1\n    while lo <= hi:\n        mid = (lo + hi) // 2\n        v = mat[mid // m][mid % m]\n        if v == target:\n            return True\n        if v < target:\n            lo = mid + 1\n        else:\n            hi = mid - 1\n    return False",
+     "time": "O(log(n·m))",
+     "space": "O(1)",
+     "why": "The range of positions has `n · m` values and halves each step, so `log(n · m) = log n + log m` steps. The sorted order across rows is what lets one comparison discard half of all cells.",
+     "test": "mat = [[1, 3, 5, 7], [10, 11, 16, 20], [23, 30, 34, 60]]\nassert search_matrix(mat, 16) is True\nassert search_matrix(mat, 13) is False\nassert search_matrix(mat, 1) is True\nassert search_matrix(mat, 60) is True\nassert search_matrix(mat, 0) is False\nassert search_matrix(mat, 61) is False\nassert search_matrix([], 3) is False\nassert search_matrix([[]], 3) is False\nassert search_matrix([[5]], 5) is True\nassert search_matrix([[-4], [-2], [3]], -2) is True\nimport random as _r\n_r.seed(8)\nfor _ in range(300):\n    n, m = _r.randint(1, 5), _r.randint(1, 5)\n    vals = sorted(_r.sample(range(-40, 40), n * m))\n    g = [vals[i * m:(i + 1) * m] for i in range(n)]\n    t = _r.randint(-42, 42)\n    assert search_matrix(g, t) is (t in vals), (g, t)"
+    }
+   ],
+   "takeaway": "If reading a matrix row by row gives sorted values, it is a 1D binary search with row = k // m and column = k % m."
+  },
+  {
+   "t": "drill",
+   "lvl": "medium",
+   "title": "Search in a 2D matrix II",
+   "tag": "staircase search",
+   "stmt": "Write `search_matrix_ii(mat, target)` that returns `True` if `target` is in `mat`, else `False`. Every row is sorted left to right and every column is sorted top to bottom (values may repeat), but a row may start below where the previous row ended. The matrix may be empty.",
+   "ex": "[[1, 4, 7, 11, 15], [2, 5, 8, 12, 19], [3, 6, 9, 16, 22], [10, 13, 14, 17, 24], [18, 21, 23, 26, 30]], 5  ->  True\nsame matrix, 20  ->  False",
+   "hint": "Start at a corner where one move makes values bigger and the other makes them smaller.",
+   "approaches": [
+    {
+     "name": "Check every cell",
+     "idea": "Scan all cells and stop at the first match.",
+     "code": "def search_matrix_ii(mat, target):\n    return any(v == target for row in mat for v in row)",
+     "time": "O(n·m)",
+     "space": "O(1)",
+     "why": "Every cell may be compared once. `any` stops early on a match but uses no extra storage.",
+     "test": "mat = [[1, 4, 7, 11, 15], [2, 5, 8, 12, 19],\n       [3, 6, 9, 16, 22], [10, 13, 14, 17, 24],\n       [18, 21, 23, 26, 30]]\nassert search_matrix_ii(mat, 5) is True\nassert search_matrix_ii(mat, 20) is False\nassert search_matrix_ii(mat, 1) is True\nassert search_matrix_ii(mat, 30) is True\nassert search_matrix_ii(mat, 0) is False\nassert search_matrix_ii([], 1) is False\nassert search_matrix_ii([[]], 1) is False\nassert search_matrix_ii([[2, 2], [2, 2]], 2) is True\nassert search_matrix_ii([[-5, -1], [-3, 4]], -3) is True\nimport random as _r\n_r.seed(12)\nfor _ in range(300):\n    n, m = _r.randint(1, 6), _r.randint(1, 6)\n    g = [[0] * m for _ in range(n)]\n    for i in range(n):\n        for j in range(m):\n            up = g[i - 1][j] if i else -10\n            left = g[i][j - 1] if j else -10\n            g[i][j] = max(up, left) + _r.randint(0, 3)\n    t = _r.randint(-12, 40)\n    want = any(t in row for row in g)\n    assert search_matrix_ii(g, t) is want, (g, t)"
+    },
+    {
+     "name": "Binary search each row",
+     "idea": "Each row is sorted, so binary search it with `bisect_left`. Skip a row early when its first value is already bigger than the target.",
+     "code": "from bisect import bisect_left\n\ndef search_matrix_ii(mat, target):\n    for row in mat:\n        if not row or row[0] > target:\n            continue\n        i = bisect_left(row, target)\n        if i < len(row) and row[i] == target:\n            return True\n    return False",
+     "time": "O(n log m)",
+     "space": "O(1)",
+     "why": "There are `n` rows and each binary search costs `O(log m)`. Sorted rows replace an `O(m)` scan with `O(log m)`, but this ignores that the columns are sorted too.",
+     "test": "mat = [[1, 4, 7, 11, 15], [2, 5, 8, 12, 19],\n       [3, 6, 9, 16, 22], [10, 13, 14, 17, 24],\n       [18, 21, 23, 26, 30]]\nassert search_matrix_ii(mat, 5) is True\nassert search_matrix_ii(mat, 20) is False\nassert search_matrix_ii(mat, 1) is True\nassert search_matrix_ii(mat, 30) is True\nassert search_matrix_ii(mat, 0) is False\nassert search_matrix_ii([], 1) is False\nassert search_matrix_ii([[]], 1) is False\nassert search_matrix_ii([[2, 2], [2, 2]], 2) is True\nassert search_matrix_ii([[-5, -1], [-3, 4]], -3) is True\nimport random as _r\n_r.seed(12)\nfor _ in range(300):\n    n, m = _r.randint(1, 6), _r.randint(1, 6)\n    g = [[0] * m for _ in range(n)]\n    for i in range(n):\n        for j in range(m):\n            up = g[i - 1][j] if i else -10\n            left = g[i][j - 1] if j else -10\n            g[i][j] = max(up, left) + _r.randint(0, 3)\n    t = _r.randint(-12, 40)\n    want = any(t in row for row in g)\n    assert search_matrix_ii(g, t) is want, (g, t)"
+    },
+    {
+     "name": "Staircase from the top-right",
+     "idea": "Start at the top-right cell. If it is bigger than the target, the rest of its column is bigger too: move left. If it is smaller, the rest of its row is smaller: move down. Stop when found or when you walk off the grid.",
+     "code": "def search_matrix_ii(mat, target):\n    if not mat or not mat[0]:\n        return False\n    r, c = 0, len(mat[0]) - 1\n    while r < len(mat) and c >= 0:\n        v = mat[r][c]\n        if v == target:\n            return True\n        if v > target:\n            c -= 1           # drop the column\n        else:\n            r += 1           # drop the row\n    return False",
+     "time": "O(n + m)",
+     "space": "O(1)",
+     "why": "Each step removes one row or one column for good, so there are at most `n + m` steps. Using both sorted directions is what lets a single comparison discard a whole line of cells.",
+     "test": "mat = [[1, 4, 7, 11, 15], [2, 5, 8, 12, 19],\n       [3, 6, 9, 16, 22], [10, 13, 14, 17, 24],\n       [18, 21, 23, 26, 30]]\nassert search_matrix_ii(mat, 5) is True\nassert search_matrix_ii(mat, 20) is False\nassert search_matrix_ii(mat, 1) is True\nassert search_matrix_ii(mat, 30) is True\nassert search_matrix_ii(mat, 0) is False\nassert search_matrix_ii([], 1) is False\nassert search_matrix_ii([[]], 1) is False\nassert search_matrix_ii([[2, 2], [2, 2]], 2) is True\nassert search_matrix_ii([[-5, -1], [-3, 4]], -3) is True\nimport random as _r\n_r.seed(12)\nfor _ in range(300):\n    n, m = _r.randint(1, 6), _r.randint(1, 6)\n    g = [[0] * m for _ in range(n)]\n    for i in range(n):\n        for j in range(m):\n            up = g[i - 1][j] if i else -10\n            left = g[i][j - 1] if j else -10\n            g[i][j] = max(up, left) + _r.randint(0, 3)\n    t = _r.randint(-12, 40)\n    want = any(t in row for row in g)\n    assert search_matrix_ii(g, t) is want, (g, t)"
+    }
+   ],
+   "takeaway": "With rows and columns both sorted, start at the top-right corner: every comparison throws away a whole row or column."
+  },
+  {
+   "t": "drill",
+   "lvl": "hard",
+   "title": "Find a peak element II",
+   "tag": "2D binary search",
+   "stmt": "Write `find_peak_2d(mat)` that returns `[row, col]` of any cell that is strictly bigger than its neighbours above, below, left and right. Cells outside the grid count as minus infinity. The matrix is non-empty and no two neighbouring cells are equal. Any valid peak is accepted.",
+   "ex": "[[10, 20, 15], [21, 30, 14], [7, 16, 32]]  ->  [1, 1] or [2, 2]\n[[1, 2, 3, 4]]  ->  [0, 3]\n[[5]]  ->  [0, 0]",
+   "hint": "In the middle column, the largest value already beats the cells above and below it. Which way should you go if it does not beat its left or right neighbour?",
+   "approaches": [
+    {
+     "name": "Check every cell",
+     "idea": "Visit each cell and compare it with its in-grid neighbours. Return the first one that beats them all. One always exists: the largest value in the grid is a peak.",
+     "code": "def find_peak_2d(mat):\n    n, m = len(mat), len(mat[0])\n    for r in range(n):\n        for c in range(m):\n            v = mat[r][c]\n            if all(not (0 <= r + dr < n and 0 <= c + dc < m)\n                   or mat[r + dr][c + dc] < v\n                   for dr, dc in ((1, 0), (-1, 0),\n                                  (0, 1), (0, -1))):\n                return [r, c]",
+     "time": "O(n·m)",
+     "space": "O(1)",
+     "why": "Each of the `n · m` cells is checked against at most 4 neighbours, a constant, so `O(n·m)`. Nothing extra is stored.",
+     "test": "def _ok(mat, p):\n    r, c = p\n    n, m = len(mat), len(mat[0])\n    if not (0 <= r < n and 0 <= c < m):\n        return False\n    for dr, dc in ((1, 0), (-1, 0), (0, 1), (0, -1)):\n        i, j = r + dr, c + dc\n        if 0 <= i < n and 0 <= j < m and mat[i][j] >= mat[r][c]:\n            return False\n    return True\n\nfor g in ([[1, 4, 3, 2, 9], [2, 5, 6, 7, 8], [3, 2, 1, 0, 10]],\n          [[10, 20, 15], [21, 30, 14], [7, 16, 32]],\n          [[5]], [[1, 2, 3, 4]], [[4], [3], [8], [1]],\n          [[-3, -1], [-2, -5]]):\n    res = find_peak_2d(g)\n    assert isinstance(res, list) and len(res) == 2\n    assert _ok(g, res), g\nassert find_peak_2d([[5]]) == [0, 0]\nassert find_peak_2d([[1, 2, 3, 4]]) == [0, 3]\nimport random as _r\n_r.seed(6)\nfor _ in range(300):\n    n, m = _r.randint(1, 6), _r.randint(1, 6)\n    vals = _r.sample(range(-100, 100), n * m)\n    g = [vals[i * m:(i + 1) * m] for i in range(n)]\n    assert _ok(g, find_peak_2d(g)), g"
+    },
+    {
+     "name": "Binary search on columns",
+     "idea": "Keep a column range `lo..hi`. Take the middle column, find the row of its maximum, and compare that cell with its left and right neighbours. If it beats both, it is a peak. Otherwise move the range towards the bigger neighbour, where a peak is guaranteed.",
+     "code": "NEG = float(\"-inf\")\n\ndef find_peak_2d(mat):\n    n, m = len(mat), len(mat[0])\n    lo, hi = 0, m - 1\n    while lo <= hi:\n        c = (lo + hi) // 2\n        r = max(range(n), key=lambda i: mat[i][c])\n        v = mat[r][c]\n        left = mat[r][c - 1] if c > 0 else NEG\n        right = mat[r][c + 1] if c < m - 1 else NEG\n        if v > left and v > right:\n            return [r, c]\n        if left > v:\n            hi = c - 1       # climb left\n        else:\n            lo = c + 1       # climb right",
+     "time": "O(n log m)",
+     "space": "O(1)",
+     "why": "There are `O(log m)` columns probed because the range halves each time. Each probe scans one column of `n` cells for its maximum. Instead of checking every cell, one column's maximum tells you which half of the columns must hold a peak.",
+     "test": "def _ok(mat, p):\n    r, c = p\n    n, m = len(mat), len(mat[0])\n    if not (0 <= r < n and 0 <= c < m):\n        return False\n    for dr, dc in ((1, 0), (-1, 0), (0, 1), (0, -1)):\n        i, j = r + dr, c + dc\n        if 0 <= i < n and 0 <= j < m and mat[i][j] >= mat[r][c]:\n            return False\n    return True\n\nfor g in ([[1, 4, 3, 2, 9], [2, 5, 6, 7, 8], [3, 2, 1, 0, 10]],\n          [[10, 20, 15], [21, 30, 14], [7, 16, 32]],\n          [[5]], [[1, 2, 3, 4]], [[4], [3], [8], [1]],\n          [[-3, -1], [-2, -5]]):\n    res = find_peak_2d(g)\n    assert isinstance(res, list) and len(res) == 2\n    assert _ok(g, res), g\nassert find_peak_2d([[5]]) == [0, 0]\nassert find_peak_2d([[1, 2, 3, 4]]) == [0, 3]\nimport random as _r\n_r.seed(6)\nfor _ in range(300):\n    n, m = _r.randint(1, 6), _r.randint(1, 6)\n    vals = _r.sample(range(-100, 100), n * m)\n    g = [vals[i * m:(i + 1) * m] for i in range(n)]\n    assert _ok(g, find_peak_2d(g)), g"
+    }
+   ],
+   "takeaway": "A 2D peak is the 1D peak idea applied to columns: the column maximum handles up and down, binary search handles left and right."
+  },
+  {
+   "t": "drill",
+   "lvl": "hard",
+   "title": "Matrix median",
+   "tag": "binary search on answer",
+   "stmt": "Write `matrix_median(mat)` that returns the median of all the integers in `mat`. Each row is sorted in increasing order (values may repeat), all rows have the same length, and the total number of values `n · m` is odd, so the median is the middle value in sorted order.",
+   "ex": "[[1, 3, 5], [2, 6, 9], [3, 6, 9]]  ->  5\n[[1], [2], [3]]  ->  2\n[[-5, -1, 3]]  ->  -1",
+   "hint": "The median is the smallest value x with more than half the values <= x. How fast can you count values <= x when each row is sorted?",
+   "approaches": [
+    {
+     "name": "Flatten and sort",
+     "idea": "Copy every value into one list, sort it, and return the middle item.",
+     "code": "def matrix_median(mat):\n    flat = sorted(v for row in mat for v in row)\n    return flat[len(flat) // 2]",
+     "time": "O(nm log(nm))",
+     "space": "O(nm)",
+     "why": "There are `n · m` values to sort, and sorting `N` items costs `O(N log N)`. The flat list holds all `n · m` values.",
+     "test": "assert matrix_median([[1, 3, 5], [2, 6, 9], [3, 6, 9]]) == 5\nassert matrix_median([[1], [2], [3]]) == 2\nassert matrix_median([[7]]) == 7\nassert matrix_median([[1, 1, 1]]) == 1\nassert matrix_median([[-5, -1, 3]]) == -1\nassert matrix_median([[1, 2, 3], [4, 5, 6], [7, 8, 9]]) == 5\nassert matrix_median([[2, 2, 2], [2, 2, 2], [1, 3, 3]]) == 2\nimport random as _r\n_r.seed(10)\nfor _ in range(300):\n    n = _r.choice([1, 3, 5])\n    m = _r.choice([1, 3, 5, 7])\n    g = [sorted(_r.randint(-30, 30) for _ in range(m))\n         for _ in range(n)]\n    flat = sorted(v for row in g for v in row)\n    want = flat[len(flat) // 2]\n    assert matrix_median([r[:] for r in g]) == want, g"
+    },
+    {
+     "name": "Binary search on the value",
+     "idea": "Search `x` between the smallest first value and the largest last value. Count values `<= x` with `bisect_right` in each row. The first `x` whose count reaches `n · m // 2 + 1` is the median.",
+     "code": "from bisect import bisect_right\n\ndef matrix_median(mat):\n    n, m = len(mat), len(mat[0])\n    need = n * m // 2 + 1\n    lo = min(row[0] for row in mat)\n    hi = max(row[-1] for row in mat)\n    ans = hi\n    while lo <= hi:\n        mid = (lo + hi) // 2\n        cnt = sum(bisect_right(row, mid) for row in mat)\n        if cnt >= need:\n            ans = mid\n            hi = mid - 1     # try a smaller value\n        else:\n            lo = mid + 1\n    return ans",
+     "time": "O(n log m log R)",
+     "space": "O(1)",
+     "why": "`R` is the gap between the smallest and largest value, and the search makes `O(log R)` probes. Each probe runs one `O(log m)` binary search in each of the `n` rows. Nothing is copied: the sorted rows are used as they are, so the big sort disappears.",
+     "test": "assert matrix_median([[1, 3, 5], [2, 6, 9], [3, 6, 9]]) == 5\nassert matrix_median([[1], [2], [3]]) == 2\nassert matrix_median([[7]]) == 7\nassert matrix_median([[1, 1, 1]]) == 1\nassert matrix_median([[-5, -1, 3]]) == -1\nassert matrix_median([[1, 2, 3], [4, 5, 6], [7, 8, 9]]) == 5\nassert matrix_median([[2, 2, 2], [2, 2, 2], [1, 3, 3]]) == 2\nimport random as _r\n_r.seed(10)\nfor _ in range(300):\n    n = _r.choice([1, 3, 5])\n    m = _r.choice([1, 3, 5, 7])\n    g = [sorted(_r.randint(-30, 30) for _ in range(m))\n         for _ in range(n)]\n    flat = sorted(v for row in g for v in row)\n    want = flat[len(flat) // 2]\n    assert matrix_median([r[:] for r in g]) == want, g"
+    }
+   ],
+   "takeaway": "When you cannot sort everything cheaply, binary search the answer value and count how many items are at most that value."
+  }
+ ]
+}

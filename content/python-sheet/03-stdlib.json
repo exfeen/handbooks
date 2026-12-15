@@ -1,0 +1,530 @@
+{
+ "id": "sheet-stdlib",
+ "title": "Standard library & collections",
+ "blurb": "The built-in containers and modules that make everyday problems short and fast.",
+ "blocks": [
+  {
+   "t": "p",
+   "x": "Before you trust a piece of code, you should be able to say what it will do. This topic teaches you to **trace code by hand**, to pick the inputs most likely to break it, and to find and fix bugs calmly when something goes wrong. These habits save more time than any clever trick, and interviewers watch for them closely."
+  },
+  {
+   "t": "h",
+   "x": "What a dry run is"
+  },
+  {
+   "t": "p",
+   "x": "A **dry run** means running the code in your head, or on paper, one line at a time, exactly as the computer would. You do not guess what the code is *meant* to do. You follow what it *actually* says."
+  },
+  {
+   "t": "p",
+   "x": "Python comes with a large **standard library**: ready-made tools that ship with every installation, so you never need to install anything. Knowing a handful of them turns ten lines of loop code into one clear line, and makes your solutions faster. This topic covers the containers and modules you will use most in practice problems."
+  },
+  {
+   "t": "h",
+   "x": "Built-in containers: list, tuple, set, dict"
+  },
+  {
+   "t": "p",
+   "x": "A **container** is an object that holds other values. Python has four you will use all the time:"
+  },
+  {
+   "t": "ul",
+   "x": [
+    "**list** `[1, 2, 3]`: an ordered sequence you can change. Use it for items in a fixed order.",
+    "**tuple** `(2, 7)`: like a list, but it cannot be changed after it is made (it is **immutable**). Use it for small fixed groups, such as a point or a pair.",
+    "**set** `{1, 2, 3}`: unordered, with no duplicates. Use it to check \"have I seen this?\" quickly.",
+    "**dict** `{\"ana\": 30}`: maps **keys** to **values**. Use it to look things up by name or id."
+   ]
+  },
+  {
+   "t": "code",
+   "x": "nums = [3, 1, 2]\nnums.append(5)\npoint = (2, 7)\nseen = {1, 2, 2, 3}\nages = {\"ana\": 30, \"bo\": 25}\nages[\"cy\"] = 41\nprint(nums, point)\nprint(seen, 2 in seen)\nprint(ages[\"bo\"], ages.get(\"zed\", 0))",
+   "out": "[3, 1, 2, 5] (2, 7)\n{1, 2, 3} True\n25 0",
+   "cap": "The duplicate 2 disappears from the set. `get` returns a default instead of crashing on a missing key."
+  },
+  {
+   "t": "p",
+   "x": "Each operation has a typical cost. **O(1)** means the time does not grow with the size of the container. **O(n)** means it grows in step with the number of items n. \"On average\" means it is almost always that fast, apart from rare unlucky cases."
+  },
+  {
+   "t": "table",
+   "head": [
+    "Operation",
+    "Example",
+    "Typical cost"
+   ],
+   "rows": [
+    [
+     "read by index",
+     "`a[i]`",
+     "O(1)"
+    ],
+    [
+     "add to end of list",
+     "`a.append(x)`",
+     "O(1)"
+    ],
+    [
+     "remove from end",
+     "`a.pop()`",
+     "O(1)"
+    ],
+    [
+     "insert at front",
+     "`a.insert(0, x)`",
+     "O(n)"
+    ],
+    [
+     "remove from front",
+     "`a.pop(0)`",
+     "O(n)"
+    ],
+    [
+     "search a list",
+     "`x in a`",
+     "O(n)"
+    ],
+    [
+     "search a set",
+     "`x in s`",
+     "O(1) on average"
+    ],
+    [
+     "add to a set",
+     "`s.add(x)`",
+     "O(1) on average"
+    ],
+    [
+     "dict lookup or update",
+     "`d[k]`, `d[k] = v`",
+     "O(1) on average"
+    ],
+    [
+     "sort",
+     "`sorted(a)`",
+     "O(n log n)"
+    ]
+   ]
+  },
+  {
+   "t": "note",
+   "k": "perf",
+   "x": "If you check `x in something` inside a loop, make `something` a set. On a list each check scans every item, which turns an O(n) loop into O(n squared)."
+  },
+  {
+   "t": "note",
+   "k": "gotcha",
+   "x": "Sets and dict keys only accept **hashable** values: numbers, strings and tuples work, but lists do not. Use a tuple such as `(row, col)` as a key instead of `[row, col]`."
+  },
+  {
+   "t": "h",
+   "x": "Useful built-in functions"
+  },
+  {
+   "t": "p",
+   "x": "These functions are always available, no import needed. `len` counts items, `sum` adds them, and `min` and `max` find the smallest and largest. `min`, `max` and `sorted` accept a `key`: a function applied to each item to decide what to compare."
+  },
+  {
+   "t": "code",
+   "x": "words = [\"pear\", \"fig\", \"banana\", \"kiwi\"]\nprint(len(words), max(words, key=len))\nprint(min(words, key=len))\nprint(sorted(words))\nprint(sorted(words, key=len, reverse=True))",
+   "out": "4 banana\nfig\n['banana', 'fig', 'kiwi', 'pear']\n['banana', 'pear', 'kiwi', 'fig']",
+   "cap": "Sorting is **stable**: pear and kiwi have the same length, so they keep their original order."
+  },
+  {
+   "t": "p",
+   "x": "`enumerate` gives you the index and the item together. `zip` walks through two or more sequences side by side. `any` is true if at least one item is true; `all` is true only if every item is."
+  },
+  {
+   "t": "code",
+   "x": "names = [\"ana\", \"bo\"]\nscores = [90, 75]\nfor name, s in zip(names, scores):\n    print(name, s)\nfor i, ch in enumerate(\"hi\"):\n    print(i, ch)\nnums = [4, -1, 6]\nprint(any(x < 0 for x in nums))\nprint(all(x > 0 for x in nums), sum(nums))",
+   "out": "ana 90\nbo 75\n0 h\n1 i\nTrue\nFalse 9"
+  },
+  {
+   "t": "p",
+   "x": "`map` applies a function to every item, and `filter` keeps the items that pass a test. A **list comprehension** does the same job and is usually easier to read."
+  },
+  {
+   "t": "code",
+   "x": "nums = [1, 2, 3, 4, 5]\nprint(list(map(lambda x: x * x, nums)))\nprint([x * x for x in nums])\nprint(list(filter(lambda x: x % 2 == 0, nums)))\nprint([x for x in nums if x % 2 == 0])",
+   "out": "[1, 4, 9, 16, 25]\n[1, 4, 9, 16, 25]\n[2, 4]\n[2, 4]"
+  },
+  {
+   "t": "note",
+   "k": "tip",
+   "x": "A `lambda` is a tiny unnamed function written in one line, such as `lambda x: x * x`. Prefer list comprehensions over `map` and `filter` with a lambda: they are clearer and just as fast."
+  },
+  {
+   "t": "guess",
+   "code": "print(list(zip([1, 2, 3], \"ab\")))",
+   "out": "[(1, 'a'), (2, 'b')]",
+   "why": "`zip` stops as soon as the shortest input runs out. The 3 has no partner, so it is dropped without any error."
+  },
+  {
+   "t": "h",
+   "x": "collections: Counter, defaultdict, deque, namedtuple"
+  },
+  {
+   "t": "p",
+   "x": "The `collections` module adds four containers that solve very common jobs. Import them with `from collections import ...`."
+  },
+  {
+   "t": "p",
+   "x": "**Counter** counts things. Give it any sequence and it returns a dict-like object of item to count. Missing items count as 0, and `most_common(k)` gives the k most frequent."
+  },
+  {
+   "t": "code",
+   "x": "from collections import Counter\n\nc = Counter(\"mississippi\")\nprint(c[\"s\"], c[\"z\"])\nprint(c.most_common(2))",
+   "out": "4 0\n[('i', 4), ('s', 4)]",
+   "cap": "When counts tie, items keep the order in which they first appeared."
+  },
+  {
+   "t": "p",
+   "x": "**defaultdict** is a dict that creates a default value the first time you use a missing key. With `defaultdict(list)`, every new key starts as an empty list, which is perfect for **grouping**."
+  },
+  {
+   "t": "code",
+   "x": "from collections import defaultdict\n\nby_len = defaultdict(list)\nfor w in [\"apple\", \"bee\", \"avocado\", \"bat\"]:\n    by_len[len(w)].append(w)\nprint(dict(by_len))",
+   "out": "{5: ['apple'], 3: ['bee', 'bat'], 7: ['avocado']}"
+  },
+  {
+   "t": "p",
+   "x": "**deque** (say \"deck\") is a double-ended queue: adding or removing at **either** end is O(1). A list is only fast at the end. Use a deque for queues, where items join at the back and leave from the front."
+  },
+  {
+   "t": "code",
+   "x": "from collections import deque\n\nq = deque([1, 2, 3])\nq.append(4)\nq.appendleft(0)\nprint(q.popleft(), q.pop(), list(q))",
+   "out": "0 4 [1, 2, 3]"
+  },
+  {
+   "t": "p",
+   "x": "**namedtuple** makes a small tuple type whose fields have names, so `p.x` reads better than `p[0]`."
+  },
+  {
+   "t": "code",
+   "x": "from collections import namedtuple\n\nPoint = namedtuple(\"Point\", [\"x\", \"y\"])\np = Point(3, 4)\nprint(p.x, p[1], p)",
+   "out": "3 4 Point(x=3, y=4)"
+  },
+  {
+   "t": "table",
+   "head": [
+    "Tool",
+    "Reach for it when"
+   ],
+   "rows": [
+    [
+     "`Counter`",
+     "you need how often each item appears"
+    ],
+    [
+     "`defaultdict`",
+     "you are grouping or counting into a dict"
+    ],
+    [
+     "`deque`",
+     "you add or remove at the front, or need a queue"
+    ],
+    [
+     "`namedtuple`",
+     "you want a readable record with fixed fields"
+    ]
+   ]
+  },
+  {
+   "t": "note",
+   "k": "gotcha",
+   "x": "Using `list.pop(0)` as a queue costs O(n) per pop, because every other item shifts left. With a deque, `popleft()` is O(1)."
+  },
+  {
+   "t": "h",
+   "x": "heapq and bisect"
+  },
+  {
+   "t": "p",
+   "x": "A **heap** is a list arranged so that the smallest item is always at index 0. The `heapq` module keeps it that way: pushing or popping costs O(log n), which is much cheaper than re-sorting."
+  },
+  {
+   "t": "code",
+   "x": "import heapq\n\nnums = [7, 2, 9, 4, 1]\nheapq.heapify(nums)\nprint(nums[0])\nprint(heapq.heappop(nums), heapq.heappop(nums))\ndata = [7, 2, 9, 4, 1]\nprint(heapq.nsmallest(2, data))\nprint(heapq.nlargest(2, data))",
+   "out": "1\n1 2\n[1, 2]\n[9, 7]"
+  },
+  {
+   "t": "p",
+   "x": "A **priority queue** hands out the most urgent item first. Push `(priority, item)` tuples: tuples compare by their first value, so the lowest number comes out first."
+  },
+  {
+   "t": "code",
+   "x": "import heapq\n\ntasks = []\nheapq.heappush(tasks, (2, \"write\"))\nheapq.heappush(tasks, (1, \"plan\"))\nheapq.heappush(tasks, (3, \"ship\"))\nwhile tasks:\n    pri, name = heapq.heappop(tasks)\n    print(pri, name)",
+   "out": "1 plan\n2 write\n3 ship"
+  },
+  {
+   "t": "note",
+   "k": "tip",
+   "x": "`heapq` only gives a **min-heap**. For the largest first, push negative values (`-x`) and flip the sign back when you pop."
+  },
+  {
+   "t": "p",
+   "x": "`bisect` searches a **sorted** list using binary search, which halves the range each step, so it costs O(log n). `bisect_left` returns the first position where a value could go, `bisect_right` the position after any equal values, and `insort` inserts while keeping the list sorted."
+  },
+  {
+   "t": "code",
+   "x": "import bisect\n\na = [10, 20, 20, 30]\nprint(bisect.bisect_left(a, 20))\nprint(bisect.bisect_right(a, 20))\nprint(bisect.bisect_left(a, 25))\nbisect.insort(a, 25)\nprint(a)",
+   "out": "1\n3\n3\n[10, 20, 20, 25, 30]"
+  },
+  {
+   "t": "note",
+   "k": "gotcha",
+   "x": "`bisect` assumes the list is already sorted. On an unsorted list it returns a wrong answer without any error."
+  },
+  {
+   "t": "h",
+   "x": "itertools, functools and math"
+  },
+  {
+   "t": "p",
+   "x": "`itertools` builds arrangements for you. **Permutations** are orderings where order matters, **combinations** are selections where order does not matter, **product** is every pairing (like nested loops), and **accumulate** gives running totals."
+  },
+  {
+   "t": "code",
+   "x": "from itertools import (permutations,\n    combinations, product, accumulate)\n\njoin = lambda ps: [\"\".join(p) for p in ps]\nprint(join(permutations(\"abc\", 2)))\nprint(join(combinations(\"abc\", 2)))\nprint(join(product(\"ab\", repeat=2)))\nprint(list(accumulate([1, 2, 3, 4])))",
+   "out": "['ab', 'ac', 'ba', 'bc', 'ca', 'cb']\n['ab', 'ac', 'bc']\n['aa', 'ab', 'ba', 'bb']\n[1, 3, 6, 10]"
+  },
+  {
+   "t": "table",
+   "head": [
+    "Function",
+    "Picks r from n",
+    "How many results"
+   ],
+   "rows": [
+    [
+     "`permutations`",
+     "order matters, no repeats",
+     "n! / (n - r)!"
+    ],
+    [
+     "`combinations`",
+     "order ignored, no repeats",
+     "n! / (r! (n - r)!)"
+    ],
+    [
+     "`product`",
+     "order matters, repeats allowed",
+     "n to the power r"
+    ]
+   ]
+  },
+  {
+   "t": "note",
+   "k": "perf",
+   "x": "These counts grow very fast. Permutations of 10 items is already 3,628,800. Use them only on small inputs."
+  },
+  {
+   "t": "p",
+   "x": "`functools.lru_cache` **remembers** the result of each call, so asking again with the same arguments is instant. This is called **memoisation**. `reduce` combines a list into one value by applying a function to pairs, left to right."
+  },
+  {
+   "t": "code",
+   "x": "from functools import lru_cache, reduce\n\n@lru_cache(maxsize=None)\ndef fib(n):\n    if n < 2:\n        return n\n    return fib(n - 1) + fib(n - 2)\n\nprint(fib(50))\nprint(reduce(lambda a, b: a * b, [1, 2, 3, 4]))",
+   "out": "12586269025\n24",
+   "cap": "Without the cache, fib(50) would make billions of calls."
+  },
+  {
+   "t": "p",
+   "x": "The `math` module has the number helpers you need most. `gcd` is the greatest common divisor, `lcm` the least common multiple, and `isqrt` the whole-number square root. `ceil` rounds up and `floor` rounds down. `math.inf` is a value bigger than any number, handy as a starting point for a running minimum."
+  },
+  {
+   "t": "code",
+   "x": "import math\n\nprint(math.gcd(12, 18), math.lcm(4, 6))\nprint(math.isqrt(50))\nprint(math.ceil(7 / 2), math.floor(-7 / 2))\nprint(math.inf > 10 ** 100)",
+   "out": "6 12\n7\n4 -4\nTrue"
+  },
+  {
+   "t": "note",
+   "k": "tip",
+   "x": "`math.isqrt(n)` works exactly on whole numbers of any size. `int(math.sqrt(n))` can be off by one for very large n because of floating point rounding."
+  },
+  {
+   "t": "p",
+   "x": "Time to practise. Each problem below is small on purpose: first solve it with plain loops, then see how one standard library tool makes it shorter and clearer."
+  },
+  {
+   "t": "drill",
+   "lvl": "beginner",
+   "title": "Word frequency with Counter",
+   "tag": "Counter",
+   "stmt": "Given a sentence, return a dict mapping each word (in lower case) to how many times it appears. Words are separated by spaces.",
+   "ex": "\"the cat and The dog\"  ->  {'the': 2, 'cat': 1, 'and': 1, 'dog': 1}\n\"\"  ->  {}",
+   "hint": "`split()` breaks a string into words, and `lower()` makes case not matter.",
+   "approaches": [
+    {
+     "name": "Plain dict",
+     "idea": "Loop over the words. Use `get` with a default of 0 so a new word starts at 0 before adding 1.",
+     "code": "def word_freq(text):\n    counts = {}\n    for w in text.lower().split():\n        counts[w] = counts.get(w, 0) + 1\n    return counts",
+     "time": "O(n)",
+     "space": "O(n)",
+     "why": "Each word is handled once with an O(1) dict update. The dict can hold up to one entry per word.",
+     "test": "assert word_freq(\"the cat and The dog\") == {'the': 2, 'cat': 1, 'and': 1, 'dog': 1}\nassert word_freq(\"\") == {}\nassert word_freq(\"hi\") == {'hi': 1}\nassert word_freq(\"a a a\") == {'a': 3}"
+    },
+    {
+     "name": "Counter",
+     "idea": "`Counter` does the counting loop for you. Convert it back to a plain dict.",
+     "code": "from collections import Counter\n\ndef word_freq(text):\n    return dict(Counter(text.lower().split()))",
+     "time": "O(n)",
+     "space": "O(n)",
+     "why": "Counter does the same single pass internally, so the cost is the same, with less code.",
+     "test": "assert word_freq(\"the cat and The dog\") == {'the': 2, 'cat': 1, 'and': 1, 'dog': 1}\nassert word_freq(\"\") == {}\nassert word_freq(\"hi\") == {'hi': 1}\nassert word_freq(\"a a a\") == {'a': 3}"
+    }
+   ],
+   "takeaway": "Whenever a problem says \"how many times\", think of `Counter`."
+  },
+  {
+   "t": "drill",
+   "lvl": "easy",
+   "title": "Group words by first letter",
+   "tag": "defaultdict",
+   "stmt": "Given a list of words, return a dict that maps each first letter to the list of words starting with it, in their original order. Skip empty strings.",
+   "ex": "[\"ant\", \"bee\", \"ape\"]  ->  {'a': ['ant', 'ape'], 'b': ['bee']}\n[]  ->  {}",
+   "hint": "Each letter needs a list that grows. What should happen the first time you meet a letter?",
+   "approaches": [
+    {
+     "name": "Plain dict",
+     "idea": "Before appending, check whether the letter already has a list. If not, create an empty one.",
+     "code": "def group_first(words):\n    groups = {}\n    for w in words:\n        if not w:\n            continue\n        if w[0] not in groups:\n            groups[w[0]] = []\n        groups[w[0]].append(w)\n    return groups",
+     "time": "O(n)",
+     "space": "O(n)",
+     "why": "One pass with O(1) dict work per word. Every word is stored once.",
+     "test": "assert group_first([\"ant\", \"bee\", \"ape\"]) == {'a': ['ant', 'ape'], 'b': ['bee']}\nassert group_first([]) == {}\nassert group_first([\"\", \"x\"]) == {'x': ['x']}\nassert group_first([\"a\", \"a\"]) == {'a': ['a', 'a']}"
+    },
+    {
+     "name": "defaultdict",
+     "idea": "`defaultdict(list)` creates the empty list for you on first use, so the check disappears.",
+     "code": "from collections import defaultdict\n\ndef group_first(words):\n    groups = defaultdict(list)\n    for w in words:\n        if w:\n            groups[w[0]].append(w)\n    return dict(groups)",
+     "time": "O(n)",
+     "space": "O(n)",
+     "why": "Same single pass; defaultdict only removes the manual check.",
+     "test": "assert group_first([\"ant\", \"bee\", \"ape\"]) == {'a': ['ant', 'ape'], 'b': ['bee']}\nassert group_first([]) == {}\nassert group_first([\"\", \"x\"]) == {'x': ['x']}\nassert group_first([\"a\", \"a\"]) == {'a': ['a', 'a']}"
+    }
+   ],
+   "takeaway": "Grouping into lists is the classic job for `defaultdict(list)`."
+  },
+  {
+   "t": "drill",
+   "lvl": "beginner",
+   "title": "Last k items with deque",
+   "tag": "deque",
+   "stmt": "Given a list and a whole number k, return a list of the last k items in order. If k is 0 or less, return an empty list. If k is larger than the list, return the whole list.",
+   "ex": "[1, 2, 3, 4, 5], 2  ->  [4, 5]\n[1, 2], 5  ->  [1, 2]\n[1, 2], 0  ->  []",
+   "hint": "Watch out: what does the slice `a[-0:]` return?",
+   "approaches": [
+    {
+     "name": "Slice",
+     "idea": "Take `a[-k:]`. Guard k <= 0 first, because `-0` is just 0 and `a[0:]` is the whole list.",
+     "code": "def last_k(items, k):\n    if k <= 0:\n        return []\n    return list(items)[-k:]",
+     "time": "O(n)",
+     "space": "O(n)",
+     "why": "Converting to a list copies all n items; the slice then copies k of them.",
+     "test": "assert last_k([1, 2, 3, 4, 5], 2) == [4, 5]\nassert last_k([1, 2], 5) == [1, 2]\nassert last_k([1, 2], 0) == []\nassert last_k([], 3) == []\nassert last_k([1, 2], -1) == []"
+    },
+    {
+     "name": "deque with maxlen",
+     "idea": "A deque with `maxlen=k` drops the oldest item each time a new one arrives once it is full, so it only ever holds the last k.",
+     "code": "from collections import deque\n\ndef last_k(items, k):\n    if k <= 0:\n        return []\n    window = deque(maxlen=k)\n    for x in items:\n        window.append(x)\n    return list(window)",
+     "time": "O(n)",
+     "space": "O(k)",
+     "why": "Each item is appended once in O(1). Memory stays at k items, which matters when the input is a long stream you cannot hold all at once.",
+     "test": "assert last_k([1, 2, 3, 4, 5], 2) == [4, 5]\nassert last_k([1, 2], 5) == [1, 2]\nassert last_k([1, 2], 0) == []\nassert last_k([], 3) == []\nassert last_k(range(10), 3) == [7, 8, 9]"
+    }
+   ],
+   "takeaway": "`deque(maxlen=k)` is a ready-made \"keep only the most recent k\" buffer."
+  },
+  {
+   "t": "drill",
+   "lvl": "easy",
+   "title": "k smallest numbers with heapq",
+   "tag": "heapq",
+   "stmt": "Given a list of numbers and k, return the k smallest numbers in ascending order. If k is 0 or less, return an empty list. If k is larger than the list, return all of it sorted.",
+   "ex": "[5, 1, 9, 3, 7], 2  ->  [1, 3]\n[4, -2, 4], 3  ->  [-2, 4, 4]\n[], 2  ->  []",
+   "hint": "Sorting everything works. Can you avoid sorting the items you will throw away?",
+   "approaches": [
+    {
+     "name": "Sort then slice",
+     "idea": "Sort the whole list and keep the first k items.",
+     "code": "def k_smallest(nums, k):\n    if k <= 0:\n        return []\n    return sorted(nums)[:k]",
+     "time": "O(n log n)",
+     "space": "O(n)",
+     "why": "Sorting n items costs O(n log n), and `sorted` builds a full new list.",
+     "test": "assert k_smallest([5, 1, 9, 3, 7], 2) == [1, 3]\nassert k_smallest([4, -2, 4], 3) == [-2, 4, 4]\nassert k_smallest([], 2) == []\nassert k_smallest([1, 2], 0) == []\nassert k_smallest([8], 5) == [8]"
+    },
+    {
+     "name": "heapq.nsmallest",
+     "idea": "`nsmallest` keeps a small heap of size k while it scans, so it never sorts the whole list.",
+     "code": "import heapq\n\ndef k_smallest(nums, k):\n    if k <= 0:\n        return []\n    return heapq.nsmallest(k, nums)",
+     "time": "O(n log k)",
+     "space": "O(k)",
+     "why": "Each of the n items costs at most O(log k) heap work, and only k items are kept. When k is much smaller than n this beats a full sort.",
+     "test": "assert k_smallest([5, 1, 9, 3, 7], 2) == [1, 3]\nassert k_smallest([4, -2, 4], 3) == [-2, 4, 4]\nassert k_smallest([], 2) == []\nassert k_smallest([1, 2], 0) == []\nassert k_smallest([8], 5) == [8]"
+    }
+   ],
+   "takeaway": "\"The k smallest\" or \"the k largest\" is a signal to reach for a heap."
+  },
+  {
+   "t": "drill",
+   "lvl": "beginner",
+   "title": "Insert position in a sorted list",
+   "tag": "bisect",
+   "stmt": "Given a list sorted in ascending order and a target, return the index of the first item equal to the target. If it is not there, return the index where it would be inserted to keep the list sorted.",
+   "ex": "[1, 3, 5, 6], 5  ->  2\n[1, 3, 5, 6], 2  ->  1\n[1, 3, 5, 6], 7  ->  4",
+   "hint": "You want the first position whose item is not smaller than the target.",
+   "approaches": [
+    {
+     "name": "Linear scan",
+     "idea": "Walk from the left and stop at the first item that is greater than or equal to the target. If none is, the answer is the length.",
+     "code": "def insert_pos(a, target):\n    for i, x in enumerate(a):\n        if x >= target:\n            return i\n    return len(a)",
+     "time": "O(n)",
+     "space": "O(1)",
+     "why": "In the worst case it looks at every item once, and it stores only the index.",
+     "test": "assert insert_pos([1, 3, 5, 6], 5) == 2\nassert insert_pos([1, 3, 5, 6], 2) == 1\nassert insert_pos([1, 3, 5, 6], 7) == 4\nassert insert_pos([1, 3, 5, 6], 0) == 0\nassert insert_pos([], 4) == 0\nassert insert_pos([2, 2, 2], 2) == 0\nassert insert_pos([-5, -1], -3) == 1"
+    },
+    {
+     "name": "bisect_left",
+     "idea": "`bisect_left` does exactly this job with binary search, halving the range each step.",
+     "code": "import bisect\n\ndef insert_pos(a, target):\n    return bisect.bisect_left(a, target)",
+     "time": "O(log n)",
+     "space": "O(1)",
+     "why": "Binary search halves the range each step, so it needs about log2(n) comparisons.",
+     "test": "assert insert_pos([1, 3, 5, 6], 5) == 2\nassert insert_pos([1, 3, 5, 6], 2) == 1\nassert insert_pos([1, 3, 5, 6], 7) == 4\nassert insert_pos([1, 3, 5, 6], 0) == 0\nassert insert_pos([], 4) == 0\nassert insert_pos([2, 2, 2], 2) == 0\nassert insert_pos([-5, -1], -3) == 1"
+    }
+   ],
+   "takeaway": "On a sorted list, think binary search first: `bisect` gives it to you for free."
+  },
+  {
+   "t": "drill",
+   "lvl": "easy",
+   "title": "All pairs with itertools",
+   "tag": "itertools",
+   "stmt": "Given a list of numbers and a target, return every pair `(a[i], a[j])` with i < j whose sum equals the target, in the order they are found.",
+   "ex": "[1, 2, 3, 4], 5  ->  [(1, 4), (2, 3)]\n[-1, 1, 0], 0  ->  [(-1, 1)]\n[3], 6  ->  []",
+   "hint": "Every pair means two nested loops, with the inner one starting after the outer one.",
+   "approaches": [
+    {
+     "name": "Nested loops",
+     "idea": "Let i run over every index and j over every later index, and keep the pairs that hit the target.",
+     "code": "def pairs_sum(a, target):\n    found = []\n    for i in range(len(a)):\n        for j in range(i + 1, len(a)):\n            if a[i] + a[j] == target:\n                found.append((a[i], a[j]))\n    return found",
+     "time": "O(n^2)",
+     "space": "O(1)",
+     "why": "There are about n * n / 2 pairs to check. Apart from the answer list, only two counters are stored.",
+     "test": "assert pairs_sum([1, 2, 3, 4], 5) == [(1, 4), (2, 3)]\nassert pairs_sum([-1, 1, 0], 0) == [(-1, 1)]\nassert pairs_sum([3], 6) == []\nassert pairs_sum([], 0) == []\nassert pairs_sum([2, 2, 2], 4) == [(2, 2), (2, 2), (2, 2)]"
+    },
+    {
+     "name": "combinations",
+     "idea": "`combinations(a, 2)` produces every pair with i < j in the same order as the nested loops.",
+     "code": "from itertools import combinations\n\ndef pairs_sum(a, target):\n    return [(x, y)\n            for x, y in combinations(a, 2)\n            if x + y == target]",
+     "time": "O(n^2)",
+     "space": "O(1)",
+     "why": "It still checks every pair, so the time is the same; `combinations` hands out pairs one by one without building them all first.",
+     "test": "assert pairs_sum([1, 2, 3, 4], 5) == [(1, 4), (2, 3)]\nassert pairs_sum([-1, 1, 0], 0) == [(-1, 1)]\nassert pairs_sum([3], 6) == []\nassert pairs_sum([], 0) == []\nassert pairs_sum([2, 2, 2], 4) == [(2, 2), (2, 2), (2, 2)]"
+    }
+   ],
+   "takeaway": "`combinations(a, 2)` replaces the \"for i, for j > i\" double loop."
+  }
+ ]
+}

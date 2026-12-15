@@ -1,0 +1,875 @@
+{
+  "id": "sheet-complexity",
+  "title": "Time & space complexity",
+  "blurb": "Count steps, read Big O and pick an approach that is fast enough.",
+  "blocks": [
+    {
+      "t": "p",
+      "x": "Two pieces of code can give the same answer, yet one finishes at once and the other takes hours. **Complexity** is how we describe that difference before we even run the code. It is the first tool you need, because every later topic and problem asks the same question: *how much work does this do when the input gets big?*"
+    },
+    {
+      "t": "h",
+      "x": "What complexity means"
+    },
+    {
+      "t": "p",
+      "x": "You might think the way to compare code is to time it with a stopwatch. The trouble is that the same code runs at different speeds on different machines. A new laptop is faster than an old phone, and even one computer runs faster or slower depending on what else it is doing. So seconds do not tell us much about the code itself."
+    },
+    {
+      "t": "p",
+      "x": "Instead we **count steps** and watch how that count **grows** as the input gets bigger. A few words you will see all the time:"
+    },
+    {
+      "t": "ul",
+      "x": [
+        "**Input size `n`**: how big the input is. For a list it is usually the number of items. For a string it is the number of characters. For a number it can be the number itself.",
+        "**Operation** (or **step**): one small piece of work that takes about the same time every time, such as adding two numbers, comparing two values or reading `a[i]`.",
+        "**Time complexity**: how the number of steps grows as `n` grows.",
+        "**Space complexity**: how the amount of extra memory grows as `n` grows."
+      ]
+    },
+    {
+      "t": "p",
+      "x": "We care about **growth** because small inputs are fast for almost any code. The real question is what happens when `n` goes from 100 to a million. Code whose steps grow slowly stays fast. Code whose steps grow quickly becomes unusable."
+    },
+    {
+      "t": "note",
+      "k": "why",
+      "x": "A rule like \"this code does about `n` steps\" stays true on every machine. A number like \"0.3 seconds\" is only true on yours, today."
+    },
+    {
+      "t": "h",
+      "x": "Counting steps as n grows"
+    },
+    {
+      "t": "p",
+      "x": "Let us count steps directly. Each function below adds 1 to a counter called `steps` every time it does a unit of work, then returns the count. The first does a fixed amount of work. The second has one loop. The third has a loop inside a loop, called a **nested loop**."
+    },
+    {
+      "t": "code",
+      "x": "def constant(n):\n    steps = 0\n    steps += 1  # one piece of work\n    return steps\n\ndef linear(n):\n    steps = 0\n    for i in range(n):\n        steps += 1\n    return steps\n\ndef nested(n):\n    steps = 0\n    for i in range(n):\n        for j in range(n):\n            steps += 1\n    return steps\n\nfor n in [10, 100, 1000]:\n    print(n, constant(n), linear(n), nested(n))",
+      "out": "10 1 10 100\n100 1 100 10000\n1000 1 1000 1000000",
+      "cap": "Each line shows n, then the step count of each function."
+    },
+    {
+      "t": "table",
+      "head": [
+        "n",
+        "constant",
+        "one loop",
+        "nested loop"
+      ],
+      "rows": [
+        [
+          "10",
+          "1",
+          "10",
+          "100"
+        ],
+        [
+          "100",
+          "1",
+          "100",
+          "10,000"
+        ],
+        [
+          "1,000",
+          "1",
+          "1,000",
+          "1,000,000"
+        ]
+      ]
+    },
+    {
+      "t": "p",
+      "x": "Look at what happens when `n` gets 10 times bigger. The constant function does not change at all. The single loop does 10 times more work. The nested loop does **100 times** more work, because both loops got 10 times longer. That pattern of growth is exactly what complexity describes."
+    },
+    {
+      "t": "guess",
+      "code": "steps = 0\nfor i in range(4):\n    for j in range(3):\n        steps += 1\nprint(steps)",
+      "out": "12",
+      "why": "The outer loop runs 4 times. Each time, the inner loop runs 3 times. So the counter goes up 4 times 3, which is 12. Nested loops **multiply**."
+    },
+    {
+      "t": "h",
+      "x": "Big O notation"
+    },
+    {
+      "t": "p",
+      "x": "**Big O notation** is the short way of writing how the step count grows. `O(n)` (said \"order n\" or \"O of n\") means \"the steps grow at most in proportion to `n`\". More exactly, Big O gives an **upper bound** for large `n`: once `n` is big enough, the step count is never more than some fixed multiple of the expression inside the brackets."
+    },
+    {
+      "t": "p",
+      "x": "Because Big O only cares about the **shape** of the growth for large `n`, we simplify with a few rules:"
+    },
+    {
+      "t": "ul",
+      "x": [
+        "**Drop constants.** Two loops one after the other do `2n` steps, but `O(2n)` is just `O(n)`. Doubling the work does not change the shape of the growth.",
+        "**Drop smaller terms.** `n² + n` steps is `O(n²)`. When `n` is a million, `n²` is a million million, and the extra `n` hardly matters.",
+        "**Different inputs get different letters.** If a function takes two lists of sizes `n` and `m`, looping over one then the other is `O(n + m)`, and looping over one inside the other is `O(n · m)`. Do not call both sizes `n`, because they can be very different."
+      ],
+      "ord": true
+    },
+    {
+      "t": "code",
+      "x": "def two_loops(n):\n    steps = 0\n    for i in range(n):\n        steps += 1\n    for j in range(n):\n        steps += 1\n    return steps\n\nprint(two_loops(10), two_loops(1000))",
+      "out": "20 2000",
+      "cap": "2n steps, which is still O(n)."
+    },
+    {
+      "t": "p",
+      "x": "Some code does a different amount of work depending on the input, not just its size. **Linear search** looks through a list from the start until it finds a target. Let us count how many items it checks."
+    },
+    {
+      "t": "code",
+      "x": "def linear_search(a, target):\n    checks = 0\n    for x in a:\n        checks += 1\n        if x == target:\n            return checks\n    return checks\n\na = list(range(1, 101))  # 1 to 100\nprint(linear_search(a, 1))\nprint(linear_search(a, 50))\nprint(linear_search(a, 999))",
+      "out": "1\n50\n100",
+      "cap": "Found first, found in the middle, not there at all."
+    },
+    {
+      "t": "ul",
+      "x": [
+        "**Best case**: the luckiest input. The target is first, so 1 check: `O(1)`.",
+        "**Average case**: a typical input. The target is somewhere in the middle, so about `n / 2` checks, which is still `O(n)`.",
+        "**Worst case**: the unluckiest input. The target is last or missing, so `n` checks: `O(n)`."
+      ]
+    },
+    {
+      "t": "p",
+      "x": "When people say \"linear search is `O(n)`\", they mean the **worst case**. We usually quote the worst case, because it is a promise: the code will never be slower than that."
+    },
+    {
+      "t": "note",
+      "k": "ask",
+      "x": "You may meet two related symbols. **Big Omega**, written `Ω(...)`, is a *lower* bound: the code needs at least this much growth. **Big Theta**, written `Θ(...)`, means the upper and lower bounds match, so the growth is exactly that shape. In everyday talk and in interviews, people say Big O and mean the tight answer.",
+      "title": "Big Omega and Big Theta"
+    },
+    {
+      "t": "h",
+      "x": "Common complexity classes"
+    },
+    {
+      "t": "p",
+      "x": "A handful of shapes come up again and again. Here they are in order, from the **best** (the step count grows slowest) to the **worst** (it grows fastest)."
+    },
+    {
+      "t": "p",
+      "x": "**O(1), constant time.** The work does not depend on `n` at all. Reading one item by its index, or adding two numbers, is `O(1)`."
+    },
+    {
+      "t": "code",
+      "x": "def first_item(a):\n    return a[0]  # one step, however long a is\n\nprint(first_item([7, 3, 9]))\nprint(first_item(list(range(1000000))))",
+      "out": "7\n0"
+    },
+    {
+      "t": "p",
+      "x": "**O(log n), logarithmic time.** Each step cuts the problem in **half**. The **logarithm** (base 2) of `n`, written `log n`, is how many times you can halve `n` before you reach 1. Since 2 multiplied by itself 10 times is 1,024, `log 1000` is about 10."
+    },
+    {
+      "t": "code",
+      "x": "def halvings(n):\n    steps = 0\n    while n > 1:\n        n //= 2\n        steps += 1\n    return steps\n\nfor n in [8, 1000, 1000000]:\n    print(n, halvings(n))",
+      "out": "8 3\n1000 9\n1000000 19",
+      "cap": "A million only needs 19 halvings."
+    },
+    {
+      "t": "p",
+      "x": "**Binary search** uses this idea on a **sorted** list. Look at the middle item. If the target is smaller, throw away the right half. If it is bigger, throw away the left half. Each check halves what is left."
+    },
+    {
+      "t": "code",
+      "x": "def binary_search(a, target):\n    lo, hi = 0, len(a) - 1\n    checks = 0\n    while lo <= hi:\n        mid = (lo + hi) // 2\n        checks += 1\n        if a[mid] == target:\n            return mid, checks\n        if a[mid] < target:\n            lo = mid + 1\n        else:\n            hi = mid - 1\n    return -1, checks\n\na = list(range(1000000))\nprint(binary_search(a, 765432))",
+      "out": "(765432, 17)",
+      "cap": "(index found, number of checks) in a list of a million."
+    },
+    {
+      "t": "p",
+      "x": "**O(n), linear time.** You look at each item once, or a fixed number of times. Finding the largest item is a good example."
+    },
+    {
+      "t": "code",
+      "x": "def largest(a):\n    best = a[0]\n    for x in a:\n        if x > best:\n            best = x\n    return best\n\nprint(largest([4, 9, 2, 7]))",
+      "out": "9"
+    },
+    {
+      "t": "p",
+      "x": "**O(n log n).** This is the cost of a good **sorting** method. Python's `sorted` and `list.sort` are `O(n log n)`. You can picture it as \"`n` items, each doing about `log n` work\", as in this loop:"
+    },
+    {
+      "t": "code",
+      "x": "def n_log_n(n):\n    steps = 0\n    for i in range(n):\n        k = n\n        while k > 1:\n            k //= 2\n            steps += 1\n    return steps\n\nprint(n_log_n(8), n_log_n(1024))\nprint(sorted([5, 1, 4, 2, 3]))",
+      "out": "24 10240\n[1, 2, 3, 4, 5]",
+      "cap": "8 items times 3 halvings, 1024 items times 10 halvings."
+    },
+    {
+      "t": "p",
+      "x": "**O(n²), quadratic time.** Usually a loop inside a loop, both over the same input. Checking **every pair** of items is the classic case."
+    },
+    {
+      "t": "code",
+      "x": "def count_equal_pairs(a):\n    count = 0\n    for i in range(len(a)):\n        for j in range(len(a)):\n            if i < j and a[i] == a[j]:\n                count += 1\n    return count\n\nprint(count_equal_pairs([1, 2, 1, 2, 1]))",
+      "out": "4",
+      "cap": "Pairs of equal values: three 1-pairs and one 2-pair."
+    },
+    {
+      "t": "p",
+      "x": "**O(2ⁿ), exponential time.** The work **doubles** every time `n` goes up by 1. The plain recursive Fibonacci function does this, because each call makes two more calls. We count the calls with a list holding one number, so the function can change it. Keep `n` small here."
+    },
+    {
+      "t": "code",
+      "x": "def fib(n, calls):\n    calls[0] += 1\n    if n < 2:\n        return n\n    return fib(n - 1, calls) + fib(n - 2, calls)\n\nfor n in [5, 10, 15, 20]:\n    calls = [0]\n    print(n, fib(n, calls), calls[0])",
+      "out": "5 5 15\n10 55 177\n15 610 1973\n20 6765 21891",
+      "cap": "n, the answer, and how many calls it took."
+    },
+    {
+      "t": "p",
+      "x": "Going from `n` = 10 to `n` = 20 multiplied the calls by more than 100. By `n` = 40 it would be hundreds of millions of calls. Here is a rough feel for how fast each class grows:"
+    },
+    {
+      "t": "table",
+      "head": [
+        "Class",
+        "n = 10",
+        "n = 100",
+        "n = 1,000",
+        "n = 1 million"
+      ],
+      "rows": [
+        [
+          "O(1)",
+          "1",
+          "1",
+          "1",
+          "1"
+        ],
+        [
+          "O(log n)",
+          "about 3",
+          "about 7",
+          "about 10",
+          "about 20"
+        ],
+        [
+          "O(n)",
+          "10",
+          "100",
+          "1,000",
+          "1 million"
+        ],
+        [
+          "O(n log n)",
+          "about 33",
+          "about 660",
+          "about 10,000",
+          "about 20 million"
+        ],
+        [
+          "O(n²)",
+          "100",
+          "10,000",
+          "1 million",
+          "1 million million"
+        ],
+        [
+          "O(2ⁿ)",
+          "about 1,000",
+          "too many",
+          "too many",
+          "too many"
+        ]
+      ]
+    },
+    {
+      "t": "note",
+      "k": "tip",
+      "x": "Learn this order by heart: `O(1)` < `O(log n)` < `O(n)` < `O(n log n)` < `O(n²)` < `O(2ⁿ)`. Improving code usually means moving one step left in that list."
+    },
+    {
+      "t": "h",
+      "x": "Working out the complexity of code"
+    },
+    {
+      "t": "p",
+      "x": "You do not need to run code to find its complexity. Read it and apply these rules:"
+    },
+    {
+      "t": "ul",
+      "x": [
+        "**One block after another: add.** A loop of `n` then a loop of `m` is `O(n + m)`. Then keep only the biggest term.",
+        "**Loop inside a loop: multiply.** An outer loop of `n` with an inner loop of `m` is `O(n · m)`.",
+        "**Halving or doubling: log.** A loop where `n` is divided by 2 (or `i` is multiplied by 2) each time runs about `log n` times.",
+        "**Inner loop depends on the outer one.** If the inner loop runs `i` times for `i` = 0, 1, 2 and so on up to `n`, the total is about 1 + 2 + ... + n = n(n + 1) / 2. That is about `n² / 2`, so `O(n²)`.",
+        "**Function calls cost what they do inside.** A call inside a loop is not one step. Count the call's own cost and multiply by how often it runs."
+      ],
+      "ord": true
+    },
+    {
+      "t": "p",
+      "x": "**Worked example 1: blocks one after another.**"
+    },
+    {
+      "t": "code",
+      "x": "def example1(a):\n    total = 0\n    for x in a:          # n steps\n        total += x\n    for x in a:          # n steps\n        for y in a:      # n steps each time\n            total += 1\n    return total\n\nprint(example1([1, 2, 3]))",
+      "out": "15",
+      "cap": "n + n² steps, which is O(n²)."
+    },
+    {
+      "t": "p",
+      "x": "The first loop is `O(n)` and the nested part is `O(n²)`. Adding gives `O(n + n²)`, and dropping the smaller term leaves `O(n²)`."
+    },
+    {
+      "t": "p",
+      "x": "**Worked example 2: an inner loop that grows.**"
+    },
+    {
+      "t": "code",
+      "x": "def triangle(n):\n    steps = 0\n    for i in range(n):\n        for j in range(i):\n            steps += 1\n    return steps\n\nfor n in [10, 100, 1000]:\n    print(n, triangle(n), n * (n - 1) // 2)",
+      "out": "10 45 45\n100 4950 4950\n1000 499500 499500",
+      "cap": "The count matches the formula n(n - 1) / 2."
+    },
+    {
+      "t": "p",
+      "x": "The inner loop runs 0, then 1, then 2 times, and so on. That adds up to about half of `n²`. Half is a constant, so we drop it: `O(n²)`."
+    },
+    {
+      "t": "guess",
+      "code": "steps = 0\nn = 6\nfor i in range(n):\n    for j in range(i + 1, n):\n        steps += 1\nprint(steps)",
+      "out": "15",
+      "why": "When `i` is 0 the inner loop runs 5 times, then 4, 3, 2, 1 and 0. That is 5 + 4 + 3 + 2 + 1 = 15, which is 6 times 5 divided by 2. This is the \"every pair once\" loop, and it is `O(n²)`."
+    },
+    {
+      "t": "p",
+      "x": "**Worked example 3: a doubling loop.**"
+    },
+    {
+      "t": "guess",
+      "code": "i = 1\nsteps = 0\nwhile i < 1000:\n    i *= 2\n    steps += 1\nprint(steps)",
+      "out": "10",
+      "why": "`i` goes 1, 2, 4, 8, ... 512, 1024. It takes 10 doublings to reach 1,024, which is no longer below 1,000. Doubling up to `n` takes about `log n` steps, so this is `O(log n)`."
+    },
+    {
+      "t": "p",
+      "x": "**Worked example 4: hidden work inside a call.** Here each check `x in b` looks like one step, but on a list Python has to walk through the list to answer it."
+    },
+    {
+      "t": "code",
+      "x": "def common_count(a, b):\n    count = 0\n    for x in a:       # n times\n        if x in b:    # up to m steps on a list\n            count += 1\n    return count\n\nprint(common_count([1, 2, 3, 4], [4, 3, 9]))",
+      "out": "2",
+      "cap": "O(n · m) with a list b."
+    },
+    {
+      "t": "p",
+      "x": "Turning `b` into a **set** first makes each check `O(1)` on average, because a set finds items by a calculated position (a **hash**) instead of searching. Building the set costs `O(m)` once, so the whole thing becomes `O(n + m)`."
+    },
+    {
+      "t": "table",
+      "head": [
+        "Operation",
+        "Cost"
+      ],
+      "rows": [
+        [
+          "`a[i]`, `len(a)`, `a.append(x)`",
+          "O(1)"
+        ],
+        [
+          "`x in a` for a list",
+          "O(n)"
+        ],
+        [
+          "`x in s` for a set or dict",
+          "O(1) on average"
+        ],
+        [
+          "`a[i:j]` (a slice)",
+          "O(j - i), because it copies"
+        ],
+        [
+          "`a.insert(0, x)`, `a.pop(0)`",
+          "O(n), everything shifts"
+        ],
+        [
+          "`a.pop()` from the end",
+          "O(1)"
+        ],
+        [
+          "`sum(a)`, `max(a)`, `a.count(x)`",
+          "O(n)"
+        ],
+        [
+          "`sorted(a)`, `a.sort()`",
+          "O(n log n)"
+        ]
+      ]
+    },
+    {
+      "t": "h",
+      "x": "Space complexity"
+    },
+    {
+      "t": "p",
+      "x": "**Space complexity** describes how much **memory** the code needs as `n` grows. It is split into two parts:"
+    },
+    {
+      "t": "ul",
+      "x": [
+        "**Input space**: the memory the input itself already uses. A list of `n` items takes `O(n)` space no matter what you do with it.",
+        "**Extra space** (also called **auxiliary space**): any new memory your code creates, such as new lists, dicts, strings or recursive calls."
+      ]
+    },
+    {
+      "t": "p",
+      "x": "When people quote the space of a solution, they normally mean the **extra** space. The function below keeps only one number, however long the list is, so it uses `O(1)` extra space."
+    },
+    {
+      "t": "code",
+      "x": "def total(a):\n    s = 0\n    for x in a:\n        s += x\n    return s\n\nprint(total([3, 1, 4, 1, 5]))",
+      "out": "14",
+      "cap": "O(n) time, O(1) extra space."
+    },
+    {
+      "t": "p",
+      "x": "This one builds a **new** list the same length as the input, so it uses `O(n)` extra space."
+    },
+    {
+      "t": "code",
+      "x": "def doubled(a):\n    out = []\n    for x in a:\n        out.append(x * 2)\n    return out\n\nprint(doubled([3, 1, 4]))",
+      "out": "[6, 2, 8]",
+      "cap": "O(n) time, O(n) extra space."
+    },
+    {
+      "t": "p",
+      "x": "**Recursion** (a function calling itself) also uses memory. Every call that has started but not yet finished waits on the **call stack**, the list Python keeps of calls in progress. If calls go `n` deep, the stack holds `n` calls at once, which is `O(n)` space even when no list is created. Here we track how deep the calls go."
+    },
+    {
+      "t": "code",
+      "x": "deepest = 0\n\ndef sum_to(n, depth=1):\n    global deepest\n    deepest = max(deepest, depth)\n    if n == 0:\n        return 0\n    return n + sum_to(n - 1, depth + 1)\n\nprint(sum_to(5), deepest)",
+      "out": "15 6",
+      "cap": "sum_to(5) waits on 5 more calls: 6 calls deep in total."
+    },
+    {
+      "t": "note",
+      "k": "gotcha",
+      "x": "Python stops recursion at about 1,000 calls deep and raises `RecursionError`. A simple loop does the same sum with `O(1)` extra space and no limit."
+    },
+    {
+      "t": "h",
+      "x": "Practical limits: picking an approach from n"
+    },
+    {
+      "t": "p",
+      "x": "Problems usually tell you how big the input can be, for example \"`n` is at most 100,000\". That limit is a big clue about which complexity you need. Plain Python runs very roughly **10 million to 100 million simple steps per second** (C++ is often 10 to 50 times faster). If the code must finish in about a second, this rough table helps:"
+    },
+    {
+      "t": "table",
+      "head": [
+        "Complexity",
+        "Largest n that is usually fine"
+      ],
+      "rows": [
+        [
+          "O(2ⁿ)",
+          "about 20"
+        ],
+        [
+          "O(n³)",
+          "about 200 to 500"
+        ],
+        [
+          "O(n²)",
+          "about 3,000 to 10,000"
+        ],
+        [
+          "O(n log n)",
+          "about 100,000 to 1 million"
+        ],
+        [
+          "O(n)",
+          "about 1 million to 10 million"
+        ],
+        [
+          "O(log n), O(1)",
+          "practically any size"
+        ]
+      ]
+    },
+    {
+      "t": "p",
+      "x": "So if `n` can be 100,000, an `O(n²)` idea needs about 10 thousand million steps and will be far too slow. You need `O(n log n)` or better. If `n` is at most 20, even an `O(2ⁿ)` idea that tries every possibility is fine."
+    },
+    {
+      "t": "note",
+      "k": "tip",
+      "x": "Read the limits **before** you start writing. They often tell you which kind of solution the problem expects."
+    },
+    {
+      "t": "h",
+      "x": "Common mistakes"
+    },
+    {
+      "t": "p",
+      "x": "**Hidden loops inside built-ins.** Some one-line operations walk through a whole list or string. Put one inside a loop and your `O(n)` code quietly becomes `O(n²)`:"
+    },
+    {
+      "t": "ul",
+      "x": [
+        "`x in a_list` checks items one by one: `O(n)`. Use a set for many checks.",
+        "`a.insert(0, x)` and `a.pop(0)` shift every other item along: `O(n)`. Append to the end and reverse once, or use `collections.deque`.",
+        "`s += ch` in a loop may copy the whole string each time, because strings cannot be changed in place. Collect pieces in a list and call `\"\".join(pieces)` once at the end.",
+        "`a.count(x)` scans the whole list. Calling it for every item is `O(n²)`. Count everything in one pass with a dict instead."
+      ]
+    },
+    {
+      "t": "p",
+      "x": "Here is the `.count` mistake and its fix. Both give the same answer, but the second makes only one pass."
+    },
+    {
+      "t": "code",
+      "x": "def most_common_slow(a):\n    best = a[0]\n    for x in a:                  # n times\n        if a.count(x) > a.count(best):  # O(n)\n            best = x\n    return best\n\ndef most_common_fast(a):\n    counts = {}\n    for x in a:                  # n times, O(1) each\n        counts[x] = counts.get(x, 0) + 1\n    return max(counts, key=counts.get)\n\na = [3, 1, 3, 2, 3, 1]\nprint(most_common_slow(a), most_common_fast(a))",
+      "out": "3 3",
+      "cap": "O(n²) against O(n) time."
+    },
+    {
+      "t": "p",
+      "x": "**Thinking two loops always means O(n²).** Two loops **one after the other** add, they do not multiply. Only a loop **inside** another loop multiplies."
+    },
+    {
+      "t": "guess",
+      "code": "steps = 0\nfor i in range(5):\n    steps += 1\nfor j in range(5):\n    steps += 1\nprint(steps)",
+      "out": "10",
+      "why": "The second loop starts only after the first has finished, so the steps add: 5 + 5 = 10, not 5 times 5. That is `O(n)`."
+    },
+    {
+      "t": "p",
+      "x": "**Counting a loop as O(n) when it is not.** Always ask how the loop variable changes. A loop that goes up by 1 is `O(n)`, a loop that halves is `O(log n)`, and a loop that goes up by 2 is still `O(n)`, because `n / 2` is just `n` with a constant dropped."
+    },
+    {
+      "t": "guess",
+      "code": "n = 64\nsteps = 0\nwhile n > 1:\n    n //= 2\n    steps += 1\nprint(steps)",
+      "out": "6",
+      "why": "64 halves to 32, 16, 8, 4, 2 and finally 1. That is 6 halvings, and 2 multiplied by itself 6 times is 64. Halving loops are `O(log n)`."
+    },
+    {
+      "t": "p",
+      "x": "Time to practise. Each problem below is small, but the real task is to **state the time and space complexity** of each approach and see why the better one wins. Work it out yourself before opening the solutions."
+    },
+    {
+      "t": "drill",
+      "lvl": "beginner",
+      "title": "Find a duplicate: brute force vs set",
+      "tag": "complexity",
+      "stmt": "Given a list `nums`, return `True` if any value appears more than once, otherwise `False`. Write it, then state the time and space complexity of your approach.",
+      "ex": "[1, 2, 3, 1]  ->  True\n[1, 2, 3]  ->  False\n[]  ->  False",
+      "hint": "Comparing every pair works but is slow. Can you remember what you have already seen?",
+      "approaches": [
+        {
+          "name": "Compare every pair",
+          "idea": "For each index `i`, compare `nums[i]` with every later item.",
+          "code": "def has_duplicate(nums):\n    n = len(nums)\n    for i in range(n):\n        for j in range(i + 1, n):\n            if nums[i] == nums[j]:\n                return True\n    return False",
+          "time": "O(n²)",
+          "space": "O(1)",
+          "why": "The nested loops check about `n² / 2` pairs in the worst case (no duplicate). Only two index variables are kept.",
+          "test": "assert has_duplicate([1, 2, 3, 1]) is True\nassert has_duplicate([1, 2, 3]) is False\nassert has_duplicate([]) is False\nassert has_duplicate([5, 5]) is True"
+        },
+        {
+          "name": "Sort first",
+          "idea": "After sorting, equal values sit next to each other, so only neighbours need comparing.",
+          "code": "def has_duplicate(nums):\n    s = sorted(nums)\n    for i in range(1, len(s)):\n        if s[i] == s[i - 1]:\n            return True\n    return False",
+          "time": "O(n log n)",
+          "space": "O(n)",
+          "why": "Sorting costs `O(n log n)` and the scan is `O(n)`, so sorting wins. `sorted` makes a new list, which is `O(n)` extra space.",
+          "test": "assert has_duplicate([1, 2, 3, 1]) is True\nassert has_duplicate([1, 2, 3]) is False\nassert has_duplicate([]) is False\nassert has_duplicate([4, 1, 4]) is True"
+        },
+        {
+          "name": "Remember what you have seen",
+          "idea": "Keep a set of values seen so far. If the current value is already in it, you found a duplicate.",
+          "code": "def has_duplicate(nums):\n    seen = set()\n    for x in nums:\n        if x in seen:\n            return True\n        seen.add(x)\n    return False",
+          "time": "O(n)",
+          "space": "O(n)",
+          "why": "One pass, and each set check or add is `O(1)` on average. The set can grow to hold all `n` values.",
+          "test": "assert has_duplicate([1, 2, 3, 1]) is True\nassert has_duplicate([1, 2, 3]) is False\nassert has_duplicate([]) is False\nassert has_duplicate(list(range(10000)) + [0]) is True"
+        }
+      ],
+      "takeaway": "Trading `O(n)` extra memory for a set often turns `O(n²)` time into `O(n)`."
+    },
+    {
+      "t": "drill",
+      "lvl": "easy",
+      "title": "Count pairs that sum to k",
+      "tag": "complexity",
+      "stmt": "Given a list `nums` and a number `k`, return how many pairs of positions `i < j` have `nums[i] + nums[j] == k`. State the time and space complexity.",
+      "ex": "nums = [1, 5, 7, -1], k = 6  ->  2\nnums = [1, 1, 1], k = 2  ->  3\nnums = [], k = 4  ->  0",
+      "hint": "For each number `x`, the partner you need is `k - x`. How many of those have you already passed?",
+      "approaches": [
+        {
+          "name": "Try every pair",
+          "idea": "Two nested loops over all pairs `i < j`, counting the ones that add up to `k`.",
+          "code": "def count_pairs(nums, k):\n    count = 0\n    n = len(nums)\n    for i in range(n):\n        for j in range(i + 1, n):\n            if nums[i] + nums[j] == k:\n                count += 1\n    return count",
+          "time": "O(n²)",
+          "space": "O(1)",
+          "why": "Every pair is checked once: `n(n - 1) / 2` checks. Only a counter is stored.",
+          "test": "assert count_pairs([1, 5, 7, -1], 6) == 2\nassert count_pairs([1, 1, 1], 2) == 3\nassert count_pairs([], 4) == 0\nassert count_pairs([3], 6) == 0"
+        },
+        {
+          "name": "Count partners with a dict",
+          "idea": "Walk through once. Before recording `x`, add how many times `k - x` has appeared so far. Then record `x`.",
+          "code": "def count_pairs(nums, k):\n    seen = {}\n    count = 0\n    for x in nums:\n        count += seen.get(k - x, 0)\n        seen[x] = seen.get(x, 0) + 1\n    return count",
+          "time": "O(n)",
+          "space": "O(n)",
+          "why": "One pass with `O(1)` average dict work per item. The dict may hold up to `n` different values.",
+          "test": "assert count_pairs([1, 5, 7, -1], 6) == 2\nassert count_pairs([1, 1, 1], 2) == 3\nassert count_pairs([], 4) == 0\nassert count_pairs([2, 2, 2, 2], 4) == 6"
+        }
+      ],
+      "takeaway": "\"Look up the partner you need\" in a dict replaces the inner loop."
+    },
+    {
+      "t": "drill",
+      "lvl": "beginner",
+      "title": "Sum of all cells in a grid",
+      "tag": "complexity",
+      "stmt": "Given a grid (a list of rows, each a list of numbers) with `r` rows and `c` columns, return the sum of every cell. State the time and space complexity in terms of `r` and `c`.",
+      "ex": "[[1, 2], [3, 4]]  ->  10\n[[5]]  ->  5\n[]  ->  0",
+      "hint": "Every cell must be read at least once. How many cells are there?",
+      "approaches": [
+        {
+          "name": "Nested loops",
+          "idea": "Loop over each row, and inside that over each value in the row, adding to a running total.",
+          "code": "def grid_sum(grid):\n    total = 0\n    for row in grid:\n        for x in row:\n            total += x\n    return total",
+          "time": "O(r · c)",
+          "space": "O(1)",
+          "why": "The inner line runs once per cell, and there are `r · c` cells. This is **not** `O(n²)` unless the grid is square: use two letters for two sizes.",
+          "test": "assert grid_sum([[1, 2], [3, 4]]) == 10\nassert grid_sum([[5]]) == 5\nassert grid_sum([]) == 0\nassert grid_sum([[1, 2, 3]]) == 6"
+        },
+        {
+          "name": "Built-in sum per row",
+          "idea": "Add up each row with `sum`, then add those row totals.",
+          "code": "def grid_sum(grid):\n    return sum(sum(row) for row in grid)",
+          "time": "O(r · c)",
+          "space": "O(1)",
+          "why": "Shorter, but `sum(row)` is a hidden loop of `c` steps, done `r` times. Same complexity, just less typing.",
+          "test": "assert grid_sum([[1, 2], [3, 4]]) == 10\nassert grid_sum([[5]]) == 5\nassert grid_sum([]) == 0"
+        }
+      ],
+      "takeaway": "Reading all the input is a lower limit: you cannot sum `r · c` cells in fewer than `r · c` steps."
+    },
+    {
+      "t": "drill",
+      "lvl": "beginner",
+      "title": "Halving loop step count",
+      "tag": "complexity",
+      "stmt": "Write `halving_steps(n)` that returns how many times you can replace `n` with `n // 2` before `n` becomes 1 (for `n >= 1`). State the time complexity, and say why it is not `O(n)`.",
+      "ex": "1  ->  0\n8  ->  3\n1000  ->  9",
+      "hint": "Simulate it with a while loop and a counter. Then think about how the count grows when `n` doubles.",
+      "approaches": [
+        {
+          "name": "Simulate the halving",
+          "idea": "Keep halving and counting until `n` is 1.",
+          "code": "def halving_steps(n):\n    steps = 0\n    while n > 1:\n        n //= 2\n        steps += 1\n    return steps",
+          "time": "O(log n)",
+          "space": "O(1)",
+          "why": "Doubling `n` adds just **one** more step, which is the mark of `log n`. For `n` = a million it runs only 19 times.",
+          "test": "assert halving_steps(1) == 0\nassert halving_steps(8) == 3\nassert halving_steps(1000) == 9\nassert halving_steps(10 ** 6) == 19"
+        },
+        {
+          "name": "Count the binary digits",
+          "idea": "Halving with `//` removes one binary digit (bit). So the answer is the number of bits minus 1, which Python gives with `n.bit_length()`.",
+          "code": "def halving_steps(n):\n    return n.bit_length() - 1",
+          "time": "O(1)",
+          "space": "O(1)",
+          "why": "For normal-sized whole numbers `bit_length` is a single quick operation, so no loop is needed.",
+          "test": "assert halving_steps(1) == 0\nassert halving_steps(8) == 3\nassert halving_steps(1000) == 9\nassert halving_steps(1023) == 9"
+        }
+      ],
+      "takeaway": "If each step halves the problem, the loop is `O(log n)`."
+    },
+    {
+      "t": "drill",
+      "lvl": "easy",
+      "title": "Check membership many times: list vs set",
+      "tag": "complexity",
+      "stmt": "Given a list `items` of size `n` and a list `queries` of size `q`, return how many queries appear in `items`. State the time and space complexity of a list-based and a set-based approach.",
+      "ex": "items = [4, 8, 15], queries = [8, 1, 15, 15]  ->  3\nitems = [], queries = [1]  ->  0",
+      "hint": "`in` on a list is a hidden loop. What structure answers `in` quickly?",
+      "approaches": [
+        {
+          "name": "Search the list each time",
+          "idea": "For each query, use `in` on the list.",
+          "code": "def count_found(items, queries):\n    found = 0\n    for x in queries:\n        if x in items:\n            found += 1\n    return found",
+          "time": "O(n · q)",
+          "space": "O(1)",
+          "why": "Each `x in items` may scan all `n` items, and it happens `q` times.",
+          "test": "assert count_found([4, 8, 15], [8, 1, 15, 15]) == 3\nassert count_found([], [1]) == 0\nassert count_found([1, 2], []) == 0"
+        },
+        {
+          "name": "Build a set once",
+          "idea": "Turn `items` into a set first, then each check is fast.",
+          "code": "def count_found(items, queries):\n    item_set = set(items)\n    found = 0\n    for x in queries:\n        if x in item_set:\n            found += 1\n    return found",
+          "time": "O(n + q)",
+          "space": "O(n)",
+          "why": "Building the set costs `O(n)` once. Each of the `q` checks is `O(1)` on average. The set stores up to `n` values.",
+          "test": "assert count_found([4, 8, 15], [8, 1, 15, 15]) == 3\nassert count_found([], [1]) == 0\nassert count_found([1, 2], []) == 0\nassert count_found(list(range(5000)), list(range(5000))) == 5000"
+        }
+      ],
+      "takeaway": "Paying `O(n)` once to build a set saves `O(n)` on every later lookup."
+    },
+    {
+      "t": "drill",
+      "lvl": "beginner",
+      "title": "Reversed copy vs reverse in place",
+      "tag": "complexity",
+      "stmt": "Reverse a list in two ways: return a **new** reversed list, and reverse the **same** list without making a new one. State the time and extra space of each.",
+      "ex": "[1, 2, 3, 4]  ->  [4, 3, 2, 1]\n[]  ->  []",
+      "hint": "For the in-place version, swap the two ends and move inwards.",
+      "approaches": [
+        {
+          "name": "Build a reversed copy",
+          "idea": "Walk the list from the back and append each item to a new list.",
+          "code": "def reverse_list(a):\n    out = []\n    for i in range(len(a) - 1, -1, -1):\n        out.append(a[i])\n    return out",
+          "time": "O(n)",
+          "space": "O(n)",
+          "why": "Each item is visited once, but the new list holds all `n` items, so the extra space is `O(n)`. The original is left unchanged.",
+          "test": "a = [1, 2, 3, 4]\nassert reverse_list(a) == [4, 3, 2, 1]\nassert a == [1, 2, 3, 4]\nassert reverse_list([]) == []\nassert reverse_list([7]) == [7]"
+        },
+        {
+          "name": "Swap in place",
+          "idea": "Use two positions, one at each end. Swap them, then move both towards the middle until they meet.",
+          "code": "def reverse_list(a):\n    i, j = 0, len(a) - 1\n    while i < j:\n        a[i], a[j] = a[j], a[i]\n        i += 1\n        j -= 1\n    return a",
+          "time": "O(n)",
+          "space": "O(1)",
+          "why": "About `n / 2` swaps, which is `O(n)`. Only two index variables are used, so the extra space is `O(1)`. The input list itself is changed.",
+          "test": "a = [1, 2, 3, 4]\nassert reverse_list(a) == [4, 3, 2, 1]\nassert a == [4, 3, 2, 1]\nassert reverse_list([]) == []\nassert reverse_list([1, 2, 3]) == [3, 2, 1]"
+        }
+      ],
+      "takeaway": "Same time, different space: in-place work saves memory but changes the input."
+    },
+    {
+      "t": "drill",
+      "lvl": "easy",
+      "title": "Recursive sum and its stack space",
+      "tag": "complexity",
+      "stmt": "Return `1 + 2 + ... + n` for `n >= 0`. Compare a recursive version, a loop and a formula, and state the time and space of each.",
+      "ex": "0  ->  0\n5  ->  15\n100  ->  5050",
+      "hint": "Every unfinished recursive call takes up room on the call stack.",
+      "approaches": [
+        {
+          "name": "Recursion",
+          "idea": "The sum up to `n` is `n` plus the sum up to `n - 1`. The sum up to 0 is 0.",
+          "code": "def sum_to(n):\n    if n == 0:\n        return 0\n    return n + sum_to(n - 1)",
+          "time": "O(n)",
+          "space": "O(n)",
+          "why": "There are `n + 1` calls, each doing `O(1)` work. They are all waiting on the stack at the deepest point, so the space is `O(n)`, and very large `n` hits `RecursionError`.",
+          "test": "assert sum_to(0) == 0\nassert sum_to(5) == 15\nassert sum_to(100) == 5050"
+        },
+        {
+          "name": "A loop",
+          "idea": "Add each number from 1 to `n` to a running total.",
+          "code": "def sum_to(n):\n    total = 0\n    for i in range(1, n + 1):\n        total += i\n    return total",
+          "time": "O(n)",
+          "space": "O(1)",
+          "why": "Still `n` steps, but only one total is kept, and there is no depth limit.",
+          "test": "assert sum_to(0) == 0\nassert sum_to(5) == 15\nassert sum_to(100) == 5050\nassert sum_to(100000) == 5000050000"
+        },
+        {
+          "name": "The formula",
+          "idea": "Pair the first and last numbers: the total is `n(n + 1) / 2`.",
+          "code": "def sum_to(n):\n    return n * (n + 1) // 2",
+          "time": "O(1)",
+          "space": "O(1)",
+          "why": "A fixed number of arithmetic steps, whatever `n` is.",
+          "test": "assert sum_to(0) == 0\nassert sum_to(5) == 15\nassert sum_to(100) == 5050\nassert sum_to(10 ** 9) == 500000000500000000"
+        }
+      ],
+      "takeaway": "Recursion depth counts as space: `n` calls deep means `O(n)` memory."
+    },
+    {
+      "t": "drill",
+      "lvl": "medium",
+      "title": "Prefix sums for range queries",
+      "tag": "complexity",
+      "stmt": "Given a list `nums` of size `n` and `q` queries `(l, r)`, return a list with the sum of `nums[l]` to `nums[r]` (both included) for each query. State the time and space of each approach.",
+      "ex": "nums = [2, 4, 1, 3], queries = [(0, 1), (1, 3), (2, 2)]\n->  [6, 8, 1]",
+      "hint": "Store running totals once. How can two running totals give the sum of a range?",
+      "approaches": [
+        {
+          "name": "Add up each range",
+          "idea": "For each query, loop from `l` to `r` and add the values.",
+          "code": "def range_sums(nums, queries):\n    out = []\n    for l, r in queries:\n        s = 0\n        for i in range(l, r + 1):\n            s += nums[i]\n        out.append(s)\n    return out",
+          "time": "O(n · q)",
+          "space": "O(1)",
+          "why": "A range can cover the whole list, so each query is up to `n` steps. The extra space ignores the answer list, which every approach must build.",
+          "test": "nums = [2, 4, 1, 3]\nqs = [(0, 1), (1, 3), (2, 2)]\nassert range_sums(nums, qs) == [6, 8, 1]\nassert range_sums(nums, [(0, 3)]) == [10]\nassert range_sums(nums, []) == []"
+        },
+        {
+          "name": "Prefix sums",
+          "idea": "Build `pre` where `pre[i]` is the sum of the first `i` items. Then the sum from `l` to `r` is `pre[r + 1] - pre[l]`.",
+          "code": "def range_sums(nums, queries):\n    pre = [0]\n    for x in nums:\n        pre.append(pre[-1] + x)\n    out = []\n    for l, r in queries:\n        out.append(pre[r + 1] - pre[l])\n    return out",
+          "time": "O(n + q)",
+          "space": "O(n)",
+          "why": "Building `pre` is one `O(n)` pass. Each query is then a single subtraction, `O(1)`. The `pre` list holds `n + 1` numbers.",
+          "test": "nums = [2, 4, 1, 3]\nqs = [(0, 1), (1, 3), (2, 2)]\nassert range_sums(nums, qs) == [6, 8, 1]\nassert range_sums(nums, [(0, 3)]) == [10]\nassert range_sums(nums, []) == []\nassert range_sums([5], [(0, 0)]) == [5]"
+        }
+      ],
+      "takeaway": "Do the shared work once up front, and many queries become cheap."
+    },
+    {
+      "t": "drill",
+      "lvl": "medium",
+      "title": "Count smaller numbers for each item",
+      "tag": "complexity",
+      "stmt": "Given a list `nums`, return a list where position `i` holds how many values in `nums` are strictly smaller than `nums[i]`. State the time and space complexity.",
+      "ex": "[8, 1, 2, 2, 3]  ->  [4, 0, 1, 1, 3]\n[7, 7]  ->  [0, 0]",
+      "hint": "In a sorted copy, the first position where `x` appears equals how many values are smaller than `x`.",
+      "approaches": [
+        {
+          "name": "Compare with everything",
+          "idea": "For each item, loop over the whole list and count smaller values.",
+          "code": "def smaller_counts(nums):\n    out = []\n    for x in nums:\n        c = 0\n        for y in nums:\n            if y < x:\n                c += 1\n        out.append(c)\n    return out",
+          "time": "O(n²)",
+          "space": "O(1)",
+          "why": "`n` items, each compared with all `n` items. Apart from the answer list, only a counter is kept.",
+          "test": "assert smaller_counts([8, 1, 2, 2, 3]) == [4, 0, 1, 1, 3]\nassert smaller_counts([7, 7]) == [0, 0]\nassert smaller_counts([]) == []"
+        },
+        {
+          "name": "Sort and record first positions",
+          "idea": "Sort a copy. Walk through it and record, for each value, the first index where it appears. That index is the count of smaller values.",
+          "code": "def smaller_counts(nums):\n    s = sorted(nums)\n    first = {}\n    for i, x in enumerate(s):\n        if x not in first:\n            first[x] = i\n    return [first[x] for x in nums]",
+          "time": "O(n log n)",
+          "space": "O(n)",
+          "why": "Sorting costs `O(n log n)`. The walk and the final list are `O(n)`. The sorted copy and the dict use `O(n)` extra space.",
+          "test": "assert smaller_counts([8, 1, 2, 2, 3]) == [4, 0, 1, 1, 3]\nassert smaller_counts([7, 7]) == [0, 0]\nassert smaller_counts([]) == []\nassert smaller_counts([3, 2, 1]) == [2, 1, 0]"
+        }
+      ],
+      "takeaway": "When the slow part is \"compare with everything\", sorting first often brings `O(n²)` down to `O(n log n)`."
+    },
+    {
+      "t": "drill",
+      "lvl": "easy",
+      "title": "Steps of a triangle loop",
+      "tag": "complexity",
+      "stmt": "This loop runs its inner line once for every pair `i < j` below `n`. Write `pair_steps(n)` that returns how many times the inner line runs, then state the time complexity of the loop and of a faster answer.",
+      "ex": "4  ->  6\n1  ->  0\n10  ->  45",
+      "hint": "Count by running the loop first. Then spot the pattern: 0 + 1 + 2 + ... + (n - 1).",
+      "approaches": [
+        {
+          "name": "Run the loop and count",
+          "idea": "Copy the loop and add 1 to a counter where the work would happen.",
+          "code": "def pair_steps(n):\n    steps = 0\n    for i in range(n):\n        for j in range(i + 1, n):\n            steps += 1\n    return steps",
+          "time": "O(n²)",
+          "space": "O(1)",
+          "why": "The total is `n(n - 1) / 2`. Dropping the half and the smaller term leaves `O(n²)`.",
+          "test": "assert pair_steps(4) == 6\nassert pair_steps(1) == 0\nassert pair_steps(10) == 45\nassert pair_steps(0) == 0"
+        },
+        {
+          "name": "Use the formula",
+          "idea": "The count is `0 + 1 + ... + (n - 1)`, which equals `n(n - 1) / 2`.",
+          "code": "def pair_steps(n):\n    return n * (n - 1) // 2",
+          "time": "O(1)",
+          "space": "O(1)",
+          "why": "One multiplication and one division, however big `n` is.",
+          "test": "assert pair_steps(4) == 6\nassert pair_steps(1) == 0\nassert pair_steps(10) == 45\nassert pair_steps(0) == 0\nassert pair_steps(10 ** 6) == 499999500000"
+        }
+      ],
+      "takeaway": "A loop whose inner bound grows with the outer one is still `O(n²)`: about half of `n²`."
+    }
+  ]
+}

@@ -1,0 +1,1274 @@
+{
+  "id": "sheet-arrays-medium",
+  "title": "Arrays: practice (medium)",
+  "blurb": "Voting, matrices, Pascal's triangle, pair sums, three-way partitioning, Kadane and next permutation.",
+  "blocks": [
+    {
+      "t": "p",
+      "x": "This section is the next step up from basic arrays. Each problem here has a **trick**: one idea that turns a slow, obvious answer into a fast one. You will meet voting, scanning from the right, matrices (lists of lists), Pascal's triangle, hash map lookups, two pointers on a sorted list, three-way partitioning, Kadane's algorithm and next permutation. Learn the idea behind each one, trace it by hand once, and the code becomes easy to rebuild from memory."
+    },
+    {
+      "t": "h",
+      "x": "Boyer-Moore voting: finding the majority by cancelling pairs"
+    },
+    {
+      "t": "p",
+      "x": "The **majority element** of a list is a value that appears **more than half** the time, so more than `n / 2` times in a list of length `n`. A list can have at most one such value. The obvious way to find it is to count every value with a dict, which needs extra memory. **Boyer-Moore voting** finds it with just two variables: a `candidate` and a `count`."
+    },
+    {
+      "t": "p",
+      "x": "The idea is a battle. Pair up each copy of the majority with a different value, and let the two **cancel out**. Because the majority has more copies than everything else put together, some copies are always left standing after all the cancelling. The algorithm does this cancelling on the fly:"
+    },
+    {
+      "t": "ul",
+      "x": [
+        "If `count` is 0, nobody is standing, so the current value becomes the new `candidate`.",
+        "If the current value equals `candidate`, it joins the candidate's side: `count += 1`.",
+        "Otherwise it cancels one copy of the candidate: `count -= 1`."
+      ],
+      "ord": true
+    },
+    {
+      "t": "p",
+      "x": "Trace for `[2, 2, 1, 1, 1, 2, 2]` (`2` appears 4 times out of 7):"
+    },
+    {
+      "t": "table",
+      "head": [
+        "i",
+        "value",
+        "what happens",
+        "candidate",
+        "count"
+      ],
+      "rows": [
+        [
+          "0",
+          "2",
+          "count was 0, new candidate",
+          "2",
+          "1"
+        ],
+        [
+          "1",
+          "2",
+          "same as candidate, count up",
+          "2",
+          "2"
+        ],
+        [
+          "2",
+          "1",
+          "different, cancels one",
+          "2",
+          "1"
+        ],
+        [
+          "3",
+          "1",
+          "different, cancels one",
+          "2",
+          "0"
+        ],
+        [
+          "4",
+          "1",
+          "count was 0, new candidate",
+          "1",
+          "1"
+        ],
+        [
+          "5",
+          "2",
+          "different, cancels one",
+          "1",
+          "0"
+        ],
+        [
+          "6",
+          "2",
+          "count was 0, new candidate",
+          "2",
+          "1"
+        ]
+      ]
+    },
+    {
+      "t": "code",
+      "x": "def majority(nums):\n    cand, count = None, 0\n    for x in nums:\n        if count == 0:\n            cand = x\n        count += 1 if x == cand else -1\n    return cand\n\nprint(majority([2, 2, 1, 1, 1, 2, 2]))\nprint(majority([5, 1, 5]))",
+      "out": "2\n5"
+    },
+    {
+      "t": "note",
+      "k": "why",
+      "x": "Every cancel removes one majority copy at most, and always removes one non-majority copy with it. So the majority can lose at most as many copies as there are other values. Since it has more copies than all the others together, it must be the candidate standing at the end."
+    },
+    {
+      "t": "note",
+      "k": "gotcha",
+      "x": "If the list might **not** have a majority, the final candidate can be any value. Then make a second pass: count the candidate and check that the count is more than `n // 2`."
+    },
+    {
+      "t": "h",
+      "x": "Scanning from the right: leaders"
+    },
+    {
+      "t": "p",
+      "x": "Some questions ask about **everything to the right** of each element. Checking the whole right side for each element is `O(n²)`. The trick is to walk from the **right end** towards the left and carry a summary of what you have already seen. For \"is this bigger than everything to its right?\", the only summary you need is the **largest value seen so far**."
+    },
+    {
+      "t": "p",
+      "x": "An element is a **leader** if it is strictly greater than every element to its right. The last element is always a leader, because nothing is to its right."
+    },
+    {
+      "t": "p",
+      "x": "Trace for `[16, 17, 4, 3, 5, 2]`, walking from the right:"
+    },
+    {
+      "t": "table",
+      "head": [
+        "i",
+        "value",
+        "largest to its right",
+        "leader?"
+      ],
+      "rows": [
+        [
+          "5",
+          "2",
+          "-inf",
+          "yes"
+        ],
+        [
+          "4",
+          "5",
+          "2",
+          "yes"
+        ],
+        [
+          "3",
+          "3",
+          "5",
+          "no"
+        ],
+        [
+          "2",
+          "4",
+          "5",
+          "no"
+        ],
+        [
+          "1",
+          "17",
+          "5",
+          "yes"
+        ],
+        [
+          "0",
+          "16",
+          "17",
+          "no"
+        ]
+      ]
+    },
+    {
+      "t": "code",
+      "x": "nums = [16, 17, 4, 3, 5, 2]\nbest = float(\"-inf\")\nfound = []\nfor x in reversed(nums):\n    if x > best:\n        found.append(x)\n    best = max(best, x)\nprint(found)\nprint(found[::-1])",
+      "out": "[2, 5, 17]\n[17, 5, 2]",
+      "cap": "Leaders are found right to left, so reverse them at the end."
+    },
+    {
+      "t": "note",
+      "k": "tip",
+      "x": "`float(\"-inf\")` is smaller than every number, which makes it a safe starting value for a running maximum."
+    },
+    {
+      "t": "h",
+      "x": "2D lists as matrices: rows, columns and the aliasing trap"
+    },
+    {
+      "t": "p",
+      "x": "A **matrix** (or grid) is a table of numbers. In Python it is a **list of rows**, where each row is itself a list. `m[r][c]` is the cell in row `r`, column `c`. The number of rows is `len(m)` and the number of columns is `len(m[0])` (the length of any row)."
+    },
+    {
+      "t": "code",
+      "x": "m = [[1, 2, 3],\n     [4, 5, 6]]\nprint(len(m), len(m[0]))   # rows, columns\nprint(m[1][2])             # row 1, column 2\nprint(m[0])                # a whole row\nprint([row[1] for row in m])  # a whole column",
+      "out": "2 3\n6\n[1, 2, 3]\n[2, 5]"
+    },
+    {
+      "t": "p",
+      "x": "A row is easy to grab because it is one list. A **column** is spread across all the rows, so you collect one item from each row."
+    },
+    {
+      "t": "p",
+      "x": "To make an empty grid, the safe way is a list comprehension that builds a **new** list for every row:"
+    },
+    {
+      "t": "code",
+      "x": "n, m = 2, 3\ngrid = [[0] * m for _ in range(n)]\ngrid[0][0] = 5\nprint(grid)",
+      "out": "[[5, 0, 0], [0, 0, 0]]"
+    },
+    {
+      "t": "p",
+      "x": "The tempting shortcut `[[0] * m] * n` looks the same but hides a trap. Try to predict what it prints."
+    },
+    {
+      "t": "guess",
+      "code": "grid = [[0] * 3] * 2\ngrid[0][0] = 5\nprint(grid)",
+      "out": "[[5, 0, 0], [5, 0, 0]]",
+      "why": "`[0] * 3` makes **one** row list. Multiplying the outer list by 2 copies the **reference** to that row, not the row itself. Both rows are the same object (this is called **aliasing**), so changing one changes \"both\". `[0] * 3` on its own is fine, because numbers cannot be changed in place."
+    },
+    {
+      "t": "note",
+      "k": "gotcha",
+      "x": "Never build a grid with `[[0] * m] * n`. Use `[[0] * m for _ in range(n)]` so each row is its own list."
+    },
+    {
+      "t": "h",
+      "x": "Transposing and walking a matrix layer by layer"
+    },
+    {
+      "t": "p",
+      "x": "The **transpose** of a matrix swaps rows and columns: row `r` becomes column `r`. Cell `m[r][c]` moves to `t[c][r]`, and a 2 by 3 matrix becomes 3 by 2. You can write it with two loops, or with `zip(*m)`, which takes the first item of every row, then the second, and so on."
+    },
+    {
+      "t": "code",
+      "x": "m = [[1, 2, 3],\n     [4, 5, 6]]\nrows, cols = len(m), len(m[0])\nt = [[0] * rows for _ in range(cols)]\nfor r in range(rows):\n    for c in range(cols):\n        t[c][r] = m[r][c]\nprint(t)\nprint([list(col) for col in zip(*m)])",
+      "out": "[[1, 4], [2, 5], [3, 6]]\n[[1, 4], [2, 5], [3, 6]]"
+    },
+    {
+      "t": "p",
+      "x": "For a **square** matrix you can transpose **in place** by swapping across the main diagonal (top left to bottom right). Only visit cells above the diagonal (`c > r`), or every pair would be swapped twice and end up where it started."
+    },
+    {
+      "t": "code",
+      "x": "m = [[1, 2, 3],\n     [4, 5, 6],\n     [7, 8, 9]]\nn = len(m)\nfor r in range(n):\n    for c in range(r + 1, n):\n        m[r][c], m[c][r] = m[c][r], m[r][c]\nprint(m)",
+      "out": "[[1, 4, 7], [2, 5, 8], [3, 6, 9]]"
+    },
+    {
+      "t": "p",
+      "x": "Many matrix problems walk the **boundary** (the outer ring of cells). Keep four limits: `top`, `bottom`, `left` and `right`. Walk the top row left to right, the right column downwards, the bottom row right to left, then the left column upwards. Then shrink all four limits by one and you are on the next **layer** in."
+    },
+    {
+      "t": "code",
+      "x": "m = [[1, 2, 3, 4],\n     [5, 6, 7, 8],\n     [9, 10, 11, 12]]\ntop, bottom = 0, len(m) - 1\nleft, right = 0, len(m[0]) - 1\nring = []\nfor c in range(left, right + 1):\n    ring.append(m[top][c])\nfor r in range(top + 1, bottom + 1):\n    ring.append(m[r][right])\nfor c in range(right - 1, left - 1, -1):\n    ring.append(m[bottom][c])\nfor r in range(bottom - 1, top, -1):\n    ring.append(m[r][left])\nprint(ring)",
+      "out": "[1, 2, 3, 4, 8, 12, 11, 10, 9, 5]",
+      "cap": "The outer ring of a 3 by 4 matrix. The inner layer is just 6 and 7."
+    },
+    {
+      "t": "note",
+      "k": "gotcha",
+      "x": "Each corner belongs to exactly one of the four walks. That is why the second walk starts at `top + 1` and the last walk stops before `top`. When only one row or one column is left, the bottom and left walks would repeat cells, so they must be skipped (the spiral drill shows how)."
+    },
+    {
+      "t": "h",
+      "x": "Pascal's triangle and nCr without big factorials"
+    },
+    {
+      "t": "p",
+      "x": "**Pascal's triangle** starts with a `1` at the top. Each row starts and ends with `1`, and every inside number is the **sum of the two numbers above it**."
+    },
+    {
+      "t": "code",
+      "x": "row = [1]\nfor _ in range(5):\n    print(row)\n    row = [1] + [row[i] + row[i + 1]\n                 for i in range(len(row) - 1)] + [1]",
+      "out": "[1]\n[1, 1]\n[1, 2, 1]\n[1, 3, 3, 1]\n[1, 4, 6, 4, 1]"
+    },
+    {
+      "t": "p",
+      "x": "The numbers are **binomial coefficients**. Counting rows and columns from 0, the value in row `n`, column `k` is `nCr(n, k)`: the number of ways to choose `k` items from `n`. The formula is `n! / (k! * (n - k)!)`, where `n!` (n factorial) is `1 * 2 * ... * n`. Factorials grow very fast, so we avoid computing them. Instead build the answer one factor at a time:"
+    },
+    {
+      "t": "code",
+      "x": "def ncr(n, k):\n    k = min(k, n - k)     # C(n, k) == C(n, n - k)\n    res = 1\n    for i in range(k):\n        res = res * (n - i) // (i + 1)\n    return res\n\nprint(ncr(5, 2), ncr(4, 0), ncr(30, 15))",
+      "out": "10 1 155117520"
+    },
+    {
+      "t": "p",
+      "x": "Trace for `ncr(5, 2)`:"
+    },
+    {
+      "t": "table",
+      "head": [
+        "i",
+        "step",
+        "res",
+        "equals"
+      ],
+      "rows": [
+        [
+          "0",
+          "1 * 5 // 1",
+          "5",
+          "C(5, 1)"
+        ],
+        [
+          "1",
+          "5 * 4 // 2",
+          "10",
+          "C(5, 2)"
+        ]
+      ]
+    },
+    {
+      "t": "note",
+      "k": "why",
+      "x": "After step `i`, `res` is exactly `C(n, i + 1)`, a whole number. So `res * (n - i)` is always divisible by `i + 1` and `//` never throws anything away. Multiply **before** dividing: doing `res * ((n - i) // (i + 1))` would round too early and give wrong answers."
+    },
+    {
+      "t": "p",
+      "x": "The same trick walks along a whole row. Each value in row `n` comes from the one before it: `C(n, k) = C(n, k - 1) * (n - k + 1) // k`. That gives a full row in `O(n)` steps."
+    },
+    {
+      "t": "note",
+      "k": "tip",
+      "x": "Python's `math.comb(n, k)` computes `nCr` directly. Interviewers usually want to see the loop, but use `math.comb` in tests to check your answer."
+    },
+    {
+      "t": "h",
+      "x": "Pair problems: hash map lookups versus sort and two pointers"
+    },
+    {
+      "t": "p",
+      "x": "A **pair problem** asks for two items that fit together, for example two numbers that add up to a `target`. Checking every pair is `O(n²)`. There are two standard ways to do better."
+    },
+    {
+      "t": "p",
+      "x": "**1. Hash map (dict).** Walk the list once. For each `x`, the partner you need is `target - x`. Ask a dict of values seen so far whether that partner has already appeared. A dict lookup takes `O(1)` on average, so the whole walk is `O(n)` time, with `O(n)` extra space for the dict. Storing the **index** as the dict value lets you report positions."
+    },
+    {
+      "t": "p",
+      "x": "Trace for `nums = [3, 8, 4, 5]`, `target = 9`:"
+    },
+    {
+      "t": "table",
+      "head": [
+        "j",
+        "x",
+        "need",
+        "seen before",
+        "found?"
+      ],
+      "rows": [
+        [
+          "0",
+          "3",
+          "6",
+          "{}",
+          "no"
+        ],
+        [
+          "1",
+          "8",
+          "1",
+          "{3: 0}",
+          "no"
+        ],
+        [
+          "2",
+          "4",
+          "5",
+          "{3: 0, 8: 1}",
+          "no"
+        ],
+        [
+          "3",
+          "5",
+          "4",
+          "{3: 0, 8: 1, 4: 2}",
+          "yes, at 2"
+        ]
+      ]
+    },
+    {
+      "t": "code",
+      "x": "nums, target = [3, 8, 4, 5], 9\nseen = {}\nfor j, x in enumerate(nums):\n    if target - x in seen:\n        print(seen[target - x], j)\n        break\n    seen[x] = j",
+      "out": "2 3"
+    },
+    {
+      "t": "p",
+      "x": "**2. Sort, then two pointers.** Sort the list. Put `lo` at the start and `hi` at the end. If `a[lo] + a[hi]` is too small, the only way to grow the sum is to move `lo` right. If it is too big, move `hi` left. Each step throws away one value for good, so the walk is `O(n)`, and the sort costs `O(n log n)`."
+    },
+    {
+      "t": "code",
+      "x": "a = sorted([3, 8, 4, 5])\nlo, hi = 0, len(a) - 1\nwhile lo < hi:\n    s = a[lo] + a[hi]\n    if s == 9:\n        print(a[lo], a[hi])\n        break\n    if s < 9:\n        lo += 1\n    else:\n        hi -= 1",
+      "out": "4 5"
+    },
+    {
+      "t": "table",
+      "head": [
+        "",
+        "Hash map",
+        "Sort + two pointers"
+      ],
+      "rows": [
+        [
+          "Time",
+          "O(n) on average",
+          "O(n log n) for the sort"
+        ],
+        [
+          "Extra space",
+          "O(n) for the dict",
+          "O(1) if sorting in place"
+        ],
+        [
+          "Keeps original indexes",
+          "Yes",
+          "No, sorting moves items"
+        ],
+        [
+          "Easy to skip duplicates",
+          "Awkward",
+          "Yes, equal values sit together"
+        ]
+      ]
+    },
+    {
+      "t": "note",
+      "k": "tip",
+      "x": "Use a dict when you need **positions**. Use sorting and two pointers when you need **values**, especially lists of unique pairs or triplets, because sorted order makes duplicates easy to skip."
+    },
+    {
+      "t": "h",
+      "x": "Fixing one or two numbers, then two pointers: 3 sum and 4 sum"
+    },
+    {
+      "t": "p",
+      "x": "**3 sum** asks for three numbers that add up to 0. The trick is to turn it into a pair problem: sort the list, **fix** the first number `a[i]`, then use two pointers on the part to its right to find a pair adding up to `-a[i]`. That is `n` fixes times an `O(n)` walk, so `O(n²)`. For **4 sum**, fix two numbers with two loops, then run two pointers: `O(n³)`."
+    },
+    {
+      "t": "p",
+      "x": "The answer must list each triplet **once**, even if the input has repeated values. Because the list is sorted, equal values sit next to each other, so duplicates are skipped in two places:"
+    },
+    {
+      "t": "ul",
+      "x": [
+        "When fixing: if `a[i] == a[i - 1]`, this first number was already tried, so skip it.",
+        "After a hit: move `lo` past every copy of `a[lo]` and `hi` past every copy of `a[hi]`, so the same pair is not found again."
+      ]
+    },
+    {
+      "t": "code",
+      "x": "a = sorted([-1, 0, 1, 2, -1, -4])\nprint(a)\nres = []\nfor i in range(len(a) - 2):\n    if i > 0 and a[i] == a[i - 1]:\n        continue              # same first number\n    lo, hi = i + 1, len(a) - 1\n    while lo < hi:\n        s = a[i] + a[lo] + a[hi]\n        if s < 0:\n            lo += 1\n        elif s > 0:\n            hi -= 1\n        else:\n            res.append([a[i], a[lo], a[hi]])\n            lo += 1\n            hi -= 1\n            while lo < hi and a[lo] == a[lo - 1]:\n                lo += 1       # skip repeated pair\nprint(res)",
+      "out": "[-4, -1, -1, 0, 1, 2]\n[[-1, -1, 2], [-1, 0, 1]]"
+    },
+    {
+      "t": "note",
+      "k": "why",
+      "x": "After a hit, moving only one pointer can never give another hit with a **new** value at that pointer and the old value at the other, because the sum would change. So moving both pointers is safe. Skipping copies of `a[lo]` is enough: once `a[lo]` is new, the matching `a[hi]` must be new too."
+    },
+    {
+      "t": "note",
+      "k": "gotcha",
+      "x": "Without the `a[i] == a[i - 1]` skip, the input above would report `[-1, -1, 2]` and `[-1, 0, 1]` twice, once for each `-1`."
+    },
+    {
+      "t": "h",
+      "x": "Dutch national flag: sorting three values in one pass"
+    },
+    {
+      "t": "p",
+      "x": "When a list holds only three kinds of value (say 0, 1 and 2), you can sort it in **one pass** with three pointers. The name comes from the three coloured stripes of the Dutch flag. The pointers split the list into four zones, and the rule that each zone stays correct at every step is called the **invariant**:"
+    },
+    {
+      "t": "table",
+      "head": [
+        "Zone",
+        "Indexes",
+        "What it holds"
+      ],
+      "rows": [
+        [
+          "Left",
+          "0 to low - 1",
+          "only 0s"
+        ],
+        [
+          "Middle",
+          "low to mid - 1",
+          "only 1s"
+        ],
+        [
+          "Unknown",
+          "mid to high",
+          "not looked at yet"
+        ],
+        [
+          "Right",
+          "high + 1 to n - 1",
+          "only 2s"
+        ]
+      ]
+    },
+    {
+      "t": "p",
+      "x": "At the start, `low = mid = 0` and `high = n - 1`, so everything is unknown. Each step looks at `a[mid]` and makes the unknown zone one smaller:"
+    },
+    {
+      "t": "ul",
+      "x": [
+        "`0`: swap it with `a[low]` (the first 1, or itself), then move `low` and `mid` right.",
+        "`1`: already in the right place, just move `mid` right.",
+        "`2`: swap it with `a[high]` and move `high` left. Do **not** move `mid`: the value that came back from `high` has not been looked at yet."
+      ]
+    },
+    {
+      "t": "p",
+      "x": "Trace for `[2, 0, 2, 1, 1, 0]`:"
+    },
+    {
+      "t": "table",
+      "head": [
+        "a[mid] was",
+        "action",
+        "list after",
+        "low",
+        "mid",
+        "high"
+      ],
+      "rows": [
+        [
+          "2",
+          "swap with high, high-1",
+          "[0, 0, 2, 1, 1, 2]",
+          "0",
+          "0",
+          "4"
+        ],
+        [
+          "0",
+          "swap with low, low+1, mid+1",
+          "[0, 0, 2, 1, 1, 2]",
+          "1",
+          "1",
+          "4"
+        ],
+        [
+          "0",
+          "swap with low, low+1, mid+1",
+          "[0, 0, 2, 1, 1, 2]",
+          "2",
+          "2",
+          "4"
+        ],
+        [
+          "2",
+          "swap with high, high-1",
+          "[0, 0, 1, 1, 2, 2]",
+          "2",
+          "2",
+          "3"
+        ],
+        [
+          "1",
+          "mid+1",
+          "[0, 0, 1, 1, 2, 2]",
+          "2",
+          "3",
+          "3"
+        ],
+        [
+          "1",
+          "mid+1",
+          "[0, 0, 1, 1, 2, 2]",
+          "2",
+          "4",
+          "3"
+        ]
+      ]
+    },
+    {
+      "t": "code",
+      "x": "a = [2, 0, 2, 1, 1, 0]\nlow, mid, high = 0, 0, len(a) - 1\nwhile mid <= high:\n    if a[mid] == 0:\n        a[low], a[mid] = a[mid], a[low]\n        low += 1\n        mid += 1\n    elif a[mid] == 1:\n        mid += 1\n    else:\n        a[mid], a[high] = a[high], a[mid]\n        high -= 1\nprint(a)",
+      "out": "[0, 0, 1, 1, 2, 2]"
+    },
+    {
+      "t": "note",
+      "k": "why",
+      "x": "Every step either moves `mid` right or `high` left, so the unknown zone shrinks by one each time. The loop stops when it is empty (`mid > high`), after at most `n` steps, and the invariant then says the whole list is sorted."
+    },
+    {
+      "t": "h",
+      "x": "Kadane's algorithm: dropping a negative running sum"
+    },
+    {
+      "t": "p",
+      "x": "A **subarray** is a run of neighbouring items, like `[4, -1, 2]` inside `[1, 4, -1, 2, 5]`. The **maximum subarray sum** problem asks for the biggest total any non-empty subarray can have. Trying every start and end is `O(n²)` or worse."
+    },
+    {
+      "t": "p",
+      "x": "**Kadane's algorithm** walks once, keeping `cur`, the best sum of a subarray that **ends at the current item**. The key idea: if `cur` has gone **negative**, it can only drag down whatever comes next, so drop it and start fresh at the current item. Keep the best `cur` ever seen in `best`."
+    },
+    {
+      "t": "p",
+      "x": "Trace for `[-2, 1, -3, 4, -1, 2, 1, -5, 4]`:"
+    },
+    {
+      "t": "table",
+      "head": [
+        "x",
+        "drop old cur?",
+        "cur",
+        "best"
+      ],
+      "rows": [
+        [
+          "-2",
+          "no",
+          "-2",
+          "-2"
+        ],
+        [
+          "1",
+          "yes",
+          "1",
+          "1"
+        ],
+        [
+          "-3",
+          "no",
+          "-2",
+          "1"
+        ],
+        [
+          "4",
+          "yes",
+          "4",
+          "4"
+        ],
+        [
+          "-1",
+          "no",
+          "3",
+          "4"
+        ],
+        [
+          "2",
+          "no",
+          "5",
+          "5"
+        ],
+        [
+          "1",
+          "no",
+          "6",
+          "6"
+        ],
+        [
+          "-5",
+          "no",
+          "1",
+          "6"
+        ],
+        [
+          "4",
+          "no",
+          "5",
+          "6"
+        ]
+      ]
+    },
+    {
+      "t": "p",
+      "x": "The best total is 6, from `[4, -1, 2, 1]`. To return the subarray itself, remember where the current run started, and save the start and end whenever `best` improves."
+    },
+    {
+      "t": "code",
+      "x": "def max_subarray(nums):\n    best = float(\"-inf\")\n    cur, start = 0, 0\n    span = (0, 0)\n    for i, x in enumerate(nums):\n        if cur < 0:\n            cur, start = 0, i   # drop it\n        cur += x\n        if cur > best:\n            best, span = cur, (start, i)\n    return best, nums[span[0]:span[1] + 1]\n\nprint(max_subarray([-2, 1, -3, 4, -1, 2, 1, -5, 4]))\nprint(max_subarray([-3, -1, -2]))",
+      "out": "(6, [4, -1, 2, 1])\n(-1, [-1])"
+    },
+    {
+      "t": "note",
+      "k": "gotcha",
+      "x": "Starting `best` at `0` gives the wrong answer when every number is negative: it would report 0, the sum of an **empty** subarray. Start it at `-inf` (or at `nums[0]`) so the answer is always a real subarray, here `-1`."
+    },
+    {
+      "t": "h",
+      "x": "Next permutation in three steps"
+    },
+    {
+      "t": "p",
+      "x": "A **permutation** is one ordering of some items. Listing all orderings of `1, 2, 3` in dictionary order (called **lexicographic** order) gives `123, 132, 213, 231, 312, 321`. The **next permutation** is the one that comes straight after the current one. After the last (`321`), we wrap round to the first (`123`)."
+    },
+    {
+      "t": "p",
+      "x": "To get the next one, change the list as little as possible, as far to the **right** as possible:"
+    },
+    {
+      "t": "ul",
+      "x": [
+        "**Find the pivot.** From the right, find the first index `i` with `a[i] < a[i + 1]`. Everything after `i` is in falling order, which is already its largest arrangement, so `a[i]` is the item that must grow. If there is no such `i`, the whole list is falling: reverse it and stop.",
+        "**Swap.** From the right, find the first `a[j]` bigger than `a[i]`. This is the smallest value in the tail that is still bigger. Swap `a[i]` and `a[j]`.",
+        "**Reverse the tail.** The tail after `i` is still falling. Reverse it so it becomes rising, its smallest arrangement."
+      ],
+      "ord": true
+    },
+    {
+      "t": "p",
+      "x": "Trace for `[1, 3, 5, 4, 2]`:"
+    },
+    {
+      "t": "table",
+      "head": [
+        "Step",
+        "What we find",
+        "List"
+      ],
+      "rows": [
+        [
+          "Start",
+          "",
+          "[1, 3, 5, 4, 2]"
+        ],
+        [
+          "1. Pivot",
+          "From the right: 4 > 2, 5 > 4, then 3 < 5, so i = 1 (value 3)",
+          "[1, 3, 5, 4, 2]"
+        ],
+        [
+          "2. Swap",
+          "From the right, first value above 3 is 4 at j = 3",
+          "[1, 4, 5, 3, 2]"
+        ],
+        [
+          "3. Reverse",
+          "Reverse the tail after i: [5, 3, 2] becomes [2, 3, 5]",
+          "[1, 4, 2, 3, 5]"
+        ]
+      ]
+    },
+    {
+      "t": "code",
+      "x": "def next_perm(a):\n    i = len(a) - 2\n    while i >= 0 and a[i] >= a[i + 1]:\n        i -= 1\n    if i >= 0:\n        j = len(a) - 1\n        while a[j] <= a[i]:\n            j -= 1\n        a[i], a[j] = a[j], a[i]\n    a[i + 1:] = reversed(a[i + 1:])\n\na = [1, 3, 5, 4, 2]\nnext_perm(a)\nprint(a)\nb = [3, 2, 1]\nnext_perm(b)\nprint(b)",
+      "out": "[1, 4, 2, 3, 5]\n[1, 2, 3]"
+    },
+    {
+      "t": "note",
+      "k": "why",
+      "x": "When no pivot exists, `i` ends at `-1`, so `a[i + 1:]` is the whole list and the last line reverses all of it. That one line handles both the normal case and the wrap-around."
+    },
+    {
+      "t": "p",
+      "x": "Now the practice. The problems follow the same order as the ideas above. For each one, try the brute force first so you see what the clever idea is saving, then work towards the optimal version."
+    },
+    {
+      "t": "drill",
+      "lvl": "easy",
+      "title": "Majority element (more than n/2)",
+      "tag": "voting",
+      "stmt": "Given a non-empty list `nums` of length `n`, return the value that appears **more than** `n // 2` times. You may assume such a value always exists.",
+      "ex": "[3, 2, 3]  ->  3\n[2, 2, 1, 1, 1, 2, 2]  ->  2\n[7]  ->  7",
+      "hint": "Pair each copy of the answer with a different value and let them cancel. What is left?",
+      "approaches": [
+        {
+          "name": "Count each value",
+          "idea": "For every item, count how many times it appears in the whole list. Return the first one whose count is more than `n // 2`.",
+          "code": "def majority(nums):\n    n = len(nums)\n    for x in nums:\n        if nums.count(x) > n // 2:\n            return x",
+          "time": "O(n²)",
+          "space": "O(1)",
+          "why": "`nums.count(x)` walks all `n` items, and it can run once for each of the `n` items, so `n * n` steps. Only a few variables are kept.",
+          "test": "assert majority([3, 2, 3]) == 3\nassert majority([7]) == 7\nassert majority([2, 2, 1, 1, 1, 2, 2]) == 2\nassert majority([4, 4, 4, 4]) == 4\nassert majority([-1, 5, -1]) == -1\nassert majority([1, 9, 9, 1, 9]) == 9"
+        },
+        {
+          "name": "Hash map counts",
+          "idea": "Count every value once in a dict, then return the value with a count above `n // 2`.",
+          "code": "def majority(nums):\n    counts = {}\n    for x in nums:\n        counts[x] = counts.get(x, 0) + 1\n    for x, c in counts.items():\n        if c > len(nums) // 2:\n            return x",
+          "time": "O(n)",
+          "space": "O(n)",
+          "why": "One pass to count, each dict update `O(1)` on average, then a pass over at most `n` distinct values. The dict can hold up to about `n / 2` keys, which is `O(n)`. Counting once replaces the repeated `count` calls.",
+          "test": "assert majority([3, 2, 3]) == 3\nassert majority([7]) == 7\nassert majority([2, 2, 1, 1, 1, 2, 2]) == 2\nassert majority([4, 4, 4, 4]) == 4\nassert majority([-1, 5, -1]) == -1\nassert majority([1, 9, 9, 1, 9]) == 9"
+        },
+        {
+          "name": "Boyer-Moore voting",
+          "idea": "Keep a candidate and a count. A new value takes over when the count is 0; a matching value adds 1; any other value cancels 1. The majority survives all cancelling.",
+          "code": "def majority(nums):\n    cand, count = None, 0\n    for x in nums:\n        if count == 0:\n            cand = x\n        count += 1 if x == cand else -1\n    return cand",
+          "time": "O(n)",
+          "space": "O(1)",
+          "why": "A single pass of `n` constant-time steps. Only two variables are kept, so the dict is gone: cancelling pairs needs no memory of which values were seen.",
+          "test": "assert majority([3, 2, 3]) == 3\nassert majority([7]) == 7\nassert majority([2, 2, 1, 1, 1, 2, 2]) == 2\nassert majority([4, 4, 4, 4]) == 4\nassert majority([-1, 5, -1]) == -1\nassert majority([1, 9, 9, 1, 9]) == 9"
+        }
+      ],
+      "takeaway": "When one value outnumbers all others combined, cancelling pairs finds it with no extra memory."
+    },
+    {
+      "t": "drill",
+      "lvl": "easy",
+      "title": "Leaders in an array",
+      "tag": "right scan",
+      "stmt": "An element is a **leader** if it is strictly greater than every element to its right. The last element is always a leader. Return all leaders of `nums` in their original left-to-right order. An empty list has no leaders. With equal values, only the rightmost copy can be a leader (an equal value to the right stops it).",
+      "ex": "[16, 17, 4, 3, 5, 2]  ->  [17, 5, 2]\n[5, 5, 5]  ->  [5]\n[]  ->  []",
+      "hint": "Walk from the right and remember the largest value you have passed.",
+      "approaches": [
+        {
+          "name": "Check the right side of each",
+          "idea": "For each index, look at every element after it. If none is greater than or equal, it is a leader.",
+          "code": "def leaders(nums):\n    out = []\n    n = len(nums)\n    for i in range(n):\n        ok = True\n        for j in range(i + 1, n):\n            if nums[j] >= nums[i]:\n                ok = False\n                break\n        if ok:\n            out.append(nums[i])\n    return out",
+          "time": "O(n²)",
+          "space": "O(1)",
+          "why": "For index `i` the inner loop can check up to `n - i - 1` items, which adds up to about `n² / 2`. Extra space ignores the answer list.",
+          "test": "assert leaders([16, 17, 4, 3, 5, 2]) == [17, 5, 2]\nassert leaders([]) == []\nassert leaders([9]) == [9]\nassert leaders([5, 5, 5]) == [5]\nassert leaders([1, 2, 3]) == [3]\nassert leaders([3, 2, 1]) == [3, 2, 1]\nassert leaders([-1, -5, -3]) == [-1, -3]"
+        },
+        {
+          "name": "Scan from the right",
+          "idea": "Walk right to left with `best`, the largest value seen so far. An item bigger than `best` is a leader. Collect leaders backwards, then reverse once.",
+          "code": "def leaders(nums):\n    out = []\n    best = float(\"-inf\")\n    for x in reversed(nums):\n        if x > best:\n            out.append(x)\n            best = x\n    out.reverse()\n    return out",
+          "time": "O(n)",
+          "space": "O(1)",
+          "why": "One pass of `n` steps plus one reverse of at most `n` items. `best` sums up the whole right side in one number, so the inner loop disappears. The answer list is not counted as extra.",
+          "test": "assert leaders([16, 17, 4, 3, 5, 2]) == [17, 5, 2]\nassert leaders([]) == []\nassert leaders([9]) == [9]\nassert leaders([5, 5, 5]) == [5]\nassert leaders([1, 2, 3]) == [3]\nassert leaders([3, 2, 1]) == [3, 2, 1]\nassert leaders([-1, -5, -3]) == [-1, -3]"
+        }
+      ],
+      "takeaway": "When a question is about everything to the right, scan from the right and carry a running summary."
+    },
+    {
+      "t": "drill",
+      "lvl": "medium",
+      "title": "Rearrange array elements by sign",
+      "tag": "two indexes",
+      "stmt": "`nums` has an even length, no zeros, and the same number of positive and negative values. Return a new list that alternates positive, negative, positive, negative, and so on, **starting with a positive**. Positives must keep their original order among themselves, and so must negatives. An empty list gives an empty list.",
+      "ex": "[3, 1, -2, -5, 2, -4]  ->  [3, -2, 1, -5, 2, -4]\n[-1, 1]  ->  [1, -1]",
+      "hint": "Positives go to even indexes and negatives to odd ones. Where does the k-th positive land?",
+      "approaches": [
+        {
+          "name": "Split, then merge",
+          "idea": "Copy the positives into one list and the negatives into another, keeping order. Then take one from each in turn.",
+          "code": "def rearrange(nums):\n    pos = [x for x in nums if x > 0]\n    neg = [x for x in nums if x < 0]\n    out = []\n    for p, q in zip(pos, neg):\n        out.append(p)\n        out.append(q)\n    return out",
+          "time": "O(n)",
+          "space": "O(n)",
+          "why": "Two filtering passes and one merge pass, each `n` steps or fewer. The two helper lists hold `n` values between them.",
+          "test": "assert rearrange([3, 1, -2, -5, 2, -4]) == [3, -2, 1, -5, 2, -4]\nassert rearrange([]) == []\nassert rearrange([-1, 1]) == [1, -1]\nassert rearrange([-3, -2, 4, 5]) == [4, -3, 5, -2]\nassert rearrange([2, 2, -2, -2]) == [2, -2, 2, -2]"
+        },
+        {
+          "name": "Place directly by index",
+          "idea": "Make the answer list up front. The k-th positive belongs at index `2k` and the k-th negative at `2k + 1`, so keep two write indexes starting at 0 and 1 and step each by 2.",
+          "code": "def rearrange(nums):\n    out = [0] * len(nums)\n    p, q = 0, 1\n    for x in nums:\n        if x > 0:\n            out[p] = x\n            p += 2\n        else:\n            out[q] = x\n            q += 2\n    return out",
+          "time": "O(n)",
+          "space": "O(n)",
+          "why": "One pass of `n` steps. The `n`-sized answer list is required by the problem; the helper lists are gone, so there is only `O(1)` space beyond the answer.",
+          "test": "assert rearrange([3, 1, -2, -5, 2, -4]) == [3, -2, 1, -5, 2, -4]\nassert rearrange([]) == []\nassert rearrange([-1, 1]) == [1, -1]\nassert rearrange([-3, -2, 4, 5]) == [4, -3, 5, -2]\nassert rearrange([2, 2, -2, -2]) == [2, -2, 2, -2]"
+        }
+      ],
+      "takeaway": "When you know where the k-th item of each kind must go, write it straight there."
+    },
+    {
+      "t": "drill",
+      "lvl": "medium",
+      "title": "Spiral order of a matrix",
+      "tag": "matrix",
+      "stmt": "Given an `m` by `n` matrix (a list of rows, all the same length), return a list of all its values in **spiral order**: along the top row left to right, down the right column, along the bottom row right to left, up the left column, then the same again on the next layer in. Return `[]` for an empty matrix (`[]` or `[[]]`). A single row or a single column must not repeat any cell.",
+      "ex": "[[1, 2, 3], [4, 5, 6], [7, 8, 9]]  ->  [1, 2, 3, 6, 9, 8, 7, 4, 5]\n[[1, 2, 3]]  ->  [1, 2, 3]\n[[1], [2], [3]]  ->  [1, 2, 3]",
+      "hint": "Keep four limits (top, bottom, left, right) and pull one in after walking each side.",
+      "approaches": [
+        {
+          "name": "Walk and turn",
+          "idea": "Move like a robot: go right until you hit the edge or a visited cell, then turn clockwise (right, down, left, up). Mark visited cells in a second grid. Stop after `m * n` cells.",
+          "code": "def spiral(mat):\n    if not mat or not mat[0]:\n        return []\n    rows, cols = len(mat), len(mat[0])\n    seen = [[False] * cols for _ in range(rows)]\n    dr = [0, 1, 0, -1]   # right, down, left, up\n    dc = [1, 0, -1, 0]\n    r = c = d = 0\n    out = []\n    for _ in range(rows * cols):\n        out.append(mat[r][c])\n        seen[r][c] = True\n        nr, nc = r + dr[d], c + dc[d]\n        if not (0 <= nr < rows and 0 <= nc < cols\n                and not seen[nr][nc]):\n            d = (d + 1) % 4   # turn clockwise\n            nr, nc = r + dr[d], c + dc[d]\n        r, c = nr, nc\n    return out",
+          "time": "O(m·n)",
+          "space": "O(m·n)",
+          "why": "Each of the `m * n` cells is visited once with constant work. The `seen` grid has one flag per cell, which is the `m * n` extra space.",
+          "test": "m = [[1, 2, 3], [4, 5, 6], [7, 8, 9]]\nassert spiral(m) == [1, 2, 3, 6, 9, 8, 7, 4, 5]\nm = [[1, 2, 3, 4], [5, 6, 7, 8], [9, 10, 11, 12]]\nassert spiral(m) == [1, 2, 3, 4, 8, 12, 11, 10, 9, 5, 6, 7]\nassert spiral([[1, 2, 3]]) == [1, 2, 3]\nassert spiral([[1], [2], [3]]) == [1, 2, 3]\nassert spiral([]) == []\nassert spiral([[]]) == []\nassert spiral([[7]]) == [7]\nm = [[1, 2], [3, 4], [5, 6]]\nassert spiral(m) == [1, 2, 4, 6, 5, 3]"
+        },
+        {
+          "name": "Shrinking boundaries",
+          "idea": "Keep `top`, `bottom`, `left`, `right`. Walk the top row, then `top += 1`; the right column, then `right -= 1`. Only walk the bottom row if `top <= bottom` still, and the left column if `left <= right` still: those checks stop a lone row or column from being read twice.",
+          "code": "def spiral(mat):\n    if not mat or not mat[0]:\n        return []\n    top, bottom = 0, len(mat) - 1\n    left, right = 0, len(mat[0]) - 1\n    out = []\n    while top <= bottom and left <= right:\n        for c in range(left, right + 1):\n            out.append(mat[top][c])\n        top += 1\n        for r in range(top, bottom + 1):\n            out.append(mat[r][right])\n        right -= 1\n        if top <= bottom:\n            for c in range(right, left - 1, -1):\n                out.append(mat[bottom][c])\n            bottom -= 1\n        if left <= right:\n            for r in range(bottom, top - 1, -1):\n                out.append(mat[r][left])\n            left += 1\n    return out",
+          "time": "O(m·n)",
+          "space": "O(1)",
+          "why": "Every cell is added exactly once, so `m * n` steps. The four limits replace the `seen` grid, because the walked part is always outside them. Only the answer list grows, and it is not counted as extra.",
+          "test": "m = [[1, 2, 3], [4, 5, 6], [7, 8, 9]]\nassert spiral(m) == [1, 2, 3, 6, 9, 8, 7, 4, 5]\nm = [[1, 2, 3, 4], [5, 6, 7, 8], [9, 10, 11, 12]]\nassert spiral(m) == [1, 2, 3, 4, 8, 12, 11, 10, 9, 5, 6, 7]\nassert spiral([[1, 2, 3]]) == [1, 2, 3]\nassert spiral([[1], [2], [3]]) == [1, 2, 3]\nassert spiral([]) == []\nassert spiral([[]]) == []\nassert spiral([[7]]) == [7]\nm = [[1, 2], [3, 4], [5, 6]]\nassert spiral(m) == [1, 2, 4, 6, 5, 3]"
+        }
+      ],
+      "takeaway": "Four shrinking limits describe the unvisited part of a matrix with no extra grid."
+    },
+    {
+      "t": "drill",
+      "lvl": "easy",
+      "title": "Pascal's triangle I: one value",
+      "tag": "nCr",
+      "stmt": "Rows and columns of Pascal's triangle are numbered from 1. Row 1 is `[1]`, row 2 is `[1, 1]`, row 3 is `[1, 2, 1]`. Given `r` and `c` with `1 <= c <= r`, return the value in row `r`, column `c`.",
+      "ex": "r = 5, c = 3  ->  6\nr = 6, c = 2  ->  5\nr = 1, c = 1  ->  1",
+      "hint": "Counting from 1, the value is `nCr(r - 1, c - 1)`. Build that one factor at a time.",
+      "approaches": [
+        {
+          "name": "Build the triangle",
+          "idea": "Build every row from the one above, up to row `r`, and read off column `c`.",
+          "code": "def pascal_value(r, c):\n    row = [1]\n    for _ in range(r - 1):\n        nxt = [1]\n        for i in range(len(row) - 1):\n            nxt.append(row[i] + row[i + 1])\n        nxt.append(1)\n        row = nxt\n    return row[c - 1]",
+          "time": "O(r²)",
+          "space": "O(r)",
+          "why": "Row `k` has `k` values, so building rows 1 to `r` takes about `r² / 2` additions. Only the current and next rows are stored, each up to `r` long.",
+          "test": "import math\nassert pascal_value(1, 1) == 1\nassert pascal_value(5, 3) == 6\nassert pascal_value(6, 2) == 5\nassert pascal_value(6, 6) == 1\nassert pascal_value(30, 15) == math.comb(29, 14)\nfor r in range(1, 12):\n    for c in range(1, r + 1):\n        assert pascal_value(r, c) == math.comb(r - 1, c - 1)"
+        },
+        {
+          "name": "nCr by multiplying",
+          "idea": "The answer is `C(n, k)` with `n = r - 1` and `k = c - 1`. Use `k = min(k, n - k)` (the triangle is symmetric), then multiply and divide step by step: `res = res * (n - i) // (i + 1)`.",
+          "code": "def pascal_value(r, c):\n    n, k = r - 1, c - 1\n    k = min(k, n - k)\n    res = 1\n    for i in range(k):\n        res = res * (n - i) // (i + 1)\n    return res",
+          "time": "O(min(c, r - c))",
+          "space": "O(1)",
+          "why": "The loop runs `k` times, and the symmetry trick makes `k` the smaller of `c - 1` and `r - c`. No rows are built, only `res`. (Python numbers can grow, so very large answers cost a little more per step.)",
+          "test": "import math\nassert pascal_value(1, 1) == 1\nassert pascal_value(5, 3) == 6\nassert pascal_value(6, 2) == 5\nassert pascal_value(6, 6) == 1\nassert pascal_value(30, 15) == math.comb(29, 14)\nfor r in range(1, 12):\n    for c in range(1, r + 1):\n        assert pascal_value(r, c) == math.comb(r - 1, c - 1)"
+        }
+      ],
+      "takeaway": "One value of Pascal's triangle is a single nCr, and nCr is a short multiply-then-divide loop."
+    },
+    {
+      "t": "drill",
+      "lvl": "easy",
+      "title": "Pascal's triangle II: one row",
+      "tag": "nCr",
+      "stmt": "Given `n`, return row `n` of Pascal's triangle, counting rows from 1 (row 1 is `[1]`). For `n = 0` return `[]`.",
+      "ex": "1  ->  [1]\n5  ->  [1, 4, 6, 4, 1]\n0  ->  []",
+      "hint": "Each value in the row is the previous value times a simple fraction.",
+      "approaches": [
+        {
+          "name": "nCr for every column",
+          "idea": "Compute each of the `n` values with its own nCr loop.",
+          "code": "def ncr(n, k):\n    res = 1\n    for i in range(k):\n        res = res * (n - i) // (i + 1)\n    return res\n\ndef pascal_row(n):\n    return [ncr(n - 1, k) for k in range(n)]",
+          "time": "O(n²)",
+          "space": "O(1)",
+          "why": "There are `n` values and the nCr loop for column `k` runs `k` times, so about `n² / 2` steps in all. Extra space is constant beyond the answer row.",
+          "test": "assert pascal_row(1) == [1]\nassert pascal_row(2) == [1, 1]\nassert pascal_row(5) == [1, 4, 6, 4, 1]\nassert pascal_row(7) == [1, 6, 15, 20, 15, 6, 1]\nassert pascal_row(0) == []\nassert sum(pascal_row(21)) == 2 ** 20"
+        },
+        {
+          "name": "Running product",
+          "idea": "Start with `1`. In row `n` (from 1), the value in column `k` (from 0) is the previous one times `(n - k)` divided by `k`. Multiply before dividing so the division is exact.",
+          "code": "def pascal_row(n):\n    if n == 0:\n        return []\n    row = [1]\n    for k in range(1, n):\n        row.append(row[-1] * (n - k) // k)\n    return row",
+          "time": "O(n)",
+          "space": "O(1)",
+          "why": "One multiply and one divide per value, `n` values. Each value reuses the one before it, so the separate nCr loops vanish. Only the answer row is stored.",
+          "test": "assert pascal_row(1) == [1]\nassert pascal_row(2) == [1, 1]\nassert pascal_row(5) == [1, 4, 6, 4, 1]\nassert pascal_row(7) == [1, 6, 15, 20, 15, 6, 1]\nassert pascal_row(0) == []\nassert sum(pascal_row(21)) == 2 ** 20"
+        }
+      ],
+      "takeaway": "Neighbouring nCr values differ by one simple factor, so a whole row costs O(n)."
+    },
+    {
+      "t": "drill",
+      "lvl": "easy",
+      "title": "Pascal's triangle III: first n rows",
+      "tag": "nCr",
+      "stmt": "Given `n`, return the first `n` rows of Pascal's triangle as a list of lists. For `n = 0` return `[]`.",
+      "ex": "1  ->  [[1]]\n4  ->  [[1], [1, 1], [1, 2, 1], [1, 3, 3, 1]]\n0  ->  []",
+      "hint": "Each row comes straight from the row above it.",
+      "approaches": [
+        {
+          "name": "nCr for every cell",
+          "idea": "For each row and column, compute its nCr from scratch.",
+          "code": "def ncr(n, k):\n    res = 1\n    for i in range(k):\n        res = res * (n - i) // (i + 1)\n    return res\n\ndef pascal(n):\n    return [[ncr(r, k) for k in range(r + 1)]\n            for r in range(n)]",
+          "time": "O(n³)",
+          "space": "O(1)",
+          "why": "There are about `n² / 2` cells and each nCr loop can run up to `n` times, so `n * n * n` in the worst case. Extra space beyond the answer is constant.",
+          "test": "assert pascal(1) == [[1]]\nassert pascal(0) == []\nassert pascal(2) == [[1], [1, 1]]\nassert pascal(5) == [[1], [1, 1], [1, 2, 1],\n                     [1, 3, 3, 1], [1, 4, 6, 4, 1]]\nassert pascal(10)[-1] == [1, 9, 36, 84, 126,\n                          126, 84, 36, 9, 1]"
+        },
+        {
+          "name": "Build from the row above",
+          "idea": "Row 1 is `[1]`. Every later row is `1`, then the sums of neighbouring pairs from the previous row, then `1`.",
+          "code": "def pascal(n):\n    rows = []\n    for r in range(n):\n        if r == 0:\n            rows.append([1])\n            continue\n        prev = rows[-1]\n        row = [1]\n        for i in range(len(prev) - 1):\n            row.append(prev[i] + prev[i + 1])\n        row.append(1)\n        rows.append(row)\n    return rows",
+          "time": "O(n²)",
+          "space": "O(1)",
+          "why": "Each cell is one addition, and there are about `n² / 2` cells. You cannot do better because the answer itself has that many numbers. Reusing the previous row replaces each nCr loop with one addition.",
+          "test": "assert pascal(1) == [[1]]\nassert pascal(0) == []\nassert pascal(2) == [[1], [1, 1]]\nassert pascal(5) == [[1], [1, 1], [1, 2, 1],\n                     [1, 3, 3, 1], [1, 4, 6, 4, 1]]\nassert pascal(10)[-1] == [1, 9, 36, 84, 126,\n                          126, 84, 36, 9, 1]"
+        }
+      ],
+      "takeaway": "When you need all the rows, the addition rule beats any formula."
+    },
+    {
+      "t": "drill",
+      "lvl": "medium",
+      "title": "Rotate a matrix by 90 degrees",
+      "tag": "matrix",
+      "stmt": "Given a square `n` by `n` matrix, rotate it **90 degrees clockwise** in place (change `matrix` itself and return nothing). An empty matrix stays empty.",
+      "ex": "[[1, 2, 3], [4, 5, 6], [7, 8, 9]]\n->  [[7, 4, 1], [8, 5, 2], [9, 6, 3]]\n[[1, 2], [3, 4]]  ->  [[3, 1], [4, 2]]",
+      "hint": "Where does cell `(r, c)` end up? Could two simpler moves give the same result?",
+      "approaches": [
+        {
+          "name": "Copy into a new grid",
+          "idea": "In a clockwise turn, row `r` becomes column `n - 1 - r`. So `new[c][n - 1 - r] = m[r][c]`. Fill a new grid, then copy it back row by row.",
+          "code": "def rotate(m):\n    n = len(m)\n    new = [[0] * n for _ in range(n)]\n    for r in range(n):\n        for c in range(n):\n            new[c][n - 1 - r] = m[r][c]\n    for r in range(n):\n        m[r] = new[r]",
+          "time": "O(n²)",
+          "space": "O(n²)",
+          "why": "Every one of the `n * n` cells is moved once. The second grid holds `n * n` values.",
+          "test": "m = [[1, 2, 3], [4, 5, 6], [7, 8, 9]]\nassert rotate(m) is None\nassert m == [[7, 4, 1], [8, 5, 2], [9, 6, 3]]\nm = [[1, 2], [3, 4]]\nrotate(m)\nassert m == [[3, 1], [4, 2]]\nm = [[5]]\nrotate(m)\nassert m == [[5]]\nm = []\nrotate(m)\nassert m == []\nm = [[i * 4 + j for j in range(4)] for i in range(4)]\norig = [row[:] for row in m]\nfor _ in range(4):\n    rotate(m)\nassert m == orig"
+        },
+        {
+          "name": "Transpose, then reverse each row",
+          "idea": "Transposing swaps `(r, c)` with `(c, r)`. Reversing each row then sends column `c` to column `n - 1 - c`. Together, `(r, c)` lands on `(c, n - 1 - r)`, which is exactly the clockwise turn.",
+          "code": "def rotate(m):\n    n = len(m)\n    for r in range(n):\n        for c in range(r + 1, n):\n            m[r][c], m[c][r] = m[c][r], m[r][c]\n    for row in m:\n        row.reverse()",
+          "time": "O(n²)",
+          "space": "O(1)",
+          "why": "The transpose swaps about `n² / 2` pairs and the reverses touch all `n²` cells once. All moves are swaps inside the matrix, so the second grid is gone.",
+          "test": "m = [[1, 2, 3], [4, 5, 6], [7, 8, 9]]\nassert rotate(m) is None\nassert m == [[7, 4, 1], [8, 5, 2], [9, 6, 3]]\nm = [[1, 2], [3, 4]]\nrotate(m)\nassert m == [[3, 1], [4, 2]]\nm = [[5]]\nrotate(m)\nassert m == [[5]]\nm = []\nrotate(m)\nassert m == []\nm = [[i * 4 + j for j in range(4)] for i in range(4)]\norig = [row[:] for row in m]\nfor _ in range(4):\n    rotate(m)\nassert m == orig"
+        }
+      ],
+      "takeaway": "A rotation is a transpose plus a reflection, and both can be done with swaps in place."
+    },
+    {
+      "t": "drill",
+      "lvl": "medium",
+      "title": "Set matrix zeroes",
+      "tag": "matrix",
+      "stmt": "Given an `m` by `n` matrix, if a cell is `0`, set its **whole row and whole column** to `0`. Do it in place and return nothing. Only zeros that were in the **original** matrix count: zeros you write must not spread further. An empty matrix stays empty.",
+      "ex": "[[1, 1, 1], [1, 0, 1], [1, 1, 1]]\n->  [[1, 0, 1], [0, 0, 0], [1, 0, 1]]\n[[1, 0, 3]]  ->  [[0, 0, 0]]",
+      "hint": "First decide which rows and columns must be cleared, then clear them. Could the matrix itself hold those notes?",
+      "approaches": [
+        {
+          "name": "Read from a copy",
+          "idea": "Make a copy of the matrix. For each zero in the copy, clear its row and column in the real matrix. Reading from the copy stops new zeros from spreading.",
+          "code": "def set_zeroes(m):\n    old = [row[:] for row in m]\n    for r in range(len(old)):\n        for c in range(len(old[r])):\n            if old[r][c] == 0:\n                for j in range(len(m[r])):\n                    m[r][j] = 0\n                for i in range(len(m)):\n                    m[i][c] = 0",
+          "time": "O(m·n·(m + n))",
+          "space": "O(m·n)",
+          "why": "There are `m * n` cells, and each zero can cost a row of `n` plus a column of `m` writes. The copy stores all `m * n` values.",
+          "test": "m = [[1, 1, 1], [1, 0, 1], [1, 1, 1]]\nassert set_zeroes(m) is None\nassert m == [[1, 0, 1], [0, 0, 0], [1, 0, 1]]\nm = [[0, 1, 2, 0], [3, 4, 5, 2], [1, 3, 1, 5]]\nset_zeroes(m)\nassert m == [[0, 0, 0, 0], [0, 4, 5, 0], [0, 3, 1, 0]]\nm = [[1, 2], [3, 4]]\nset_zeroes(m)\nassert m == [[1, 2], [3, 4]]\nm = [[0]]\nset_zeroes(m)\nassert m == [[0]]\nm = []\nset_zeroes(m)\nassert m == []\nm = [[1, 0, 3]]\nset_zeroes(m)\nassert m == [[0, 0, 0]]\nm = [[1], [0], [2]]\nset_zeroes(m)\nassert m == [[0], [0], [0]]\nm = [[1, 2, 3], [4, 5, 6], [7, 8, 0]]\nset_zeroes(m)\nassert m == [[1, 2, 0], [4, 5, 0], [0, 0, 0]]"
+        },
+        {
+          "name": "Marker sets",
+          "idea": "Pass 1: record the index of every row and every column that holds a zero in two sets. Pass 2: a cell becomes 0 if its row or its column is in a set.",
+          "code": "def set_zeroes(m):\n    rows, cols = set(), set()\n    for r in range(len(m)):\n        for c in range(len(m[r])):\n            if m[r][c] == 0:\n                rows.add(r)\n                cols.add(c)\n    for r in range(len(m)):\n        for c in range(len(m[r])):\n            if r in rows or c in cols:\n                m[r][c] = 0",
+          "time": "O(m·n)",
+          "space": "O(m + n)",
+          "why": "Two passes over `m * n` cells, each check `O(1)`. The sets hold at most `m` row numbers and `n` column numbers. Recording first and clearing second removes both the copy and the repeated row and column sweeps.",
+          "test": "m = [[1, 1, 1], [1, 0, 1], [1, 1, 1]]\nassert set_zeroes(m) is None\nassert m == [[1, 0, 1], [0, 0, 0], [1, 0, 1]]\nm = [[0, 1, 2, 0], [3, 4, 5, 2], [1, 3, 1, 5]]\nset_zeroes(m)\nassert m == [[0, 0, 0, 0], [0, 4, 5, 0], [0, 3, 1, 0]]\nm = [[1, 2], [3, 4]]\nset_zeroes(m)\nassert m == [[1, 2], [3, 4]]\nm = [[0]]\nset_zeroes(m)\nassert m == [[0]]\nm = []\nset_zeroes(m)\nassert m == []\nm = [[1, 0, 3]]\nset_zeroes(m)\nassert m == [[0, 0, 0]]\nm = [[1], [0], [2]]\nset_zeroes(m)\nassert m == [[0], [0], [0]]\nm = [[1, 2, 3], [4, 5, 6], [7, 8, 0]]\nset_zeroes(m)\nassert m == [[1, 2, 0], [4, 5, 0], [0, 0, 0]]"
+        },
+        {
+          "name": "First row and column as markers",
+          "idea": "Use the matrix's own first row and first column as the two marker sets: `m[r][0] = 0` means \"clear row r\", `m[0][c] = 0` means \"clear column c\". First note whether the first row and first column themselves had a zero, since the markers will overwrite them. Mark using the inner cells, clear the inner cells, then clear the first row and column last.",
+          "code": "def set_zeroes(m):\n    if not m or not m[0]:\n        return\n    R, C = len(m), len(m[0])\n    row0 = any(m[0][c] == 0 for c in range(C))\n    col0 = any(m[r][0] == 0 for r in range(R))\n    for r in range(1, R):\n        for c in range(1, C):\n            if m[r][c] == 0:\n                m[r][0] = 0\n                m[0][c] = 0\n    for r in range(1, R):\n        for c in range(1, C):\n            if m[r][0] == 0 or m[0][c] == 0:\n                m[r][c] = 0\n    if row0:\n        for c in range(C):\n            m[0][c] = 0\n    if col0:\n        for r in range(R):\n            m[r][0] = 0",
+          "time": "O(m·n)",
+          "space": "O(1)",
+          "why": "Still a few passes over the `m * n` cells. The marker sets now live inside the first row and column, so only two booleans are extra. The first row and column are cleared last so their markers are not lost too early.",
+          "test": "m = [[1, 1, 1], [1, 0, 1], [1, 1, 1]]\nassert set_zeroes(m) is None\nassert m == [[1, 0, 1], [0, 0, 0], [1, 0, 1]]\nm = [[0, 1, 2, 0], [3, 4, 5, 2], [1, 3, 1, 5]]\nset_zeroes(m)\nassert m == [[0, 0, 0, 0], [0, 4, 5, 0], [0, 3, 1, 0]]\nm = [[1, 2], [3, 4]]\nset_zeroes(m)\nassert m == [[1, 2], [3, 4]]\nm = [[0]]\nset_zeroes(m)\nassert m == [[0]]\nm = []\nset_zeroes(m)\nassert m == []\nm = [[1, 0, 3]]\nset_zeroes(m)\nassert m == [[0, 0, 0]]\nm = [[1], [0], [2]]\nset_zeroes(m)\nassert m == [[0], [0], [0]]\nm = [[1, 2, 3], [4, 5, 6], [7, 8, 0]]\nset_zeroes(m)\nassert m == [[1, 2, 0], [4, 5, 0], [0, 0, 0]]"
+        }
+      ],
+      "takeaway": "Gather the decisions first and act second; spare rows inside the data can store those decisions for free."
+    },
+    {
+      "t": "drill",
+      "lvl": "easy",
+      "title": "Two sum",
+      "tag": "hash map",
+      "stmt": "Given a list `nums` and a number `target`, return `[i, j]` with `i < j` and `nums[i] + nums[j] == target`. If several pairs work, choose the one with the **smallest `j`**, and for that `j` the **smallest `i`**. (This is the first pair you complete scanning left to right.) If no pair exists, return `[-1, -1]`. An item cannot pair with itself.",
+      "ex": "[2, 7, 11, 15], 9  ->  [0, 1]\n[3, 2, 4], 6  ->  [1, 2]\n[1, 2, 3], 7  ->  [-1, -1]",
+      "hint": "For each `nums[j]`, which value would complete it? Can you check for that value in one step?",
+      "approaches": [
+        {
+          "name": "Try every pair",
+          "idea": "For each `j`, try every `i` before it, smallest first. The first hit has the smallest `j` and then the smallest `i`.",
+          "code": "def two_sum(nums, target):\n    for j in range(len(nums)):\n        for i in range(j):\n            if nums[i] + nums[j] == target:\n                return [i, j]\n    return [-1, -1]",
+          "time": "O(n²)",
+          "space": "O(1)",
+          "why": "For each `j` the inner loop runs `j` times, which adds up to about `n² / 2`. Only loop counters are kept.",
+          "test": "assert two_sum([2, 7, 11, 15], 9) == [0, 1]\nassert two_sum([3, 2, 4], 6) == [1, 2]\nassert two_sum([3, 3], 6) == [0, 1]\nassert two_sum([1, 2, 3], 7) == [-1, -1]\nassert two_sum([], 5) == [-1, -1]\nassert two_sum([5], 10) == [-1, -1]\nassert two_sum([-3, 4, 3, 90], 0) == [0, 2]\nassert two_sum([1, 5, 1, 5], 6) == [0, 1]\nassert two_sum([4, 1, 2, 4, 3], 5) == [0, 1]\nassert two_sum([2, 2, 2], 4) == [0, 1]"
+        },
+        {
+          "name": "Dict of first positions",
+          "idea": "Walk once. For `nums[j]`, look up `target - nums[j]` in a dict of values seen so far. Store each value only the **first** time it appears, so the `i` you get back is the smallest one.",
+          "code": "def two_sum(nums, target):\n    first = {}\n    for j, x in enumerate(nums):\n        need = target - x\n        if need in first:\n            return [first[need], j]\n        if x not in first:\n            first[x] = j\n    return [-1, -1]",
+          "time": "O(n)",
+          "space": "O(n)",
+          "why": "One pass with `n` dict lookups and inserts, each `O(1)` on average. The dict can hold up to `n` values. The lookup replaces the whole inner loop. Checking before inserting stops `nums[j]` pairing with itself.",
+          "test": "assert two_sum([2, 7, 11, 15], 9) == [0, 1]\nassert two_sum([3, 2, 4], 6) == [1, 2]\nassert two_sum([3, 3], 6) == [0, 1]\nassert two_sum([1, 2, 3], 7) == [-1, -1]\nassert two_sum([], 5) == [-1, -1]\nassert two_sum([5], 10) == [-1, -1]\nassert two_sum([-3, 4, 3, 90], 0) == [0, 2]\nassert two_sum([1, 5, 1, 5], 6) == [0, 1]\nassert two_sum([4, 1, 2, 4, 3], 5) == [0, 1]\nassert two_sum([2, 2, 2], 4) == [0, 1]"
+        }
+      ],
+      "takeaway": "Turn \"find a partner\" into \"look it up\": a dict answers in O(1) what a loop answers in O(n)."
+    },
+    {
+      "t": "note",
+      "k": "ask",
+      "x": "A common follow-up: \"What if the list is already sorted?\" Then two pointers from both ends find a pair in `O(n)` time and `O(1)` space with no dict. Another: \"Just say whether a pair exists\". Sorting a copy and using two pointers works too, in `O(n log n)`."
+    },
+    {
+      "t": "drill",
+      "lvl": "medium",
+      "title": "3 sum",
+      "tag": "two pointers",
+      "stmt": "Given a list `nums`, return every **unique** triplet of values `[a, b, c]` taken from three different positions with `a + b + c == 0`. Write each triplet in sorted order, and return the list of triplets sorted. Two triplets with the same values count once. Fewer than three items gives `[]`.",
+      "ex": "[-1, 0, 1, 2, -1, -4]  ->  [[-1, -1, 2], [-1, 0, 1]]\n[0, 0, 0, 0]  ->  [[0, 0, 0]]\n[0, 1, 1]  ->  []",
+      "hint": "Sort first. Fix the smallest number, then the other two form a pair problem on a sorted list.",
+      "approaches": [
+        {
+          "name": "Try every triplet",
+          "idea": "Three nested loops over positions `i < j < k`. Sort each hit and put it in a set of tuples so duplicates collapse. Sort the set at the end.",
+          "code": "def three_sum(nums):\n    n = len(nums)\n    found = set()\n    for i in range(n):\n        for j in range(i + 1, n):\n            for k in range(j + 1, n):\n                t = (nums[i], nums[j], nums[k])\n                if sum(t) == 0:\n                    found.add(tuple(sorted(t)))\n    return [list(t) for t in sorted(found)]",
+          "time": "O(n³)",
+          "space": "O(u)",
+          "why": "Three nested loops give about `n³ / 6` triplets. `u` is the number of unique answers stored in the set.",
+          "test": "assert three_sum([-1, 0, 1, 2, -1, -4]) == [[-1, -1, 2], [-1, 0, 1]]\nassert three_sum([0, 1, 1]) == []\nassert three_sum([0, 0, 0, 0]) == [[0, 0, 0]]\nassert three_sum([]) == []\nassert three_sum([1, -1]) == []\nassert three_sum([-2, 0, 1, 1, 2]) == [[-2, 0, 2], [-2, 1, 1]]\nassert three_sum([3, -2, 1, 0, -1, 2, -3]) == [\n    [-3, 0, 3], [-3, 1, 2], [-2, -1, 3],\n    [-2, 0, 2], [-1, 0, 1]]"
+        },
+        {
+          "name": "Fix one, hash the third",
+          "idea": "Fix `i`. Walk `j` after it, and keep a set of values seen between them. If `-(nums[i] + nums[j])` is already in that set, you have a triplet.",
+          "code": "def three_sum(nums):\n    n = len(nums)\n    found = set()\n    for i in range(n):\n        seen = set()\n        for j in range(i + 1, n):\n            need = -(nums[i] + nums[j])\n            if need in seen:\n                t = sorted((nums[i], nums[j], need))\n                found.add(tuple(t))\n            seen.add(nums[j])\n    return [list(t) for t in sorted(found)]",
+          "time": "O(n² + u log u)",
+          "space": "O(n + u)",
+          "why": "Two loops give `n²` pairs, each with an `O(1)` set check, which removes the third loop. Sorting the `u` answers adds `u log u`. The inner set holds up to `n` values.",
+          "test": "assert three_sum([-1, 0, 1, 2, -1, -4]) == [[-1, -1, 2], [-1, 0, 1]]\nassert three_sum([0, 1, 1]) == []\nassert three_sum([0, 0, 0, 0]) == [[0, 0, 0]]\nassert three_sum([]) == []\nassert three_sum([1, -1]) == []\nassert three_sum([-2, 0, 1, 1, 2]) == [[-2, 0, 2], [-2, 1, 1]]\nassert three_sum([3, -2, 1, 0, -1, 2, -3]) == [\n    [-3, 0, 3], [-3, 1, 2], [-2, -1, 3],\n    [-2, 0, 2], [-1, 0, 1]]"
+        },
+        {
+          "name": "Sort, fix one, two pointers",
+          "idea": "Sort. For each `i`, skip it if `a[i]` equals `a[i - 1]`. Run two pointers on the rest: too small moves `lo` right, too big moves `hi` left. On a hit, record it, move both pointers, and skip repeated values of `a[lo]`. Triplets come out already sorted.",
+          "code": "def three_sum(nums):\n    a = sorted(nums)\n    res = []\n    for i in range(len(a) - 2):\n        if i > 0 and a[i] == a[i - 1]:\n            continue\n        lo, hi = i + 1, len(a) - 1\n        while lo < hi:\n            s = a[i] + a[lo] + a[hi]\n            if s < 0:\n                lo += 1\n            elif s > 0:\n                hi -= 1\n            else:\n                res.append([a[i], a[lo], a[hi]])\n                lo += 1\n                hi -= 1\n                while lo < hi and a[lo] == a[lo - 1]:\n                    lo += 1\n    return res",
+          "time": "O(n²)",
+          "space": "O(1)",
+          "why": "Sorting is `O(n log n)`. Then `n` choices of `i`, each with an `O(n)` two-pointer walk, gives `n²`, which dominates. Skipping duplicates in sorted order removes the answer set. Extra space ignores the output and the sorted copy (sort in place if allowed).",
+          "test": "assert three_sum([-1, 0, 1, 2, -1, -4]) == [[-1, -1, 2], [-1, 0, 1]]\nassert three_sum([0, 1, 1]) == []\nassert three_sum([0, 0, 0, 0]) == [[0, 0, 0]]\nassert three_sum([]) == []\nassert three_sum([1, -1]) == []\nassert three_sum([-2, 0, 1, 1, 2]) == [[-2, 0, 2], [-2, 1, 1]]\nassert three_sum([3, -2, 1, 0, -1, 2, -3]) == [\n    [-3, 0, 3], [-3, 1, 2], [-2, -1, 3],\n    [-2, 0, 2], [-1, 0, 1]]"
+        }
+      ],
+      "takeaway": "Sort, fix one number, and a k-sum problem becomes a (k - 1)-sum problem; sorted order makes duplicates easy to skip."
+    },
+    {
+      "t": "drill",
+      "lvl": "hard",
+      "title": "4 sum",
+      "tag": "two pointers",
+      "stmt": "Given a list `nums` and a number `target`, return every **unique** quadruplet of values `[a, b, c, d]` from four different positions with `a + b + c + d == target`. Write each quadruplet in sorted order and return the list sorted. Equal quadruplets count once. Fewer than four items gives `[]`.",
+      "ex": "[1, 0, -1, 0, -2, 2], 0\n->  [[-2, -1, 1, 2], [-2, 0, 0, 2], [-1, 0, 0, 1]]\n[2, 2, 2, 2, 2], 8  ->  [[2, 2, 2, 2]]",
+      "hint": "Same as 3 sum with one more fixed number. Skip duplicates at both fixed levels.",
+      "approaches": [
+        {
+          "name": "Try every quadruplet",
+          "idea": "Four nested loops over positions. Sort each hit into a tuple and collect in a set.",
+          "code": "def four_sum(nums, target):\n    n = len(nums)\n    found = set()\n    for i in range(n):\n        for j in range(i + 1, n):\n            for k in range(j + 1, n):\n                for l in range(k + 1, n):\n                    t = (nums[i], nums[j],\n                         nums[k], nums[l])\n                    if sum(t) == target:\n                        found.add(tuple(sorted(t)))\n    return [list(t) for t in sorted(found)]",
+          "time": "O(n⁴)",
+          "space": "O(u)",
+          "why": "Four nested loops visit about `n⁴ / 24` groups. `u` is the number of unique answers kept in the set.",
+          "test": "assert four_sum([1, 0, -1, 0, -2, 2], 0) == [\n    [-2, -1, 1, 2], [-2, 0, 0, 2], [-1, 0, 0, 1]]\nassert four_sum([2, 2, 2, 2, 2], 8) == [[2, 2, 2, 2]]\nassert four_sum([], 0) == []\nassert four_sum([1, 2, 3], 6) == []\nassert four_sum([1, 1, 1, 1], 5) == []\nassert four_sum([-3, -1, 0, 2, 4, 5], 2) == [\n    [-3, -1, 2, 4]]\nbig = 10 ** 9\nassert four_sum([big] * 4, 4 * big) == [[big] * 4]"
+        },
+        {
+          "name": "Fix two, hash the fourth",
+          "idea": "Fix `i` and `j`. Walk `k` after `j` with a set of values seen between them. If `target - (a + b + c)` is in the set, record the sorted quadruplet.",
+          "code": "def four_sum(nums, target):\n    n = len(nums)\n    found = set()\n    for i in range(n):\n        for j in range(i + 1, n):\n            seen = set()\n            for k in range(j + 1, n):\n                s = nums[i] + nums[j] + nums[k]\n                need = target - s\n                if need in seen:\n                    t = sorted((nums[i], nums[j],\n                                nums[k], need))\n                    found.add(tuple(t))\n                seen.add(nums[k])\n    return [list(t) for t in sorted(found)]",
+          "time": "O(n³ + u log u)",
+          "space": "O(n + u)",
+          "why": "Three loops give `n³` steps with an `O(1)` set check replacing the fourth loop. Sorting `u` answers adds `u log u`. The inner set holds up to `n` values.",
+          "test": "assert four_sum([1, 0, -1, 0, -2, 2], 0) == [\n    [-2, -1, 1, 2], [-2, 0, 0, 2], [-1, 0, 0, 1]]\nassert four_sum([2, 2, 2, 2, 2], 8) == [[2, 2, 2, 2]]\nassert four_sum([], 0) == []\nassert four_sum([1, 2, 3], 6) == []\nassert four_sum([1, 1, 1, 1], 5) == []\nassert four_sum([-3, -1, 0, 2, 4, 5], 2) == [\n    [-3, -1, 2, 4]]\nbig = 10 ** 9\nassert four_sum([big] * 4, 4 * big) == [[big] * 4]"
+        },
+        {
+          "name": "Sort, fix two, two pointers",
+          "idea": "Sort. Fix `i`, skipping a value equal to the previous `i`. Fix `j > i`, skipping a value equal to the previous `j` **for this `i`**. Then two pointers on the rest, skipping repeated `a[lo]` after each hit.",
+          "code": "def four_sum(nums, target):\n    a = sorted(nums)\n    n = len(a)\n    res = []\n    for i in range(n - 3):\n        if i > 0 and a[i] == a[i - 1]:\n            continue\n        for j in range(i + 1, n - 2):\n            if j > i + 1 and a[j] == a[j - 1]:\n                continue\n            lo, hi = j + 1, n - 1\n            while lo < hi:\n                s = a[i] + a[j] + a[lo] + a[hi]\n                if s < target:\n                    lo += 1\n                elif s > target:\n                    hi -= 1\n                else:\n                    res.append([a[i], a[j],\n                                a[lo], a[hi]])\n                    lo += 1\n                    hi -= 1\n                    while lo < hi and a[lo] == a[lo - 1]:\n                        lo += 1\n    return res",
+          "time": "O(n³)",
+          "space": "O(1)",
+          "why": "`n` choices of `i` times `n` choices of `j` times an `O(n)` two-pointer walk gives `n³`; the `O(n log n)` sort is smaller. No answer set is needed because sorted order skips duplicates. Extra space ignores the output and the sorted copy.",
+          "test": "assert four_sum([1, 0, -1, 0, -2, 2], 0) == [\n    [-2, -1, 1, 2], [-2, 0, 0, 2], [-1, 0, 0, 1]]\nassert four_sum([2, 2, 2, 2, 2], 8) == [[2, 2, 2, 2]]\nassert four_sum([], 0) == []\nassert four_sum([1, 2, 3], 6) == []\nassert four_sum([1, 1, 1, 1], 5) == []\nassert four_sum([-3, -1, 0, 2, 4, 5], 2) == [\n    [-3, -1, 2, 4]]\nbig = 10 ** 9\nassert four_sum([big] * 4, 4 * big) == [[big] * 4]"
+        }
+      ],
+      "takeaway": "Each extra number in k-sum costs one more loop; the two-pointer walk always handles the last two."
+    },
+    {
+      "t": "note",
+      "k": "gotcha",
+      "x": "The `j` skip must be `j > i + 1`, not `j > 0`. Otherwise for `[2, 2, 2, 2, 2]` the first `j` (equal to `a[i]`) would be skipped and `[2, 2, 2, 2]` never found. In languages with fixed-size integers, the four-number sum can overflow; Python integers never do."
+    },
+    {
+      "t": "drill",
+      "lvl": "medium",
+      "title": "Sort an array of 0s, 1s and 2s",
+      "tag": "three pointers",
+      "stmt": "Given a list `nums` holding only the values 0, 1 and 2, sort it in place so all 0s come first, then 1s, then 2s. Return nothing. An empty list stays empty.",
+      "ex": "[2, 0, 2, 1, 1, 0]  ->  [0, 0, 1, 1, 2, 2]\n[2, 1, 0]  ->  [0, 1, 2]",
+      "hint": "Keep three zones that are already right, and one zone you have not looked at. Shrink the unknown zone by one each step.",
+      "approaches": [
+        {
+          "name": "Use sort",
+          "idea": "Just call the built-in sort. Correct, but it ignores that there are only three values.",
+          "code": "def sort_colours(nums):\n    nums.sort()",
+          "time": "O(n log n)",
+          "space": "O(n)",
+          "why": "A general comparison sort needs about `n log n` comparisons. Python's sort (Timsort) can use up to `n / 2` extra slots.",
+          "test": "a = [2, 0, 2, 1, 1, 0]\nassert sort_colours(a) is None\nassert a == [0, 0, 1, 1, 2, 2]\na = []\nsort_colours(a)\nassert a == []\na = [1]\nsort_colours(a)\nassert a == [1]\na = [2, 2, 2]\nsort_colours(a)\nassert a == [2, 2, 2]\na = [2, 1, 0]\nsort_colours(a)\nassert a == [0, 1, 2]\na = [0, 1, 2, 0, 1, 2]\nsort_colours(a)\nassert a == [0, 0, 1, 1, 2, 2]\na = [1, 0, 2, 0, 1, 2, 2, 0, 1, 0]\nsort_colours(a)\nassert a == sorted([1, 0, 2, 0, 1, 2, 2, 0, 1, 0])"
+        },
+        {
+          "name": "Count, then rewrite",
+          "idea": "Count the 0s, 1s and 2s in one pass. Then overwrite the list: that many 0s, then 1s, then 2s.",
+          "code": "def sort_colours(nums):\n    c = [0, 0, 0]\n    for x in nums:\n        c[x] += 1\n    i = 0\n    for v in range(3):\n        for _ in range(c[v]):\n            nums[i] = v\n            i += 1",
+          "time": "O(n)",
+          "space": "O(1)",
+          "why": "One counting pass and one writing pass, each `n` steps. Three counters are the only extra space. Counting works because there are only three possible values, so no comparisons are needed.",
+          "test": "a = [2, 0, 2, 1, 1, 0]\nassert sort_colours(a) is None\nassert a == [0, 0, 1, 1, 2, 2]\na = []\nsort_colours(a)\nassert a == []\na = [1]\nsort_colours(a)\nassert a == [1]\na = [2, 2, 2]\nsort_colours(a)\nassert a == [2, 2, 2]\na = [2, 1, 0]\nsort_colours(a)\nassert a == [0, 1, 2]\na = [0, 1, 2, 0, 1, 2]\nsort_colours(a)\nassert a == [0, 0, 1, 1, 2, 2]\na = [1, 0, 2, 0, 1, 2, 2, 0, 1, 0]\nsort_colours(a)\nassert a == sorted([1, 0, 2, 0, 1, 2, 2, 0, 1, 0])"
+        },
+        {
+          "name": "Dutch national flag",
+          "idea": "Three pointers `low`, `mid`, `high`. A 0 at `mid` swaps to `low` (both move on), a 1 just moves `mid`, a 2 swaps to `high` (only `high` moves, because the swapped-in value is still unchecked).",
+          "code": "def sort_colours(nums):\n    low, mid, high = 0, 0, len(nums) - 1\n    while mid <= high:\n        if nums[mid] == 0:\n            nums[low], nums[mid] = nums[mid], nums[low]\n            low += 1\n            mid += 1\n        elif nums[mid] == 1:\n            mid += 1\n        else:\n            nums[mid], nums[high] = nums[high], nums[mid]\n            high -= 1",
+          "time": "O(n)",
+          "space": "O(1)",
+          "why": "Each step shrinks the unknown zone `mid..high` by one, so at most `n` steps. Only three indexes are stored. Compared with counting, it needs just **one** pass and works even when items carry extra data, since it moves items instead of rewriting values.",
+          "test": "a = [2, 0, 2, 1, 1, 0]\nassert sort_colours(a) is None\nassert a == [0, 0, 1, 1, 2, 2]\na = []\nsort_colours(a)\nassert a == []\na = [1]\nsort_colours(a)\nassert a == [1]\na = [2, 2, 2]\nsort_colours(a)\nassert a == [2, 2, 2]\na = [2, 1, 0]\nsort_colours(a)\nassert a == [0, 1, 2]\na = [0, 1, 2, 0, 1, 2]\nsort_colours(a)\nassert a == [0, 0, 1, 1, 2, 2]\na = [1, 0, 2, 0, 1, 2, 2, 0, 1, 0]\nsort_colours(a)\nassert a == sorted([1, 0, 2, 0, 1, 2, 2, 0, 1, 0])"
+        }
+      ],
+      "takeaway": "Three pointers and a clear invariant sort three kinds of value in one pass."
+    },
+    {
+      "t": "drill",
+      "lvl": "medium",
+      "title": "Kadane's algorithm: maximum subarray sum",
+      "tag": "Kadane",
+      "stmt": "Given a non-empty list `nums`, return the largest sum of any **non-empty** subarray (a run of neighbouring items). If every number is negative, the answer is the largest single number.",
+      "ex": "[-2, 1, -3, 4, -1, 2, 1, -5, 4]  ->  6\n[-3, -1, -2]  ->  -1\n[5]  ->  5",
+      "hint": "Track the best sum of a run that ends right here. When should that run be thrown away?",
+      "approaches": [
+        {
+          "name": "Every start and end",
+          "idea": "Try every start `i` and end `j`, and add up `nums[i..j]` each time.",
+          "code": "def max_subarray(nums):\n    best = nums[0]\n    n = len(nums)\n    for i in range(n):\n        for j in range(i, n):\n            s = 0\n            for k in range(i, j + 1):\n                s += nums[k]\n            best = max(best, s)\n    return best",
+          "time": "O(n³)",
+          "space": "O(1)",
+          "why": "About `n² / 2` start and end pairs, and adding up each range can take `n` steps. Only a few numbers are stored.",
+          "test": "assert max_subarray([-2, 1, -3, 4, -1, 2, 1, -5, 4]) == 6\nassert max_subarray([5]) == 5\nassert max_subarray([-3, -1, -2]) == -1\nassert max_subarray([1, 2, 3]) == 6\nassert max_subarray([0, 0, 0]) == 0\nassert max_subarray([5, -9, 6]) == 6\nassert max_subarray([2, -1, 2]) == 3"
+        },
+        {
+          "name": "Grow from each start",
+          "idea": "Fix the start `i`, then extend the end one step at a time, adding just the new item to a running sum.",
+          "code": "def max_subarray(nums):\n    best = nums[0]\n    n = len(nums)\n    for i in range(n):\n        s = 0\n        for j in range(i, n):\n            s += nums[j]\n            best = max(best, s)\n    return best",
+          "time": "O(n²)",
+          "space": "O(1)",
+          "why": "Still about `n² / 2` start and end pairs, but each sum now reuses the previous one, which removes the innermost loop.",
+          "test": "assert max_subarray([-2, 1, -3, 4, -1, 2, 1, -5, 4]) == 6\nassert max_subarray([5]) == 5\nassert max_subarray([-3, -1, -2]) == -1\nassert max_subarray([1, 2, 3]) == 6\nassert max_subarray([0, 0, 0]) == 0\nassert max_subarray([5, -9, 6]) == 6\nassert max_subarray([2, -1, 2]) == 3"
+        },
+        {
+          "name": "Kadane",
+          "idea": "Keep `cur`, the best sum of a run ending at the current item. If `cur` is negative, drop it and start fresh. Track the largest `cur` in `best`, which starts at `nums[0]` so all-negative lists work.",
+          "code": "def max_subarray(nums):\n    best = nums[0]\n    cur = 0\n    for x in nums:\n        if cur < 0:\n            cur = 0        # a negative run never helps\n        cur += x\n        best = max(best, cur)\n    return best",
+          "time": "O(n)",
+          "space": "O(1)",
+          "why": "One pass with constant work per item. A run ending at `i` only depends on the best run ending at `i - 1`, so there is no need to try every start.",
+          "test": "assert max_subarray([-2, 1, -3, 4, -1, 2, 1, -5, 4]) == 6\nassert max_subarray([5]) == 5\nassert max_subarray([-3, -1, -2]) == -1\nassert max_subarray([1, 2, 3]) == 6\nassert max_subarray([0, 0, 0]) == 0\nassert max_subarray([5, -9, 6]) == 6\nassert max_subarray([2, -1, 2]) == 3"
+        }
+      ],
+      "takeaway": "A negative running sum can only hurt what follows, so drop it and start again."
+    },
+    {
+      "t": "note",
+      "k": "ask",
+      "x": "Follow-ups: \"Return the subarray too\" (track the start when you drop, see the topic above). \"What if the empty subarray is allowed?\" Then start `best` at 0. \"Maximum product subarray\" looks similar but needs both the largest and smallest running product, because two negatives multiply to a positive."
+    },
+    {
+      "t": "drill",
+      "lvl": "medium",
+      "title": "Next permutation",
+      "tag": "permutations",
+      "stmt": "Rearrange the list `nums` in place into the **next** ordering in dictionary (lexicographic) order, and return nothing. If `nums` is already the last ordering (fully falling), change it to the first (fully rising). Repeated values are allowed: orderings that look the same count once, so `[1, 1, 5]` is followed by `[1, 5, 1]`.",
+      "ex": "[1, 2, 3]  ->  [1, 3, 2]\n[3, 2, 1]  ->  [1, 2, 3]\n[1, 1, 5]  ->  [1, 5, 1]",
+      "hint": "Find the rightmost spot where the list can still grow. What is the smallest way to grow it there?",
+      "approaches": [
+        {
+          "name": "List every ordering",
+          "idea": "Build all distinct orderings with `itertools.permutations`, sort them, find the current one and take the next (wrapping round at the end).",
+          "code": "from itertools import permutations\n\ndef next_permutation(nums):\n    perms = sorted(set(permutations(nums)))\n    k = perms.index(tuple(nums))\n    nums[:] = perms[(k + 1) % len(perms)]",
+          "time": "O(n!·n)",
+          "space": "O(n!·n)",
+          "why": "There are up to `n!` orderings (n factorial), each `n` long, and all of them are stored and sorted. Only usable for very small lists.",
+          "test": "a = [1, 2, 3]\nassert next_permutation(a) is None\nassert a == [1, 3, 2]\na = [3, 2, 1]\nnext_permutation(a)\nassert a == [1, 2, 3]\na = [1, 1, 5]\nnext_permutation(a)\nassert a == [1, 5, 1]\na = [1, 5, 1]\nnext_permutation(a)\nassert a == [5, 1, 1]\na = [1, 3, 5, 4, 2]\nnext_permutation(a)\nassert a == [1, 4, 2, 3, 5]\na = [7]\nnext_permutation(a)\nassert a == [7]\na = []\nnext_permutation(a)\nassert a == []\na = [2, 2]\nnext_permutation(a)\nassert a == [2, 2]"
+        },
+        {
+          "name": "Pivot, swap, reverse",
+          "idea": "From the right, find the pivot `i` with `a[i] < a[i + 1]`. From the right, find the first `a[j] > a[i]` and swap them. Reverse everything after `i`. If no pivot exists, `i` is `-1` and the reverse flips the whole list, which gives the wrap-around.",
+          "code": "def next_permutation(nums):\n    i = len(nums) - 2\n    while i >= 0 and nums[i] >= nums[i + 1]:\n        i -= 1\n    if i >= 0:\n        j = len(nums) - 1\n        while nums[j] <= nums[i]:\n            j -= 1\n        nums[i], nums[j] = nums[j], nums[i]\n    nums[i + 1:] = reversed(nums[i + 1:])",
+          "time": "O(n)",
+          "space": "O(1)",
+          "why": "Finding the pivot, finding `j` and reversing the tail are each at most one pass over `n` items. Instead of listing orderings, it builds the next one directly from the shape of the list. The slice reverse makes a short temporary copy; a two-pointer swap loop avoids even that.",
+          "test": "a = [1, 2, 3]\nassert next_permutation(a) is None\nassert a == [1, 3, 2]\na = [3, 2, 1]\nnext_permutation(a)\nassert a == [1, 2, 3]\na = [1, 1, 5]\nnext_permutation(a)\nassert a == [1, 5, 1]\na = [1, 5, 1]\nnext_permutation(a)\nassert a == [5, 1, 1]\na = [1, 3, 5, 4, 2]\nnext_permutation(a)\nassert a == [1, 4, 2, 3, 5]\na = [7]\nnext_permutation(a)\nassert a == [7]\na = []\nnext_permutation(a)\nassert a == []\na = [2, 2]\nnext_permutation(a)\nassert a == [2, 2]"
+        }
+      ],
+      "takeaway": "The next permutation changes the list as far right as possible: grow the pivot by the smallest step and make the tail as small as it can be."
+    }
+  ]
+}

@@ -1,0 +1,960 @@
+{
+  "id": "sheet-sorting",
+  "title": "Sorting algorithms",
+  "blurb": "Selection, bubble, insertion, merge and quick sort, traced by hand and compared.",
+  "blocks": [
+    {
+      "t": "p",
+      "x": "**Sorting** means putting items in order, usually smallest first. It is one of the most studied jobs in computing, and for good reason: once data is sorted, many other problems become easy. This section explains the words people use to describe sorts, shows how Python's own sort behaves, and then builds the classic algorithms by hand: three simple `O(n²)` sorts, then merge sort and quick sort, which reach `O(n log n)` by splitting the work in two."
+    },
+    {
+      "t": "h",
+      "x": "What sorting is and why it matters"
+    },
+    {
+      "t": "p",
+      "x": "A list is in **ascending** order when each item is less than or equal to the next one, like `[1, 3, 3, 7]`. **Descending** order is the reverse: largest first. Sorting is rarely the final goal. It is a set-up step that makes the real question cheap to answer:"
+    },
+    {
+      "t": "ul",
+      "x": [
+        "**Binary search**: in a sorted list you can find a value by halving the range each step, in `O(log n)` instead of `O(n)`.",
+        "**Grouping**: equal values end up next to each other, so duplicates, counts and runs need just one pass over neighbours.",
+        "**Two pointers**: with one index at each end of a sorted list, every comparison tells you which end to move.",
+        "**Order questions**: the smallest, the largest, the k-th smallest and the median are all just positions in a sorted list."
+      ]
+    },
+    {
+      "t": "code",
+      "x": "nums = [8, 3, 5, 3, 9, 1, 6]\ns = sorted(nums)\nprint(s)\n# equal values are now neighbours\ndups = [s[i] for i in range(1, len(s))\n        if s[i] == s[i - 1]]\nprint(dups)\n# the median is the middle position\nprint(s[len(s) // 2])",
+      "out": "[1, 3, 3, 5, 6, 8, 9]\n[3]\n5",
+      "cap": "One sort, then three questions answered with simple indexing."
+    },
+    {
+      "t": "code",
+      "x": "s = [1, 3, 4, 6, 9]\ntarget = 13\ni, j = 0, len(s) - 1\nwhile i < j:\n    total = s[i] + s[j]\n    if total == target:\n        print(s[i], s[j])\n        break\n    if total < target:\n        i += 1   # need a bigger sum\n    else:\n        j -= 1   # need a smaller sum",
+      "out": "4 9",
+      "cap": "Two pointers only work because the list is sorted."
+    },
+    {
+      "t": "note",
+      "k": "why",
+      "x": "On sorted data a single comparison throws away a whole chunk of possibilities. If `s[i] + s[j]` is too small, pairing `s[i]` with anything to the left of `j` is even smaller, so `s[i]` can be dropped for good. Unsorted data gives you no such guarantee."
+    },
+    {
+      "t": "note",
+      "k": "perf",
+      "x": "Sorting costs `O(n log n)`. If you then answer `q` searches with binary search, the total is `O(n log n + q log n)`. Scanning the unsorted list for each search would be `O(n · q)`, which is far worse once `q` is large."
+    },
+    {
+      "t": "h",
+      "x": "Key words: in place, stable, comparison sort, adaptive"
+    },
+    {
+      "t": "p",
+      "x": "Four words come up whenever sorts are compared. Learn them now, because interviewers use them in follow-up questions."
+    },
+    {
+      "t": "table",
+      "head": [
+        "Word",
+        "Meaning",
+        "Examples"
+      ],
+      "rows": [
+        [
+          "In place",
+          "Sorts by moving items around inside the same list, using only a few extra variables (`O(1)` extra memory; some people also allow the recursion stack).",
+          "selection, bubble, insertion, quick sort, `list.sort()`"
+        ],
+        [
+          "Stable",
+          "Items that compare as equal keep the order they had before sorting.",
+          "bubble, insertion, merge sort, Python's built-in sort"
+        ],
+        [
+          "Comparison sort",
+          "Decides the order only by comparing two items at a time with `<` or `>`.",
+          "every sort in this section"
+        ],
+        [
+          "Adaptive",
+          "Runs faster when the input is already partly sorted.",
+          "insertion sort, bubble sort with early exit, Python's built-in sort"
+        ]
+      ]
+    },
+    {
+      "t": "p",
+      "x": "Stability only matters when items carry more than the value you sort by. Say you sort people by age. With a stable sort, two people of the same age stay in the order they were listed."
+    },
+    {
+      "t": "code",
+      "x": "people = [(\"Ana\", 30), (\"Ben\", 25),\n          (\"Cy\", 30), (\"Di\", 25)]\nby_age = sorted(people, key=lambda p: p[1])\nprint(by_age)",
+      "out": "[('Ben', 25), ('Di', 25), ('Ana', 30), ('Cy', 30)]",
+      "cap": "Ben stays ahead of Di, and Ana ahead of Cy, just as in the input."
+    },
+    {
+      "t": "note",
+      "k": "tip",
+      "x": "Stability lets you sort by several fields in steps: sort by the less important field first, then by the more important one. The second sort keeps the first order among ties."
+    },
+    {
+      "t": "note",
+      "k": "why",
+      "x": "No comparison sort can beat about `n log n` comparisons in the worst case. There are `n!` possible orders of `n` items, and each comparison is a yes or no answer, so at best it halves the possibilities. Halving `n!` down to 1 takes about `log₂(n!)` steps, which is roughly `n log n`. That is why `O(n log n)` is the target for the fast sorts below.",
+      "title": "The n log n limit"
+    },
+    {
+      "t": "h",
+      "x": "Python's built-in sort: sorted() and list.sort()"
+    },
+    {
+      "t": "p",
+      "x": "Python gives you two tools. `sorted(x)` takes any iterable (a list, a string, a set, and so on) and returns a **new** list, leaving the original alone. `a.sort()` only works on lists: it sorts the list **in place** and returns `None`."
+    },
+    {
+      "t": "code",
+      "x": "a = [3, 1, 2]\nb = sorted(a)\nprint(a, b)\na.sort()\nprint(a)\nprint(sorted(\"banana\"))",
+      "out": "[3, 1, 2] [1, 2, 3]\n[1, 2, 3]\n['a', 'a', 'a', 'b', 'n', 'n']"
+    },
+    {
+      "t": "p",
+      "x": "Both accept two optional arguments. `key=` is a function that is called once on each item; the items are then ordered by those results instead of by themselves. `reverse=True` gives largest first. A **tuple** as the key sorts by the first part, then uses the second part to break ties, and so on."
+    },
+    {
+      "t": "code",
+      "x": "words = [\"pear\", \"fig\", \"banana\", \"kiwi\"]\nprint(sorted(words, key=len))\nprint(sorted(words, key=len, reverse=True))\n# longest first, ties in alphabetical order\nprint(sorted(words, key=lambda w: (-len(w), w)))",
+      "out": "['fig', 'pear', 'kiwi', 'banana']\n['banana', 'pear', 'kiwi', 'fig']\n['banana', 'kiwi', 'pear', 'fig']",
+      "cap": "\"pear\" stays ahead of \"kiwi\" in the first two lines: the sort is stable, even in reverse."
+    },
+    {
+      "t": "p",
+      "x": "Under the hood Python uses **Timsort**. It looks for stretches of the list that are already in order (called **runs**), sorts short pieces with insertion sort, and merges runs together like merge sort. The result is stable, `O(n log n)` in the worst case, and only `O(n)` on a list that is already sorted. It uses up to `O(n)` extra memory for merging."
+    },
+    {
+      "t": "note",
+      "k": "ask",
+      "x": "In real code, always use `sorted` or `list.sort`: they are fast, stable and well tested. Interviews still ask you to write the classics by hand, because they show you can handle loops, swaps, recursion and complexity. Expect follow-ups such as \"Is it stable?\", \"What is the best case?\" and \"Can you do it in place?\"",
+      "title": "Built-in versus hand-written"
+    },
+    {
+      "t": "guess",
+      "code": "a = [3, 1, 2]\na = a.sort()\nprint(a)",
+      "out": "None",
+      "why": "`a.sort()` sorts the list and then returns `None`. Assigning that result back to `a` throws the sorted list away. Write `a.sort()` on its own line, or use `a = sorted(a)`."
+    },
+    {
+      "t": "guess",
+      "code": "pairs = [(\"b\", 2), (\"a\", 1), (\"c\", 2), (\"d\", 1)]\ns = sorted(pairs, key=lambda p: p[1])\nprint([p[0] for p in s])",
+      "out": "['a', 'd', 'b', 'c']",
+      "why": "The key only looks at the number. Among the 1s, \"a\" came before \"d\" in the input, and among the 2s, \"b\" came before \"c\". A stable sort keeps both of those orders, so the letters are not sorted alphabetically."
+    },
+    {
+      "t": "h",
+      "x": "Selection sort: pick the smallest each pass"
+    },
+    {
+      "t": "p",
+      "x": "Think of the list as two parts: a **sorted** part at the front (empty at first) and an **unsorted** part behind it. Each pass looks through the unsorted part, **selects** its smallest item, and swaps it to the front of the unsorted part. That item is now in its final place, so the sorted part grows by one."
+    },
+    {
+      "t": "p",
+      "x": "Here are the passes for `[5, 2, 4, 1, 3]`:"
+    },
+    {
+      "t": "table",
+      "head": [
+        "Pass",
+        "Unsorted part",
+        "Smallest",
+        "Swap",
+        "List after"
+      ],
+      "rows": [
+        [
+          "1",
+          "[5, 2, 4, 1, 3]",
+          "1 (index 3)",
+          "index 0 and 3",
+          "[1, 2, 4, 5, 3]"
+        ],
+        [
+          "2",
+          "[2, 4, 5, 3]",
+          "2 (index 1)",
+          "none, already there",
+          "[1, 2, 4, 5, 3]"
+        ],
+        [
+          "3",
+          "[4, 5, 3]",
+          "3 (index 4)",
+          "index 2 and 4",
+          "[1, 2, 3, 5, 4]"
+        ],
+        [
+          "4",
+          "[5, 4]",
+          "4 (index 4)",
+          "index 3 and 4",
+          "[1, 2, 3, 4, 5]"
+        ]
+      ]
+    },
+    {
+      "t": "code",
+      "x": "a = [5, 2, 4, 1, 3]\nn = len(a)\nfor i in range(n - 1):\n    m = i                    # index of smallest so far\n    for j in range(i + 1, n):\n        if a[j] < a[m]:\n            m = j\n    a[i], a[m] = a[m], a[i]\n    print(\"pass\", i + 1, a)",
+      "out": "pass 1 [1, 2, 4, 5, 3]\npass 2 [1, 2, 4, 5, 3]\npass 3 [1, 2, 3, 5, 4]\npass 4 [1, 2, 3, 4, 5]",
+      "cap": "After n - 1 passes the last item is in place too."
+    },
+    {
+      "t": "p",
+      "x": "**Cost.** The inner loop looks at `n - 1` items, then `n - 2`, down to 1. That adds up to about `n² / 2` comparisons, and it happens **every** time, even when the list is already sorted. So best, average and worst case are all `O(n²)`. The good news: it makes at most `n - 1` swaps, and it is in place with `O(1)` extra space."
+    },
+    {
+      "t": "note",
+      "k": "gotcha",
+      "x": "Selection sort is **not stable**. A long-distance swap can jump an item over its equal twin. With `[(2, 'a'), (2, 'b'), (1, 'c')]` sorted by the number, pass 1 swaps index 0 and 2, giving `[(1, 'c'), (2, 'b'), (2, 'a')]`: 'b' is now ahead of 'a'."
+    },
+    {
+      "t": "h",
+      "x": "Bubble sort: swap neighbours until nothing moves"
+    },
+    {
+      "t": "p",
+      "x": "Walk along the list comparing each pair of **neighbours**. If the left one is bigger, swap them. By the end of the first pass, the largest item has been carried, or **bubbled**, all the way to the end. After pass `k` the last `k` items are in their final places, so each pass can stop one position earlier than the one before."
+    },
+    {
+      "t": "p",
+      "x": "Passes for the same list `[5, 2, 4, 1, 3]`. In pass 1, 5 is swapped with 2, then 4, then 1, then 3, and so lands at the end."
+    },
+    {
+      "t": "table",
+      "head": [
+        "Pass",
+        "Swaps made",
+        "List after",
+        "Fixed at the end"
+      ],
+      "rows": [
+        [
+          "1",
+          "4",
+          "[2, 4, 1, 3, 5]",
+          "5"
+        ],
+        [
+          "2",
+          "2",
+          "[2, 1, 3, 4, 5]",
+          "4, 5"
+        ],
+        [
+          "3",
+          "1",
+          "[1, 2, 3, 4, 5]",
+          "3, 4, 5"
+        ],
+        [
+          "4",
+          "0",
+          "[1, 2, 3, 4, 5]",
+          "all"
+        ]
+      ]
+    },
+    {
+      "t": "code",
+      "x": "a = [5, 2, 4, 1, 3]\nn = len(a)\nfor end in range(n - 1, 0, -1):\n    swaps = 0\n    for j in range(end):\n        if a[j] > a[j + 1]:\n            a[j], a[j + 1] = a[j + 1], a[j]\n            swaps += 1\n    print(a, \"swaps:\", swaps)\n    if swaps == 0:\n        break   # nothing moved: already sorted",
+      "out": "[2, 4, 1, 3, 5] swaps: 4\n[2, 1, 3, 4, 5] swaps: 2\n[1, 2, 3, 4, 5] swaps: 1\n[1, 2, 3, 4, 5] swaps: 0"
+    },
+    {
+      "t": "p",
+      "x": "The `break` is the **early-exit optimisation**. If a whole pass makes no swaps, every neighbour pair is already in order, so the list is sorted and you can stop. On an already sorted list that happens after the very first pass."
+    },
+    {
+      "t": "code",
+      "x": "a = [1, 2, 3, 4, 5]\npasses = 0\nfor end in range(len(a) - 1, 0, -1):\n    passes += 1\n    swapped = False\n    for j in range(end):\n        if a[j] > a[j + 1]:\n            a[j], a[j + 1] = a[j + 1], a[j]\n            swapped = True\n    if not swapped:\n        break\nprint(\"passes:\", passes)",
+      "out": "passes: 1",
+      "cap": "One pass of n - 1 comparisons, then stop."
+    },
+    {
+      "t": "note",
+      "k": "perf",
+      "x": "With early exit, the best case (already sorted) is `O(n)`. The worst case (reverse sorted) still needs about `n² / 2` comparisons and swaps, so it is `O(n²)`. Bubble sort is stable, because it only swaps neighbours that are strictly out of order, and it is in place."
+    },
+    {
+      "t": "h",
+      "x": "Insertion sort: slide each item into place"
+    },
+    {
+      "t": "p",
+      "x": "This is how most people sort a hand of cards. Keep the front of the list sorted. Take the next item (call it the **key**), shift every bigger item in the sorted part one step to the right, and drop the key into the gap that opens up."
+    },
+    {
+      "t": "table",
+      "head": [
+        "Step",
+        "Key",
+        "Shifted right",
+        "List after"
+      ],
+      "rows": [
+        [
+          "1",
+          "2",
+          "5",
+          "[2, 5, 4, 1, 3]"
+        ],
+        [
+          "2",
+          "4",
+          "5",
+          "[2, 4, 5, 1, 3]"
+        ],
+        [
+          "3",
+          "1",
+          "5, 4, 2",
+          "[1, 2, 4, 5, 3]"
+        ],
+        [
+          "4",
+          "3",
+          "5, 4",
+          "[1, 2, 3, 4, 5]"
+        ]
+      ]
+    },
+    {
+      "t": "code",
+      "x": "a = [5, 2, 4, 1, 3]\nfor i in range(1, len(a)):\n    key = a[i]\n    j = i - 1\n    while j >= 0 and a[j] > key:\n        a[j + 1] = a[j]   # shift right\n        j -= 1\n    a[j + 1] = key        # drop into the gap\n    print(\"insert\", key, \"->\", a)",
+      "out": "insert 2 -> [2, 5, 4, 1, 3]\ninsert 4 -> [2, 4, 5, 1, 3]\ninsert 1 -> [1, 2, 4, 5, 3]\ninsert 3 -> [1, 2, 3, 4, 5]"
+    },
+    {
+      "t": "p",
+      "x": "**Cost.** In the worst case (reverse sorted) item `i` has to pass all `i` items before it, which adds up to about `n² / 2` shifts: `O(n²)`. In the best case (already sorted) the `while` test fails straight away for every item, so there are only `n - 1` comparisons: `O(n)`. On a nearly sorted list it is close to that best case, which is why Timsort uses it for short pieces. It is stable and in place."
+    },
+    {
+      "t": "note",
+      "k": "gotcha",
+      "x": "Write `a[j] > key`, not `a[j] >= key`. With `>=` the list still ends up sorted, but the key slides past items equal to it, so the sort is no longer stable."
+    },
+    {
+      "t": "h",
+      "x": "Merging two sorted lists"
+    },
+    {
+      "t": "p",
+      "x": "The fast sorts use a strategy called **divide and conquer**: split the problem into smaller problems of the same shape, solve those (usually with recursion), then combine the answers. For merge sort, the combine step is **merging**: turning two sorted lists into one sorted list."
+    },
+    {
+      "t": "p",
+      "x": "Keep one index into each list. Compare the two front items, copy the smaller one to the output and move that index on. When one list runs out, copy whatever is left of the other."
+    },
+    {
+      "t": "code",
+      "x": "def merge(a, b):\n    out = []\n    i = j = 0\n    while i < len(a) and j < len(b):\n        if a[i] <= b[j]:\n            out.append(a[i])\n            i += 1\n        else:\n            out.append(b[j])\n            j += 1\n    out.extend(a[i:])   # at most one of these\n    out.extend(b[j:])   # adds anything\n    return out\n\nprint(merge([2, 5, 8], [1, 3, 9, 10]))",
+      "out": "[1, 2, 3, 5, 8, 9, 10]"
+    },
+    {
+      "t": "table",
+      "head": [
+        "Compare",
+        "Take",
+        "Output so far"
+      ],
+      "rows": [
+        [
+          "2 vs 1",
+          "1",
+          "[1]"
+        ],
+        [
+          "2 vs 3",
+          "2",
+          "[1, 2]"
+        ],
+        [
+          "5 vs 3",
+          "3",
+          "[1, 2, 3]"
+        ],
+        [
+          "5 vs 9",
+          "5",
+          "[1, 2, 3, 5]"
+        ],
+        [
+          "8 vs 9",
+          "8",
+          "[1, 2, 3, 5, 8]"
+        ],
+        [
+          "left list empty",
+          "9, 10",
+          "[1, 2, 3, 5, 8, 9, 10]"
+        ]
+      ]
+    },
+    {
+      "t": "p",
+      "x": "Every step places one item, so merging lists of sizes `p` and `q` takes `O(p + q)` time and builds an output of that size."
+    },
+    {
+      "t": "note",
+      "k": "why",
+      "x": "On a tie, `<=` takes the item from the **left** list. The left list holds items that came earlier in the original order, so this keeps merge sort stable."
+    },
+    {
+      "t": "h",
+      "x": "Merge sort: split, sort the halves, merge"
+    },
+    {
+      "t": "p",
+      "x": "Merge sort is short to describe. A list of 0 or 1 items is already sorted (the **base case**). Any longer list is split at the middle; each half is sorted by the same function (recursion), and the two sorted halves are merged."
+    },
+    {
+      "t": "code",
+      "x": "def merge(a, b):\n    out, i, j = [], 0, 0\n    while i < len(a) and j < len(b):\n        if a[i] <= b[j]:\n            out.append(a[i]); i += 1\n        else:\n            out.append(b[j]); j += 1\n    return out + a[i:] + b[j:]\n\ndef merge_sort(a, depth=0):\n    pad = \"  \" * depth\n    if len(a) <= 1:\n        return a\n    print(pad + \"split\", a)\n    mid = len(a) // 2\n    left = merge_sort(a[:mid], depth + 1)\n    right = merge_sort(a[mid:], depth + 1)\n    out = merge(left, right)\n    print(pad + \"merge\", out)\n    return out\n\nmerge_sort([5, 2, 4, 1, 3])",
+      "out": "split [5, 2, 4, 1, 3]\n  split [5, 2]\n  merge [2, 5]\n  split [4, 1, 3]\n    split [1, 3]\n    merge [1, 3]\n  merge [1, 3, 4]\nmerge [1, 2, 3, 4, 5]",
+      "cap": "Indentation shows how deep each call is. Splits go down, merges come back up."
+    },
+    {
+      "t": "p",
+      "x": "Why is this `O(n log n)`? Draw the calls as a **recursion tree**. Each level splits every piece in half, so after about `log₂ n` levels the pieces have size 1. On each level, the merges together touch every item exactly once, which is `n` work per level. For `n = 8`:"
+    },
+    {
+      "t": "table",
+      "head": [
+        "Level",
+        "Pieces",
+        "Size of each",
+        "Items merged at this level"
+      ],
+      "rows": [
+        [
+          "0",
+          "1",
+          "8",
+          "8"
+        ],
+        [
+          "1",
+          "2",
+          "4",
+          "8"
+        ],
+        [
+          "2",
+          "4",
+          "2",
+          "8"
+        ],
+        [
+          "3",
+          "8",
+          "1",
+          "0 (base cases)"
+        ]
+      ]
+    },
+    {
+      "t": "p",
+      "x": "Three levels of merging, each costing 8: in general `log n` levels times `n` work, so `O(n log n)`. The split always happens in the middle whatever the values are, so the best, average and worst case are all `O(n log n)`. The price is memory: merging builds new lists, so merge sort needs `O(n)` extra space and is **not** in place. The recursion itself is only `log n` calls deep."
+    },
+    {
+      "t": "note",
+      "k": "perf",
+      "x": "For a million items, `n²` is a million million steps, while `n log n` is about 20 million. That is the difference between hours and a fraction of a second."
+    },
+    {
+      "t": "h",
+      "x": "Quick sort: pick a pivot and partition"
+    },
+    {
+      "t": "p",
+      "x": "Quick sort is also divide and conquer, but it does its work **before** recursing instead of after. Choose one item, the **pivot**. **Partition** the list: move everything smaller than the pivot to its left and everything else to its right. The pivot is now exactly where it belongs in the final order. Sort the left side and the right side the same way. No merging is needed, because the two sides are already in the right order relative to each other."
+    },
+    {
+      "t": "p",
+      "x": "The simplest partition is **Lomuto's scheme**. Use the last item as the pivot. Keep an index `i` that marks the end of the \"smaller than pivot\" zone, starting just before the range. Scan `j` across the range: whenever `a[j]` is smaller than the pivot, grow the zone by one (`i += 1`) and swap `a[j]` into it. At the end, swap the pivot into position `i + 1`, right after the zone."
+    },
+    {
+      "t": "p",
+      "x": "Partitioning `[7, 2, 9, 4, 3, 8, 5]` with pivot 5:"
+    },
+    {
+      "t": "table",
+      "head": [
+        "j",
+        "a[j]",
+        "Less than 5?",
+        "Action",
+        "List after"
+      ],
+      "rows": [
+        [
+          "0",
+          "7",
+          "no",
+          "nothing",
+          "[7, 2, 9, 4, 3, 8, 5]"
+        ],
+        [
+          "1",
+          "2",
+          "yes",
+          "i = 0, swap a[0] and a[1]",
+          "[2, 7, 9, 4, 3, 8, 5]"
+        ],
+        [
+          "2",
+          "9",
+          "no",
+          "nothing",
+          "[2, 7, 9, 4, 3, 8, 5]"
+        ],
+        [
+          "3",
+          "4",
+          "yes",
+          "i = 1, swap a[1] and a[3]",
+          "[2, 4, 9, 7, 3, 8, 5]"
+        ],
+        [
+          "4",
+          "3",
+          "yes",
+          "i = 2, swap a[2] and a[4]",
+          "[2, 4, 3, 7, 9, 8, 5]"
+        ],
+        [
+          "5",
+          "8",
+          "no",
+          "nothing",
+          "[2, 4, 3, 7, 9, 8, 5]"
+        ],
+        [
+          "end",
+          "",
+          "",
+          "swap pivot into a[3]",
+          "[2, 4, 3, 5, 9, 8, 7]"
+        ]
+      ]
+    },
+    {
+      "t": "code",
+      "x": "def partition(a, lo, hi):\n    pivot = a[hi]\n    i = lo - 1\n    for j in range(lo, hi):\n        if a[j] < pivot:\n            i += 1\n            a[i], a[j] = a[j], a[i]\n    a[i + 1], a[hi] = a[hi], a[i + 1]\n    return i + 1          # where the pivot ended up\n\ndef quick_sort(a, lo=0, hi=None):\n    if hi is None:\n        hi = len(a) - 1\n    if lo < hi:\n        p = partition(a, lo, hi)\n        quick_sort(a, lo, p - 1)\n        quick_sort(a, p + 1, hi)\n\na = [7, 2, 9, 4, 3, 8, 5]\nprint(partition(a, 0, 6), a)\nb = [7, 2, 9, 4, 3, 8, 5]\nquick_sort(b)\nprint(b)",
+      "out": "3 [2, 4, 3, 5, 9, 8, 7]\n[2, 3, 4, 5, 7, 8, 9]",
+      "cap": "The pivot 5 lands at index 3, with smaller values on its left."
+    },
+    {
+      "t": "p",
+      "x": "**Cost.** A good pivot splits the range roughly in half. Then, just like merge sort, there are about `log n` levels and each level's partitions scan `n` items in total, so the **average** is `O(n log n)`. It sorts in place; the only extra memory is the recursion stack, about `log n` calls deep on average. Quick sort is **not** stable, because partition swaps can jump items over their equals."
+    },
+    {
+      "t": "h",
+      "x": "Quick sort's worst case and random pivots"
+    },
+    {
+      "t": "p",
+      "x": "Everything depends on the pivot. If the pivot is always the smallest or largest item, one side is empty and the other holds all the rest, so each level removes only one item. That is `(n - 1) + (n - 2) + ... + 1`, about `n² / 2` comparisons: `O(n²)`, with the recursion `n` calls deep. Picking the **last item** as pivot does exactly this on an **already sorted** list, which is a very common input."
+    },
+    {
+      "t": "code",
+      "x": "import random\n\ndef comparisons(a, random_pivot):\n    count = 0\n    def sort(lo, hi):\n        nonlocal count\n        if lo >= hi:\n            return\n        if random_pivot:\n            r = random.randint(lo, hi)\n            a[r], a[hi] = a[hi], a[r]\n        pivot, i = a[hi], lo - 1\n        for j in range(lo, hi):\n            count += 1\n            if a[j] < pivot:\n                i += 1\n                a[i], a[j] = a[j], a[i]\n        a[i + 1], a[hi] = a[hi], a[i + 1]\n        sort(lo, i)\n        sort(i + 2, hi)\n    sort(0, len(a) - 1)\n    return count\n\nrandom.seed(1)\nn = 400\nprint(comparisons(list(range(n)), False))\nprint(comparisons(list(range(n)), True))",
+      "out": "79800\n3690",
+      "cap": "Sorted input of 400 items: last-item pivot versus random pivot."
+    },
+    {
+      "t": "p",
+      "x": "The first number is exactly `400 · 399 / 2`. The fix is a **random pivot**: before partitioning, swap a randomly chosen item into the last position. Now no particular input is bad every time, and the expected cost is `O(n log n)`. The worst case is still possible in theory, but it is extremely unlikely. Other common choices are the middle item, or the median of the first, middle and last items."
+    },
+    {
+      "t": "p",
+      "x": "Another option is **Hoare's partition scheme**. Two indices start at opposite ends and move towards each other: the left one stops at an item that is not smaller than the pivot, the right one stops at an item that is not bigger, and the two are swapped. It does fewer swaps than Lomuto and copes much better with many equal values."
+    },
+    {
+      "t": "note",
+      "k": "gotcha",
+      "x": "Lomuto with `<` puts all items equal to the pivot on one side. On a list like `[2, 2, 2, 2]` every partition removes just one item, so it is `O(n²)` again, and a random pivot does not help. Hoare's scheme, or a three-way partition (less, equal, greater), avoids this."
+    },
+    {
+      "t": "note",
+      "k": "ask",
+      "x": "\"Why is quick sort often faster than merge sort in practice when its worst case is worse?\" It sorts in place, moves through memory in order, and has a small constant factor. With a random pivot the worst case is very rare. Follow-up: \"How would you limit the stack depth?\" Recurse into the smaller side first and loop over the larger side, which keeps the depth `O(log n)`."
+    },
+    {
+      "t": "h",
+      "x": "Recursive bubble sort and insertion sort"
+    },
+    {
+      "t": "p",
+      "x": "Any loop can be rewritten with recursion, and interviewers like asking for these two as practice. The trick is to see each sort as \"do one step, then solve a smaller version of the same problem\"."
+    },
+    {
+      "t": "p",
+      "x": "**Recursive bubble sort.** One pass over the first `n` items bubbles the largest of them into position `n - 1`. What remains is to sort the first `n - 1` items, which is the same problem one size smaller. Base case: one item or none is already sorted."
+    },
+    {
+      "t": "code",
+      "x": "def bubble_rec(a, n):\n    if n <= 1:\n        return\n    for j in range(n - 1):\n        if a[j] > a[j + 1]:\n            a[j], a[j + 1] = a[j + 1], a[j]\n    print(\"n =\", n, a)\n    bubble_rec(a, n - 1)\n\na = [5, 2, 4, 1, 3]\nbubble_rec(a, len(a))",
+      "out": "n = 5 [2, 4, 1, 3, 5]\nn = 4 [2, 1, 3, 4, 5]\nn = 3 [1, 2, 3, 4, 5]\nn = 2 [1, 2, 3, 4, 5]",
+      "cap": "Each call fixes one more item at the end."
+    },
+    {
+      "t": "p",
+      "x": "**Recursive insertion sort.** Turn it around: first sort the first `n - 1` items recursively, then insert item `n - 1` into that sorted prefix, exactly as in the loop version. The prints come out on the way back up, so the sorted prefix grows from the front."
+    },
+    {
+      "t": "code",
+      "x": "def insertion_rec(a, n):\n    if n <= 1:\n        return\n    insertion_rec(a, n - 1)  # sort the prefix first\n    key = a[n - 1]\n    j = n - 2\n    while j >= 0 and a[j] > key:\n        a[j + 1] = a[j]\n        j -= 1\n    a[j + 1] = key\n    print(\"n =\", n, a)\n\na = [5, 2, 4, 1, 3]\ninsertion_rec(a, len(a))",
+      "out": "n = 2 [2, 5, 4, 1, 3]\nn = 3 [2, 4, 5, 1, 3]\nn = 4 [1, 2, 4, 5, 3]\nn = 5 [1, 2, 3, 4, 5]"
+    },
+    {
+      "t": "note",
+      "k": "gotcha",
+      "x": "The time is the same as the loop versions, but each waiting call uses stack space, so the extra space becomes `O(n)`. Python stops at about 1,000 nested calls with `RecursionError`, so these are exercises in recursion, not tools for big lists."
+    },
+    {
+      "t": "h",
+      "x": "Comparing the sorting algorithms"
+    },
+    {
+      "t": "p",
+      "x": "Here is everything side by side. \"Space\" means extra memory beyond the list itself, including the recursion stack."
+    },
+    {
+      "t": "table",
+      "head": [
+        "Algorithm",
+        "Best",
+        "Average",
+        "Worst",
+        "Space",
+        "Stable",
+        "In place"
+      ],
+      "rows": [
+        [
+          "Selection sort",
+          "O(n²)",
+          "O(n²)",
+          "O(n²)",
+          "O(1)",
+          "No",
+          "Yes"
+        ],
+        [
+          "Bubble sort (early exit)",
+          "O(n)",
+          "O(n²)",
+          "O(n²)",
+          "O(1)",
+          "Yes",
+          "Yes"
+        ],
+        [
+          "Insertion sort",
+          "O(n)",
+          "O(n²)",
+          "O(n²)",
+          "O(1)",
+          "Yes",
+          "Yes"
+        ],
+        [
+          "Merge sort",
+          "O(n log n)",
+          "O(n log n)",
+          "O(n log n)",
+          "O(n)",
+          "Yes",
+          "No"
+        ],
+        [
+          "Quick sort",
+          "O(n log n)",
+          "O(n log n)",
+          "O(n²)",
+          "O(log n) average",
+          "No",
+          "Yes"
+        ],
+        [
+          "Recursive bubble sort",
+          "O(n²)",
+          "O(n²)",
+          "O(n²)",
+          "O(n) stack",
+          "Yes",
+          "Yes"
+        ],
+        [
+          "Recursive insertion sort",
+          "O(n)",
+          "O(n²)",
+          "O(n²)",
+          "O(n) stack",
+          "Yes",
+          "Yes"
+        ],
+        [
+          "Python `sorted` / `list.sort`",
+          "O(n)",
+          "O(n log n)",
+          "O(n log n)",
+          "O(n)",
+          "Yes",
+          "`list.sort` sorts the list itself"
+        ]
+      ]
+    },
+    {
+      "t": "note",
+      "k": "tip",
+      "x": "Quick rules: tiny or nearly sorted list, insertion sort. Need a guaranteed `O(n log n)` or stability, merge sort. Need speed with little extra memory, quick sort with a random pivot. Writes are expensive, selection sort (at most `n - 1` swaps). Real code, the built-in sort."
+    },
+    {
+      "t": "note",
+      "k": "ask",
+      "x": "A common follow-up is \"Can you sort faster than `n log n`?\" Not with comparisons alone. But if the values are small whole numbers, **counting sort** just counts how many times each value appears, in `O(n + k)` time where `k` is the range of values."
+    },
+    {
+      "t": "p",
+      "x": "Time to practise. Each drill asks you to write one of the classic sorts yourself. The tests compare your result with `sorted()` on empty lists, single items, duplicates, negatives, and already sorted and reverse sorted input. Trace a small list by hand before you run your code."
+    },
+    {
+      "t": "drill",
+      "lvl": "easy",
+      "title": "Selection sort",
+      "tag": "sorting",
+      "stmt": "Write `selection_sort(a)` that sorts the list `a` into ascending order **in place** using selection sort, and returns `a`. The list may contain duplicates and negative numbers; an empty list stays empty.",
+      "ex": "[5, 2, 4, 1, 3]  ->  [1, 2, 3, 4, 5]\n[3, -1, 3]  ->  [-1, 3, 3]\n[]  ->  []",
+      "hint": "For each position from the left, find the smallest item in the rest of the list and swap it into that position.",
+      "approaches": [
+        {
+          "name": "Take the minimum out each time",
+          "idea": "Work on a copy. Repeatedly find the smallest item with `min`, remove it from the copy and append it to an output list. Finally write the output back into `a` with `a[:] = out`, so the caller's list is the one that changes.",
+          "code": "def selection_sort(a):\n    rest = list(a)\n    out = []\n    while rest:\n        m = min(rest)\n        rest.remove(m)\n        out.append(m)\n    a[:] = out   # write back into the same list\n    return a",
+          "time": "O(n²)",
+          "space": "O(n)",
+          "why": "There are `n` rounds. In each, `min` scans the remaining items and `remove` scans and shifts them, both `O(n)`, so the total is `O(n²)`. The copy and the output list hold `n` items, so the extra space is `O(n)`.",
+          "test": "assert selection_sort([]) == []\nassert selection_sort([7]) == [7]\nassert selection_sort([3, -1, 3]) == [-1, 3, 3]\nassert selection_sort([5, 4, 3, 2, 1]) == [1, 2, 3, 4, 5]\nassert selection_sort([1, 2, 3, 4, 5]) == [1, 2, 3, 4, 5]\ncases = [[], [7], [3, 1, 2], [4, 1, 4, 2, 1],\n         [-2, 5, -9, 0, 3], [1, 2, 3, 4, 5],\n         [5, 4, 3, 2, 1], [2, 2, 2], [0, -1]]\nimport random as _r\n_r.seed(11)\nfor _ in range(40):\n    k = _r.randint(0, 60)\n    cases.append([_r.randint(-20, 20) for _ in range(k)])\nfor c in cases:\n    a = list(c)\n    out = selection_sort(a)\n    assert out == sorted(c), c\n    assert a == sorted(c), c"
+        },
+        {
+          "name": "In-place selection sort",
+          "idea": "Keep a sorted front and an unsorted back inside the same list. For each `i`, scan from `i` to the end for the index `m` of the smallest item, then swap `a[i]` and `a[m]`. After the pass, position `i` holds its final value.",
+          "code": "def selection_sort(a):\n    n = len(a)\n    for i in range(n - 1):\n        m = i\n        for j in range(i + 1, n):\n            if a[j] < a[m]:\n                m = j\n        if m != i:\n            a[i], a[m] = a[m], a[i]\n    return a",
+          "time": "O(n²)",
+          "space": "O(1)",
+          "why": "The inner loop runs `n - 1`, then `n - 2`, down to 1 times: about `n² / 2` comparisons whatever the input, so even the best case is `O(n²)`. Swapping inside the list removes the copy, so only the indices `i`, `j` and `m` are extra.",
+          "test": "assert selection_sort([]) == []\nassert selection_sort([7]) == [7]\nassert selection_sort([3, -1, 3]) == [-1, 3, 3]\nassert selection_sort([5, 4, 3, 2, 1]) == [1, 2, 3, 4, 5]\nassert selection_sort([1, 2, 3, 4, 5]) == [1, 2, 3, 4, 5]\ncases = [[], [7], [3, 1, 2], [4, 1, 4, 2, 1],\n         [-2, 5, -9, 0, 3], [1, 2, 3, 4, 5],\n         [5, 4, 3, 2, 1], [2, 2, 2], [0, -1]]\nimport random as _r\n_r.seed(11)\nfor _ in range(40):\n    k = _r.randint(0, 60)\n    cases.append([_r.randint(-20, 20) for _ in range(k)])\nfor c in cases:\n    a = list(c)\n    out = selection_sort(a)\n    assert out == sorted(c), c\n    assert a == sorted(c), c"
+        }
+      ],
+      "takeaway": "Selection sort always makes about n²/2 comparisons, but never more than n - 1 swaps."
+    },
+    {
+      "t": "drill",
+      "lvl": "easy",
+      "title": "Bubble sort",
+      "tag": "sorting",
+      "stmt": "Write `bubble_sort(a)` that sorts the list `a` into ascending order **in place** using bubble sort, and returns `a`. Duplicates and negatives are allowed; an empty list stays empty.",
+      "ex": "[5, 2, 4, 1, 3]  ->  [1, 2, 3, 4, 5]\n[0, -1]  ->  [-1, 0]\n[2, 2, 2]  ->  [2, 2, 2]",
+      "hint": "Swap neighbours that are out of order. After one full pass, where is the largest item?",
+      "approaches": [
+        {
+          "name": "Plain bubble sort",
+          "idea": "Do `n - 1` passes. In each pass compare every pair of neighbours inside the unsorted part and swap them if the left one is bigger. Each pass carries the largest remaining item to the end, so the next pass can stop one place earlier.",
+          "code": "def bubble_sort(a):\n    n = len(a)\n    for end in range(n - 1, 0, -1):\n        for j in range(end):\n            if a[j] > a[j + 1]:\n                a[j], a[j + 1] = a[j + 1], a[j]\n    return a",
+          "time": "O(n²)",
+          "space": "O(1)",
+          "why": "The passes compare `n - 1`, `n - 2`, down to 1 pairs: about `n² / 2` comparisons. This version always does every pass, so even a sorted list costs `O(n²)`. Swaps happen inside the list, so only loop indices are extra.",
+          "test": "assert bubble_sort([]) == []\nassert bubble_sort([7]) == [7]\nassert bubble_sort([3, -1, 3]) == [-1, 3, 3]\nassert bubble_sort([5, 4, 3, 2, 1]) == [1, 2, 3, 4, 5]\nassert bubble_sort([1, 2, 3, 4, 5]) == [1, 2, 3, 4, 5]\ncases = [[], [7], [3, 1, 2], [4, 1, 4, 2, 1],\n         [-2, 5, -9, 0, 3], [1, 2, 3, 4, 5],\n         [5, 4, 3, 2, 1], [2, 2, 2], [0, -1]]\nimport random as _r\n_r.seed(11)\nfor _ in range(40):\n    k = _r.randint(0, 60)\n    cases.append([_r.randint(-20, 20) for _ in range(k)])\nfor c in cases:\n    a = list(c)\n    out = bubble_sort(a)\n    assert out == sorted(c), c\n    assert a == sorted(c), c"
+        },
+        {
+          "name": "Stop early when nothing moves",
+          "idea": "Count swaps in each pass with a flag. If a pass makes no swaps, every neighbour pair is in order, so the whole list is sorted and the loop can stop.",
+          "code": "def bubble_sort(a):\n    n = len(a)\n    for end in range(n - 1, 0, -1):\n        swapped = False\n        for j in range(end):\n            if a[j] > a[j + 1]:\n                a[j], a[j + 1] = a[j + 1], a[j]\n                swapped = True\n        if not swapped:\n            break\n    return a",
+          "time": "O(n²) worst, O(n) best",
+          "space": "O(1)",
+          "why": "The worst case (reverse sorted) still needs every pass: `O(n²)`. On an already sorted list the first pass makes `n - 1` comparisons, finds no swap and stops, so the best case drops to `O(n)`. One flag is the only extra memory.",
+          "test": "assert bubble_sort([]) == []\nassert bubble_sort([7]) == [7]\nassert bubble_sort([3, -1, 3]) == [-1, 3, 3]\nassert bubble_sort([5, 4, 3, 2, 1]) == [1, 2, 3, 4, 5]\nassert bubble_sort([1, 2, 3, 4, 5]) == [1, 2, 3, 4, 5]\ncases = [[], [7], [3, 1, 2], [4, 1, 4, 2, 1],\n         [-2, 5, -9, 0, 3], [1, 2, 3, 4, 5],\n         [5, 4, 3, 2, 1], [2, 2, 2], [0, -1]]\nimport random as _r\n_r.seed(11)\nfor _ in range(40):\n    k = _r.randint(0, 60)\n    cases.append([_r.randint(-20, 20) for _ in range(k)])\nfor c in cases:\n    a = list(c)\n    out = bubble_sort(a)\n    assert out == sorted(c), c\n    assert a == sorted(c), c"
+        }
+      ],
+      "takeaway": "A pass with no swaps proves the list is sorted, which turns the best case into O(n)."
+    },
+    {
+      "t": "drill",
+      "lvl": "easy",
+      "title": "Insertion sort",
+      "tag": "sorting",
+      "stmt": "Write `insertion_sort(a)` that sorts the list `a` into ascending order **in place** using insertion sort, and returns `a`. Equal values must keep their original order (the sort must be stable).",
+      "ex": "[5, 2, 4, 1, 3]  ->  [1, 2, 3, 4, 5]\n[4, 1, 4, 2, 1]  ->  [1, 1, 2, 4, 4]\n[7]  ->  [7]",
+      "hint": "Keep the front of the list sorted. Take the next item and move it left past every item bigger than it.",
+      "approaches": [
+        {
+          "name": "Swap backwards",
+          "idea": "For each `i` from 1, let the item at `i` walk left: while the item before it is bigger, swap the two and step left. It stops at the first item that is not bigger, which keeps equal items in order.",
+          "code": "def insertion_sort(a):\n    for i in range(1, len(a)):\n        j = i\n        while j > 0 and a[j - 1] > a[j]:\n            a[j - 1], a[j] = a[j], a[j - 1]\n            j -= 1\n    return a",
+          "time": "O(n²) worst, O(n) best",
+          "space": "O(1)",
+          "why": "In the worst case item `i` walks past all `i` items before it, about `n² / 2` swaps in total. On a sorted list the `while` test fails at once for each item, so there are only `n - 1` checks. Everything happens inside the list.",
+          "test": "assert insertion_sort([]) == []\nassert insertion_sort([7]) == [7]\nassert insertion_sort([3, -1, 3]) == [-1, 3, 3]\nassert insertion_sort([5, 4, 3, 2, 1]) == [1, 2, 3, 4, 5]\nassert insertion_sort([1, 2, 3, 4, 5]) == [1, 2, 3, 4, 5]\ncases = [[], [7], [3, 1, 2], [4, 1, 4, 2, 1],\n         [-2, 5, -9, 0, 3], [1, 2, 3, 4, 5],\n         [5, 4, 3, 2, 1], [2, 2, 2], [0, -1]]\nimport random as _r\n_r.seed(11)\nfor _ in range(40):\n    k = _r.randint(0, 60)\n    cases.append([_r.randint(-20, 20) for _ in range(k)])\nfor c in cases:\n    a = list(c)\n    out = insertion_sort(a)\n    assert out == sorted(c), c\n    assert a == sorted(c), c"
+        },
+        {
+          "name": "Shift, then drop in",
+          "idea": "Save the item as `key`. Instead of swapping, shift each bigger item one place right, then write `key` once into the gap. A swap writes two values; a shift writes one, so this does about half the writing.",
+          "code": "def insertion_sort(a):\n    for i in range(1, len(a)):\n        key = a[i]\n        j = i - 1\n        while j >= 0 and a[j] > key:\n            a[j + 1] = a[j]\n            j -= 1\n        a[j + 1] = key\n    return a",
+          "time": "O(n²) worst, O(n) best",
+          "space": "O(1)",
+          "why": "Same comparisons as before, so the same `O(n²)` worst and `O(n)` best. The improvement is a constant factor: fewer writes per step. Only `key` and `j` are extra.",
+          "test": "assert insertion_sort([]) == []\nassert insertion_sort([7]) == [7]\nassert insertion_sort([3, -1, 3]) == [-1, 3, 3]\nassert insertion_sort([5, 4, 3, 2, 1]) == [1, 2, 3, 4, 5]\nassert insertion_sort([1, 2, 3, 4, 5]) == [1, 2, 3, 4, 5]\ncases = [[], [7], [3, 1, 2], [4, 1, 4, 2, 1],\n         [-2, 5, -9, 0, 3], [1, 2, 3, 4, 5],\n         [5, 4, 3, 2, 1], [2, 2, 2], [0, -1]]\nimport random as _r\n_r.seed(11)\nfor _ in range(40):\n    k = _r.randint(0, 60)\n    cases.append([_r.randint(-20, 20) for _ in range(k)])\nfor c in cases:\n    a = list(c)\n    out = insertion_sort(a)\n    assert out == sorted(c), c\n    assert a == sorted(c), c"
+        },
+        {
+          "name": "Binary search for the gap",
+          "idea": "The front `a[:i]` is sorted, so the position for `key` can be found with binary search. `bisect_right` returns the place just after any equal items, which keeps the sort stable. Then shift the block with one slice assignment and place the key.",
+          "code": "from bisect import bisect_right\n\ndef insertion_sort(a):\n    for i in range(1, len(a)):\n        key = a[i]\n        pos = bisect_right(a, key, 0, i)\n        a[pos + 1:i + 1] = a[pos:i]   # shift block\n        a[pos] = key\n    return a",
+          "time": "O(n²)",
+          "space": "O(n)",
+          "why": "Finding the spot now costs `O(log i)` comparisons instead of `O(i)`, so comparisons drop to `O(n log n)`. But the shift still moves up to `i` items, so the total time stays `O(n²)` in the worst case. The slice `a[pos:i]` makes a temporary copy of up to `n` items.",
+          "test": "assert insertion_sort([]) == []\nassert insertion_sort([7]) == [7]\nassert insertion_sort([3, -1, 3]) == [-1, 3, 3]\nassert insertion_sort([5, 4, 3, 2, 1]) == [1, 2, 3, 4, 5]\nassert insertion_sort([1, 2, 3, 4, 5]) == [1, 2, 3, 4, 5]\ncases = [[], [7], [3, 1, 2], [4, 1, 4, 2, 1],\n         [-2, 5, -9, 0, 3], [1, 2, 3, 4, 5],\n         [5, 4, 3, 2, 1], [2, 2, 2], [0, -1]]\nimport random as _r\n_r.seed(11)\nfor _ in range(40):\n    k = _r.randint(0, 60)\n    cases.append([_r.randint(-20, 20) for _ in range(k)])\nfor c in cases:\n    a = list(c)\n    out = insertion_sort(a)\n    assert out == sorted(c), c\n    assert a == sorted(c), c"
+        }
+      ],
+      "takeaway": "Insertion sort is fast on nearly sorted data; binary search reduces comparisons but not the shifting."
+    },
+    {
+      "t": "drill",
+      "lvl": "medium",
+      "title": "Merge sort",
+      "tag": "sorting",
+      "stmt": "Write `merge_sort(a)` that returns the items of `a` in ascending order using merge sort. The sort must be stable. The first approach returns a **new** list and leaves `a` unchanged; the second sorts `a` **in place** (using a helper buffer) and returns `a`.",
+      "ex": "[5, 2, 4, 1, 3]  ->  [1, 2, 3, 4, 5]\n[-2, 5, -9, 0, 3]  ->  [-9, -2, 0, 3, 5]\n[]  ->  []",
+      "hint": "Lists of length 0 or 1 are sorted already. Otherwise sort each half and merge them by repeatedly taking the smaller front item.",
+      "approaches": [
+        {
+          "name": "Split with slices, merge into new lists",
+          "idea": "Base case: return a copy of a list with at most one item. Otherwise slice the list into two halves, sort each recursively, and merge the two sorted results with two indices. Use `<=` when comparing so that ties come from the left half, which keeps the sort stable.",
+          "code": "def merge_sort(a):\n    if len(a) <= 1:\n        return list(a)\n    mid = len(a) // 2\n    left = merge_sort(a[:mid])\n    right = merge_sort(a[mid:])\n    out = []\n    i = j = 0\n    while i < len(left) and j < len(right):\n        if left[i] <= right[j]:\n            out.append(left[i])\n            i += 1\n        else:\n            out.append(right[j])\n            j += 1\n    out.extend(left[i:])\n    out.extend(right[j:])\n    return out",
+          "time": "O(n log n)",
+          "space": "O(n)",
+          "why": "Halving gives about `log n` levels of calls, and the merges on each level handle all `n` items once, so `n` work times `log n` levels. The slices and merged lists alive at any moment add up to about `2n` items, which is `O(n)`, plus `O(log n)` for the call stack.",
+          "test": "assert merge_sort([]) == []\nassert merge_sort([7]) == [7]\nassert merge_sort([3, -1, 3]) == [-1, 3, 3]\nassert merge_sort([5, 4, 3, 2, 1]) == [1, 2, 3, 4, 5]\nassert merge_sort([1, 2, 3, 4, 5]) == [1, 2, 3, 4, 5]\ncases = [[], [7], [3, 1, 2], [4, 1, 4, 2, 1],\n         [-2, 5, -9, 0, 3], [1, 2, 3, 4, 5],\n         [5, 4, 3, 2, 1], [2, 2, 2], [0, -1]]\nimport random as _r\n_r.seed(11)\nfor _ in range(40):\n    k = _r.randint(0, 120)\n    cases.append([_r.randint(-20, 20) for _ in range(k)])\nfor c in cases:\n    a = list(c)\n    out = merge_sort(a)\n    assert out == sorted(c), c\n    assert a == c, c"
+        },
+        {
+          "name": "Index ranges and one shared buffer",
+          "idea": "Avoid slicing by passing index bounds: `sort(lo, hi)` sorts `a[lo:hi]` inside `a`. Allocate one buffer `tmp` of size `n` up front. To merge, fill `tmp` from the two sorted ranges, then copy back. If the left range runs out first, the rest of the right range is already in its final place, so only `a[lo:k]` needs copying back.",
+          "code": "def merge_sort(a):\n    tmp = [None] * len(a)\n\n    def sort(lo, hi):        # sorts a[lo:hi]\n        if hi - lo <= 1:\n            return\n        mid = (lo + hi) // 2\n        sort(lo, mid)\n        sort(mid, hi)\n        i, j, k = lo, mid, lo\n        while i < mid and j < hi:\n            if a[i] <= a[j]:\n                tmp[k] = a[i]\n                i += 1\n            else:\n                tmp[k] = a[j]\n                j += 1\n            k += 1\n        while i < mid:       # left leftovers\n            tmp[k] = a[i]\n            i += 1\n            k += 1\n        a[lo:k] = tmp[lo:k]  # right ones stay put\n\n    sort(0, len(a))\n    return a",
+          "time": "O(n log n)",
+          "space": "O(n)",
+          "why": "The same `log n` levels with `n` work each. The difference is memory traffic: one buffer of `n` slots is made once and reused, instead of new slices on every call. The buffer is still `O(n)`, so merge sort cannot be fully in place without much more complicated code.",
+          "test": "assert merge_sort([]) == []\nassert merge_sort([7]) == [7]\nassert merge_sort([3, -1, 3]) == [-1, 3, 3]\nassert merge_sort([5, 4, 3, 2, 1]) == [1, 2, 3, 4, 5]\nassert merge_sort([1, 2, 3, 4, 5]) == [1, 2, 3, 4, 5]\ncases = [[], [7], [3, 1, 2], [4, 1, 4, 2, 1],\n         [-2, 5, -9, 0, 3], [1, 2, 3, 4, 5],\n         [5, 4, 3, 2, 1], [2, 2, 2], [0, -1]]\nimport random as _r\n_r.seed(11)\nfor _ in range(40):\n    k = _r.randint(0, 120)\n    cases.append([_r.randint(-20, 20) for _ in range(k)])\nfor c in cases:\n    a = list(c)\n    out = merge_sort(a)\n    assert out == sorted(c), c\n    assert a == sorted(c), c"
+        }
+      ],
+      "takeaway": "Merge sort is O(n log n) in every case because the split never depends on the values; the cost is O(n) extra memory."
+    },
+    {
+      "t": "drill",
+      "lvl": "medium",
+      "title": "Quick sort",
+      "tag": "sorting",
+      "stmt": "Write `quick_sort(a)` that sorts the list `a` into ascending order **in place** using quick sort, and returns `a`. It does not need to be stable. Duplicates, negatives and already sorted input must all work.",
+      "ex": "[7, 2, 9, 4, 3, 8, 5]  ->  [2, 3, 4, 5, 7, 8, 9]\n[2, 2, 1]  ->  [1, 2, 2]\n[]  ->  []",
+      "hint": "Pick a pivot, move smaller items to its left, then sort the two sides on their own. Where does the pivot end up?",
+      "approaches": [
+        {
+          "name": "Lomuto partition, last item as pivot",
+          "idea": "Take `a[hi]` as the pivot. Scan the range with `j`, swapping every item smaller than the pivot into a growing zone at the front that ends at `i`. Swap the pivot just after the zone; it is now in its final place. Recurse on the ranges to its left and right.",
+          "code": "def quick_sort(a):\n    def sort(lo, hi):\n        if lo >= hi:\n            return\n        pivot = a[hi]\n        i = lo - 1\n        for j in range(lo, hi):\n            if a[j] < pivot:\n                i += 1\n                a[i], a[j] = a[j], a[i]\n        p = i + 1\n        a[p], a[hi] = a[hi], a[p]\n        sort(lo, p - 1)\n        sort(p + 1, hi)\n\n    sort(0, len(a) - 1)\n    return a",
+          "time": "O(n log n) average, O(n²) worst",
+          "space": "O(log n) average, O(n) worst",
+          "why": "Each level of partitioning scans `n` items in total. With balanced splits there are about `log n` levels, giving `O(n log n)`. On sorted input the last item is always the largest, so one side is empty and there are `n` levels: `O(n²)` time and a stack `n` calls deep.",
+          "test": "assert quick_sort([]) == []\nassert quick_sort([7]) == [7]\nassert quick_sort([3, -1, 3]) == [-1, 3, 3]\nassert quick_sort([5, 4, 3, 2, 1]) == [1, 2, 3, 4, 5]\nassert quick_sort([1, 2, 3, 4, 5]) == [1, 2, 3, 4, 5]\ncases = [[], [7], [3, 1, 2], [4, 1, 4, 2, 1],\n         [-2, 5, -9, 0, 3], [1, 2, 3, 4, 5],\n         [5, 4, 3, 2, 1], [2, 2, 2], [0, -1]]\nimport random as _r\n_r.seed(11)\nfor _ in range(40):\n    k = _r.randint(0, 120)\n    cases.append([_r.randint(-20, 20) for _ in range(k)])\nfor c in cases:\n    a = list(c)\n    out = quick_sort(a)\n    assert out == sorted(c), c\n    assert a == sorted(c), c"
+        },
+        {
+          "name": "Random pivot",
+          "idea": "Same Lomuto partition, but first swap a randomly chosen item into position `hi`. Now no fixed input, sorted or not, causes bad splits every time. Seed the random generator when you need repeatable runs.",
+          "code": "import random\n\ndef quick_sort(a):\n    def sort(lo, hi):\n        if lo >= hi:\n            return\n        r = random.randint(lo, hi)\n        a[r], a[hi] = a[hi], a[r]\n        pivot = a[hi]\n        i = lo - 1\n        for j in range(lo, hi):\n            if a[j] < pivot:\n                i += 1\n                a[i], a[j] = a[j], a[i]\n        p = i + 1\n        a[p], a[hi] = a[hi], a[p]\n        sort(lo, p - 1)\n        sort(p + 1, hi)\n\n    sort(0, len(a) - 1)\n    return a",
+          "time": "O(n log n) expected",
+          "space": "O(log n) expected",
+          "why": "A random pivot lands in the middle half of the values half of the time, which is enough to keep the expected number of levels near `log n`, each costing `n`. Sorted input is no longer special. Many equal values still give lopsided splits with `<`, which the next approach fixes.",
+          "test": "import random\nrandom.seed(3)\nassert quick_sort([]) == []\nassert quick_sort([7]) == [7]\nassert quick_sort([3, -1, 3]) == [-1, 3, 3]\nassert quick_sort([5, 4, 3, 2, 1]) == [1, 2, 3, 4, 5]\nassert quick_sort([1, 2, 3, 4, 5]) == [1, 2, 3, 4, 5]\ncases = [[], [7], [3, 1, 2], [4, 1, 4, 2, 1],\n         [-2, 5, -9, 0, 3], [1, 2, 3, 4, 5],\n         [5, 4, 3, 2, 1], [2, 2, 2], [0, -1]]\nimport random as _r\n_r.seed(11)\nfor _ in range(40):\n    k = _r.randint(0, 120)\n    cases.append([_r.randint(-20, 20) for _ in range(k)])\nfor c in cases:\n    a = list(c)\n    out = quick_sort(a)\n    assert out == sorted(c), c\n    assert a == sorted(c), c\nbig = list(range(500))\nassert quick_sort(big[:]) == big\nassert quick_sort(big[::-1]) == big\n"
+        },
+        {
+          "name": "Hoare partition, middle pivot",
+          "idea": "Take the middle item's value as the pivot. Move `i` right until it finds an item not smaller than the pivot, and `j` left until it finds one not bigger. If they have not crossed, swap those two and continue. When they cross, `a[lo..j]` holds only items `<=` pivot and `a[j+1..hi]` only items `>=` pivot, so recurse on those two ranges.",
+          "code": "def quick_sort(a):\n    def sort(lo, hi):\n        if lo >= hi:\n            return\n        pivot = a[(lo + hi) // 2]\n        i, j = lo - 1, hi + 1\n        while True:\n            i += 1\n            while a[i] < pivot:\n                i += 1\n            j -= 1\n            while a[j] > pivot:\n                j -= 1\n            if i >= j:\n                break\n            a[i], a[j] = a[j], a[i]\n        sort(lo, j)\n        sort(j + 1, hi)\n\n    sort(0, len(a) - 1)\n    return a",
+          "time": "O(n log n) average, O(n²) worst",
+          "space": "O(log n) average",
+          "why": "Still `n` work per level and about `log n` levels on average. The middle pivot makes sorted and reverse sorted input split perfectly. Both indices stop on items equal to the pivot and swap them, so a run of equal values is split down the middle instead of all landing on one side. It also swaps less than Lomuto.",
+          "test": "assert quick_sort([]) == []\nassert quick_sort([7]) == [7]\nassert quick_sort([3, -1, 3]) == [-1, 3, 3]\nassert quick_sort([5, 4, 3, 2, 1]) == [1, 2, 3, 4, 5]\nassert quick_sort([1, 2, 3, 4, 5]) == [1, 2, 3, 4, 5]\ncases = [[], [7], [3, 1, 2], [4, 1, 4, 2, 1],\n         [-2, 5, -9, 0, 3], [1, 2, 3, 4, 5],\n         [5, 4, 3, 2, 1], [2, 2, 2], [0, -1]]\nimport random as _r\n_r.seed(11)\nfor _ in range(40):\n    k = _r.randint(0, 120)\n    cases.append([_r.randint(-20, 20) for _ in range(k)])\nfor c in cases:\n    a = list(c)\n    out = quick_sort(a)\n    assert out == sorted(c), c\n    assert a == sorted(c), c\nbig = list(range(500))\nassert quick_sort(big[:]) == big\nassert quick_sort(big[::-1]) == big\n\nassert quick_sort([4] * 300) == [4] * 300"
+        }
+      ],
+      "takeaway": "Quick sort's speed depends on the pivot: a random or middle pivot avoids the O(n²) trap on sorted input."
+    },
+    {
+      "t": "drill",
+      "lvl": "easy",
+      "title": "Recursive bubble sort",
+      "tag": "sorting",
+      "stmt": "Write `bubble_sort_rec(a, n=None)` that sorts the list `a` into ascending order **in place** using bubble sort written with recursion instead of an outer loop, and returns `a`. `n` is how many items at the front still need sorting; when it is `None`, use `len(a)`.",
+      "ex": "[5, 2, 4, 1, 3]  ->  [1, 2, 3, 4, 5]\n[3, -1, 3]  ->  [-1, 3, 3]\n[]  ->  []",
+      "hint": "One pass over the first `n` items puts the largest of them at index `n - 1`. What is left to sort?",
+      "approaches": [
+        {
+          "name": "One pass, then recurse on n - 1",
+          "idea": "Base case: if `n <= 1`, there is nothing to do. Otherwise make one bubble pass over the first `n` items, which fixes the largest at index `n - 1`, then call the function again with `n - 1`.",
+          "code": "def bubble_sort_rec(a, n=None):\n    if n is None:\n        n = len(a)\n    if n <= 1:\n        return a\n    for j in range(n - 1):\n        if a[j] > a[j + 1]:\n            a[j], a[j + 1] = a[j + 1], a[j]\n    return bubble_sort_rec(a, n - 1)",
+          "time": "O(n²)",
+          "space": "O(n)",
+          "why": "The calls make passes of `n - 1`, `n - 2`, down to 1 comparisons: about `n² / 2`. There are `n` nested calls waiting on the stack at the deepest point, so the extra space is `O(n)` instead of the loop version's `O(1)`.",
+          "test": "assert bubble_sort_rec([]) == []\nassert bubble_sort_rec([7]) == [7]\nassert bubble_sort_rec([3, -1, 3]) == [-1, 3, 3]\nassert bubble_sort_rec([5, 4, 3, 2, 1]) == [1, 2, 3, 4, 5]\nassert bubble_sort_rec([1, 2, 3, 4, 5]) == [1, 2, 3, 4, 5]\ncases = [[], [7], [3, 1, 2], [4, 1, 4, 2, 1],\n         [-2, 5, -9, 0, 3], [1, 2, 3, 4, 5],\n         [5, 4, 3, 2, 1], [2, 2, 2], [0, -1]]\nimport random as _r\n_r.seed(11)\nfor _ in range(40):\n    k = _r.randint(0, 80)\n    cases.append([_r.randint(-20, 20) for _ in range(k)])\nfor c in cases:\n    a = list(c)\n    out = bubble_sort_rec(a)\n    assert out == sorted(c), c\n    assert a == sorted(c), c"
+        },
+        {
+          "name": "Stop when a pass makes no swaps",
+          "idea": "Track whether the pass swapped anything. If it did not, the first `n` items are already in order (and everything after them was fixed earlier), so return without recursing.",
+          "code": "def bubble_sort_rec(a, n=None):\n    if n is None:\n        n = len(a)\n    if n <= 1:\n        return a\n    swapped = False\n    for j in range(n - 1):\n        if a[j] > a[j + 1]:\n            a[j], a[j + 1] = a[j + 1], a[j]\n            swapped = True\n    if not swapped:\n        return a\n    return bubble_sort_rec(a, n - 1)",
+          "time": "O(n²) worst, O(n) best",
+          "space": "O(n) worst, O(1) best",
+          "why": "Reverse sorted input still needs every call, so `O(n²)` time and `n` stack frames. On sorted input the first pass finds no swap and returns at once: `n - 1` comparisons and a single call.",
+          "test": "assert bubble_sort_rec([]) == []\nassert bubble_sort_rec([7]) == [7]\nassert bubble_sort_rec([3, -1, 3]) == [-1, 3, 3]\nassert bubble_sort_rec([5, 4, 3, 2, 1]) == [1, 2, 3, 4, 5]\nassert bubble_sort_rec([1, 2, 3, 4, 5]) == [1, 2, 3, 4, 5]\ncases = [[], [7], [3, 1, 2], [4, 1, 4, 2, 1],\n         [-2, 5, -9, 0, 3], [1, 2, 3, 4, 5],\n         [5, 4, 3, 2, 1], [2, 2, 2], [0, -1]]\nimport random as _r\n_r.seed(11)\nfor _ in range(40):\n    k = _r.randint(0, 80)\n    cases.append([_r.randint(-20, 20) for _ in range(k)])\nfor c in cases:\n    a = list(c)\n    out = bubble_sort_rec(a)\n    assert out == sorted(c), c\n    assert a == sorted(c), c"
+        }
+      ],
+      "takeaway": "Replacing the outer loop with recursion keeps the time the same but costs one stack frame per pass."
+    },
+    {
+      "t": "drill",
+      "lvl": "easy",
+      "title": "Recursive insertion sort",
+      "tag": "sorting",
+      "stmt": "Write `insertion_sort_rec(a, n=None)` that sorts the list `a` into ascending order **in place** using insertion sort written with recursion, and returns `a`. `n` is the length of the prefix to sort; when it is `None`, use `len(a)`. Keep equal values in their original order.",
+      "ex": "[5, 2, 4, 1, 3]  ->  [1, 2, 3, 4, 5]\n[4, 1, 4, 2, 1]  ->  [1, 1, 2, 4, 4]\n[7]  ->  [7]",
+      "hint": "If the first `n - 1` items were already sorted, how would you place item `n - 1`?",
+      "approaches": [
+        {
+          "name": "Sort the prefix, then insert the last item",
+          "idea": "Base case: `n <= 1` is sorted. Otherwise trust the recursion to sort the first `n - 1` items, then take `a[n - 1]` as the key, shift bigger items in the prefix one place right, and drop the key into the gap.",
+          "code": "def insertion_sort_rec(a, n=None):\n    if n is None:\n        n = len(a)\n    if n <= 1:\n        return a\n    insertion_sort_rec(a, n - 1)\n    key = a[n - 1]\n    j = n - 2\n    while j >= 0 and a[j] > key:\n        a[j + 1] = a[j]\n        j -= 1\n    a[j + 1] = key\n    return a",
+          "time": "O(n²) worst, O(n) best",
+          "space": "O(n)",
+          "why": "Inserting item `i` shifts up to `i` items, so the worst case is about `n² / 2` shifts. On sorted input each insert stops at once, so the time is `O(n)`. The recursion always goes `n` calls deep before any inserting happens, so the stack is `O(n)` even in the best case.",
+          "test": "assert insertion_sort_rec([]) == []\nassert insertion_sort_rec([7]) == [7]\nassert insertion_sort_rec([3, -1, 3]) == [-1, 3, 3]\nassert insertion_sort_rec([5, 4, 3, 2, 1]) == [1, 2, 3, 4, 5]\nassert insertion_sort_rec([1, 2, 3, 4, 5]) == [1, 2, 3, 4, 5]\ncases = [[], [7], [3, 1, 2], [4, 1, 4, 2, 1],\n         [-2, 5, -9, 0, 3], [1, 2, 3, 4, 5],\n         [5, 4, 3, 2, 1], [2, 2, 2], [0, -1]]\nimport random as _r\n_r.seed(11)\nfor _ in range(40):\n    k = _r.randint(0, 80)\n    cases.append([_r.randint(-20, 20) for _ in range(k)])\nfor c in cases:\n    a = list(c)\n    out = insertion_sort_rec(a)\n    assert out == sorted(c), c\n    assert a == sorted(c), c"
+        },
+        {
+          "name": "Insert item i, then recurse forwards",
+          "idea": "Count upwards instead: a helper `step(i)` assumes `a[:i]` is sorted, inserts `a[i]` into it, then calls `step(i + 1)`. It stops when `i` reaches the end. This is the loop version with the `for` replaced by a recursive call.",
+          "code": "def insertion_sort_rec(a, n=None):\n    if n is None:\n        n = len(a)\n\n    def step(i):             # a[:i] is sorted\n        if i >= n:\n            return\n        key = a[i]\n        j = i - 1\n        while j >= 0 and a[j] > key:\n            a[j + 1] = a[j]\n            j -= 1\n        a[j + 1] = key\n        step(i + 1)\n\n    step(1)\n    return a",
+          "time": "O(n²) worst, O(n) best",
+          "space": "O(n)",
+          "why": "The same shifts as before, so the same times. There is still one call per item on the stack, because Python does not reuse the frame for a call made at the very end of a function.",
+          "test": "assert insertion_sort_rec([]) == []\nassert insertion_sort_rec([7]) == [7]\nassert insertion_sort_rec([3, -1, 3]) == [-1, 3, 3]\nassert insertion_sort_rec([5, 4, 3, 2, 1]) == [1, 2, 3, 4, 5]\nassert insertion_sort_rec([1, 2, 3, 4, 5]) == [1, 2, 3, 4, 5]\ncases = [[], [7], [3, 1, 2], [4, 1, 4, 2, 1],\n         [-2, 5, -9, 0, 3], [1, 2, 3, 4, 5],\n         [5, 4, 3, 2, 1], [2, 2, 2], [0, -1]]\nimport random as _r\n_r.seed(11)\nfor _ in range(40):\n    k = _r.randint(0, 80)\n    cases.append([_r.randint(-20, 20) for _ in range(k)])\nfor c in cases:\n    a = list(c)\n    out = insertion_sort_rec(a)\n    assert out == sorted(c), c\n    assert a == sorted(c), c"
+        }
+      ],
+      "takeaway": "Recursive insertion sort trusts the call to sort the prefix, then does one insert: the same work as the loop plus O(n) stack."
+    }
+  ]
+}

@@ -1,0 +1,255 @@
+{
+  "id": "sheet-hashing",
+  "title": "Basic hashing",
+  "blurb": "Count things and look them up instantly with dicts, sets and Counter.",
+  "blocks": [
+    {
+      "t": "p",
+      "x": "Lots of problems ask \"how many times does each value appear?\" or \"have I seen this before?\". Scanning the whole list every time you ask is slow. **Hashing** lets you store what you have seen so that each later question is answered almost instantly. This chapter shows the idea and the Python tools that do it for you."
+    },
+    {
+      "t": "h",
+      "x": "What hashing means"
+    },
+    {
+      "t": "p",
+      "x": "Imagine a wall of numbered pigeonholes. To store a letter for \"Sam\", you run the name through a fixed rule that always turns \"Sam\" into the same pigeonhole number, say 17, and put the letter there. Later, to find Sam's letter, you apply the same rule, get 17 again, and look straight in that hole. No searching."
+    },
+    {
+      "t": "p",
+      "x": "That rule is a **hash function**, the thing you look up by is the **key**, and the storage is a **hash table**. Python's `dict` and `set` are hash tables. A dict maps each key to a value. A set just remembers which keys are present."
+    },
+    {
+      "t": "code",
+      "x": "ages = {\"sam\": 31, \"ali\": 27}\nprint(ages[\"ali\"])\nseen = {3, 8}\nprint(8 in seen, 5 in seen)",
+      "out": "27\nTrue False"
+    },
+    {
+      "t": "code",
+      "x": "print(hash(42))\nprint(hash(\"sam\") == hash(\"sam\"))",
+      "out": "42\nTrue",
+      "cap": "The same key always gives the same hash."
+    },
+    {
+      "t": "note",
+      "k": "gotcha",
+      "x": "Keys must be **hashable**, meaning they cannot change. Numbers, strings and tuples are fine. A list cannot be a key, because its contents could change after it was stored."
+    },
+    {
+      "t": "h",
+      "x": "Counting with a frequency array or a dict"
+    },
+    {
+      "t": "p",
+      "x": "The **frequency** of a value is how many times it appears. If every value is a small whole number, say between 0 and 9, you can count with a plain list: slot `i` holds how many times `i` appeared. This is a **frequency array**, and the value itself is the index, so it is the simplest hash of all."
+    },
+    {
+      "t": "code",
+      "x": "a = [2, 5, 2, 0, 5, 2]\nfreq = [0] * 10\nfor x in a:\n    freq[x] += 1\nprint(freq)\nprint(freq[2])",
+      "out": "[1, 0, 3, 0, 0, 2, 0, 0, 0, 0]\n3"
+    },
+    {
+      "t": "p",
+      "x": "A frequency array breaks down when values are negative, huge or not numbers at all: you would need a slot for every possible value. A **dict** only makes room for values that actually appear, so it works for anything hashable."
+    },
+    {
+      "t": "code",
+      "x": "a = [7, -1, 7, 1000000, 7]\nfreq = {}\nfor x in a:\n    freq[x] = freq.get(x, 0) + 1\nprint(freq)",
+      "out": "{7: 3, -1: 1, 1000000: 1}"
+    },
+    {
+      "t": "note",
+      "k": "tip",
+      "x": "`freq.get(x, 0)` returns the stored count, or 0 if `x` is not there yet. That saves an `if x in freq` check."
+    },
+    {
+      "t": "table",
+      "head": [
+        "",
+        "Frequency array",
+        "Dict"
+      ],
+      "rows": [
+        [
+          "Works for",
+          "small whole numbers from 0",
+          "any hashable value"
+        ],
+        [
+          "Memory",
+          "one slot per possible value",
+          "one entry per value seen"
+        ],
+        [
+          "Lookup",
+          "always instant",
+          "instant on average"
+        ]
+      ]
+    },
+    {
+      "t": "h",
+      "x": "Counter: counting in one line"
+    },
+    {
+      "t": "p",
+      "x": "Counting is so common that Python has a ready-made tool, `Counter`, in the `collections` module. It is a dict that counts for you. `most_common()` lists the values from most to least frequent."
+    },
+    {
+      "t": "code",
+      "x": "from collections import Counter\n\nc = Counter(\"banana\")\nprint(c[\"a\"], c[\"z\"])\nprint(c.most_common(2))",
+      "out": "3 0\n[('a', 3), ('n', 2)]"
+    },
+    {
+      "t": "note",
+      "k": "gotcha",
+      "x": "When counts tie, `most_common` keeps the order in which values were first seen. It does **not** pick the smallest value for you. If a problem has a tie rule, apply it yourself."
+    },
+    {
+      "t": "h",
+      "x": "Why dict and set lookups are fast"
+    },
+    {
+      "t": "p",
+      "x": "Checking `x in some_list` looks at items one by one until it finds `x`, so it takes longer as the list grows: **O(n)**. Checking `x in some_set` or `x in some_dict` jumps straight to where `x` would be, so it takes about the same tiny time however big the collection is: **O(1) on average**."
+    },
+    {
+      "t": "code",
+      "x": "nums = list(range(100000))\nas_set = set(nums)\nprint(99999 in nums)\nprint(99999 in as_set)",
+      "out": "True\nTrue",
+      "cap": "Same answer, but the set finds it without scanning."
+    },
+    {
+      "t": "note",
+      "k": "why",
+      "x": "Two different keys can land in the same slot. This is called a **collision**, and the table handles it by checking a few nearby places. Collisions are rare with Python's hash functions, which is why the time is O(1) on average rather than always."
+    },
+    {
+      "t": "note",
+      "k": "perf",
+      "x": "A common speed-up is to swap a nested loop that searches a list (O(n) per search, O(n squared) in total) for one pass that fills a set or dict, then O(1) lookups."
+    },
+    {
+      "t": "h",
+      "x": "Iterating a frequency map, and handling ties"
+    },
+    {
+      "t": "p",
+      "x": "Once counts are in a dict, loop over `.items()` to get each value and its count together. Most frequency questions are answered by one such pass."
+    },
+    {
+      "t": "code",
+      "x": "freq = {4: 2, 9: 1, 1: 2}\nfor value, count in freq.items():\n    print(value, count)\nprint(max(freq.values()))",
+      "out": "4 2\n9 1\n1 2\n2"
+    },
+    {
+      "t": "p",
+      "x": "Notice that 4 and 1 both appear twice. That is a **tie**, and a question like \"which value appears most?\" has two right answers unless the problem gives a rule. A common rule is \"pick the smallest value\". One clean way to apply it is to keep the best pair seen so far and replace it when the count is higher, or the count is equal and the value is smaller."
+    },
+    {
+      "t": "code",
+      "x": "freq = {4: 2, 9: 1, 1: 2}\nbest, best_count = None, 0\nfor value, count in freq.items():\n    if count > best_count or (\n        count == best_count and value < best\n    ):\n        best, best_count = value, count\nprint(best, best_count)",
+      "out": "1 2"
+    },
+    {
+      "t": "guess",
+      "code": "freq = {\"b\": 2, \"a\": 2}\nprint(max(freq, key=freq.get))",
+      "out": "b",
+      "why": "`max` with a key returns the **first** item it meets with the largest count. Both have 2, and \"b\" comes first in the dict, so it wins. Tie rules need to be written out on purpose."
+    },
+    {
+      "t": "p",
+      "x": "Time to practise. All three problems start the same way, by building a frequency map. What changes is the question you ask of it."
+    },
+    {
+      "t": "drill",
+      "lvl": "easy",
+      "title": "Highest occurring element in an array",
+      "tag": "counting",
+      "stmt": "Given a non-empty list of whole numbers `a`, return the value that appears most often. If several values share the highest count, return the **smallest** of them.",
+      "ex": "[1, 3, 3, 2, 1, 3]  ->  3\n[4, 4, 1, 1]  ->  1\n[-2]  ->  -2",
+      "hint": "Count everything first, then make one pass over the counts with the tie rule in mind.",
+      "approaches": [
+        {
+          "name": "Count each value separately",
+          "idea": "For every item, count how many times it appears by scanning the whole list. Keep the best value, using the tie rule.",
+          "code": "def most_frequent(a):\n    best, best_count = None, 0\n    for x in a:\n        count = 0\n        for y in a:\n            if y == x:\n                count += 1\n        if count > best_count or (\n            count == best_count and x < best\n        ):\n            best, best_count = x, count\n    return best",
+          "time": "O(n^2)",
+          "space": "O(1)",
+          "why": "For each of the `n` items we scan all `n` items again.",
+          "test": "assert most_frequent([1, 3, 3, 2, 1, 3]) == 3\nassert most_frequent([4, 4, 1, 1]) == 1\nassert most_frequent([-2]) == -2\nassert most_frequent([5, -1, -1, 5, 0]) == -1\nassert most_frequent([0, 0, 0]) == 0"
+        },
+        {
+          "name": "Frequency map",
+          "idea": "Build a dict of counts in one pass. Then walk through its items once, keeping the value with the highest count and, on a tie, the smaller value.",
+          "code": "def most_frequent(a):\n    freq = {}\n    for x in a:\n        freq[x] = freq.get(x, 0) + 1\n    best, best_count = None, 0\n    for x, count in freq.items():\n        if count > best_count or (\n            count == best_count and x < best\n        ):\n            best, best_count = x, count\n    return best",
+          "time": "O(n)",
+          "space": "O(n)",
+          "why": "Two single passes, with dict lookups that are O(1) on average. The dict can hold up to `n` different values.",
+          "test": "assert most_frequent([1, 3, 3, 2, 1, 3]) == 3\nassert most_frequent([4, 4, 1, 1]) == 1\nassert most_frequent([-2]) == -2\nassert most_frequent([5, -1, -1, 5, 0]) == -1\nassert most_frequent([0, 0, 0]) == 0\nassert most_frequent([9, 8, 7]) == 7"
+        }
+      ],
+      "takeaway": "Count once into a dict, then answer the question from the counts."
+    },
+    {
+      "t": "drill",
+      "lvl": "easy",
+      "title": "Second highest occurring element",
+      "tag": "counting",
+      "stmt": "Given a list of whole numbers `a`, look at the different counts that appear. Return the value whose count is the **second largest distinct count**. If several values have that count, return the smallest. If there is no second distinct count (the list is empty, or every value appears the same number of times), return -1.",
+      "ex": "[1, 1, 1, 2, 2, 3]  ->  2\n[5, 5, 4, 4, 3]  ->  3\n[7, 7, 8, 8]  ->  -1\n[]  ->  -1",
+      "hint": "Find the largest count, then the largest count that is smaller than it.",
+      "approaches": [
+        {
+          "name": "Sort the distinct counts",
+          "idea": "Build the frequency map. Put the distinct counts in a set and sort them from biggest to smallest. If there are fewer than two, return -1. Otherwise take the second count and return the smallest value that has it.",
+          "code": "def second_most_frequent(a):\n    freq = {}\n    for x in a:\n        freq[x] = freq.get(x, 0) + 1\n    counts = sorted(set(freq.values()), reverse=True)\n    if len(counts) < 2:\n        return -1\n    target = counts[1]\n    return min(x for x, c in freq.items() if c == target)",
+          "time": "O(n log n)",
+          "space": "O(n)",
+          "why": "Sorting up to `n` distinct counts costs `n log n`. The dict and set hold up to `n` entries.",
+          "test": "f = second_most_frequent\nassert f([1, 1, 1, 2, 2, 3]) == 2\nassert f([5, 5, 4, 4, 3]) == 3\nassert f([7, 7, 8, 8]) == -1\nassert f([]) == -1\nassert f([9]) == -1\nassert f([-1, -1, -1, 4, -5, 4, -5]) == -5"
+        },
+        {
+          "name": "Two passes over the counts",
+          "idea": "Build the frequency map. In one pass find the largest count. In a second pass find the largest count that is below it, keeping the smallest value on a tie. If nothing was found, return -1.",
+          "code": "def second_most_frequent(a):\n    freq = {}\n    for x in a:\n        freq[x] = freq.get(x, 0) + 1\n    top = max(freq.values(), default=0)\n    best, best_count = -1, 0\n    for x, c in freq.items():\n        if c == top:\n            continue\n        if c > best_count or (\n            c == best_count and x < best\n        ):\n            best, best_count = x, c\n    return best",
+          "time": "O(n)",
+          "space": "O(n)",
+          "why": "A few single passes, no sorting. The dict holds up to `n` values.",
+          "test": "f = second_most_frequent\nassert f([1, 1, 1, 2, 2, 3]) == 2\nassert f([5, 5, 4, 4, 3]) == 3\nassert f([7, 7, 8, 8]) == -1\nassert f([]) == -1\nassert f([9]) == -1\nassert f([-1, -1, -1, 4, -5, 4, -5]) == -5\nassert f([0, 0, 0, 3, 2, 2]) == 2"
+        }
+      ],
+      "takeaway": "\"Second largest\" means skipping everything equal to the largest, not just one item."
+    },
+    {
+      "t": "drill",
+      "lvl": "easy",
+      "title": "Sum of highest and lowest frequency",
+      "tag": "counting",
+      "stmt": "Given a list of whole numbers `a`, find the count of the most frequent value and the count of the least frequent value, and return their sum. Only values that actually appear count. For an empty list, return 0.",
+      "ex": "[1, 2, 2, 3, 3, 3]  ->  4\n[5, 5, 5]  ->  6\n[]  ->  0",
+      "hint": "After counting, you only need the largest and smallest numbers among the counts.",
+      "approaches": [
+        {
+          "name": "Frequency map and min, max",
+          "idea": "Count every value into a dict. Then add the largest and smallest of the counts.",
+          "code": "def max_plus_min_freq(a):\n    if not a:\n        return 0\n    freq = {}\n    for x in a:\n        freq[x] = freq.get(x, 0) + 1\n    counts = freq.values()\n    return max(counts) + min(counts)",
+          "time": "O(n)",
+          "space": "O(n)",
+          "why": "One pass to count and one pass each for `max` and `min`. The dict holds up to `n` values.",
+          "test": "assert max_plus_min_freq([1, 2, 2, 3, 3, 3]) == 4\nassert max_plus_min_freq([5, 5, 5]) == 6\nassert max_plus_min_freq([]) == 0\nassert max_plus_min_freq([8]) == 2\nassert max_plus_min_freq([-1, -1, 0, 0]) == 4"
+        },
+        {
+          "name": "Counter",
+          "idea": "`Counter` builds the same map for you. `most_common()` lists counts from high to low, so the first and last entries are the two you need.",
+          "code": "from collections import Counter\n\ndef max_plus_min_freq(a):\n    if not a:\n        return 0\n    ranked = Counter(a).most_common()\n    return ranked[0][1] + ranked[-1][1]",
+          "time": "O(n log n)",
+          "space": "O(n)",
+          "why": "Counting is O(n), but `most_common()` with no argument sorts the counts.",
+          "test": "assert max_plus_min_freq([1, 2, 2, 3, 3, 3]) == 4\nassert max_plus_min_freq([5, 5, 5]) == 6\nassert max_plus_min_freq([]) == 0\nassert max_plus_min_freq([8]) == 2\nassert max_plus_min_freq([-1, -1, 0, 0]) == 4"
+        }
+      ],
+      "takeaway": "Once the counts exist, many frequency questions are just max and min over them."
+    }
+  ]
+}

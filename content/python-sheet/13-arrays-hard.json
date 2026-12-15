@@ -1,0 +1,492 @@
+{
+  "id": "sheet-arrays-hard",
+  "title": "Arrays: practice (hard)",
+  "blurb": "Two-candidate voting, two unknowns, counting pairs with merge sort, product subarrays and merging in place.",
+  "blocks": [
+    {
+      "t": "p",
+      "x": "These are the array problems that most often separate a good interview answer from a great one. Each one has an easy slow solution, and a fast one that rests on a single clever observation: only two values can win a vote, two unknowns need two equations, merge sort can count while it sorts, a negative number can turn the worst product into the best, and two sorted lists can be fixed by swapping across the boundary. This section explains each observation slowly, with a small example traced by hand, before you practise."
+    },
+    {
+      "t": "h",
+      "x": "Boyer-Moore voting for more than n/3"
+    },
+    {
+      "t": "p",
+      "x": "A **majority element** is a value that appears more than half the time. The classic **Boyer-Moore voting** trick finds it with one candidate and one counter: when the next value matches the candidate, add one; when it differs, subtract one; when the counter is 0, the next value becomes the new candidate. Each subtraction cancels one copy of the candidate against one different value. A value with more than half the copies cannot be cancelled away completely, so it is the one left standing."
+    },
+    {
+      "t": "p",
+      "x": "Now change the question: find every value that appears **more than n/3** times, where `n` is the length of the list. The first step is to ask how many answers there can be."
+    },
+    {
+      "t": "note",
+      "k": "why",
+      "x": "At most **two** values can appear more than `n/3` times. If three different values each did, together they would fill more than `3 * (n/3) = n` places, which is more than the list holds. In general, at most `k - 1` values can appear more than `n/k` times.",
+      "title": "Why only two candidates"
+    },
+    {
+      "t": "p",
+      "x": "So we keep **two candidates** (`c1`, `c2`) and **two counters** (`k1`, `k2`). For each value `x`:"
+    },
+    {
+      "t": "ul",
+      "x": [
+        "If `x` equals `c1`, add one to `k1`. Else if `x` equals `c2`, add one to `k2`.",
+        "Else if `k1` is 0, make `x` the first candidate with count 1. Else if `k2` is 0, make `x` the second candidate with count 1.",
+        "Otherwise `x` differs from both candidates, so subtract one from **both** counters."
+      ],
+      "ord": true
+    },
+    {
+      "t": "p",
+      "x": "That last step cancels a group of **three different values**: one copy of `c1`, one copy of `c2` and `x`. Each cancellation throws away three items, so it can happen at most `n/3` times. A value with more than `n/3` copies loses at most one copy per cancellation, so some of its copies always survive and it must end up as one of the two candidates. Here is the scan on `[1, 1, 2, 3, 1, 2, 2]`, printing the state after each value."
+    },
+    {
+      "t": "code",
+      "x": "nums = [1, 1, 2, 3, 1, 2, 2]\nc1 = c2 = None\nk1 = k2 = 0\nfor x in nums:\n    if x == c1:\n        k1 += 1\n    elif x == c2:\n        k2 += 1\n    elif k1 == 0:\n        c1, k1 = x, 1\n    elif k2 == 0:\n        c2, k2 = x, 1\n    else:\n        k1, k2 = k1 - 1, k2 - 1\n    print(x, (c1, k1), (c2, k2))",
+      "out": "1 (1, 1) (None, 0)\n1 (1, 2) (None, 0)\n2 (1, 2) (2, 1)\n3 (1, 1) (2, 0)\n1 (1, 2) (2, 0)\n2 (1, 2) (2, 1)\n2 (1, 2) (2, 2)",
+      "cap": "Each line: the value read, then (candidate, count) twice."
+    },
+    {
+      "t": "p",
+      "x": "When `3` arrives, it matches neither candidate and both counters are above 0, so all three cancel. Later `k2` is 0 but `c2` is still `2`, and the next `2` simply matches it again. Both `1` and `2` appear 3 times, which is more than 7/3, so both are answers."
+    },
+    {
+      "t": "p",
+      "x": "The candidates are only **possibilities**. The survival argument says a real answer must be a candidate, but not that every candidate is a real answer. So a second pass counts each candidate and keeps it only if its count is more than `n // 3`."
+    },
+    {
+      "t": "guess",
+      "code": "nums = [1, 2, 3]\nc1 = c2 = None\nk1 = k2 = 0\nfor x in nums:\n    if x == c1:\n        k1 += 1\n    elif x == c2:\n        k2 += 1\n    elif k1 == 0:\n        c1, k1 = x, 1\n    elif k2 == 0:\n        c2, k2 = x, 1\n    else:\n        k1, k2 = k1 - 1, k2 - 1\nprint(c1, c2)\nprint([c for c in (c1, c2) if nums.count(c) > 1])",
+      "out": "1 2\n[]",
+      "why": "The scan leaves `1` and `2` as candidates, because nothing ever replaced them. Each appears once, which is not more than 3 // 3 = 1, so the verify pass rejects both and the answer is empty."
+    },
+    {
+      "t": "note",
+      "k": "gotcha",
+      "x": "Check for a **match** before checking for a zero counter. If you test `k1 == 0` first, a value equal to `c2` could also be made `c1`, and the same value would then be counted in two places."
+    },
+    {
+      "t": "h",
+      "x": "Two unknowns: sums, squares and XOR buckets"
+    },
+    {
+      "t": "p",
+      "x": "Suppose a list holds the numbers 1 to `n`, except that one value `r` appears twice and one value `m` is missing. There are **two unknowns**, so one equation is not enough. Maths gives us two."
+    },
+    {
+      "t": "ul",
+      "x": [
+        "Compare the sum of the list with `1 + 2 + ... + n = n(n + 1)/2`. The list has an extra `r` and lacks `m`, so the difference is `r - m`.",
+        "Compare the sum of squares with `1² + 2² + ... + n² = n(n + 1)(2n + 1)/6`. The difference is `r² - m²`, which factors as `(r - m)(r + m)`.",
+        "Divide the second difference by the first to get `r + m`. Now you know `r - m` and `r + m`, so `r` is half their sum and `m = r - (r - m)`."
+      ]
+    },
+    {
+      "t": "p",
+      "x": "Trace on `[3, 1, 2, 5, 3]`, where `n` is 5. The expected sum is 15 and the actual sum is 14, so `r - m = -1`. The expected sum of squares is 55 and the actual one is 9 + 1 + 4 + 25 + 9 = 48, so `r² - m² = -7` and `r + m = -7 / -1 = 7`. Then `r = (7 + -1) / 2 = 3` and `m = 3 - (-1) = 4`."
+    },
+    {
+      "t": "code",
+      "x": "nums = [3, 1, 2, 5, 3]\nn = len(nums)\nd1 = sum(nums) - n * (n + 1) // 2\nsq = sum(x * x for x in nums)\nd2 = sq - n * (n + 1) * (2 * n + 1) // 6\ns = d2 // d1\nr = (d1 + s) // 2\nprint(\"r - m =\", d1, \" r + m =\", s)\nprint(\"repeating\", r, \"missing\", r - d1)",
+      "out": "r - m = -1  r + m = 7\nrepeating 3 missing 4"
+    },
+    {
+      "t": "note",
+      "k": "gotcha",
+      "x": "In Python these sums never overflow. In languages with fixed size whole numbers, the sum of squares grows like `n³` and can overflow. That is the main reason interviewers also like the XOR method below."
+    },
+    {
+      "t": "p",
+      "x": "**XOR** (written `^`) compares two numbers bit by bit and gives 1 where the bits differ. Two facts make it useful: `x ^ x = 0`, and `x ^ 0 = x`. So XOR-ing a collection of numbers cancels every value that appears an even number of times."
+    },
+    {
+      "t": "p",
+      "x": "XOR every list value together with every number from 1 to `n`. Each ordinary value appears twice (once in each group) and cancels. The repeated value `r` appears three times and survives, and the missing value `m` appears once and survives. The result is `r ^ m`."
+    },
+    {
+      "t": "p",
+      "x": "Since `r` and `m` are different, `r ^ m` has at least one 1 bit, and at that bit `r` and `m` disagree. Pick the lowest such bit with `x & -x`. Now split all the numbers (list values and 1 to `n`) into two **buckets** by that bit and XOR each bucket. Pairs still cancel inside their bucket, so one bucket ends as `r` and the other as `m`. A final check of which one is in the list tells you which is which."
+    },
+    {
+      "t": "code",
+      "x": "nums = [3, 1, 2, 5, 3]\nx = 0\nfor i, v in enumerate(nums, 1):\n    x ^= i ^ v\nbit = x & -x\nprint(\"r ^ m =\", x, \"bit\", bit)\nzero = one = 0\nfor i, v in enumerate(nums, 1):\n    for y in (i, v):\n        if y & bit:\n            one ^= y\n        else:\n            zero ^= y\nprint(\"buckets:\", zero, one)",
+      "out": "r ^ m = 7 bit 1\nbuckets: 4 3",
+      "cap": "3 is 011 and 4 is 100 in binary, so 3 ^ 4 = 7 (111) and the lowest bit is 1."
+    },
+    {
+      "t": "note",
+      "k": "tip",
+      "x": "`x & -x` keeps only the lowest 1 bit of `x`. For 12 (binary 1100) it gives 4 (binary 100)."
+    },
+    {
+      "t": "h",
+      "x": "Counting pairs inside merge sort"
+    },
+    {
+      "t": "p",
+      "x": "An **inversion** is a pair of positions `i < j` where `a[i] > a[j]`: a bigger value sits before a smaller one. A sorted list has none, and a list in reverse order has the most. Checking every pair takes O(n²) time. **Merge sort** can count them in O(n log n) while it sorts."
+    },
+    {
+      "t": "p",
+      "x": "Recall how merge sort works: split the list in half, sort each half (by the same method), then **merge** the two sorted halves by repeatedly taking the smaller front value. Every inversion is one of three kinds: both values in the left half, both in the right half, or one in each. The first two kinds are counted by the recursive calls. We only need to count the **cross pairs** during the merge."
+    },
+    {
+      "t": "note",
+      "k": "why",
+      "x": "Sorting a half does not change which pairs are cross pairs. A value that started in the left half is still before every value from the right half, wherever it moves inside its own half. So counting cross pairs on the sorted halves gives the same number as counting them on the original order."
+    },
+    {
+      "t": "p",
+      "x": "Here is the key step. While merging sorted `left` and `right`, suppose `left[i] > right[j]`. Because `left` is sorted, **every** value from `left[i]` to the end is at least `left[i]`, so all of them are bigger than `right[j]`. That is `len(left) - i` cross pairs found in one go, with no extra loop. Trace on `left = [2, 3, 5]` and `right = [1, 4]`:"
+    },
+    {
+      "t": "code",
+      "x": "left, right = [2, 3, 5], [1, 4]\ni = j = count = 0\nwhile i < len(left) and j < len(right):\n    if left[i] <= right[j]:\n        print(\"take\", left[i], \"from left\")\n        i += 1\n    else:\n        found = len(left) - i\n        count += found\n        print(\"take\", right[j], \"from right, +\", found)\n        j += 1\nprint(\"cross pairs:\", count)",
+      "out": "take 1 from right, + 3\ntake 2 from left\ntake 3 from left\ntake 4 from right, + 1\ncross pairs: 4",
+      "cap": "1 is smaller than 2, 3 and 5; 4 is smaller than 5."
+    },
+    {
+      "t": "p",
+      "x": "Each merge step moves one pointer forward, so a merge of `n` values costs O(n) including the counting. There are about `log n` levels of halving, so the whole count is O(n log n). Put together:"
+    },
+    {
+      "t": "code",
+      "x": "def sort_count(a):\n    if len(a) < 2:\n        return a, 0\n    mid = len(a) // 2\n    left, x = sort_count(a[:mid])\n    right, y = sort_count(a[mid:])\n    out, count = [], x + y\n    i = j = 0\n    while i < len(left) and j < len(right):\n        if left[i] <= right[j]:\n            out.append(left[i])\n            i += 1\n        else:\n            out.append(right[j])\n            count += len(left) - i\n            j += 1\n    out += left[i:] + right[j:]\n    return out, count\n\nprint(sort_count([5, 3, 2, 4, 1]))",
+      "out": "([1, 2, 3, 4, 5], 8)"
+    },
+    {
+      "t": "p",
+      "x": "A **reverse pair** is a pair `i < j` with `a[i] > 2 * a[j]`. It looks like the same problem, but the counting cannot ride along with the merge. The merge decides what to take by comparing `left[i]` with `right[j]`, while a reverse pair compares `left[i]` with `2 * right[j]`. Those are different tests, so taking a value from the right does not tell you how many left values beat its double."
+    },
+    {
+      "t": "guess",
+      "code": "left, right = [3], [2]\nprint(left[0] > right[0], left[0] > 2 * right[0])",
+      "out": "True False",
+      "why": "The merge takes 2 before 3, which signals an inversion, but 3 is not bigger than 4, so it is not a reverse pair. Reusing the merge's decision would count it wrongly."
+    },
+    {
+      "t": "p",
+      "x": "The fix is a **separate counting pass** before the merge. Both halves are sorted, so as `right[j]` grows, `2 * right[j]` grows too, and the first left value that beats it can only move to the right. One pointer walks through `left` once for the whole pass, so the pass is O(n) and the total stays O(n log n). Trace on `left = [3, 5, 9]` and `right = [1, 2, 4]`:"
+    },
+    {
+      "t": "code",
+      "x": "left, right = [3, 5, 9], [1, 2, 4]\ni = count = 0\nfor r in right:\n    while i < len(left) and left[i] <= 2 * r:\n        i += 1\n    count += len(left) - i\n    print(\"2 *\", r, \"=\", 2 * r, \"beaten by\", left[i:])\nprint(\"reverse pairs across:\", count)",
+      "out": "2 * 1 = 2 beaten by [3, 5, 9]\n2 * 2 = 4 beaten by [5, 9]\n2 * 4 = 8 beaten by [9]\nreverse pairs across: 6"
+    },
+    {
+      "t": "note",
+      "k": "tip",
+      "x": "Count first, then merge. If you merge first, the two halves are mixed together and you can no longer tell which values came from the left."
+    },
+    {
+      "t": "h",
+      "x": "Maximum product subarray: track the max and the min"
+    },
+    {
+      "t": "p",
+      "x": "A **subarray** is a run of neighbouring items, such as `a[2:5]`. For the largest **sum**, Kadane's idea keeps only the best sum ending at the current position. For the largest **product** that is not enough, because multiplying by a negative number flips the sign: the **smallest** product so far (a big negative) becomes the **largest** after one more negative."
+    },
+    {
+      "t": "p",
+      "x": "So at each position keep two values: `hi`, the largest product of a subarray ending here, and `lo`, the smallest. For the next value `x`, the best subarray ending at `x` is either `x` alone, or `x` joined to the best or worst one before it. When `x` is negative, multiplying swaps their roles, so swap `hi` and `lo` first."
+    },
+    {
+      "t": "code",
+      "x": "nums = [2, 3, -2, 4, -1]\nbest = hi = lo = nums[0]\nprint(nums[0], hi, lo, best)\nfor x in nums[1:]:\n    if x < 0:\n        hi, lo = lo, hi\n    hi = max(x, hi * x)\n    lo = min(x, lo * x)\n    best = max(best, hi)\n    print(x, hi, lo, best)",
+      "out": "2 2 2 2\n3 6 3 6\n-2 -2 -12 6\n4 4 -48 6\n-1 48 -4 48",
+      "cap": "Columns: x, hi, lo, best. At -2 the best (6) turns into the worst (-12); at -1 the worst (-48) turns into the best (48)."
+    },
+    {
+      "t": "p",
+      "x": "A **zero** wipes out every product that runs through it, so the products ending at the zero become 0. The `max(x, ...)` and `min(x, ...)` choices then let the next value start a fresh subarray on its own, which acts as a reset."
+    },
+    {
+      "t": "guess",
+      "code": "nums = [-2, 0, -1]\nbest = hi = lo = nums[0]\nfor x in nums[1:]:\n    if x < 0:\n        hi, lo = lo, hi\n    hi = max(x, hi * x)\n    lo = min(x, lo * x)\n    best = max(best, hi)\nprint(best)",
+      "out": "0",
+      "why": "Every subarray without the 0 is a single negative number. The subarray `[0]` gives 0, which beats -1 and -2."
+    },
+    {
+      "t": "p",
+      "x": "There is a second way to see it, the **prefix and suffix** view. Cut the list at its zeros into stretches with no zero. Inside a stretch, if the number of negatives is even, the whole stretch has a positive product and is the best. If it is odd, you must drop one negative: either everything up to and including the first negative, or everything from the last negative on. Either way the best product is a running product from the **left end** (a prefix) or from the **right end** (a suffix). So scan from both ends, restart a running product after a zero, and take the largest value seen."
+    },
+    {
+      "t": "code",
+      "x": "nums = [2, -3, 4, -1, -5, 6]\nn = len(nums)\nbest = nums[0]\npre = suf = 1\nfor i in range(n):\n    pre = (pre or 1) * nums[i]\n    suf = (suf or 1) * nums[n - 1 - i]\n    best = max(best, pre, suf)\nprint(best)",
+      "out": "120",
+      "cap": "`pre or 1` restarts at 1 after a zero. Three negatives: the suffix 4 * -1 * -5 * 6 = 120 wins."
+    },
+    {
+      "t": "h",
+      "x": "Merging two sorted arrays without extra space"
+    },
+    {
+      "t": "p",
+      "x": "You have two sorted lists, `a` of size `n` and `b` of size `m`. Afterwards `a` must hold the `n` smallest values and `b` the rest, both sorted, and you may not build a third list. Merging into a new list is easy; the challenge is doing it **in place**."
+    },
+    {
+      "t": "p",
+      "x": "**Swap from the ends.** Compare the largest value of `a` (its end) with the smallest value of `b` (its start). If the one in `a` is bigger, both are on the wrong side, so swap them and move both pointers inwards. Stop at the first pair that is already in order. After that, every value in `a` is at most every value in `b`, so the right values are on the right sides, just not in order. Sorting each list finishes the job."
+    },
+    {
+      "t": "code",
+      "x": "a, b = [1, 4, 8, 10], [2, 3, 9]\ni, j = len(a) - 1, 0\nwhile i >= 0 and j < len(b) and a[i] > b[j]:\n    a[i], b[j] = b[j], a[i]\n    print(\"swap ->\", a, b)\n    i -= 1\n    j += 1\na.sort()\nb.sort()\nprint(a, b)",
+      "out": "swap -> [1, 4, 8, 2] [10, 3, 9]\nswap -> [1, 4, 3, 2] [10, 8, 9]\n[1, 2, 3, 4] [8, 9, 10]"
+    },
+    {
+      "t": "note",
+      "k": "why",
+      "x": "Why can we stop at the first pair in order? Moving inwards, `a[i]` only gets smaller and `b[j]` only gets bigger. Once `a[i] <= b[j]`, every later pair is in order too."
+    },
+    {
+      "t": "p",
+      "x": "**The gap method** avoids the final sorts. Treat `a` followed by `b` as one long list of `n + m` positions. Start with a **gap** of half the length, rounded up. Compare every pair of positions that are `gap` apart, and swap any pair that is out of order. Then halve the gap (rounding up) and repeat, finishing with a pass at gap 1. Big gaps move far-away values a long way in one swap; by gap 1, each value is close to its final place and one pass of neighbour swaps completes the sort. This comes from **Shell sort**."
+    },
+    {
+      "t": "code",
+      "x": "a, b = [1, 4, 8, 10], [2, 3, 9]\nn, total = len(a), len(a) + len(b)\n\ndef get(k):\n    return a[k] if k < n else b[k - n]\n\ndef put(k, v):\n    if k < n:\n        a[k] = v\n    else:\n        b[k - n] = v\n\ngap = (total + 1) // 2\nwhile gap > 0:\n    for i in range(total - gap):\n        if get(i) > get(i + gap):\n            x, y = get(i), get(i + gap)\n            put(i, y)\n            put(i + gap, x)\n    print(\"gap\", gap, a, b)\n    if gap == 1:\n        break\n    gap = (gap + 1) // 2",
+      "out": "gap 4 [1, 3, 8, 10] [2, 4, 9]\ngap 2 [1, 3, 2, 4] [8, 10, 9]\ngap 1 [1, 2, 3, 4] [8, 9, 10]",
+      "cap": "Positions 0 to 3 are in `a` and 4 to 6 are in `b`. Gaps: 4, 2, 1."
+    },
+    {
+      "t": "p",
+      "x": "Look at the trace. With gap 4, the only pair out of order is the 4 (position 1) and the 3 (position 5), so they swap. With gap 2, the 8 and 10 swap with the 2 and 4, moving the two biggest values of `a` into `b` in one pass. The final gap 1 pass only has to fix neighbours: 3 and 2, then 10 and 9."
+    },
+    {
+      "t": "note",
+      "k": "perf",
+      "x": "Each pass costs O(n + m) and the gap halves each time, so there are about `log(n + m)` passes: O((n + m) log(n + m)) time with O(1) extra space. The swap-from-the-ends method costs O(min(n, m)) for the swaps plus the two sorts."
+    },
+    {
+      "t": "p",
+      "x": "Now practise. Each problem starts with the plain slow solution, then builds up to the idea from the topics above. Try each one on paper first."
+    },
+    {
+      "t": "drill",
+      "lvl": "medium",
+      "title": "Majority element (more than n/3)",
+      "tag": "voting",
+      "stmt": "Given a list of whole numbers `nums` of length `n`, return every value that appears **more than** `n/3` times, as a list sorted from smallest to largest. Return an empty list if there are none (including when `nums` is empty).",
+      "ex": "[3, 2, 3]  ->  [3]\n[1, 1, 2, 3, 1, 2, 2]  ->  [1, 2]\n[1, 2, 3]  ->  []",
+      "hint": "How many values can possibly appear more than n/3 times? Keep that many candidates.",
+      "approaches": [
+        {
+          "name": "Count every value",
+          "idea": "For each value, count how often it appears with `nums.count`. Keep it if the count is more than `n // 3` and it is not already in the answer.",
+          "code": "def majority_third(nums):\n    need = len(nums) // 3\n    out = []\n    for x in nums:\n        if x not in out and nums.count(x) > need:\n            out.append(x)\n    return sorted(out)",
+          "time": "O(n²)",
+          "space": "O(1)",
+          "why": "`nums.count` scans all `n` values, and we call it for each of the `n` values. The answer list holds at most 2 values, so the extra space is constant.",
+          "test": "assert majority_third([3, 2, 3]) == [3]\nassert majority_third([1, 1, 2, 3, 1, 2, 2]) == [1, 2]\nassert majority_third([1, 2, 3]) == []\nassert majority_third([]) == []\nassert majority_third([7]) == [7]\nassert majority_third([4, 4, 4, 4]) == [4]\nassert majority_third([2, 1]) == [1, 2]\nassert majority_third([-1, -1, 5, 5, 0]) == [-1, 5]\nassert majority_third([1, 2, 2, 3, 2, 1, 1, 3]) == [1, 2]"
+        },
+        {
+          "name": "Frequency map",
+          "idea": "Count every value once with a `Counter`, then keep the values whose count is more than `n // 3`.",
+          "code": "from collections import Counter\n\ndef majority_third(nums):\n    need = len(nums) // 3\n    freq = Counter(nums)\n    out = [x for x, c in freq.items() if c > need]\n    return sorted(out)",
+          "time": "O(n)",
+          "space": "O(n)",
+          "why": "One pass builds the counts and one pass over the map reads them. This removes the repeated scanning of the first approach, but the map can hold up to `n` different values.",
+          "test": "assert majority_third([3, 2, 3]) == [3]\nassert majority_third([1, 1, 2, 3, 1, 2, 2]) == [1, 2]\nassert majority_third([1, 2, 3]) == []\nassert majority_third([]) == []\nassert majority_third([7]) == [7]\nassert majority_third([4, 4, 4, 4]) == [4]\nassert majority_third([2, 1]) == [1, 2]\nassert majority_third([-1, -1, 5, 5, 0]) == [-1, 5]\nassert majority_third([1, 2, 2, 3, 2, 1, 1, 3]) == [1, 2]"
+        },
+        {
+          "name": "Extended Boyer-Moore",
+          "idea": "Keep two candidates and two counters. A match adds one; a free slot takes the new value; otherwise both counters drop by one, cancelling three different values. Then verify both candidates with a second pass, because the scan alone cannot rule out false candidates.",
+          "code": "def majority_third(nums):\n    c1 = c2 = None\n    k1 = k2 = 0\n    for x in nums:\n        if x == c1:\n            k1 += 1\n        elif x == c2:\n            k2 += 1\n        elif k1 == 0:\n            c1, k1 = x, 1\n        elif k2 == 0:\n            c2, k2 = x, 1\n        else:\n            k1 -= 1\n            k2 -= 1\n    # verify: candidates are only guesses\n    need = len(nums) // 3\n    out = []\n    for c in (c1, c2):\n        if c is not None and nums.count(c) > need:\n            out.append(c)\n    return sorted(out)",
+          "time": "O(n)",
+          "space": "O(1)",
+          "why": "The voting scan is one pass, and the verify pass calls `count` just twice, so about `3n` steps in all. Only four variables are stored. Compared with the map, we keep two candidates instead of every value, because at most two can qualify.",
+          "test": "assert majority_third([3, 2, 3]) == [3]\nassert majority_third([1, 1, 2, 3, 1, 2, 2]) == [1, 2]\nassert majority_third([1, 2, 3]) == []\nassert majority_third([]) == []\nassert majority_third([7]) == [7]\nassert majority_third([4, 4, 4, 4]) == [4]\nassert majority_third([2, 1]) == [1, 2]\nassert majority_third([-1, -1, 5, 5, 0]) == [-1, 5]\nassert majority_third([1, 2, 2, 3, 2, 1, 1, 3]) == [1, 2]"
+        }
+      ],
+      "takeaway": "At most k - 1 values can appear more than n/k times, so k - 1 candidates and a verify pass are enough."
+    },
+    {
+      "t": "drill",
+      "lvl": "medium",
+      "title": "Find the repeating and missing number",
+      "tag": "maths",
+      "stmt": "A list `nums` of length `n` (at least 2) should contain each number from 1 to `n` once. Instead, one number appears **twice** and one number is **missing**. Return `[repeating, missing]`.",
+      "ex": "[3, 1, 2, 5, 3]  ->  [3, 4]\n[1, 1]  ->  [1, 2]\n[2, 3, 4, 5, 5]  ->  [5, 1]",
+      "hint": "Two unknowns need two facts. What do the sum and the sum of squares tell you?",
+      "approaches": [
+        {
+          "name": "Count each number",
+          "idea": "For every number from 1 to `n`, count how often it appears. A count of 2 is the repeating number and a count of 0 is the missing one.",
+          "code": "def repeat_missing(nums):\n    rep = miss = 0\n    for v in range(1, len(nums) + 1):\n        c = nums.count(v)\n        if c == 2:\n            rep = v\n        elif c == 0:\n            miss = v\n    return [rep, miss]",
+          "time": "O(n²)",
+          "space": "O(1)",
+          "why": "There are `n` numbers to check and each `count` scans all `n` items.",
+          "test": "assert repeat_missing([3, 1, 2, 5, 3]) == [3, 4]\nassert repeat_missing([1, 1]) == [1, 2]\nassert repeat_missing([2, 2]) == [2, 1]\nassert repeat_missing([1, 2, 3, 3]) == [3, 4]\nassert repeat_missing([4, 3, 6, 2, 1, 1]) == [1, 5]\nassert repeat_missing([2, 3, 4, 5, 5]) == [5, 1]"
+        },
+        {
+          "name": "Frequency list",
+          "idea": "Make a list of `n + 1` zeros and add one at the index of each value. Then read off the index with 2 and the index with 0.",
+          "code": "def repeat_missing(nums):\n    n = len(nums)\n    seen = [0] * (n + 1)\n    for x in nums:\n        seen[x] += 1\n    rep = miss = 0\n    for v in range(1, n + 1):\n        if seen[v] == 2:\n            rep = v\n        elif seen[v] == 0:\n            miss = v\n    return [rep, miss]",
+          "time": "O(n)",
+          "space": "O(n)",
+          "why": "Two single passes, each step O(1). Counting once into a list removes the repeated scans, at the cost of a list of `n + 1` counters.",
+          "test": "assert repeat_missing([3, 1, 2, 5, 3]) == [3, 4]\nassert repeat_missing([1, 1]) == [1, 2]\nassert repeat_missing([2, 2]) == [2, 1]\nassert repeat_missing([1, 2, 3, 3]) == [3, 4]\nassert repeat_missing([4, 3, 6, 2, 1, 1]) == [1, 5]\nassert repeat_missing([2, 3, 4, 5, 5]) == [5, 1]"
+        },
+        {
+          "name": "Sum and sum of squares",
+          "idea": "The sum of the list minus `n(n + 1)/2` is `r - m`. The sum of squares minus `n(n + 1)(2n + 1)/6` is `r² - m² = (r - m)(r + m)`. Divide to get `r + m`, then solve.",
+          "code": "def repeat_missing(nums):\n    n = len(nums)\n    d1 = sum(nums) - n * (n + 1) // 2\n    sq = sum(x * x for x in nums)\n    d2 = sq - n * (n + 1) * (2 * n + 1) // 6\n    s = d2 // d1          # r + m\n    r = (d1 + s) // 2\n    return [r, r - d1]",
+          "time": "O(n)",
+          "space": "O(1)",
+          "why": "Two sums over the list, and a few arithmetic steps. The formulas replace the counting list, so only a handful of numbers are stored. `d1` is never 0 because the repeating and missing numbers differ.",
+          "test": "assert repeat_missing([3, 1, 2, 5, 3]) == [3, 4]\nassert repeat_missing([1, 1]) == [1, 2]\nassert repeat_missing([2, 2]) == [2, 1]\nassert repeat_missing([1, 2, 3, 3]) == [3, 4]\nassert repeat_missing([4, 3, 6, 2, 1, 1]) == [1, 5]\nassert repeat_missing([2, 3, 4, 5, 5]) == [5, 1]"
+        },
+        {
+          "name": "XOR buckets",
+          "idea": "XOR all values with 1 to `n` to get `r ^ m`. Take its lowest 1 bit, where `r` and `m` differ. XOR the numbers in two buckets by that bit to separate them, then check which one is in the list.",
+          "code": "def repeat_missing(nums):\n    x = 0\n    for i, v in enumerate(nums, 1):\n        x ^= i ^ v          # ends as r ^ m\n    bit = x & -x            # lowest 1 bit\n    zero = one = 0\n    for i, v in enumerate(nums, 1):\n        for y in (i, v):\n            if y & bit:\n                one ^= y\n            else:\n                zero ^= y\n    if zero in nums:\n        return [zero, one]\n    return [one, zero]",
+          "time": "O(n)",
+          "space": "O(1)",
+          "why": "Three passes: the first XOR, the bucket XOR and the final `in` check. Only a few numbers are stored. Unlike the sums, the values never grow, which matters in languages that can overflow.",
+          "test": "assert repeat_missing([3, 1, 2, 5, 3]) == [3, 4]\nassert repeat_missing([1, 1]) == [1, 2]\nassert repeat_missing([2, 2]) == [2, 1]\nassert repeat_missing([1, 2, 3, 3]) == [3, 4]\nassert repeat_missing([4, 3, 6, 2, 1, 1]) == [1, 5]\nassert repeat_missing([2, 3, 4, 5, 5]) == [5, 1]"
+        }
+      ],
+      "takeaway": "Two unknowns need two independent facts: two equations, or one XOR plus a bit that separates them."
+    },
+    {
+      "t": "drill",
+      "lvl": "hard",
+      "title": "Count inversions",
+      "tag": "merge sort",
+      "stmt": "Given a list of whole numbers `a`, return how many pairs of positions `i < j` have `a[i] > a[j]`. Equal values do not count. Do not change `a`.",
+      "ex": "[5, 3, 2, 4, 1]  ->  8\n[1, 2, 3]  ->  0\n[4, 3, 2, 1]  ->  6",
+      "hint": "If two halves are already sorted, how many left values beat a right value the moment the merge takes it?",
+      "approaches": [
+        {
+          "name": "Check every pair",
+          "idea": "Try every `i` and every later `j`, and count the pairs where the earlier value is bigger.",
+          "code": "def count_inversions(a):\n    count = 0\n    for i in range(len(a)):\n        for j in range(i + 1, len(a)):\n            if a[i] > a[j]:\n                count += 1\n    return count",
+          "time": "O(n²)",
+          "space": "O(1)",
+          "why": "There are about `n²/2` pairs and each is checked once. Only the counter is stored.",
+          "test": "assert count_inversions([5, 3, 2, 4, 1]) == 8\nassert count_inversions([]) == 0\nassert count_inversions([1]) == 0\nassert count_inversions([1, 2, 3, 4]) == 0\nassert count_inversions([4, 3, 2, 1]) == 6\nassert count_inversions([2, 2, 2]) == 0\nassert count_inversions([3, -1, 3, 0]) == 3\ndata = [2, 4, 1, 3, 5]\nassert count_inversions(data) == 3\nassert data == [2, 4, 1, 3, 5]"
+        },
+        {
+          "name": "Merge sort counting",
+          "idea": "Sort a copy with merge sort. Pairs inside each half are counted by the recursive calls. While merging, whenever the right value is taken first, every remaining left value is bigger, so add how many remain.",
+          "code": "def count_inversions(a):\n    def sort(xs):\n        if len(xs) < 2:\n            return xs, 0\n        mid = len(xs) // 2\n        left, x = sort(xs[:mid])\n        right, y = sort(xs[mid:])\n        out, count = [], x + y\n        i = j = 0\n        while i < len(left) and j < len(right):\n            if left[i] <= right[j]:\n                out.append(left[i])\n                i += 1\n            else:\n                out.append(right[j])\n                # left[i:] all beat right[j]\n                count += len(left) - i\n                j += 1\n        out += left[i:] + right[j:]\n        return out, count\n\n    return sort(list(a))[1]",
+          "time": "O(n log n)",
+          "space": "O(n)",
+          "why": "Each level of halving merges `n` values in total, and counting adds O(1) per step. There are about `log n` levels. The pairs are counted in batches of `len(left) - i` instead of one by one, which is what removes the `n²`. The merged lists use O(n) space.",
+          "test": "assert count_inversions([5, 3, 2, 4, 1]) == 8\nassert count_inversions([]) == 0\nassert count_inversions([1]) == 0\nassert count_inversions([1, 2, 3, 4]) == 0\nassert count_inversions([4, 3, 2, 1]) == 6\nassert count_inversions([2, 2, 2]) == 0\nassert count_inversions([3, -1, 3, 0]) == 3\ndata = [2, 4, 1, 3, 5]\nassert count_inversions(data) == 3\nassert data == [2, 4, 1, 3, 5]"
+        }
+      ],
+      "takeaway": "When both halves are sorted, one comparison tells you about a whole block of pairs at once."
+    },
+    {
+      "t": "drill",
+      "lvl": "hard",
+      "title": "Reverse pairs",
+      "tag": "merge sort",
+      "stmt": "Given a list of whole numbers `a` (which may be negative), return how many pairs of positions `i < j` have `a[i] > 2 * a[j]`.",
+      "ex": "[1, 3, 2, 3, 1]  ->  2\n[2, 4, 3, 5, 1]  ->  3\n[3, 2]  ->  0",
+      "hint": "Use merge sort, but count with its own pointer pass before you merge, because the merge's comparison is not the one you need.",
+      "approaches": [
+        {
+          "name": "Check every pair",
+          "idea": "Try every pair `i < j` and test `a[i] > 2 * a[j]` directly.",
+          "code": "def reverse_pairs(a):\n    count = 0\n    for i in range(len(a)):\n        for j in range(i + 1, len(a)):\n            if a[i] > 2 * a[j]:\n                count += 1\n    return count",
+          "time": "O(n²)",
+          "space": "O(1)",
+          "why": "About `n²/2` pairs, each checked once, with only a counter stored.",
+          "test": "def slow(a):\n    n = len(a)\n    return sum(a[i] > 2 * a[j]\n               for i in range(n) for j in range(i + 1, n))\n\nassert reverse_pairs([1, 3, 2, 3, 1]) == 2\nassert reverse_pairs([2, 4, 3, 5, 1]) == 3\nassert reverse_pairs([]) == 0\nassert reverse_pairs([5]) == 0\nassert reverse_pairs([3, 2]) == 0\nassert reverse_pairs([5, 2]) == 1\nassert reverse_pairs([-5, -5]) == 1\nassert reverse_pairs([1, 1, 1]) == 0\nimport random\nrandom.seed(7)\nfor _ in range(300):\n    xs = [random.randint(-20, 20) for _ in range(9)]\n    assert reverse_pairs(xs) == slow(xs)"
+        },
+        {
+          "name": "Merge sort with a counting pass",
+          "idea": "Sort both halves recursively. Then, before merging, walk the sorted right half: for each value `r`, move a pointer in the left half past every value that is at most `2 * r`. The values after the pointer are the reverse pairs for `r`. Then merge as usual.",
+          "code": "def reverse_pairs(a):\n    def sort(xs):\n        if len(xs) < 2:\n            return xs, 0\n        mid = len(xs) // 2\n        left, x = sort(xs[:mid])\n        right, y = sort(xs[mid:])\n        count = x + y\n        # counting pass, before merging\n        i = 0\n        for r in right:\n            while i < len(left) and left[i] <= 2 * r:\n                i += 1\n            count += len(left) - i\n        # ordinary merge\n        out = []\n        i = j = 0\n        while i < len(left) and j < len(right):\n            if left[i] <= right[j]:\n                out.append(left[i])\n                i += 1\n            else:\n                out.append(right[j])\n                j += 1\n        out += left[i:] + right[j:]\n        return out, count\n\n    return sort(list(a))[1]",
+          "time": "O(n log n)",
+          "space": "O(n)",
+          "why": "At each of the `log n` levels, the counting pass moves its pointer through each left half once (O(n) in total) and the merge is O(n) too. As `r` grows, `2 * r` grows, so the pointer never moves back. That works for negative numbers as well. The merged lists use O(n) space.",
+          "test": "def slow(a):\n    n = len(a)\n    return sum(a[i] > 2 * a[j]\n               for i in range(n) for j in range(i + 1, n))\n\nassert reverse_pairs([1, 3, 2, 3, 1]) == 2\nassert reverse_pairs([2, 4, 3, 5, 1]) == 3\nassert reverse_pairs([]) == 0\nassert reverse_pairs([5]) == 0\nassert reverse_pairs([3, 2]) == 0\nassert reverse_pairs([5, 2]) == 1\nassert reverse_pairs([-5, -5]) == 1\nassert reverse_pairs([1, 1, 1]) == 0\nimport random\nrandom.seed(7)\nfor _ in range(300):\n    xs = [random.randint(-20, 20) for _ in range(9)]\n    assert reverse_pairs(xs) == slow(xs)"
+        }
+      ],
+      "takeaway": "If the condition you count differs from the one you sort by, give it its own linear pass."
+    },
+    {
+      "t": "drill",
+      "lvl": "medium",
+      "title": "Maximum product subarray",
+      "tag": "subarray",
+      "stmt": "Given a non-empty list of whole numbers `nums`, return the largest product of any **non-empty** subarray (a run of neighbouring items).",
+      "ex": "[2, 3, -2, 4]  ->  6\n[-2, 0, -1]  ->  0\n[-2, 3, -4]  ->  24",
+      "hint": "A negative number turns the smallest product into the largest. What should you remember besides the best so far?",
+      "approaches": [
+        {
+          "name": "Try every subarray",
+          "idea": "For each start `i`, extend the subarray one item at a time, keeping a running product, and remember the largest product seen.",
+          "code": "def max_product(nums):\n    best = nums[0]\n    for i in range(len(nums)):\n        p = 1\n        for j in range(i, len(nums)):\n            p *= nums[j]\n            best = max(best, p)\n    return best",
+          "time": "O(n²)",
+          "space": "O(1)",
+          "why": "There are about `n²/2` start and end pairs. The running product means each one costs O(1) rather than a fresh loop.",
+          "test": "assert max_product([2, 3, -2, 4]) == 6\nassert max_product([2, 3, -2, 4, -1]) == 48\nassert max_product([-2, 0, -1]) == 0\nassert max_product([-3]) == -3\nassert max_product([0]) == 0\nassert max_product([-2, -3]) == 6\nassert max_product([-2, 3, -4]) == 24\nassert max_product([2, -5, -2, -4, 3]) == 24\nassert max_product([0, 2, 0, 3, 0]) == 3\nassert max_product([1, 1, 1]) == 1"
+        },
+        {
+          "name": "Track the max and the min",
+          "idea": "Keep `hi` and `lo`, the largest and smallest product of a subarray ending at the current item. For a negative item, swap them first. Then each is either the item alone or the item times the old value.",
+          "code": "def max_product(nums):\n    best = hi = lo = nums[0]\n    for x in nums[1:]:\n        if x < 0:\n            hi, lo = lo, hi   # sign flip\n        hi = max(x, hi * x)\n        lo = min(x, lo * x)\n        best = max(best, hi)\n    return best",
+          "time": "O(n)",
+          "space": "O(1)",
+          "why": "One pass with constant work per item. Instead of trying every start, we keep only the two products ending here that could matter later: the biggest, and the most negative.",
+          "test": "assert max_product([2, 3, -2, 4]) == 6\nassert max_product([2, 3, -2, 4, -1]) == 48\nassert max_product([-2, 0, -1]) == 0\nassert max_product([-3]) == -3\nassert max_product([0]) == 0\nassert max_product([-2, -3]) == 6\nassert max_product([-2, 3, -4]) == 24\nassert max_product([2, -5, -2, -4, 3]) == 24\nassert max_product([0, 2, 0, 3, 0]) == 3\nassert max_product([1, 1, 1]) == 1"
+        },
+        {
+          "name": "Prefix and suffix products",
+          "idea": "Inside a stretch with no zeros, the best product is always a prefix or a suffix of that stretch. Keep a running product from the left and one from the right, restarting at 1 after a zero, and take the largest value either one reaches.",
+          "code": "def max_product(nums):\n    n = len(nums)\n    best = nums[0]\n    pre = suf = 1\n    for i in range(n):\n        pre = (pre or 1) * nums[i]\n        suf = (suf or 1) * nums[n - 1 - i]\n        best = max(best, pre, suf)\n    return best",
+          "time": "O(n)",
+          "space": "O(1)",
+          "why": "One loop that moves both running products a step each time. It needs no swapping logic: an odd number of negatives is handled by the scan from the other end.",
+          "test": "assert max_product([2, 3, -2, 4]) == 6\nassert max_product([2, 3, -2, 4, -1]) == 48\nassert max_product([-2, 0, -1]) == 0\nassert max_product([-3]) == -3\nassert max_product([0]) == 0\nassert max_product([-2, -3]) == 6\nassert max_product([-2, 3, -4]) == 24\nassert max_product([2, -5, -2, -4, 3]) == 24\nassert max_product([0, 2, 0, 3, 0]) == 3\nassert max_product([1, 1, 1]) == 1"
+        }
+      ],
+      "takeaway": "With products, remember the worst as well as the best, because one negative swaps them."
+    },
+    {
+      "t": "drill",
+      "lvl": "hard",
+      "title": "Merge two sorted arrays without extra space",
+      "tag": "in place",
+      "stmt": "You are given two sorted lists, `a` of size `n` and `b` of size `m`. Change them **in place** so that `a` holds the `n` smallest values and `b` holds the remaining `m` values, both in sorted order. Return nothing. Either list may be empty, and values may repeat.",
+      "ex": "a = [1, 4, 8, 10], b = [2, 3, 9]  ->  a = [1, 2, 3, 4], b = [8, 9, 10]\na = [5, 6, 7], b = [1, 2]  ->  a = [1, 2, 5], b = [6, 7]",
+      "hint": "Compare the end of `a` with the start of `b`. If they are the wrong way round, which side should each one be on?",
+      "approaches": [
+        {
+          "name": "Merge into a new list",
+          "idea": "Merge the two lists into a third list with two pointers, then copy the first `n` values back into `a` and the rest into `b`. Simple, but it breaks the no extra space rule.",
+          "code": "def merge_in_place(a, b):\n    out = []\n    i = j = 0\n    while i < len(a) and j < len(b):\n        if a[i] <= b[j]:\n            out.append(a[i])\n            i += 1\n        else:\n            out.append(b[j])\n            j += 1\n    out += a[i:] + b[j:]\n    n = len(a)\n    a[:] = out[:n]\n    b[:] = out[n:]",
+          "time": "O(n + m)",
+          "space": "O(n + m)",
+          "why": "Each value is copied once into `out` and once back. The extra list holds all `n + m` values.",
+          "test": "a, b = [1, 4, 8, 10], [2, 3, 9]\nmerge_in_place(a, b)\nassert a == [1, 2, 3, 4] and b == [8, 9, 10]\na, b = [1, 2], [3, 4]\nmerge_in_place(a, b)\nassert a == [1, 2] and b == [3, 4]\na, b = [5, 6, 7], [1, 2]\nmerge_in_place(a, b)\nassert a == [1, 2, 5] and b == [6, 7]\na, b = [], [1, 2]\nmerge_in_place(a, b)\nassert a == [] and b == [1, 2]\na, b = [3, 4], []\nmerge_in_place(a, b)\nassert a == [3, 4] and b == []\na, b = [2, 2, 2], [2, 2]\nmerge_in_place(a, b)\nassert a == [2, 2, 2] and b == [2, 2]\na, b = [-3, 0, 5], [-4, 1]\nmerge_in_place(a, b)\nassert a == [-4, -3, 0] and b == [1, 5]\nimport random\nrandom.seed(3)\nfor _ in range(300):\n    a = sorted(random.randint(-9, 9)\n               for _ in range(random.randint(0, 6)))\n    b = sorted(random.randint(-9, 9)\n               for _ in range(random.randint(0, 6)))\n    want = sorted(a + b)\n    n = len(a)\n    merge_in_place(a, b)\n    assert a == want[:n] and b == want[n:]"
+        },
+        {
+          "name": "Swap from the ends, then sort",
+          "idea": "Walk `i` backwards from the end of `a` and `j` forwards from the start of `b`. While `a[i] > b[j]`, swap them. Now every value in `a` is at most every value in `b`, so sort each list.",
+          "code": "def merge_in_place(a, b):\n    i, j = len(a) - 1, 0\n    while i >= 0 and j < len(b) and a[i] > b[j]:\n        a[i], b[j] = b[j], a[i]\n        i -= 1\n        j += 1\n    a.sort()\n    b.sort()",
+          "time": "O(n log n + m log m)",
+          "space": "O(1)",
+          "why": "The swaps cost at most O(min(n, m)). The two sorts cost `n log n` and `m log m`. No third list is built; Python's sort may borrow some temporary space, so in an interview mention an in-place sort such as heap sort if asked.",
+          "test": "a, b = [1, 4, 8, 10], [2, 3, 9]\nmerge_in_place(a, b)\nassert a == [1, 2, 3, 4] and b == [8, 9, 10]\na, b = [1, 2], [3, 4]\nmerge_in_place(a, b)\nassert a == [1, 2] and b == [3, 4]\na, b = [5, 6, 7], [1, 2]\nmerge_in_place(a, b)\nassert a == [1, 2, 5] and b == [6, 7]\na, b = [], [1, 2]\nmerge_in_place(a, b)\nassert a == [] and b == [1, 2]\na, b = [3, 4], []\nmerge_in_place(a, b)\nassert a == [3, 4] and b == []\na, b = [2, 2, 2], [2, 2]\nmerge_in_place(a, b)\nassert a == [2, 2, 2] and b == [2, 2]\na, b = [-3, 0, 5], [-4, 1]\nmerge_in_place(a, b)\nassert a == [-4, -3, 0] and b == [1, 5]\nimport random\nrandom.seed(3)\nfor _ in range(300):\n    a = sorted(random.randint(-9, 9)\n               for _ in range(random.randint(0, 6)))\n    b = sorted(random.randint(-9, 9)\n               for _ in range(random.randint(0, 6)))\n    want = sorted(a + b)\n    n = len(a)\n    merge_in_place(a, b)\n    assert a == want[:n] and b == want[n:]"
+        },
+        {
+          "name": "Gap method",
+          "idea": "Treat `a` then `b` as one list of `n + m` positions. Start with a gap of half the length, rounded up. Swap every pair `gap` apart that is out of order, then halve the gap (rounding up) and repeat, ending after the gap 1 pass.",
+          "code": "def merge_in_place(a, b):\n    n, total = len(a), len(a) + len(b)\n\n    def get(k):\n        return a[k] if k < n else b[k - n]\n\n    def put(k, v):\n        if k < n:\n            a[k] = v\n        else:\n            b[k - n] = v\n\n    gap = (total + 1) // 2\n    while gap > 0:\n        for i in range(total - gap):\n            j = i + gap\n            if get(i) > get(j):\n                x, y = get(i), get(j)\n                put(i, y)\n                put(j, x)\n        if gap == 1:\n            break\n        gap = (gap + 1) // 2",
+          "time": "O((n + m) log(n + m))",
+          "space": "O(1)",
+          "why": "Each pass compares fewer than `n + m` pairs, and halving the gap gives about `log(n + m)` passes. `get` and `put` hide which list a position lives in, so no extra list is needed and no separate sort is called.",
+          "test": "a, b = [1, 4, 8, 10], [2, 3, 9]\nmerge_in_place(a, b)\nassert a == [1, 2, 3, 4] and b == [8, 9, 10]\na, b = [1, 2], [3, 4]\nmerge_in_place(a, b)\nassert a == [1, 2] and b == [3, 4]\na, b = [5, 6, 7], [1, 2]\nmerge_in_place(a, b)\nassert a == [1, 2, 5] and b == [6, 7]\na, b = [], [1, 2]\nmerge_in_place(a, b)\nassert a == [] and b == [1, 2]\na, b = [3, 4], []\nmerge_in_place(a, b)\nassert a == [3, 4] and b == []\na, b = [2, 2, 2], [2, 2]\nmerge_in_place(a, b)\nassert a == [2, 2, 2] and b == [2, 2]\na, b = [-3, 0, 5], [-4, 1]\nmerge_in_place(a, b)\nassert a == [-4, -3, 0] and b == [1, 5]\nimport random\nrandom.seed(3)\nfor _ in range(300):\n    a = sorted(random.randint(-9, 9)\n               for _ in range(random.randint(0, 6)))\n    b = sorted(random.randint(-9, 9)\n               for _ in range(random.randint(0, 6)))\n    want = sorted(a + b)\n    n = len(a)\n    merge_in_place(a, b)\n    assert a == want[:n] and b == want[n:]"
+        }
+      ],
+      "takeaway": "To merge in place, first get every value onto the correct side, then put each side in order."
+    }
+  ]
+}

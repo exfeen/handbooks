@@ -1,0 +1,87 @@
+# Redesign notes
+
+Design decisions for the landing page (`index.html`) and the handbooks in `docs/`. Read this before changing their look so new work stays consistent.
+
+## Look
+
+The page is a sheet of ruled notebook paper with handwritten text.
+
+- **Paper:** cream notebook, light only. There is no dark mode.
+- **Font:** Architects Daughter for everything, at 17px. Loaded with a `<link>` in the page head.
+- **Ruled lines:** blue, every 32px. Every line of text sits on a rule: all vertical sizes (line heights, padding, margins) are whole multiples of 32px.
+- **Margins:** a red line across the top and a red line down the left, the same distance from the edges: 85px on desktop and tablet, 53px on phones (600px wide and below).
+- **Header:** "Engineering Handbooks" is the page's only `<h1>`, centred in the blank band above the top red line. GitHub link on the right (icon only on phones).
+- **Handbook entries:** the subject is the title ("Go", "React & Next.js"), the book's own name sits under it ("Compile, Schedule, Serve"), then the description. Subjects come from the `name` field in `update_readme.py`; book names come from each handbook's `<title>`.
+- **Buttons:** none drawn as boxes. Actions are plain words: "Read handbook →" in blue, "Source" in grey, "Reset all filters →".
+- **Filters:** plain words with their counts. The active one gets a red pencil underline.
+- **Search:** written straight onto a ruled line, no border.
+- **Footer:** a pencil line across, then "Curated by exfeen", then the links.
+- **No interaction chrome:** no hover, focus ring or press effects on controls.
+
+## Colours
+
+| Role | Value | Contrast on paper |
+|---|---|---|
+| Paper | `#F7F2E5` | |
+| Ruled lines | `rgba(80, 120, 170, 0.30)` | |
+| Red margin lines | `rgba(200, 80, 70, 0.45)` | |
+| Main text | `#2B2A27` | 12.8:1 |
+| Body text | `#3F3D38` | 9.7:1 |
+| Grey text, placeholder | `#5E5A51` | 6.1:1 |
+| Links | `#24468A` | 8.1:1 |
+| Active filter underline | `#B23A26` | |
+
+## Where things live
+
+- `index.html` is generated. Change the markup in `.github/scripts/update_readme.py` (`generate_index_html`), not in `index.html`.
+- Styles live in `styles/` (tokens, theme, typography, global, components). `styles/main.css` is bundled from them by the same script, so don't edit it by hand.
+- Grid values are in `styles/tokens.css`: `--line` (32px), `--rule-y` (where the rule sits in each line), `--margin-lines` and `--margin`. If the font or font size changes, `--rule-y` and `--title-nudge` must be measured again so text stays on the lines; the smoke test checks this.
+- The handbooks in `docs/` are compiled single-file apps with no source in the repo. Each redesigned handbook gets one `<style id="notebook-theme">` block at the end of its `<head>` that overrides the app's styles; its markup and scripts are not touched. The build only copies `docs/*.html`, so edits there are safe.
+
+## Handbooks
+
+The DSA & Python Handbook (`docs/python.html`) follows the same look, with these additions:
+
+- **Layout:** the contents list sits left of the red margin line (300px wide on desktop and tablet), on plain paper without rules. The reading column is ruled paper. Each column scrolls on its own, so the rules scroll with the text.
+- **Header:** the handbook's name is centred in the band above the top red line. The ">>>" mark and the section and problem counts are hidden.
+- **Search:** shown at the top of the contents list with no underline. On phones it shows at the top of the drawer. Typing on a phone hides the drawer so the results, which replace the reading column, can be read. In the markup it is still in the header; only CSS moves it.
+- **Menu button (phones):** a pencil-drawn three-line icon, which turns into a pencil cross while the drawer is open. The icon follows the drawer's own state (`aside` without the `hidden` class).
+- **Code:** the only place with a second font, IBM Plex Mono, because indentation and output columns need fixed-width letters. Code boxes are dark (`#1E2227`, program output `#161A1E`), with every code line on a rule. "copy" is always visible.
+- **Content blocks:** no cards, borders or badges. Callout titles, "Why that complexity" and similar labels are red words. Difficulty and topic are a grey line. Hint, solutions and reveal answer are blue text links. Solution tabs and the start-page pipeline stages use the red pencil underline. Tables use pencil lines. Previous and next are arrow links.
+- **Sizes:** body 17px, page titles 28px, start-page title 30px, subsection headings 22px, small labels 15px, code 14px. All line heights are 32px.
+- **Emphasis (style D, chosen from a preview):** page titles get a red double pencil stroke, topic headings (h3) are blue ink `#1F4E8C` with an orange stroke `#E0662F`, problem titles are green `#2E6B3F` with a dashed green stroke, bold key words get a yellow highlighter swipe, and list dashes are orange pencils. Strokes are drawn once per 32px line, so wrapped headings are underlined on every line. Rules are at the end of `<style id="notebook-theme">` under "Emphasis (style D)".
+
+### DSA Sheet (chapter 00)
+
+A beginner-to-intermediate sheet: time & space complexity, dry runs, pattern printing, standard library, basic maths, arrays, hashing, strings, recursion, sorting algorithms, arrays (fundamentals, logic building, medium and hard practice) and hashing for subarrays, and binary search (fundamentals, logic building, on the answer, hard practice, 2D arrays). Each topic has plain-English concepts with examples, then practice problems with worked solutions.
+
+- **Source:** one JSON file per topic in `content/python-sheet/` (`00-complexity.json`, `01-dry-runs.json` …). Files are added in name order. Blocks use the same types as the rest of the book (`p`, `h`, `code`, `ul`, `table`, `note`, `guess`, `drill`). Every `h` is a topic and every `drill` is a practice problem; both get a tick box.
+- **Checks:** every `code` block with `out`, every `guess` and every solution's hidden `test` (asserts) is run, and the printed output must match. Em dashes in prose are rejected.
+- **Build:** `python3 .github/scripts/build_python_sheet.py` checks the content, then writes the chapter into the app's chapter list in `docs/python.html` (between `/*sheet:start*/` and `/*sheet:end*/`). Running it again replaces the chapter. `--check` only checks.
+- **Mark as done:** `content/python-sheet/progress.js`, inlined by the build. It adds a pencil tick box to each topic heading and problem title, plus counts in the sidebar and on the chapter page. Progress is saved in the browser (`localStorage` key `dsa-python-handbook:sheet-done`), keyed by section id and title, so renaming a topic or problem resets its tick.
+- **Start page:** the app used to show its start page for "chapter 0, no section". The build adds a `home` flag so chapter 00 has its own overview page; the start page opens on first load and from the header title.
+- **Adding a topic:** add the next numbered file, e.g. `20-<name>.json`, with an id starting `sheet-`, run the build, then run the smoke test.
+
+## Rebuild and test
+
+```bash
+python3 .github/scripts/update_readme.py
+```
+
+```bash
+python3 .github/scripts/build_python_sheet.py
+```
+
+```bash
+python3 -m http.server 8000
+```
+
+Then open http://localhost:8000/index.html and paste `test/smoke-test.js` into the browser console. Every line should say PASS, including "text sits on the ruled lines".
+
+For the Python handbook, open http://localhost:8000/docs/python.html and paste `test/python-smoke-test.js`. Run it at desktop and phone width. The Copy button needs a real click (the clipboard ignores scripted clicks), so check by hand that "copy" changes to "copied". The test ticks and unticks one problem and puts any saved progress back afterwards. Use the local server rather than opening the file directly, because browsers turn off saved progress for pages opened from disk in some viewers.
+
+## Status
+
+- Landing page: done.
+- DSA & Python Handbook (`docs/python.html`): done, including the DSA Sheet (20 sections, 134 concept topics, 168 problems).
+- Other handbooks in `docs/`: not redesigned.

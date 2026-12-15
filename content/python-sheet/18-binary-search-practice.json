@@ -1,0 +1,742 @@
+{
+ "id": "sheet-bs-practice",
+ "title": "Binary search: practice (hard)",
+ "blurb": "Maximise the minimum, allocation problems, peaks, two sorted arrays and binary search on real numbers.",
+ "blocks": [
+  {
+   "t": "p",
+   "x": "This section uses binary search on harder problems. Quick recap of **binary search on the answer** from the last section: when a problem asks for the best possible value, and a yes/no check `ok(x)` changes its answer only once as `x` grows, you binary search over the possible answers and call the check at each step. Here you will meet the mirror image of minimise-the-maximum, see that several well-known problems are really one problem, search a list that is not sorted, cut two sorted lists at the same time, and search over real numbers instead of whole numbers."
+  },
+  {
+   "t": "h",
+   "x": "Maximise the minimum: the flip of minimise the maximum"
+  },
+  {
+   "t": "p",
+   "x": "In painter's partition you **minimise the maximum** load. If a limit `L` is enough, every bigger limit is enough too, so the checks look like `no no no yes yes yes` and the answer is the **first yes**."
+  },
+  {
+   "t": "p",
+   "x": "Now flip it. In **aggressive cows** there are stalls at fixed positions on a line and `k` cows. Cows fight when they stand close, so you place them to make the **smallest** gap between two cows as **large** as possible. That is **maximise the minimum**. Ask the yes/no question: can the cows be placed so every gap is at least `d`? A placement with every gap at least `d` also has every gap at least `d - 1`, so small values of `d` say yes and large ones say no: `yes yes yes no no`. The answer is the **last yes**."
+  },
+  {
+   "t": "table",
+   "head": [
+    "",
+    "Minimise the maximum",
+    "Maximise the minimum"
+   ],
+   "rows": [
+    [
+     "Examples",
+     "painter's partition, book allocation",
+     "aggressive cows, placing routers or shops far apart"
+    ],
+    [
+     "The check asks",
+     "can every part stay at most `L`?",
+     "can every gap be at least `d`?"
+    ],
+    [
+     "Checks as x grows",
+     "no ... no, yes ... yes",
+     "yes ... yes, no ... no"
+    ],
+    [
+     "Answer",
+     "the first yes",
+     "the last yes"
+    ],
+    [
+     "After a yes",
+     "record it, look left: `hi = mid - 1`",
+     "record it, look right: `lo = mid + 1`"
+    ],
+    [
+     "After a no",
+     "look right: `lo = mid + 1`",
+     "look left: `hi = mid - 1`"
+    ]
+   ]
+  },
+  {
+   "t": "note",
+   "k": "tip",
+   "x": "Keeping an `ans` variable and updating it on every yes works for both directions. You never have to think about which pointer ends on the answer, and the loop `while lo <= hi` always stops.",
+   "title": "One template for both"
+  },
+  {
+   "t": "h",
+   "x": "The greedy placement check"
+  },
+  {
+   "t": "p",
+   "x": "How do you answer \"can `k` cows be placed with every gap at least `d`?\" quickly? Sort the stalls. Put the first cow in the first stall. Walk to the right and put the next cow in the first stall that is at least `d` past the last cow. If you manage to place `k` cows, the answer is yes. This is a **greedy** check: at each step it makes the choice that looks best right now (the earliest allowed stall) and never goes back."
+  },
+  {
+   "t": "p",
+   "x": "Trace with stalls `[1, 2, 4, 8, 9]` and `k = 3`:"
+  },
+  {
+   "t": "table",
+   "head": [
+    "d",
+    "Cow 1",
+    "Next must be at least",
+    "Cow 2",
+    "Next must be at least",
+    "Cow 3",
+    "Result"
+   ],
+   "rows": [
+    [
+     "3",
+     "1",
+     "4",
+     "4",
+     "7",
+     "8",
+     "3 cows placed: yes"
+    ],
+    [
+     "4",
+     "1",
+     "5",
+     "8",
+     "12",
+     "none",
+     "only 2 cows: no"
+    ]
+   ]
+  },
+  {
+   "t": "note",
+   "k": "why",
+   "x": "Why is \"as far left as possible\" safe? Take any valid placement and compare it with the greedy one, cow by cow. Greedy's first cow is at the first stall, so it is not to the right of the other first cow. If greedy's cow `i` is not to the right of the other cow `i`, then the other cow `i + 1` is at least `d` past greedy's cow `i` too, so greedy can use that stall or an earlier one. Greedy is never behind, so if any placement fits `k` cows, greedy fits them as well.",
+   "title": "Why greedy never misses"
+  },
+  {
+   "t": "p",
+   "x": "The smallest possible answer is 1 (stalls are at different whole number positions) and the largest is `last - first`, the gap you get with just two cows at the ends. Binary search between them:"
+  },
+  {
+   "t": "code",
+   "x": "def can_place(stalls, k, d):\n    count, last = 1, stalls[0]   # first cow, first stall\n    for s in stalls[1:]:\n        if s - last >= d:\n            count += 1\n            last = s\n    return count >= k\n\nstalls = sorted([9, 1, 8, 2, 4])\nk = 3\nlo, hi = 1, stalls[-1] - stalls[0]\nans = 0\nwhile lo <= hi:\n    mid = (lo + hi) // 2\n    ok = can_place(stalls, k, mid)\n    print(f\"lo={lo} hi={hi} mid={mid}:\",\n          \"yes\" if ok else \"no\")\n    if ok:\n        ans = mid\n        lo = mid + 1     # try a bigger gap\n    else:\n        hi = mid - 1     # gap too big\nprint(\"answer:\", ans)",
+   "out": "lo=1 hi=8 mid=4: no\nlo=1 hi=3 mid=2: yes\nlo=3 hi=3 mid=3: yes\nanswer: 3",
+   "cap": "The last yes is 3. A gap of 4 cannot fit three cows."
+  },
+  {
+   "t": "p",
+   "x": "**Cost.** Sorting is `O(n log n)`. Each check walks the stalls once, `O(n)`, and the search makes `O(log R)` checks, where `R` is `last - first`. Total `O(n log n + n log R)`, with `O(1)` extra space apart from the sort."
+  },
+  {
+   "t": "guess",
+   "code": "def can_place(stalls, k, d):\n    count, last = 1, stalls[0]\n    for s in stalls[1:]:\n        if s - last >= d:\n            count += 1\n            last = s\n    return count >= k\n\nprint(can_place([8, 1, 4], 2, 5),\n      can_place([1, 4, 8], 2, 5))",
+   "out": "False True",
+   "why": "The greedy check assumes the stalls are sorted. With `[8, 1, 4]` the first cow goes to 8, and every later stall is to its left, so `s - last` is negative and no second cow is placed. After sorting, cows at 1 and 8 are 7 apart. Stalls are often given unsorted, so sort first."
+  },
+  {
+   "t": "h",
+   "x": "Allocation problems are one problem"
+  },
+  {
+   "t": "p",
+   "x": "Several famous problems tell different stories but ask the same question: split a list, **in its given order**, into `k` **contiguous** blocks (each block is a run of neighbours), so that the largest block total is as small as possible."
+  },
+  {
+   "t": "table",
+   "head": [
+    "Story",
+    "The list",
+    "k",
+    "What you minimise"
+   ],
+   "rows": [
+    [
+     "Book allocation",
+     "pages in each book",
+     "students",
+     "most pages any student reads"
+    ],
+    [
+     "Painter's partition",
+     "length of each board",
+     "painters",
+     "time until the last painter finishes"
+    ],
+    [
+     "Split array: largest sum",
+     "the numbers",
+     "parts",
+     "the largest part sum"
+    ],
+    [
+     "Ship packages in D days",
+     "package weights",
+     "days",
+     "the ship's capacity"
+    ]
+   ]
+  },
+  {
+   "t": "p",
+   "x": "Three signs tell you that you are looking at this problem:"
+  },
+  {
+   "t": "ul",
+   "x": [
+    "The items must stay in order, and each group is a run of neighbours. You cannot pick and mix.",
+    "The number of groups (students, painters, days) is fixed.",
+    "You minimise the biggest group total (or maximise the smallest)."
+   ],
+   "ord": true
+  },
+  {
+   "t": "p",
+   "x": "Then the code is always the same. Binary search a limit `L` between `max(a)` and `sum(a)`. The check fills groups greedily: keep adding items to the current group, and start a new group only when the next item would push it past `L`. If that needs at most `k` groups, `L` is possible."
+  },
+  {
+   "t": "note",
+   "k": "why",
+   "x": "Greedy might use fewer than `k` groups, say 2 when `k = 3`. That is still fine: split any group with two or more items into two. Both halves are smaller than the old group, so the maximum does not go up. Repeat until there are exactly `k` groups. This works as long as `k <= n`, so every group can hold at least one item.",
+   "title": "Why \"at most k\" is enough"
+  },
+  {
+   "t": "p",
+   "x": "Trace with pages `[10, 20, 30, 40]` and `k = 2`. The range is `40..100`: no limit below 40 works because the 40-page book must go somewhere, and 100 (everything to one person) always works."
+  },
+  {
+   "t": "code",
+   "x": "def groups_needed(a, limit):\n    groups, cur = 1, 0\n    for x in a:\n        if cur + x > limit:\n            groups += 1      # start a new group\n            cur = x\n        else:\n            cur += x\n    return groups\n\na, k = [10, 20, 30, 40], 2\nlo, hi = max(a), sum(a)\nans = hi\nwhile lo <= hi:\n    mid = (lo + hi) // 2\n    g = groups_needed(a, mid)\n    print(f\"limit {mid}: {g} groups\")\n    if g <= k:\n        ans = mid\n        hi = mid - 1    # try a smaller limit\n    else:\n        lo = mid + 1\nprint(\"answer:\", ans)",
+   "out": "limit 70: 2 groups\nlimit 54: 3 groups\nlimit 62: 2 groups\nlimit 58: 3 groups\nlimit 60: 2 groups\nlimit 59: 3 groups\nanswer: 60",
+   "cap": "The best split is [10, 20, 30] and [40], so the answer is 60."
+  },
+  {
+   "t": "note",
+   "k": "gotcha",
+   "x": "Start `lo` at `max(a)`, not at 0 or 1. Below `max(a)` the biggest item fits in no group, and `groups_needed` quietly gives it a group of its own anyway, so a too-small limit can look possible. Also handle `k > n` first: if every student needs at least one book and there are more students than books, there is no answer (return -1)."
+  },
+  {
+   "t": "note",
+   "k": "ask",
+   "x": "Interviewers often ask book allocation, then say \"now it is painters\" or \"now it is days to ship packages\" to see whether you recognise it. Name the pattern out loud: contiguous groups, fixed count, minimise the maximum, so binary search on the answer with a greedy count. Follow-up: \"what if the order does not matter?\" Then it is a much harder problem (no longer contiguous), and this trick no longer applies."
+  },
+  {
+   "t": "h",
+   "x": "Finding a peak in an unsorted list"
+  },
+  {
+   "t": "p",
+   "x": "A **peak** is an item that is bigger than both of its neighbours. Pretend there is minus infinity just outside both ends, so the first item only needs to beat the second, and the last only needs to beat the one before it. If no two neighbours are equal, a peak always exists: the largest item is one. But you do not need the largest, any peak will do, and that is what makes binary search possible even though the list is not sorted."
+  },
+  {
+   "t": "p",
+   "x": "Look at the middle item `a[mid]` and its right neighbour. If `a[mid] < a[mid + 1]`, the list goes **uphill** to the right. Keep walking right from `mid + 1`: either the values keep rising until the end, and then the last item is a peak, or at some point they drop, and the item just before the first drop is a peak. Either way there is a peak to the right of `mid`, so `lo = mid + 1`. Otherwise `a[mid] > a[mid + 1]` and the same argument walking left says there is a peak at `mid` or to its left, so `hi = mid`."
+  },
+  {
+   "t": "p",
+   "x": "Trace on `[1, 3, 2, 4, 6, 5, 0]` (peaks at index 1 and index 4):"
+  },
+  {
+   "t": "table",
+   "head": [
+    "lo",
+    "hi",
+    "mid",
+    "a[mid] vs a[mid + 1]",
+    "Move"
+   ],
+   "rows": [
+    [
+     "0",
+     "6",
+     "3",
+     "4 < 6, uphill",
+     "lo = 4"
+    ],
+    [
+     "4",
+     "6",
+     "5",
+     "5 > 0, downhill",
+     "hi = 5"
+    ],
+    [
+     "4",
+     "5",
+     "4",
+     "6 > 5, downhill",
+     "hi = 4"
+    ],
+    [
+     "4",
+     "4",
+     "",
+     "lo == hi",
+     "peak at index 4"
+    ]
+   ]
+  },
+  {
+   "t": "code",
+   "x": "def find_peak(a):\n    lo, hi = 0, len(a) - 1\n    while lo < hi:\n        mid = (lo + hi) // 2\n        if a[mid] < a[mid + 1]:\n            lo = mid + 1   # uphill: a peak is to the right\n        else:\n            hi = mid       # downhill: peak at mid or left\n    return lo\n\nprint(find_peak([1, 3, 2, 4, 6, 5, 0]))\nprint(find_peak([1, 2, 3, 4]))\nprint(find_peak([4, 3, 2, 1]))\nprint(find_peak([7]))",
+   "out": "4\n3\n0\n0",
+   "cap": "Rising lists peak at the end, falling lists at the start."
+  },
+  {
+   "t": "p",
+   "x": "The loop runs while `lo < hi`, so `mid < hi` and `a[mid + 1]` always exists. Each step halves the range, so it is `O(log n)` time and `O(1)` space. It finds **a** peak, not the highest one, and which peak you get depends on where the halves fall."
+  },
+  {
+   "t": "note",
+   "k": "gotcha",
+   "x": "The proof needs neighbours to be different. With flat stretches, such as `[1, 1, 1, 2, 1, 1]`, comparing `a[mid]` with `a[mid + 1]` can say nothing useful, and in the worst case you must look at every item, which is `O(n)`."
+  },
+  {
+   "t": "h",
+   "x": "Median of two sorted arrays: the partition idea"
+  },
+  {
+   "t": "p",
+   "x": "The **median** is the middle value of a sorted list. With an even count it is the average of the two middle values. Given two sorted lists `a` and `b`, the easy way is to merge them in `O(n + m)` and read the middle. Binary search can do it in `O(log(min(n, m)))`."
+  },
+  {
+   "t": "p",
+   "x": "Picture the merged list cut into a **left half** and a **right half**. The left half holds `half = (n + m + 1) // 2` items (one extra when the total is odd). Those left items are some first `i` items of `a` together with the first `j = half - i` items of `b`. So choosing `i` chooses the whole cut. The cut is correct when every left value is `<=` every right value. Inside one list that is already true because it is sorted, so only the two cross pairs need checking:"
+  },
+  {
+   "t": "ul",
+   "x": [
+    "`l1 = a[i - 1]` (last of `a` on the left) must be `<= r2 = b[j]` (first of `b` on the right).",
+    "`l2 = b[j - 1]` (last of `b` on the left) must be `<= r1 = a[i]` (first of `a` on the right)."
+   ]
+  },
+  {
+   "t": "p",
+   "x": "If `l1 > r2`, you took too many from `a`: move `i` left. If `l2 > r1`, you took too few: move `i` right. That is a binary search on `i`. Once the cut is correct, the median is `max(l1, l2)` for an odd total, and `(max(l1, l2) + min(r1, r2)) / 2` for an even total."
+  },
+  {
+   "t": "p",
+   "x": "Trace with `a = [1, 3, 8]`, `b = [2, 4, 6, 7, 9]`. The total is 8, so `half = 4`. The merged list would be `[1, 2, 3, 4, 6, 7, 8, 9]` with median `(4 + 6) / 2 = 5.0`."
+  },
+  {
+   "t": "table",
+   "head": [
+    "lo",
+    "hi",
+    "i",
+    "j",
+    "l1, r1",
+    "l2, r2",
+    "Check",
+    "Move"
+   ],
+   "rows": [
+    [
+     "0",
+     "3",
+     "1",
+     "3",
+     "1, 3",
+     "6, 7",
+     "l2 = 6 > r1 = 3",
+     "too few from a: lo = 2"
+    ],
+    [
+     "2",
+     "3",
+     "2",
+     "2",
+     "3, 8",
+     "4, 6",
+     "3 <= 6 and 4 <= 8",
+     "correct cut"
+    ]
+   ]
+  },
+  {
+   "t": "p",
+   "x": "Left half `{1, 3, 2, 4}`, right half `{8, 6, 7, 9}`. The median is `(max(3, 4) + min(8, 6)) / 2 = 5.0`."
+  },
+  {
+   "t": "h",
+   "x": "Searching the smaller array, with infinity at the edges"
+  },
+  {
+   "t": "p",
+   "x": "Two details make the code safe. First, the cut may take **nothing** or **everything** from a list. If `i = 0` there is no `a[i - 1]`, so use minus infinity for `l1`: it never breaks a `<=` check. If `i = n` there is no `a[i]`, so use plus infinity for `r1`. The same goes for `j` and `b`. In Python, `float(\"inf\")` and `float(\"-inf\")` compare correctly with any number."
+  },
+  {
+   "t": "p",
+   "x": "Second, binary search on the **shorter** list. Then for every `i` in `0..n` the matching `j = half - i` stays inside `0..m`, so it is never negative or past the end. It also makes the search `O(log(min(n, m)))`. Swap the lists at the start if `a` is longer."
+  },
+  {
+   "t": "code",
+   "x": "INF = float(\"inf\")\n\ndef median_two(a, b):\n    if len(a) > len(b):\n        a, b = b, a            # search the shorter list\n    n, m = len(a), len(b)\n    half = (n + m + 1) // 2\n    lo, hi = 0, n\n    while lo <= hi:\n        i = (lo + hi) // 2     # items taken from a\n        j = half - i           # items taken from b\n        l1 = a[i - 1] if i > 0 else -INF\n        r1 = a[i] if i < n else INF\n        l2 = b[j - 1] if j > 0 else -INF\n        r2 = b[j] if j < m else INF\n        print(f\"i={i} j={j} l1={l1} r1={r1}\",\n              f\"l2={l2} r2={r2}\")\n        if l1 <= r2 and l2 <= r1:\n            if (n + m) % 2:\n                return float(max(l1, l2))\n            return (max(l1, l2) + min(r1, r2)) / 2\n        if l1 > r2:\n            hi = i - 1         # too many from a\n        else:\n            lo = i + 1         # too few from a\n\nprint(median_two([1, 3, 8], [2, 4, 6, 7, 9]))\nprint(median_two([5, 6], [1, 2, 3]))",
+   "out": "i=1 j=3 l1=1 r1=3 l2=6 r2=7\ni=2 j=2 l1=3 r1=8 l2=4 r2=6\n5.0\ni=1 j=2 l1=5 r1=6 l2=2 r2=3\ni=0 j=3 l1=-inf r1=5 l2=3 r2=inf\n3.0",
+   "cap": "Second call: taking 5 from [5, 6] is too many, so i drops to 0 and l1 becomes -inf."
+  },
+  {
+   "t": "note",
+   "k": "ask",
+   "x": "This is a classic hard question. Interviewers expect you to start with the merge idea (`O(n + m)`), then explain the cut. Common follow-ups: \"why the smaller array?\" (so `j` stays in range, and fewer steps), \"what if one array is empty?\" (the infinities handle it), and \"how would you find the k-th smallest instead?\" (next topic)."
+  },
+  {
+   "t": "h",
+   "x": "The k-th element of two sorted arrays"
+  },
+  {
+   "t": "p",
+   "x": "The median is just one position in the merged list. To find the `k`-th smallest (counting from 1), use the same cut but make the left side hold exactly `k` items: `j = k - i`. Once the cut is correct, the answer is the biggest value on the left, `max(l1, l2)`."
+  },
+  {
+   "t": "p",
+   "x": "The range of `i` needs care. You cannot take more than `n` items from `a` or more than `k`, so `hi = min(k, n)`. And `b` can supply at most `m`, so `a` must supply at least `k - m`: `lo = max(0, k - m)`."
+  },
+  {
+   "t": "code",
+   "x": "INF = float(\"inf\")\n\ndef kth_element(a, b, k):\n    if len(a) > len(b):\n        a, b = b, a\n    n, m = len(a), len(b)\n    lo, hi = max(0, k - m), min(k, n)\n    while lo <= hi:\n        i = (lo + hi) // 2\n        j = k - i\n        l1 = a[i - 1] if i > 0 else -INF\n        r1 = a[i] if i < n else INF\n        l2 = b[j - 1] if j > 0 else -INF\n        r2 = b[j] if j < m else INF\n        print(f\"i={i} j={j}: l1={l1} r2={r2},\",\n              f\"l2={l2} r1={r1}\")\n        if l1 <= r2 and l2 <= r1:\n            return max(l1, l2)\n        if l1 > r2:\n            hi = i - 1\n        else:\n            lo = i + 1\n\nprint(kth_element([100, 200], [1, 2, 3, 4, 5, 6], 3))",
+   "out": "i=1 j=2: l1=100 r2=3, l2=2 r1=200\ni=0 j=3: l1=-inf r2=4, l2=3 r1=100\n3",
+   "cap": "Taking one item (100) from the short list is too many; taking none works."
+  },
+  {
+   "t": "p",
+   "x": "The merged list is `[1, 2, 3, 4, 5, 6, 100, 200]`, so the 3rd smallest is 3. The first guess put 100 on the left next to 1 and 2, but 100 is bigger than `r2 = 3`, so the search moved left. The second guess took all three from `b`, with minus infinity standing in for the empty part of `a`."
+  },
+  {
+   "t": "h",
+   "x": "Binary search on real numbers"
+  },
+  {
+   "t": "p",
+   "x": "Sometimes the answer is a real number (a `float`), not a whole number. There is no \"next value\" after `mid`, so you cannot write `lo = mid + 1`. Instead set `lo = mid` or `hi = mid`, and stop in one of two ways:"
+  },
+  {
+   "t": "ul",
+   "x": [
+    "**Fixed number of rounds**, such as `for _ in range(100)`. Each round halves the range, so 100 rounds shrink it by a factor of `2^100`, far beyond float precision. This always stops.",
+    "**An epsilon**: loop `while hi - lo > eps`, for a small `eps` such as `1e-6`. The number of rounds is about `log2(range / eps)`."
+   ]
+  },
+  {
+   "t": "code",
+   "x": "# square root of 2: the largest x with x * x <= 2\nlo, hi = 0.0, 2.0\nfor _ in range(100):\n    mid = (lo + hi) / 2\n    if mid * mid <= 2:\n        lo = mid\n    else:\n        hi = mid\nprint(f\"{lo:.6f}\")\n\nlo, hi, rounds = 0.0, 2.0, 0\nwhile hi - lo > 1e-6:\n    mid = (lo + hi) / 2\n    if mid * mid <= 2:\n        lo = mid\n    else:\n        hi = mid\n    rounds += 1\nprint(f\"{lo:.6f} after {rounds} rounds\")",
+   "out": "1.414214\n1.414213 after 21 rounds",
+   "cap": "21 halvings take a range of 2 below one millionth. The epsilon loop stops within that distance, so its last decimal can differ."
+  },
+  {
+   "t": "note",
+   "k": "gotcha",
+   "x": "With very large values, a tiny `eps` can be smaller than the gap between neighbouring floats. Then `mid` equals `lo` or `hi`, the range stops shrinking, and the `while` loop never ends. A fixed number of rounds cannot get stuck, so prefer it when in doubt."
+  },
+  {
+   "t": "guess",
+   "code": "lo, hi, steps = 0.0, 1.0, 0\nwhile hi - lo > 0.01:\n    mid = (lo + hi) / 2\n    if mid * mid <= 0.5:\n        lo = mid\n    else:\n        hi = mid\n    steps += 1\nprint(steps)",
+   "out": "7",
+   "why": "The range starts at 1 and halves every step, whatever the test says. After 6 steps it is `1/64`, about 0.0156, still too big. After 7 it is `1/128`, about 0.0078, which is below 0.01. So the count depends only on the range and `eps`: you need `2^steps >= 100`."
+  },
+  {
+   "t": "h",
+   "x": "Minimise the max distance to a gas station"
+  },
+  {
+   "t": "p",
+   "x": "Gas stations stand at sorted positions on a road. You may build `k` new stations anywhere (not only at whole numbers). Make the largest distance between two neighbouring stations as small as possible. Each **gap** between existing stations is handled on its own: if a gap of length `g` gets `c` new stations, the best is to space them evenly, giving pieces of length `g / (c + 1)`."
+  },
+  {
+   "t": "p",
+   "x": "**Heap approach.** The current answer is the largest piece. The only way to lower it is to add a station to the gap that owns that piece; a station anywhere else leaves the maximum where it is. So, `k` times, take the gap with the largest piece and give it one more station. A **max-heap** (a structure that hands back the largest item quickly; Python's `heapq` is a min-heap, so store negatives) finds that gap in `O(log n)`."
+  },
+  {
+   "t": "p",
+   "x": "Trace with stations `[0, 4, 10]` (gaps 4 and 6) and `k = 3`:"
+  },
+  {
+   "t": "table",
+   "head": [
+    "Step",
+    "Largest piece",
+    "Station goes to",
+    "Pieces after"
+   ],
+   "rows": [
+    [
+     "1",
+     "6 (gap 6, 0 added)",
+     "gap 6",
+     "gap 4: 4, gap 6: 3"
+    ],
+    [
+     "2",
+     "4 (gap 4, 0 added)",
+     "gap 4",
+     "gap 4: 2, gap 6: 3"
+    ],
+    [
+     "3",
+     "3 (gap 6, 1 added)",
+     "gap 6",
+     "gap 4: 2, gap 6: 2"
+    ]
+   ]
+  },
+  {
+   "t": "code",
+   "x": "import heapq\n\ndef gas_heap(stations, k):\n    gaps = [b - a for a, b in\n            zip(stations, stations[1:])]\n    added = [0] * len(gaps)\n    heap = [(-g, i) for i, g in enumerate(gaps)]\n    heapq.heapify(heap)\n    for _ in range(k):\n        piece, i = heapq.heappop(heap)\n        added[i] += 1\n        new = gaps[i] / (added[i] + 1)\n        print(f\"split {-piece} in gap {gaps[i]}\"\n              f\" -> pieces of {new}\")\n        heapq.heappush(heap, (-new, i))\n    return -heap[0][0]\n\nprint(gas_heap([0, 4, 10], 3))",
+   "out": "split 6 in gap 6 -> pieces of 3.0\nsplit 4 in gap 4 -> pieces of 2.0\nsplit 3.0 in gap 6 -> pieces of 2.0\n2.0",
+   "cap": "O(n + k log n): build the heap once, then k pops and pushes."
+  },
+  {
+   "t": "p",
+   "x": "**Binary search approach.** Turn it around: for a target distance `d`, how many new stations are needed? A gap `g` needs `ceil(g / d) - 1` of them (cut into `ceil(g / d)` pieces). Add these up. A bigger `d` never needs more stations, so the check \"needed <= k\" goes `no ... no, yes ... yes` and you want the smallest yes. Search real numbers between 0 and the largest gap with a fixed number of rounds."
+  },
+  {
+   "t": "code",
+   "x": "import math\n\ndef gas_search(stations, k):\n    gaps = [b - a for a, b in\n            zip(stations, stations[1:])]\n    lo, hi = 0.0, float(max(gaps))\n    for _ in range(100):\n        d = (lo + hi) / 2\n        need = sum(math.ceil(g / d) - 1 for g in gaps)\n        if need <= k:\n            hi = d        # possible: try smaller\n        else:\n            lo = d\n    return hi\n\nprint(round(gas_search([0, 4, 10], 3), 6))\nprint(round(gas_search([1, 2, 3, 4, 5], 4), 6))",
+   "out": "2.0\n0.5",
+   "cap": "Each round costs O(n), so the whole search is O(100 n)."
+  },
+  {
+   "t": "note",
+   "k": "perf",
+   "x": "The heap approach costs `O(n + k log n)`, so it slows down when `k` is huge (say a billion). The binary search costs `O(n log(R / eps))`, where `R` is the largest gap, and does not depend on `k` at all. Pick the search when `k` is large compared with `n`."
+  },
+  {
+   "t": "note",
+   "k": "gotcha",
+   "x": "Floating point answers are rarely exact. Tests should round (for example to 6 decimals) and compare with a small tolerance, such as `abs(got - want) < 1e-6`, rather than with `==`."
+  },
+  {
+   "t": "p",
+   "x": "Now practise. For each drill, first name the pattern: is it the first yes or the last yes, what is the range of answers, and what does the check count? Trace the check by hand on the first example before you write the search."
+  },
+  {
+   "t": "drill",
+   "lvl": "hard",
+   "title": "Aggressive cows",
+   "tag": "binary search on answer",
+   "stmt": "Write `aggressive_cows(stalls, k)`. `stalls` holds the positions of stalls on a line: distinct integers, not necessarily sorted, possibly negative. Place `k` cows (`2 <= k <= len(stalls)`), at most one per stall, so that the smallest distance between any two cows is as large as possible, and return that distance.",
+   "ex": "[1, 2, 4, 8, 9], k = 3  ->  3\n[10, 1, 2, 7, 5], k = 3  ->  4\n[1, 2], k = 2  ->  1",
+   "hint": "If cows fit with every gap at least d, they also fit with d - 1. Which yes are you looking for: the first or the last?",
+   "approaches": [
+    {
+     "name": "Try every distance",
+     "idea": "Sort the stalls. Try `d = 1, 2, 3, ...` and run the greedy placement check for each. The checks say yes up to the answer and no after it, so stop at the first no and return the last yes.",
+     "code": "def aggressive_cows(stalls, k):\n    st = sorted(stalls)\n\n    def fits(d):\n        count, last = 1, st[0]\n        for s in st[1:]:\n            if s - last >= d:\n                count += 1\n                last = s\n        return count >= k\n\n    best = 0\n    for d in range(1, st[-1] - st[0] + 1):\n        if not fits(d):\n            break\n        best = d\n    return best",
+     "time": "O(n log n + n·R)",
+     "space": "O(n)",
+     "why": "Sorting costs `O(n log n)` and the sorted copy takes `O(n)` space. `R` is `last - first`; up to `R` distances are tried and each check walks all `n` stalls, giving `O(n·R)`. That is slow when stalls are far apart, for example `R = 10^9`.",
+     "test": "assert aggressive_cows([1, 2, 4, 8, 9], 3) == 3\nassert aggressive_cows([0, 3, 4, 7, 10, 9], 4) == 3\nassert aggressive_cows([10, 1, 2, 7, 5], 3) == 4\nassert aggressive_cows([1, 2], 2) == 1\nassert aggressive_cows([5, 1, 9], 3) == 4\nassert aggressive_cows([-10, 0, 10, 20], 2) == 30\nfrom itertools import combinations as _c\nimport random as _r\n_r.seed(7)\nfor _ in range(150):\n    n = _r.randint(2, 8)\n    st = _r.sample(range(-15, 30), n)\n    k = _r.randint(2, n)\n    best = max(min(b - a for a, b in zip(p, p[1:]))\n               for p in _c(sorted(st), k))\n    assert aggressive_cows(list(st), k) == best, (st, k)"
+    },
+    {
+     "name": "Binary search on the distance",
+     "idea": "Same check, but binary search `d` between 1 and `last - first`. On a yes, record `d` and look right for a bigger gap; on a no, look left.",
+     "code": "def aggressive_cows(stalls, k):\n    st = sorted(stalls)\n\n    def fits(d):\n        count, last = 1, st[0]\n        for s in st[1:]:\n            if s - last >= d:\n                count += 1\n                last = s\n        return count >= k\n\n    lo, hi, ans = 1, st[-1] - st[0], 0\n    while lo <= hi:\n        mid = (lo + hi) // 2\n        if fits(mid):\n            ans = mid\n            lo = mid + 1     # try a bigger gap\n        else:\n            hi = mid - 1\n    return ans",
+     "time": "O(n log n + n log R)",
+     "space": "O(n)",
+     "why": "The sort is still `O(n log n)` with an `O(n)` copy. The search halves the range `1..R` each step, so there are `O(log R)` checks instead of `R`, each `O(n)`. For `R = 10^9` that is about 30 checks instead of a billion.",
+     "test": "assert aggressive_cows([1, 2, 4, 8, 9], 3) == 3\nassert aggressive_cows([0, 3, 4, 7, 10, 9], 4) == 3\nassert aggressive_cows([10, 1, 2, 7, 5], 3) == 4\nassert aggressive_cows([1, 2], 2) == 1\nassert aggressive_cows([5, 1, 9], 3) == 4\nassert aggressive_cows([-10, 0, 10, 20], 2) == 30\nfrom itertools import combinations as _c\nimport random as _r\n_r.seed(7)\nfor _ in range(150):\n    n = _r.randint(2, 8)\n    st = _r.sample(range(-15, 30), n)\n    k = _r.randint(2, n)\n    best = max(min(b - a for a, b in zip(p, p[1:]))\n               for p in _c(sorted(st), k))\n    assert aggressive_cows(list(st), k) == best, (st, k)"
+    }
+   ],
+   "takeaway": "Maximise the minimum is binary search for the last yes, with a greedy check that places each item as early as it can."
+  },
+  {
+   "t": "drill",
+   "lvl": "hard",
+   "title": "Book allocation",
+   "tag": "binary search on answer",
+   "stmt": "Write `allocate_books(pages, k)`. `pages[i]` is the number of pages in book `i` (positive integers). Give the books to `k` students so that each student gets a **contiguous** run of books (in the given order) and at least one book, and every book goes to someone. Return the smallest possible value of the largest number of pages any one student gets. If `k` is larger than the number of books, return -1.",
+   "ex": "[12, 34, 67, 90], k = 2  ->  113\n[25, 46, 28, 49, 24], k = 4  ->  71\n[10, 20], k = 3  ->  -1",
+   "hint": "For a page limit L, fill students greedily and count how many you need. What are the smallest and largest limits worth trying?",
+   "approaches": [
+    {
+     "name": "Try every limit",
+     "idea": "Return -1 if `k > n`. Otherwise try limits `L` from `max(pages)` up to `sum(pages)`. For each, count students greedily: keep giving books to the current student until the next book would pass `L`. The first `L` that needs at most `k` students is the answer.",
+     "code": "def allocate_books(pages, k):\n    if k > len(pages):\n        return -1\n\n    def students(limit):\n        count, cur = 1, 0\n        for p in pages:\n            if cur + p > limit:\n                count += 1\n                cur = p\n            else:\n                cur += p\n        return count\n\n    for limit in range(max(pages), sum(pages) + 1):\n        if students(limit) <= k:\n            return limit",
+     "time": "O(n·(S - M))",
+     "space": "O(1)",
+     "why": "`S` is the total pages and `M` the biggest book. Up to `S - M + 1` limits are tried, and each count walks all `n` books. Only a few counters are kept, so the extra space is `O(1)`.",
+     "test": "assert allocate_books([12, 34, 67, 90], 2) == 113\nassert allocate_books([25, 46, 28, 49, 24], 4) == 71\nassert allocate_books([10, 20, 30, 40], 1) == 100\nassert allocate_books([10, 20, 30, 40], 4) == 40\nassert allocate_books([10, 20], 3) == -1\nassert allocate_books([5], 1) == 5\nassert allocate_books([7, 7, 7, 7], 2) == 14\nfrom functools import lru_cache as _lru\nimport random as _r\n_r.seed(3)\nfor _ in range(150):\n    n = _r.randint(1, 8)\n    a = [_r.randint(1, 30) for _ in range(n)]\n    k = _r.randint(1, 9)\n\n    @_lru(None)\n    def _best(i, s):\n        if s == 1:\n            return sum(a[i:])\n        return min(max(sum(a[i:j]), _best(j, s - 1))\n                   for j in range(i + 1, n - s + 2))\n    want = -1 if k > n else _best(0, k)\n    assert allocate_books(list(a), k) == want, (a, k)"
+    },
+    {
+     "name": "Binary search on the limit",
+     "idea": "The same check is monotonic: if `L` pages is enough, more is too. Binary search `L` in `max(pages)..sum(pages)` for the first yes.",
+     "code": "def allocate_books(pages, k):\n    if k > len(pages):\n        return -1\n\n    def students(limit):\n        count, cur = 1, 0\n        for p in pages:\n            if cur + p > limit:\n                count += 1\n                cur = p\n            else:\n                cur += p\n        return count\n\n    lo, hi = max(pages), sum(pages)\n    ans = hi\n    while lo <= hi:\n        mid = (lo + hi) // 2\n        if students(mid) <= k:\n            ans = mid\n            hi = mid - 1     # try fewer pages\n        else:\n            lo = mid + 1\n    return ans",
+     "time": "O(n log S)",
+     "space": "O(1)",
+     "why": "The range `M..S` has fewer than `S` values, and halving it takes `O(log S)` steps. Each step runs the `O(n)` count. Binary search replaces the walk through every limit with a few dozen probes.",
+     "test": "assert allocate_books([12, 34, 67, 90], 2) == 113\nassert allocate_books([25, 46, 28, 49, 24], 4) == 71\nassert allocate_books([10, 20, 30, 40], 1) == 100\nassert allocate_books([10, 20, 30, 40], 4) == 40\nassert allocate_books([10, 20], 3) == -1\nassert allocate_books([5], 1) == 5\nassert allocate_books([7, 7, 7, 7], 2) == 14\nfrom functools import lru_cache as _lru\nimport random as _r\n_r.seed(3)\nfor _ in range(150):\n    n = _r.randint(1, 8)\n    a = [_r.randint(1, 30) for _ in range(n)]\n    k = _r.randint(1, 9)\n\n    @_lru(None)\n    def _best(i, s):\n        if s == 1:\n            return sum(a[i:])\n        return min(max(sum(a[i:j]), _best(j, s - 1))\n                   for j in range(i + 1, n - s + 2))\n    want = -1 if k > n else _best(0, k)\n    assert allocate_books(list(a), k) == want, (a, k)"
+    }
+   ],
+   "takeaway": "Contiguous groups, a fixed number of groups and a smallest-maximum goal mean binary search on the limit with a greedy count."
+  },
+  {
+   "t": "drill",
+   "lvl": "medium",
+   "title": "Find a peak element",
+   "tag": "binary search",
+   "stmt": "Write `find_peak(a)` that returns the index of any **peak**: an item strictly bigger than its neighbours. Treat the positions just outside the list as minus infinity, so an end item only has to beat its one neighbour. The list is non-empty and no two neighbours are equal. If there are several peaks, any one of them is accepted.",
+   "ex": "[1, 3, 2, 4, 6, 5, 0]  ->  1 or 4\n[1, 2, 3, 4]  ->  3\n[7]  ->  0",
+   "hint": "Compare the middle item with its right neighbour. If the list goes uphill there, can you be sure there is a peak further right?",
+   "approaches": [
+    {
+     "name": "Walk until the first drop",
+     "idea": "Scan from the left. The first index `i` with `a[i] > a[i + 1]` is a peak: it beats its right neighbour, and it beats its left neighbour because the list was rising up to `i`. If the list never drops, the last item is a peak.",
+     "code": "def find_peak(a):\n    for i in range(len(a) - 1):\n        if a[i] > a[i + 1]:\n            return i       # first drop\n    return len(a) - 1      # rising all the way",
+     "time": "O(n)",
+     "space": "O(1)",
+     "why": "In the worst case (a rising list) the loop looks at every pair once, so `O(n)`. Only the loop index is stored.",
+     "test": "def _is_peak(a, i):\n    left = a[i - 1] if i > 0 else float(\"-inf\")\n    right = a[i + 1] if i < len(a) - 1 else float(\"-inf\")\n    return 0 <= i < len(a) and a[i] > left and a[i] > right\n\nfor a in ([1, 3, 2, 4, 6, 5, 0], [1, 2, 3, 4], [4, 3, 2, 1],\n          [7], [2, 1], [1, 2], [-5, -1, -3], [1, 2, 1, 3, 5, 6, 4]):\n    assert _is_peak(a, find_peak(a)), a\nassert find_peak([7]) == 0\nassert find_peak([1, 2, 3, 4]) == 3\nassert find_peak([4, 3, 2, 1]) == 0\nimport random as _r\n_r.seed(5)\nfor _ in range(300):\n    n = _r.randint(1, 30)\n    a = [_r.randint(-20, 20)]\n    while len(a) < n:\n        x = _r.randint(-20, 20)\n        if x != a[-1]:\n            a.append(x)\n    assert _is_peak(a, find_peak(a)), a"
+    },
+    {
+     "name": "Binary search towards the higher side",
+     "idea": "Keep a range `lo..hi` that always contains a peak. Look at `mid` and `mid + 1`. If `a[mid] < a[mid + 1]`, going right climbs, and a climb must end at a peak (either a drop or the end of the list), so `lo = mid + 1`. Otherwise a peak is at `mid` or to its left, so `hi = mid`. When `lo == hi`, that index is a peak.",
+     "code": "def find_peak(a):\n    lo, hi = 0, len(a) - 1\n    while lo < hi:\n        mid = (lo + hi) // 2\n        if a[mid] < a[mid + 1]:\n            lo = mid + 1   # uphill: peak to the right\n        else:\n            hi = mid       # downhill: peak here or left\n    return lo",
+     "time": "O(log n)",
+     "space": "O(1)",
+     "why": "Each step keeps one half of `lo..hi` and throws the other away, so after `log n` steps one index is left. The trick that removes work: one comparison tells you which half is guaranteed to hold a peak, so the other half never needs to be read.",
+     "test": "def _is_peak(a, i):\n    left = a[i - 1] if i > 0 else float(\"-inf\")\n    right = a[i + 1] if i < len(a) - 1 else float(\"-inf\")\n    return 0 <= i < len(a) and a[i] > left and a[i] > right\n\nfor a in ([1, 3, 2, 4, 6, 5, 0], [1, 2, 3, 4], [4, 3, 2, 1],\n          [7], [2, 1], [1, 2], [-5, -1, -3], [1, 2, 1, 3, 5, 6, 4]):\n    assert _is_peak(a, find_peak(a)), a\nassert find_peak([7]) == 0\nassert find_peak([1, 2, 3, 4]) == 3\nassert find_peak([4, 3, 2, 1]) == 0\nimport random as _r\n_r.seed(5)\nfor _ in range(300):\n    n = _r.randint(1, 30)\n    a = [_r.randint(-20, 20)]\n    while len(a) < n:\n        x = _r.randint(-20, 20)\n        if x != a[-1]:\n            a.append(x)\n    assert _is_peak(a, find_peak(a)), a"
+    }
+   ],
+   "takeaway": "Binary search does not need a sorted list, only a test that tells you which half is sure to contain an answer."
+  },
+  {
+   "t": "drill",
+   "lvl": "hard",
+   "title": "Median of two sorted arrays",
+   "tag": "binary search, partition",
+   "stmt": "Write `median_two(a, b)` that returns the median of all the numbers in two sorted lists, as a `float`. With an odd total count it is the middle value; with an even count it is the average of the two middle values. One list may be empty, but not both. Values may repeat and may be negative.",
+   "ex": "[1, 3], [2]  ->  2.0\n[1, 2], [3, 4]  ->  2.5\n[], [5]  ->  5.0",
+   "hint": "Cut both lists so the left side holds half of all the items. What must be true of the four values next to the cuts?",
+   "approaches": [
+    {
+     "name": "Merge, then read the middle",
+     "idea": "Merge the two sorted lists with two pointers, as in merge sort, then pick the middle value or the two middle values.",
+     "code": "def median_two(a, b):\n    out, i, j = [], 0, 0\n    while i < len(a) and j < len(b):\n        if a[i] <= b[j]:\n            out.append(a[i]); i += 1\n        else:\n            out.append(b[j]); j += 1\n    out += a[i:] + b[j:]\n    t = len(out)\n    if t % 2:\n        return float(out[t // 2])\n    return (out[t // 2 - 1] + out[t // 2]) / 2",
+     "time": "O(n + m)",
+     "space": "O(n + m)",
+     "why": "Every item is copied into `out` once, so both the time and the extra memory grow with the total count `n + m`.",
+     "test": "assert median_two([1, 3], [2]) == 2.0\nassert median_two([1, 2], [3, 4]) == 2.5\nassert median_two([], [5]) == 5.0\nassert median_two([4], []) == 4.0\nassert median_two([1, 3, 8], [2, 4, 6, 7, 9]) == 5.0\nassert median_two([2, 2, 2], [2, 2]) == 2.0\nassert median_two([-5, -3], [-4]) == -4.0\nassert isinstance(median_two([1, 3], [2]), float)\nimport random as _r\n_r.seed(9)\nfor _ in range(300):\n    a = sorted(_r.randint(-20, 20)\n               for _ in range(_r.randint(0, 7)))\n    b = sorted(_r.randint(-20, 20)\n               for _ in range(_r.randint(0, 7)))\n    if not a and not b:\n        continue\n    s = sorted(a + b)\n    t = len(s)\n    want = (s[t // 2] if t % 2\n            else (s[t // 2 - 1] + s[t // 2]) / 2)\n    got = median_two(list(a), list(b))\n    assert isinstance(got, float)\n    assert got == want, (a, b)"
+    },
+    {
+     "name": "Count to the middle without storing",
+     "idea": "You only need the values at positions `t // 2 - 1` and `t // 2`. Run the same two-pointer walk, but instead of building a list, count steps and remember the last two values taken.",
+     "code": "def median_two(a, b):\n    t = len(a) + len(b)\n    i = j = 0\n    prev = cur = None\n    for _ in range(t // 2 + 1):\n        prev = cur\n        if j >= len(b) or (i < len(a) and a[i] <= b[j]):\n            cur = a[i]; i += 1\n        else:\n            cur = b[j]; j += 1\n    if t % 2:\n        return float(cur)\n    return (prev + cur) / 2",
+     "time": "O(n + m)",
+     "space": "O(1)",
+     "why": "The walk stops halfway, about `(n + m) / 2` steps, which is still `O(n + m)`. Dropping the merged list removes the `O(n + m)` memory: only two values and two indices are kept.",
+     "test": "assert median_two([1, 3], [2]) == 2.0\nassert median_two([1, 2], [3, 4]) == 2.5\nassert median_two([], [5]) == 5.0\nassert median_two([4], []) == 4.0\nassert median_two([1, 3, 8], [2, 4, 6, 7, 9]) == 5.0\nassert median_two([2, 2, 2], [2, 2]) == 2.0\nassert median_two([-5, -3], [-4]) == -4.0\nassert isinstance(median_two([1, 3], [2]), float)\nimport random as _r\n_r.seed(9)\nfor _ in range(300):\n    a = sorted(_r.randint(-20, 20)\n               for _ in range(_r.randint(0, 7)))\n    b = sorted(_r.randint(-20, 20)\n               for _ in range(_r.randint(0, 7)))\n    if not a and not b:\n        continue\n    s = sorted(a + b)\n    t = len(s)\n    want = (s[t // 2] if t % 2\n            else (s[t // 2 - 1] + s[t // 2]) / 2)\n    got = median_two(list(a), list(b))\n    assert isinstance(got, float)\n    assert got == want, (a, b)"
+    },
+    {
+     "name": "Binary search on the cut",
+     "idea": "Search the shorter list for `i`, the number of its items on the left side; the other list gives `j = half - i`. Use minus and plus infinity past the ends. When `l1 <= r2` and `l2 <= r1`, the cut is right and the median comes from the four edge values.",
+     "code": "INF = float(\"inf\")\n\ndef median_two(a, b):\n    if len(a) > len(b):\n        a, b = b, a\n    n, m = len(a), len(b)\n    half = (n + m + 1) // 2\n    lo, hi = 0, n\n    while lo <= hi:\n        i = (lo + hi) // 2\n        j = half - i\n        l1 = a[i - 1] if i > 0 else -INF\n        r1 = a[i] if i < n else INF\n        l2 = b[j - 1] if j > 0 else -INF\n        r2 = b[j] if j < m else INF\n        if l1 <= r2 and l2 <= r1:\n            if (n + m) % 2:\n                return float(max(l1, l2))\n            return (max(l1, l2) + min(r1, r2)) / 2\n        if l1 > r2:\n            hi = i - 1\n        else:\n            lo = i + 1",
+     "time": "O(log(min(n, m)))",
+     "space": "O(1)",
+     "why": "The search range is `0..n` for the shorter list, halved every step, so `O(log(min(n, m)))` steps of `O(1)` work each. Instead of walking to the middle item by item, each probe checks a whole cut at once and rules out half the possible cuts.",
+     "test": "assert median_two([1, 3], [2]) == 2.0\nassert median_two([1, 2], [3, 4]) == 2.5\nassert median_two([], [5]) == 5.0\nassert median_two([4], []) == 4.0\nassert median_two([1, 3, 8], [2, 4, 6, 7, 9]) == 5.0\nassert median_two([2, 2, 2], [2, 2]) == 2.0\nassert median_two([-5, -3], [-4]) == -4.0\nassert isinstance(median_two([1, 3], [2]), float)\nimport random as _r\n_r.seed(9)\nfor _ in range(300):\n    a = sorted(_r.randint(-20, 20)\n               for _ in range(_r.randint(0, 7)))\n    b = sorted(_r.randint(-20, 20)\n               for _ in range(_r.randint(0, 7)))\n    if not a and not b:\n        continue\n    s = sorted(a + b)\n    t = len(s)\n    want = (s[t // 2] if t % 2\n            else (s[t // 2 - 1] + s[t // 2]) / 2)\n    got = median_two(list(a), list(b))\n    assert isinstance(got, float)\n    assert got == want, (a, b)"
+    }
+   ],
+   "takeaway": "A median is a cut with equal halves; checking the four values beside the cut lets you binary search for it."
+  },
+  {
+   "t": "drill",
+   "lvl": "hard",
+   "title": "Kth element of two sorted arrays",
+   "tag": "binary search, partition",
+   "stmt": "Write `kth_element(a, b, k)` that returns the `k`-th smallest value (counting from 1) among all the numbers in two sorted lists. `1 <= k <= len(a) + len(b)`. Either list may be empty. Repeated values count separately.",
+   "ex": "[2, 3, 6, 7, 9], [1, 4, 8, 10], k = 5  ->  6\n[100, 200], [1, 2, 3, 4, 5, 6], k = 3  ->  3\n[], [5, 6, 7], k = 2  ->  6",
+   "hint": "Same cut as the median, but the left side holds exactly k items. How many items must the shorter list give, at least and at most?",
+   "approaches": [
+    {
+     "name": "Walk k steps",
+     "idea": "Use the merge walk with two pointers, taking the smaller front value each time. The `k`-th value taken is the answer.",
+     "code": "def kth_element(a, b, k):\n    i = j = 0\n    for _ in range(k):\n        if j >= len(b) or (i < len(a) and a[i] <= b[j]):\n            cur = a[i]; i += 1\n        else:\n            cur = b[j]; j += 1\n    return cur",
+     "time": "O(k)",
+     "space": "O(1)",
+     "why": "Exactly `k` steps, each comparing two front values, and `k` can be as large as `n + m`. Only two indices and one value are stored.",
+     "test": "assert kth_element([2, 3, 6, 7, 9], [1, 4, 8, 10], 5) == 6\nassert kth_element([100, 200], [1, 2, 3, 4, 5, 6], 3) == 3\nassert kth_element([1, 2], [3, 4], 4) == 4\nassert kth_element([1, 2], [3, 4], 1) == 1\nassert kth_element([], [5, 6, 7], 2) == 6\nassert kth_element([3], [], 1) == 3\nassert kth_element([2, 2], [2, 2], 3) == 2\nassert kth_element([-3, 0], [-7, 5], 2) == -3\nimport random as _r\n_r.seed(21)\nfor _ in range(300):\n    a = sorted(_r.randint(-20, 20)\n               for _ in range(_r.randint(0, 7)))\n    b = sorted(_r.randint(-20, 20)\n               for _ in range(_r.randint(0, 7)))\n    if not a and not b:\n        continue\n    k = _r.randint(1, len(a) + len(b))\n    want = sorted(a + b)[k - 1]\n    assert kth_element(list(a), list(b), k) == want"
+    },
+    {
+     "name": "Binary search on the cut",
+     "idea": "Search the shorter list for `i` in `max(0, k - m)..min(k, n)`, with `j = k - i`. The lower bound makes sure `b` is not asked for more than `m` items. When the cut is right, the answer is `max(l1, l2)`, the largest value on the left.",
+     "code": "INF = float(\"inf\")\n\ndef kth_element(a, b, k):\n    if len(a) > len(b):\n        a, b = b, a\n    n, m = len(a), len(b)\n    lo, hi = max(0, k - m), min(k, n)\n    while lo <= hi:\n        i = (lo + hi) // 2\n        j = k - i\n        l1 = a[i - 1] if i > 0 else -INF\n        r1 = a[i] if i < n else INF\n        l2 = b[j - 1] if j > 0 else -INF\n        r2 = b[j] if j < m else INF\n        if l1 <= r2 and l2 <= r1:\n            return max(l1, l2)\n        if l1 > r2:\n            hi = i - 1\n        else:\n            lo = i + 1",
+     "time": "O(log(min(n, m, k)))",
+     "space": "O(1)",
+     "why": "The search range is at most `min(k, n) + 1` values for the shorter list, halved each step. Each probe is `O(1)`. Compared with walking, one probe settles a whole cut instead of one item.",
+     "test": "assert kth_element([2, 3, 6, 7, 9], [1, 4, 8, 10], 5) == 6\nassert kth_element([100, 200], [1, 2, 3, 4, 5, 6], 3) == 3\nassert kth_element([1, 2], [3, 4], 4) == 4\nassert kth_element([1, 2], [3, 4], 1) == 1\nassert kth_element([], [5, 6, 7], 2) == 6\nassert kth_element([3], [], 1) == 3\nassert kth_element([2, 2], [2, 2], 3) == 2\nassert kth_element([-3, 0], [-7, 5], 2) == -3\nimport random as _r\n_r.seed(21)\nfor _ in range(300):\n    a = sorted(_r.randint(-20, 20)\n               for _ in range(_r.randint(0, 7)))\n    b = sorted(_r.randint(-20, 20)\n               for _ in range(_r.randint(0, 7)))\n    if not a and not b:\n        continue\n    k = _r.randint(1, len(a) + len(b))\n    want = sorted(a + b)[k - 1]\n    assert kth_element(list(a), list(b), k) == want"
+    }
+   ],
+   "takeaway": "Median and k-th element are the same problem: choose how many items the shorter list puts on the left."
+  },
+  {
+   "t": "drill",
+   "lvl": "hard",
+   "title": "Minimise max distance to gas station",
+   "tag": "binary search on reals",
+   "stmt": "Write `min_max_gas_dist(stations, k)`. `stations` holds at least two strictly increasing positions on a road. Add exactly `k` new stations (`k >= 0`) at any real positions. Return the smallest possible value of the largest distance between two neighbouring stations, as a `float`. Answers are compared after rounding to 6 decimals, with a tolerance of `1e-6`.",
+   "ex": "[1, 2, 3, 4, 5, 6, 7, 8, 9, 10], k = 9  ->  0.5\n[0, 4, 10], k = 3  ->  2.0\n[1, 7], k = 0  ->  6.0",
+   "hint": "A gap of length g with c new stations, spread evenly, has pieces of g / (c + 1). Which gap should get the next station?",
+   "approaches": [
+    {
+     "name": "Add one station at a time",
+     "idea": "Count how many new stations each gap has. `k` times, scan all gaps for the one with the longest piece `gap / (count + 1)` and give it one more station. At the end, return the longest piece.",
+     "code": "def min_max_gas_dist(stations, k):\n    gaps = [b - a for a, b in\n            zip(stations, stations[1:])]\n    cnt = [0] * len(gaps)\n    for _ in range(k):\n        best = 0\n        for i in range(len(gaps)):\n            if (gaps[i] / (cnt[i] + 1)\n                    > gaps[best] / (cnt[best] + 1)):\n                best = i\n        cnt[best] += 1\n    return max(g / (c + 1) for g, c in zip(gaps, cnt))",
+     "time": "O(k·n)",
+     "space": "O(n)",
+     "why": "Each of the `k` rounds scans all `n - 1` gaps to find the longest piece, so `O(k·n)`. The gap list and the counts take `O(n)` space.",
+     "test": "def _close(st, k, want):\n    got = round(min_max_gas_dist(list(st), k), 6)\n    return abs(got - want) < 1e-6\n\nassert _close([1, 2, 3, 4, 5, 6, 7, 8, 9, 10], 9, 0.5)\nassert _close([3, 6, 12, 19, 33, 44, 67, 72, 89, 95], 2, 14.0)\nassert _close([0, 4, 10], 3, 2.0)\nassert _close([1, 7], 2, 2.0)\nassert _close([1, 7], 0, 6.0)\nassert _close([0, 10], 2, 3.333333)\nassert _close([-5, 0, 5], 1, 5.0)\nimport random as _r\n_r.seed(13)\nfor _ in range(100):\n    n = _r.randint(2, 7)\n    st = sorted(_r.sample(range(-30, 60), n))\n    k = _r.randint(0, 8)\n    g = [b - a for a, b in zip(st, st[1:])]\n    # exact answer: best spread over the gaps\n    from itertools import product as _p\n    best = min(max(x / (c + 1) for x, c in zip(g, cs))\n               for cs in _p(range(k + 1), repeat=len(g))\n               if sum(cs) == k)\n    assert _close(st, k, round(best, 6)), (st, k)"
+    },
+    {
+     "name": "Max-heap of pieces",
+     "idea": "Same greedy rule, but keep the gaps in a max-heap ordered by current piece length (store negatives in `heapq`). Each round pops the longest, adds a station to that gap, and pushes it back with its new piece length.",
+     "code": "import heapq\n\ndef min_max_gas_dist(stations, k):\n    gaps = [b - a for a, b in\n            zip(stations, stations[1:])]\n    cnt = [0] * len(gaps)\n    heap = [(-g, i) for i, g in enumerate(gaps)]\n    heapq.heapify(heap)\n    for _ in range(k):\n        _, i = heapq.heappop(heap)\n        cnt[i] += 1\n        heapq.heappush(heap, (-gaps[i] / (cnt[i] + 1), i))\n    return -heap[0][0]",
+     "time": "O(n + k log n)",
+     "space": "O(n)",
+     "why": "Building the heap is `O(n)`. Each of the `k` rounds does one pop and one push, `O(log n)` each, instead of an `O(n)` scan. The heap and counts hold `O(n)` items.",
+     "test": "def _close(st, k, want):\n    got = round(min_max_gas_dist(list(st), k), 6)\n    return abs(got - want) < 1e-6\n\nassert _close([1, 2, 3, 4, 5, 6, 7, 8, 9, 10], 9, 0.5)\nassert _close([3, 6, 12, 19, 33, 44, 67, 72, 89, 95], 2, 14.0)\nassert _close([0, 4, 10], 3, 2.0)\nassert _close([1, 7], 2, 2.0)\nassert _close([1, 7], 0, 6.0)\nassert _close([0, 10], 2, 3.333333)\nassert _close([-5, 0, 5], 1, 5.0)\nimport random as _r\n_r.seed(13)\nfor _ in range(100):\n    n = _r.randint(2, 7)\n    st = sorted(_r.sample(range(-30, 60), n))\n    k = _r.randint(0, 8)\n    g = [b - a for a, b in zip(st, st[1:])]\n    # exact answer: best spread over the gaps\n    from itertools import product as _p\n    best = min(max(x / (c + 1) for x, c in zip(g, cs))\n               for cs in _p(range(k + 1), repeat=len(g))\n               if sum(cs) == k)\n    assert _close(st, k, round(best, 6)), (st, k)"
+    },
+    {
+     "name": "Binary search on the distance",
+     "idea": "For a distance `d`, a gap `g` needs `ceil(g / d) - 1` new stations. A bigger `d` never needs more, so binary search real values of `d` between 0 and the largest gap for the smallest one that needs at most `k`. Run a fixed 100 rounds.",
+     "code": "import math\n\ndef min_max_gas_dist(stations, k):\n    gaps = [b - a for a, b in\n            zip(stations, stations[1:])]\n    lo, hi = 0.0, float(max(gaps))\n    for _ in range(100):\n        d = (lo + hi) / 2\n        need = sum(math.ceil(g / d) - 1 for g in gaps)\n        if need <= k:\n            hi = d        # d is possible: go smaller\n        else:\n            lo = d\n    return hi",
+     "time": "O(n log(R / eps))",
+     "space": "O(n)",
+     "why": "Each round counts stations over all `n - 1` gaps, `O(n)`. The number of rounds is what it takes to shrink the range `R` (the largest gap) to the precision `eps`, about `log2(R / eps)`; here a fixed 100 covers it. The cost no longer depends on `k`, which matters when `k` is huge.",
+     "test": "def _close(st, k, want):\n    got = round(min_max_gas_dist(list(st), k), 6)\n    return abs(got - want) < 1e-6\n\nassert _close([1, 2, 3, 4, 5, 6, 7, 8, 9, 10], 9, 0.5)\nassert _close([3, 6, 12, 19, 33, 44, 67, 72, 89, 95], 2, 14.0)\nassert _close([0, 4, 10], 3, 2.0)\nassert _close([1, 7], 2, 2.0)\nassert _close([1, 7], 0, 6.0)\nassert _close([0, 10], 2, 3.333333)\nassert _close([-5, 0, 5], 1, 5.0)\nimport random as _r\n_r.seed(13)\nfor _ in range(100):\n    n = _r.randint(2, 7)\n    st = sorted(_r.sample(range(-30, 60), n))\n    k = _r.randint(0, 8)\n    g = [b - a for a, b in zip(st, st[1:])]\n    # exact answer: best spread over the gaps\n    from itertools import product as _p\n    best = min(max(x / (c + 1) for x, c in zip(g, cs))\n               for cs in _p(range(k + 1), repeat=len(g))\n               if sum(cs) == k)\n    assert _close(st, k, round(best, 6)), (st, k)"
+    }
+   ],
+   "takeaway": "When the answer is a real number, binary search a fixed number of rounds and compare results with a tolerance."
+  },
+  {
+   "t": "drill",
+   "lvl": "hard",
+   "title": "Split array: largest sum",
+   "tag": "binary search on answer",
+   "stmt": "Write `split_array(nums, k)`. Split the list of non-negative integers `nums` into exactly `k` non-empty **contiguous** parts (`1 <= k <= len(nums)`) and return the smallest possible value of the largest part sum.",
+   "ex": "[7, 2, 5, 10, 8], k = 2  ->  18\n[1, 2, 3, 4, 5], k = 2  ->  9\n[1, 4, 4], k = 3  ->  4",
+   "hint": "This is book allocation with different names. What is the smallest limit worth trying, and what is the largest?",
+   "approaches": [
+    {
+     "name": "Try every way to cut",
+     "idea": "Recursion: choose where the first part ends, then split the rest into `k - 1` parts the same way. The cost of a choice is the larger of the first part's sum and the best result for the rest. Keep the smallest over all choices.",
+     "code": "def split_array(nums, k):\n    n = len(nums)\n\n    def best(start, parts):\n        if parts == 1:\n            return sum(nums[start:])\n        res = float(\"inf\")\n        s = 0\n        # leave at least one item for each later part\n        for end in range(start, n - parts + 1):\n            s += nums[end]\n            res = min(res, max(s, best(end + 1, parts - 1)))\n        return res\n\n    return best(0, k)",
+     "time": "O(n^k) roughly",
+     "space": "O(k)",
+     "why": "Each level of the recursion tries up to `n` end points and there are `k` levels, so about `n^k` paths, which explodes quickly. The recursion is `k` calls deep, so the stack is `O(k)`.",
+     "test": "assert split_array([7, 2, 5, 10, 8], 2) == 18\nassert split_array([1, 2, 3, 4, 5], 2) == 9\nassert split_array([1, 4, 4], 3) == 4\nassert split_array([5], 1) == 5\nassert split_array([1, 2, 3], 1) == 6\nassert split_array([0, 0, 0], 2) == 0\nassert split_array([3, 3, 3, 3], 2) == 6\nimport random as _r\n_r.seed(17)\nfor _ in range(150):\n    n = _r.randint(1, 8)\n    a = [_r.randint(0, 25) for _ in range(n)]\n    k = _r.randint(1, n)\n    # reference: dynamic programming over cut points\n    INF = float(\"inf\")\n    dp = [[INF] * (n + 1) for _ in range(k + 1)]\n    dp[0][0] = 0\n    for p in range(1, k + 1):\n        for j in range(1, n + 1):\n            for i in range(p - 1, j):\n                dp[p][j] = min(dp[p][j],\n                               max(dp[p - 1][i], sum(a[i:j])))\n    assert split_array(list(a), k) == dp[k][n], (a, k)"
+    },
+    {
+     "name": "Binary search on the largest sum",
+     "idea": "Binary search a limit `L` between `max(nums)` and `sum(nums)`. Count parts greedily (start a new part when the next number would pass `L`). If at most `k` parts are needed, `L` works, and a smaller one may too.",
+     "code": "def split_array(nums, k):\n    def parts(limit):\n        count, cur = 1, 0\n        for x in nums:\n            if cur + x > limit:\n                count += 1\n                cur = x\n            else:\n                cur += x\n        return count\n\n    lo, hi = max(nums), sum(nums)\n    ans = hi\n    while lo <= hi:\n        mid = (lo + hi) // 2\n        if parts(mid) <= k:\n            ans = mid\n            hi = mid - 1\n        else:\n            lo = mid + 1\n    return ans",
+     "time": "O(n log S)",
+     "space": "O(1)",
+     "why": "`S` is the sum of `nums`. The search makes `O(log S)` probes, each a single `O(n)` pass. Instead of trying every set of cut positions, you guess the answer and let the greedy pass decide the cuts.",
+     "test": "assert split_array([7, 2, 5, 10, 8], 2) == 18\nassert split_array([1, 2, 3, 4, 5], 2) == 9\nassert split_array([1, 4, 4], 3) == 4\nassert split_array([5], 1) == 5\nassert split_array([1, 2, 3], 1) == 6\nassert split_array([0, 0, 0], 2) == 0\nassert split_array([3, 3, 3, 3], 2) == 6\nimport random as _r\n_r.seed(17)\nfor _ in range(150):\n    n = _r.randint(1, 8)\n    a = [_r.randint(0, 25) for _ in range(n)]\n    k = _r.randint(1, n)\n    # reference: dynamic programming over cut points\n    INF = float(\"inf\")\n    dp = [[INF] * (n + 1) for _ in range(k + 1)]\n    dp[0][0] = 0\n    for p in range(1, k + 1):\n        for j in range(1, n + 1):\n            for i in range(p - 1, j):\n                dp[p][j] = min(dp[p][j],\n                               max(dp[p - 1][i], sum(a[i:j])))\n    assert split_array(list(a), k) == dp[k][n], (a, k)"
+    }
+   ],
+   "takeaway": "Book allocation, painter's partition and split array are one algorithm: binary search the limit, count groups greedily."
+  }
+ ]
+}
