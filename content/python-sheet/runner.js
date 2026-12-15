@@ -232,7 +232,7 @@
     const resetBtn = h("button", { class: "rn-link", type: "button", onclick: reset }, "reset code");
     const closeBtn = h("button", { class: "rn-close", type: "button", "aria-label": "Close the runner", onclick: close }, "×");
     const dlg = h("div", { class: "rn-dlg", role: "dialog", "aria-label": "Python runner", hidden: true },
-      h("div", { class: "rn-head" }, title, closeBtn),
+      h("div", { class: "rn-head", title: "Drag to move. Double-click to put it back." }, title, closeBtn),
       code.el,
       h("div", { class: "rn-bar" }, runBtn, subBtn, stopBtn, resetBtn, status),
       tabbar, panes.cases, panes.input, panes.result);
@@ -241,6 +241,7 @@
       if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); go(e.shiftKey && current.key !== "scratch" ? "judge" : "run"); }
     });
     document.body.append(fab, dlg);
+    draggable(dlg, dlg.querySelector(".rn-head"));
     ui = { fab, dlg, title, status, code, setup, caseList, stdin, result, tabs, panes, show, runBtn, subBtn, stopBtn, tabbar };
   }
 
@@ -287,6 +288,54 @@
   function defaultCases(p) { return p.sample ? JSON.parse(JSON.stringify(p.sample)) : { setup: "", cases: [] }; }
   function resetCases() { if (!current) return; fillCases(defaultCases(current)); saveCases(); }
 
+  // ---------- move the dialog by its header (not on phones, where it fills the screen)
+  const POS = "dsa-python-handbook:runner-pos";
+  const phone = matchMedia("(max-width:640px)");
+  let pos = null;
+  try { pos = JSON.parse(localStorage.getItem(POS)); } catch {}
+
+  function place(dlg) {
+    if (!pos || phone.matches) { dlg.style.left = dlg.style.top = dlg.style.right = dlg.style.bottom = ""; return; }
+    // Keep the whole dialog inside the window, whatever its size is now.
+    const w = dlg.offsetWidth || 760, hgt = dlg.offsetHeight || 600, m = 8;
+    const x = Math.max(m, Math.min(pos.x, innerWidth - w - m));
+    const y = Math.max(m, Math.min(pos.y, innerHeight - hgt - m));
+    Object.assign(dlg.style, { left: x + "px", top: y + "px", right: "auto", bottom: "auto" });
+  }
+
+  function draggable(dlg, head) {
+    let start = null;
+    head.addEventListener("pointerdown", (e) => {
+      if (phone.matches || e.button !== 0 || e.target.closest("button")) return;
+      const r = dlg.getBoundingClientRect();
+      start = { dx: e.clientX - r.left, dy: e.clientY - r.top, id: e.pointerId };
+      head.setPointerCapture(e.pointerId);
+      dlg.classList.add("rn-dragging");
+      e.preventDefault();
+    });
+    head.addEventListener("pointermove", (e) => {
+      if (!start || e.pointerId !== start.id) return;
+      pos = { x: e.clientX - start.dx, y: e.clientY - start.dy };
+      place(dlg);
+    });
+    const end = (e) => {
+      if (!start || e.pointerId !== start.id) return;
+      start = null;
+      dlg.classList.remove("rn-dragging");
+      if (pos) { try { localStorage.setItem(POS, JSON.stringify(pos)); } catch {} }
+    };
+    head.addEventListener("pointerup", end);
+    head.addEventListener("pointercancel", end);
+    head.addEventListener("dblclick", (e) => {
+      if (e.target.closest("button")) return;
+      pos = null;
+      try { localStorage.removeItem(POS); } catch {}
+      place(dlg);
+    });
+    addEventListener("resize", () => place(dlg));
+    phone.addEventListener("change", () => place(dlg));
+  }
+
   function open(problem, code) {
     if (!ui) build();
     current = problem;
@@ -303,6 +352,7 @@
       : "Run tries your code on your test cases. Submit checks it against every hidden test case."));
     ui.show(isScratch ? "result" : "cases");
     ui.dlg.hidden = false;
+    place(ui.dlg);
     ui.fab.hidden = true;
     document.documentElement.classList.add("rn-open");
     if (!py.ready) {
@@ -487,7 +537,10 @@
       display:flex;flex-direction:column;background:#F7F2E5;border:1.5px solid #2B2A27;border-radius:6px;
       box-shadow:3px 4px 0 rgba(43,42,39,.16);font:16px/1.5 var(--hand,"Architects Daughter",system-ui);color:#2B2A27;overflow:hidden}
     .rn-dlg button{font:inherit;cursor:pointer;outline:none;-webkit-tap-highlight-color:transparent}
-    .rn-head{display:flex;align-items:center;gap:8px;padding:8px 10px 6px 14px;border-bottom:1px solid rgba(43,42,39,.10)}
+    .rn-head{display:flex;align-items:center;gap:8px;padding:8px 10px 6px 14px;border-bottom:1px solid rgba(43,42,39,.10);
+      cursor:move;user-select:none;-webkit-user-select:none;touch-action:none}
+    .rn-head .rn-close{cursor:pointer}
+    .rn-dragging{user-select:none}
     .rn-title{flex:1;min-width:0;font-size:18px;color:#1F4E8C;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
     .rn-close{width:36px;height:36px;border:0;background:none;font-size:26px!important;line-height:1;color:#5E5A51}
     .rn-ed{position:relative;display:flex;background:#1E2227;color:#D9DEE3;font:14px/1.6 var(--code,ui-monospace,"SF Mono",Menlo,monospace)}
@@ -549,6 +602,7 @@
       font:14px/32px var(--hand,system-ui);cursor:pointer}
     @media (max-width:640px){
       .rn-dlg{inset:0;width:100vw;height:100dvh;border:0;border-radius:0;box-shadow:none}
+      .rn-head{cursor:auto;touch-action:auto}
       .rn-ed,.rn-stdin,.rn-field{font-size:16px}
       .rn-casegrid{grid-template-columns:1fr}
       .rn-fab{right:14px;bottom:14px}
