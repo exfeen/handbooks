@@ -19,6 +19,19 @@ HANDBOOKS_DIR = "docs"
 README_FILE = "README.md"
 INDEX_FILE = "index.html"
 
+# Order of the books on the landing page and in the README. Books not listed come last, by file name.
+BOOK_ORDER = [
+    "dsa-and-python.html",
+    "db-sql.html",
+    "system-design.html",
+    "devops-and-git.html",
+    "go.html",
+    "javascript.html",
+    "react-nextjs.html",
+    "express-mongo.html",
+    "flutter.html",
+]
+
 # Curated metadata highlights and categories
 CURATED_METADATA = {
     "db-sql.html": {
@@ -499,6 +512,8 @@ def main():
     print(f"Found {len(html_files)} handbook(s) in {HANDBOOKS_DIR}/")
 
     handbooks = [extract_metadata(hf) for hf in html_files]
+    rank = {name: i for i, name in enumerate(BOOK_ORDER)}
+    handbooks.sort(key=lambda h: (rank.get(h["filename"], len(rank)), h["filename"]))
 
     # Generate or update README.md
     update_readme(handbooks)
