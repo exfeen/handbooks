@@ -77,12 +77,6 @@ CURATED_METADATA = {
     }
 }
 
-def is_redirect(path):
-    """A page that only forwards an old URL to a renamed handbook."""
-    with open(path, encoding="utf-8") as f:
-        return 'http-equiv="refresh"' in f.read(2000)
-
-
 def extract_metadata(file_path):
     basename = os.path.basename(file_path)
     curated = CURATED_METADATA.get(basename, {})
@@ -187,7 +181,7 @@ def generate_tree():
     # 2. docs directory
     tree_lines.append("├── docs/")
     doc_files = sorted(os.listdir(HANDBOOKS_DIR)) if os.path.exists(HANDBOOKS_DIR) else []
-    doc_htmls = [f for f in doc_files if f.endswith(".html") and not is_redirect(os.path.join(HANDBOOKS_DIR, f))]
+    doc_htmls = [f for f in doc_files if f.endswith(".html")]
     for dh in doc_htmls:
         tree_lines.append(f"│   ├── {dh}")
 
@@ -501,7 +495,7 @@ def main():
     # Bundle modular CSS into main.css
     bundle_styles()
 
-    html_files = [f for f in sorted(glob.glob(os.path.join(HANDBOOKS_DIR, "*.html"))) if not is_redirect(f)]
+    html_files = sorted(glob.glob(os.path.join(HANDBOOKS_DIR, "*.html")))
     print(f"Found {len(html_files)} handbook(s) in {HANDBOOKS_DIR}/")
 
     handbooks = [extract_metadata(hf) for hf in html_files]
