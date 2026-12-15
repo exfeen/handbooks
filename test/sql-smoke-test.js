@@ -73,6 +73,17 @@
   check("chapter opens", /Aggregation/.test($("main").textContent.slice(0, 300)), heading());
   if (isPhone) check("drawer closes after picking a chapter", !drawerOpen());
   await openDrawer();
+  chapters()[0].click(); await tick();
+  check("chapter 01 opens its own page, not the start page", heading() === "SELECT & Filtering", heading());
+  const items = $$("main .row-guide > button");
+  check("chapter page lists its sections", items.length === 3, items.length);
+  const itemTitle = items[0] && getComputedStyle(items[0].firstElementChild);
+  check("section titles in blue ink on the pencil stroke", itemTitle && itemTitle.color === "rgb(31, 78, 140)" && /url\(/.test(itemTitle.backgroundImage), itemTitle?.color);
+  const bare = items.find((b) => b.children.length === 1);
+  check("no blank line under a title without a summary", !bare || getComputedStyle(bare).marginBottom === "0px");
+  $$("header button").find((b) => b.textContent.includes("Question Book"))?.click(); await tick();
+  check("header title leads to the start page", /by the question/i.test(heading()), heading());
+  await openDrawer();
   $$("aside nav > div")[0].querySelector(".nav-sec")?.click() ?? (chapters()[0].click(), await tick(), await openDrawer(), $$("aside nav > div")[0].querySelector(".nav-sec").click());
   await tick();
   check("section opens", heading() === "Projection and predicates", heading());

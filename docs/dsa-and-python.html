@@ -964,6 +964,8 @@ body{background:var(--nb-paper)}
       box-shadow:2px 3px 0 rgba(43,42,39,.18);cursor:pointer;outline:none;-webkit-tap-highlight-color:transparent}
     .rn-fab-ico{font:600 14px var(--code,ui-monospace,monospace);color:#1F4E8C}
     .rn-fab[hidden],.rn-dlg[hidden],.rn-pane[hidden],.rn-btn[hidden],.rn-tab[hidden]{display:none!important}
+    /* Room under the last line of every page (3 ruled lines), so the floating button never covers previous/next. */
+    #root main>div{padding-bottom:calc(var(--line,32px)*3)!important}
     .rn-dlg{position:fixed;right:20px;bottom:20px;z-index:1001;width:min(760px,calc(100vw - 40px));height:min(88vh,780px);
       display:flex;flex-direction:column;background:#F7F2E5;border:1.5px solid #2B2A27;border-radius:6px;
       box-shadow:3px 4px 0 rgba(43,42,39,.16);font:16px/1.5 var(--hand,"Architects Daughter",system-ui);color:#2B2A27;overflow:hidden}

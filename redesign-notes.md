@@ -55,7 +55,7 @@ The DSA & Python Handbook (`docs/dsa-and-python.html`) follows the same look, wi
 
 ### SQL & Systems Question Book
 
-`docs/db-sql.html` has the same look. Its `<style id="notebook-theme">` is a copy of the DSA & Python Handbook's, followed by an "SQL & Systems: its own blocks" section: problem cards (`.card`) get the problem title style and a blank line after them, "solution" is a blue text link, "copy" on SQL code is always visible, the question bank's search field and topic menus sit on the lines, and on phones the long book title shrinks to stay on one line. It also has the same sidebar fold buttons, loading page, late app script and non-blocking fonts. When the shared part of the theme changes in one handbook, copy it to the other.
+`docs/db-sql.html` has the same look. Its `<style id="notebook-theme">` is a copy of the DSA & Python Handbook's, followed by an "SQL & Systems: its own blocks" section: problem cards (`.card`) get the problem title style and a blank line after them, "solution" is a blue text link, "copy" on SQL code is always visible, the question bank's search field and topic menus sit on the lines, and on phones the long book title shrinks to stay on one line. Chapter pages list their sections like the Python book (`.row-guide`, its name for `.indent-guide`): blue titles on the orange stroke, with no blank line under a title that has no summary. As in the Python book, chapter 01 has its own page: a `home` flag in the app's state shows the start page on first load and from the header title. It also has the same sidebar fold buttons, loading page, late app script and non-blocking fonts. When the shared part of the theme changes in one handbook, copy it to the other.
 
 ### DSA Sheet (chapter 00)
 

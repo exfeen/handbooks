@@ -223,6 +223,14 @@
   dlg.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); await tick();
   check("Escape closes the runner", dlg.hidden && !$(".rn-fab").hidden);
 
+  // --- the floating Python button never covers previous/next at the end of a page
+  main.scrollTop = main.scrollHeight; await tick();
+  const fabBox = $(".rn-fab").getBoundingClientRect();
+  const pager = $$("main .prose-col.flex > button");
+  const overlaps = pager.filter((b) => { const r = b.getBoundingClientRect();
+    return r.right > fabBox.left && r.left < fabBox.right && r.bottom > fabBox.top && r.top < fabBox.bottom; });
+  check("Python button clears previous/next at the page end", pager.length > 0 && overlaps.length === 0, `${overlaps.length} of ${pager.length} covered`);
+
   // --- layout
   check("no horizontal overflow", document.documentElement.scrollWidth <= innerWidth, `${document.documentElement.scrollWidth} vs ${innerWidth}`);
 
