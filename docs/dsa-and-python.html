@@ -5126,9 +5126,11 @@ body{background:var(--nb-paper)}
     .rn-code{position:relative;flex:1;min-width:0}
     .rn-hl,.rn-ta{position:absolute;inset:0;margin:0;padding:10px 12px;border:0;font:inherit;line-height:inherit;letter-spacing:0;
       white-space:pre;tab-size:4;word-wrap:normal;overflow-wrap:normal}
-    .rn-hl{pointer-events:none;overflow:hidden;color:#D9DEE3;background:none}
-    .rn-ta{outline:none;resize:none;background:transparent;color:transparent;-webkit-text-fill-color:transparent;overflow:auto;caret-color:#F7F2E5}
-    .rn-ta::selection{background:rgba(111,192,240,.30);-webkit-text-fill-color:transparent}
+    /* The coloured copy sits above the textarea, so the selection is painted
+       behind the colours and selected code stays readable. */
+    .rn-hl{z-index:1;pointer-events:none;overflow:hidden;color:#D9DEE3;background:none}
+    .rn-ta{z-index:0;outline:none;resize:none;background:transparent;color:transparent;-webkit-text-fill-color:transparent;overflow:auto;caret-color:#F7F2E5}
+    .rn-ta::selection{background:#36506A;color:transparent;-webkit-text-fill-color:transparent}
     .rn-t-kw{color:#ff8fb0}.rn-t-str{color:#b9d97e}.rn-t-num{color:#f0b45e}.rn-t-com{color:#9AA8B4;font-style:italic}
     .rn-t-fn{color:#6fc0f0}.rn-t-cls{color:#ffd479}.rn-t-bi{color:#7fd4c1}.rn-t-dec{color:#c9a0ff}
     .rn-t-self{color:#e08b6a;font-style:italic}.rn-t-op{color:#b6c2cd}.rn-t-pun{color:#8a99a6}
