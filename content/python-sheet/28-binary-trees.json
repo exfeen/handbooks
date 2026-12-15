@@ -1,0 +1,1230 @@
+{
+ "id": "sheet-binary-trees",
+ "title": "Binary trees: traversals and basics",
+ "blurb": "Tree words, building trees in Python, the four ways to walk one, and thinking about a tree as a root with two subtrees.",
+ "blocks": [
+  {
+   "t": "p",
+   "x": "A **binary tree** is the first structure in this sheet that is not a straight line. A list keeps its items in a row, one after another. A tree **branches**: each item can lead to two more. Trees are everywhere: folders on a disk, the parts of a web page, the steps of a maths expression, and a large share of interview questions. This section teaches the words people use, how to build a tree in Python, the standard ways to walk through every node, and the most useful habit of all: seeing a tree as a root with two smaller trees hanging below it. The next two sections build on this one with harder tree problems and then binary search trees."
+  },
+  {
+   "t": "h",
+   "x": "What a binary tree is"
+  },
+  {
+   "t": "p",
+   "x": "A tree is made of **nodes**. Each node holds a value and links to the nodes just below it, which are its **children**. In a **binary** tree every node has at most two children, called the **left child** and the **right child**. A link from a parent to a child is called an **edge**. Here is the tree used for most examples in this section:"
+  },
+  {
+   "t": "code",
+   "x": "        1\n       / \\\n      2   3\n     / \\   \\\n    4   5   6",
+   "cap": "Each line joins a parent to a child: 1 is the parent of 2 and 3."
+  },
+  {
+   "t": "ul",
+   "x": [
+    "**Root**: the one node at the top, with no parent. Here it is 1.",
+    "**Parent** and **child**: 2 is the parent of 4 and 5, and 4 and 5 are children of 2. Nodes with the same parent, like 4 and 5, are **siblings**.",
+    "**Leaf**: a node with no children. Here 4, 5 and 6 are leaves.",
+    "**Internal node**: a node with at least one child. Here 1, 2 and 3.",
+    "**Subtree**: a node together with everything below it. The **left subtree** of 1 is the tree rooted at 2, holding 2, 4 and 5.",
+    "**Depth** of a node: the number of edges from the root down to it. The root has depth 0, nodes 2 and 3 have depth 1, and 4, 5 and 6 have depth 2.",
+    "**Level**: all the nodes at the same depth. Level 0 is [1], level 1 is [2, 3] and level 2 is [4, 5, 6].",
+    "**Height** of a tree: the number of nodes on the longest path from the root down to a leaf. This tree has height 3 (for example 1, 2, 4). A single node has height 1 and an empty tree has height 0."
+   ]
+  },
+  {
+   "t": "table",
+   "head": [
+    "node",
+    "depth",
+    "height of its subtree",
+    "leaf?"
+   ],
+   "rows": [
+    [
+     "1",
+     "0",
+     "3",
+     "no"
+    ],
+    [
+     "2",
+     "1",
+     "2",
+     "no"
+    ],
+    [
+     "3",
+     "1",
+     "2",
+     "no"
+    ],
+    [
+     "4",
+     "2",
+     "1",
+     "yes"
+    ],
+    [
+     "5",
+     "2",
+     "1",
+     "yes"
+    ],
+    [
+     "6",
+     "2",
+     "1",
+     "yes"
+    ]
+   ]
+  },
+  {
+   "t": "note",
+   "k": "gotcha",
+   "x": "Books disagree about height. Some count **edges** on the longest path, so a single node has height 0 and an empty tree has height -1. This sheet counts **nodes**, which keeps the code short (an empty tree is simply 0) and matches the usual \"maximum depth\" question. In an interview, ask which one they mean."
+  },
+  {
+   "t": "p",
+   "x": "Two facts follow straight from the picture. A tree with `n` nodes has exactly `n - 1` edges, because every node except the root has one edge up to its parent. And level `d` holds at most 2^d nodes, because each level can at most double the one above it."
+  },
+  {
+   "t": "p",
+   "x": "Some shapes have names, because they come up often:"
+  },
+  {
+   "t": "ul",
+   "x": [
+    "**Full**: every node has either 0 or 2 children, never exactly one.",
+    "**Complete**: every level is full except perhaps the last, and the last level is filled from the left with no gaps.",
+    "**Perfect**: every internal node has 2 children and all leaves are on the same level. A perfect tree of height `h` has exactly 2^h - 1 nodes.",
+    "**Balanced**: at every node, the heights of the left and right subtrees differ by at most 1. Its height stays close to log2(n).",
+    "**Degenerate** (or **skewed**): every node has at most one child, so the tree is really a chain, like a linked list. Its height is `n`."
+   ]
+  },
+  {
+   "t": "code",
+   "x": "Full                Complete\n    1                     1\n   / \\                  /   \\\n  2   3                2     3\n     / \\              / \\   /\n    4   5            4   5 6\n\nPerfect             Balanced\n       1                1\n     /   \\             / \\\n    2     3           2   3\n   / \\   / \\           \\\n  4   5 6   7           4\n\nDegenerate\n  1\n   \\\n    2\n     \\\n      3",
+   "cap": "The full tree is not complete: 4 and 5 sit under 3 while 2 has no children. The balanced one is not complete either, because 4 leaves a gap on the left."
+  },
+  {
+   "t": "p",
+   "x": "Why care about shape? Almost every tree algorithm costs time or memory in proportion to the **height** `h`. A balanced tree with a million nodes is only about 20 levels tall. A degenerate tree with a million nodes is a million levels tall. The code below prints the size of a perfect tree for each height, and the height of a complete tree with a million nodes."
+  },
+  {
+   "t": "code",
+   "x": "import math\nfor h in range(1, 6):\n    print(h, 2 ** h - 1)\nn = 1_000_000\nprint(math.floor(math.log2(n)) + 1)",
+   "out": "1 1\n2 3\n3 7\n4 15\n5 31\n20",
+   "cap": "Height and node count of a perfect tree, then the height of a complete tree with a million nodes."
+  },
+  {
+   "t": "note",
+   "k": "tip",
+   "x": "When a complexity in this section says `O(h)`, read it as \"somewhere between `O(log n)` for a balanced tree and `O(n)` for a skewed one\"."
+  },
+  {
+   "t": "h",
+   "x": "Representing a tree in Python"
+  },
+  {
+   "t": "p",
+   "x": "In Python each node is a small object with three attributes: `val` (its value), `left` and `right` (its children). A missing child is `None`. The tree itself is just a reference to the root node, and you reach every other node by following links."
+  },
+  {
+   "t": "code",
+   "x": "class TreeNode:\n    def __init__(self, val, left=None, right=None):\n        self.val = val\n        self.left = left\n        self.right = right\n\nroot = TreeNode(1)\nroot.left = TreeNode(2)\nroot.right = TreeNode(3)\nroot.left.left = TreeNode(4)\nroot.left.right = TreeNode(5)\nroot.right.right = TreeNode(6)\nprint(root.val)\nprint(root.left.val, root.right.val)\nprint(root.left.right.val)\nprint(root.right.left)",
+   "out": "1\n2 3\n5\nNone",
+   "cap": "Building the example tree one link at a time."
+  },
+  {
+   "t": "p",
+   "x": "Because `left` and `right` default to `None`, you can also build a small tree in one expression. The nesting of the calls follows the nesting of the tree:"
+  },
+  {
+   "t": "code",
+   "x": "class TreeNode:\n    def __init__(self, val, left=None, right=None):\n        self.val = val\n        self.left = left\n        self.right = right\n\nroot = TreeNode(1,\n    TreeNode(2, TreeNode(4), TreeNode(5)),\n    TreeNode(3, None, TreeNode(6)))\nprint(root.right.right.val)",
+   "out": "6"
+  },
+  {
+   "t": "p",
+   "x": "Problems usually describe a tree as a **level-order list**: the values read level by level, left to right, with `None` where a child is missing. The children of a missing node are not written at all. For example `[1, 2, 3, None, 4]` means this tree:"
+  },
+  {
+   "t": "code",
+   "x": "    1\n   / \\\n  2   3\n   \\\n    4",
+   "cap": "2 has no left child (the None), and 4 is its right child."
+  },
+  {
+   "t": "p",
+   "x": "The `build` function turns such a list into linked nodes. It keeps a **queue** (first in, first out) of nodes that are still waiting for their children. It takes the next node from the front of the queue and gives it the next two values in the list as its left and right child, adding any new nodes to the back of the queue. Nodes leave the queue in exactly the order the list describes them: parents before children, level by level."
+  },
+  {
+   "t": "code",
+   "x": "class TreeNode:\n    def __init__(self, val, left=None, right=None):\n        self.val = val\n        self.left = left\n        self.right = right\n\nfrom collections import deque\n\ndef build(values):\n    # level-order list -> tree; None means no child\n    if not values or values[0] is None:\n        return None\n    root = TreeNode(values[0])\n    queue = deque([root])\n    i = 1\n    while queue and i < len(values):\n        node = queue.popleft()\n        # the next value is this node's left child\n        if values[i] is not None:\n            node.left = TreeNode(values[i])\n            queue.append(node.left)\n        i += 1\n        # then its right child, if any values remain\n        if i < len(values) and values[i] is not None:\n            node.right = TreeNode(values[i])\n            queue.append(node.right)\n        i += 1\n    return root\n\nroot = build([1, 2, 3, None, 4])\nprint(root.val, root.left.val, root.right.val)\nprint(root.left.left, root.left.right.val)\nprint(build([]))",
+   "out": "1 2 3\nNone 4\nNone",
+   "cap": "The build helper used by every drill in this section."
+  },
+  {
+   "t": "table",
+   "head": [
+    "step",
+    "node taken from queue",
+    "next two values",
+    "children set",
+    "queue after"
+   ],
+   "rows": [
+    [
+     "start",
+     "",
+     "",
+     "root is 1",
+     "[1]"
+    ],
+    [
+     "1",
+     "1",
+     "2, 3",
+     "left 2, right 3",
+     "[2, 3]"
+    ],
+    [
+     "2",
+     "2",
+     "None, 4",
+     "right 4",
+     "[3, 4]"
+    ],
+    [
+     "3",
+     "",
+     "none left",
+     "loop stops",
+     "[3, 4]"
+    ]
+   ]
+  },
+  {
+   "t": "note",
+   "k": "tip",
+   "x": "Every drill below receives the **root node**. The examples write the input as a level-order list, and you can turn one into a tree with `build(...)` to try your answer."
+  },
+  {
+   "t": "p",
+   "x": "There is a second way to store a tree, with no links at all: the **array form**. Put the root at index 0. For the node at index `i`, its left child is at `2 * i + 1`, its right child at `2 * i + 2`, and its parent at `(i - 1) // 2`. Python's `heapq` module stores a heap exactly like this. It works best for a **complete** tree, because then there are no gaps."
+  },
+  {
+   "t": "code",
+   "x": "index:  0  1  2  3  4  5\nvalue:  1  2  3  4  5  6\n\n       1           index 0\n     /   \\\n    2     3        index 1, 2\n   / \\   /\n  4   5 6          index 3, 4, 5"
+  },
+  {
+   "t": "code",
+   "x": "arr = [1, 2, 3, 4, 5, 6]\ni = 1  # the node holding 2\nprint(arr[2 * i + 1], arr[2 * i + 2])\nprint(arr[(i - 1) // 2])\nfor i in range(len(arr)):\n    kids = [arr[c] for c in (2 * i + 1, 2 * i + 2)\n            if c < len(arr)]\n    print(arr[i], kids)",
+   "out": "4 5\n1\n1 [2, 3]\n2 [4, 5]\n3 [6]\n4 []\n5 []\n6 []",
+   "cap": "Finding children and parents by index arithmetic."
+  },
+  {
+   "t": "note",
+   "k": "gotcha",
+   "x": "The array form keeps a slot for **every position**, even under missing nodes. The level-order list for `build` skips them. Take the tree where 1 has right child 2, and 2 has left child 3. For `build` it is `[1, None, 2, 3]`. In array form it is `[1, None, 2, None, None, 3]`, since 3 sits at index 2 * 2 + 1 = 5. A skewed chain of `n` nodes needs 2^n - 1 slots, so the array form only suits complete trees."
+  },
+  {
+   "t": "h",
+   "x": "Depth-first traversals: preorder, inorder, postorder"
+  },
+  {
+   "t": "p",
+   "x": "A **traversal** visits every node exactly once. A **depth-first** traversal goes as deep as it can down one branch before it backs up and tries the next. The three classic ones differ only in **when** the node itself is visited, compared with its two subtrees:"
+  },
+  {
+   "t": "ul",
+   "x": [
+    "**Preorder**: the node, then its left subtree, then its right subtree. The root comes first.",
+    "**Inorder**: the left subtree, then the node, then the right subtree. The root comes in the middle.",
+    "**Postorder**: the left subtree, then the right subtree, then the node. The root comes last."
+   ]
+  },
+  {
+   "t": "p",
+   "x": "Each subtree is visited with the same rule, so the code is naturally **recursive**: a function that calls itself on smaller inputs. The base case is an empty tree (`None`), where there is nothing to do."
+  },
+  {
+   "t": "code",
+   "x": "# TreeNode as defined above, and the example tree\nclass TreeNode:\n    def __init__(self, val, left=None, right=None):\n        self.val = val\n        self.left = left\n        self.right = right\n\nroot = TreeNode(1,\n    TreeNode(2, TreeNode(4), TreeNode(5)),\n    TreeNode(3, None, TreeNode(6)))\n\ndef preorder(node, out):\n    if node is None:\n        return\n    out.append(node.val)       # node first\n    preorder(node.left, out)\n    preorder(node.right, out)\n\ndef inorder(node, out):\n    if node is None:\n        return\n    inorder(node.left, out)\n    out.append(node.val)       # node in the middle\n    inorder(node.right, out)\n\ndef postorder(node, out):\n    if node is None:\n        return\n    postorder(node.left, out)\n    postorder(node.right, out)\n    out.append(node.val)       # node last\n\nfor walk in (preorder, inorder, postorder):\n    out = []\n    walk(root, out)\n    print(walk.__name__, out)",
+   "out": "preorder [1, 2, 4, 5, 3, 6]\ninorder [4, 2, 5, 1, 3, 6]\npostorder [4, 5, 2, 6, 3, 1]",
+   "cap": "The three orders on the example tree."
+  },
+  {
+   "t": "code",
+   "x": "        1\n       / \\\n      2   3\n     / \\   \\\n    4   5   6"
+  },
+  {
+   "t": "p",
+   "x": "Here is preorder traced by hand on that tree. Follow the calls: each one visits its node, finishes the whole left subtree, then the whole right subtree."
+  },
+  {
+   "t": "ul",
+   "x": [
+    "At 1: visit **1**. Go left to 2.",
+    "At 2: visit **2**. Go left to 4.",
+    "At 4: visit **4**. Both children are `None`, so return to 2.",
+    "Back at 2: go right to 5, visit **5**, return. 2 is finished, so return to 1.",
+    "Back at 1: go right to 3, visit **3**. Its left is `None`.",
+    "At 3: go right to 6, visit **6**. Everything returns. The order is 1, 2, 4, 5, 3, 6."
+   ],
+   "ord": true
+  },
+  {
+   "t": "table",
+   "head": [
+    "order",
+    "rule",
+    "result on the example"
+   ],
+   "rows": [
+    [
+     "preorder",
+     "node, left, right",
+     "1 2 4 5 3 6"
+    ],
+    [
+     "inorder",
+     "left, node, right",
+     "4 2 5 1 3 6"
+    ],
+    [
+     "postorder",
+     "left, right, node",
+     "4 5 2 6 3 1"
+    ]
+   ]
+  },
+  {
+   "t": "note",
+   "k": "tip",
+   "x": "A quick way to read off the orders: trace a line round the outside of the tree, starting on the left of the root and hugging every node. Preorder lists a node when the line passes its **left** side, inorder when it passes **underneath**, postorder when it passes its **right** side."
+  },
+  {
+   "t": "note",
+   "k": "why",
+   "x": "Each order has its own uses. **Preorder** sees a parent before its children, so it suits copying or saving a tree. **Inorder** on a binary search tree gives the values in sorted order. **Postorder** sees the children first, so it suits any job where a node needs its children's answers, such as working out heights or deleting a tree."
+  },
+  {
+   "t": "note",
+   "k": "perf",
+   "x": "Each node is visited once and does a fixed amount of work, so each traversal is `O(n)` time. The call stack holds one call for each node on the current path, so the extra space is `O(h)`. Python stops recursion at about 1000 calls deep, so a skewed tree with thousands of nodes needs the stack versions in the next topic."
+  },
+  {
+   "t": "guess",
+   "code": "class TreeNode:\n    def __init__(self, val, left=None, right=None):\n        self.val = val\n        self.left = left\n        self.right = right\n\nroot = TreeNode(1, None, TreeNode(2, TreeNode(3)))\nout = []\ndef inorder(node):\n    if node:\n        inorder(node.left)\n        out.append(node.val)\n        inorder(node.right)\ninorder(root)\nprint(*out)",
+   "out": "1 3 2",
+   "why": "The tree is 1, with right child 2, and 2 has left child 3. Inorder visits 1 (it has no left subtree), then the right subtree of 1 in inorder: the left of 2 first, which is 3, then 2. So 1 3 2."
+  },
+  {
+   "t": "h",
+   "x": "Iterative traversals with an explicit stack"
+  },
+  {
+   "t": "p",
+   "x": "A recursive call remembers \"where was I?\" on Python's **call stack**. You can keep that information yourself in a plain list used as a **stack**: last in, first out, with `append` to push and `pop` to take the newest item. This removes the recursion limit, and interviewers often ask for it as a follow-up."
+  },
+  {
+   "t": "p",
+   "x": "**Preorder** is the easiest. Pop a node, visit it, then push its children. Push the **right** child first, so the left one is on top and comes out first."
+  },
+  {
+   "t": "code",
+   "x": "# TreeNode as defined above, and the example tree\nclass TreeNode:\n    def __init__(self, val, left=None, right=None):\n        self.val = val\n        self.left = left\n        self.right = right\n\nroot = TreeNode(1,\n    TreeNode(2, TreeNode(4), TreeNode(5)),\n    TreeNode(3, None, TreeNode(6)))\n\ndef preorder(root):\n    if root is None:\n        return []\n    out, stack = [], [root]\n    while stack:\n        node = stack.pop()\n        out.append(node.val)\n        # right first, so left is popped first\n        if node.right:\n            stack.append(node.right)\n        if node.left:\n            stack.append(node.left)\n    return out\n\nprint(preorder(root))",
+   "out": "[1, 2, 4, 5, 3, 6]"
+  },
+  {
+   "t": "table",
+   "head": [
+    "step",
+    "pop",
+    "visited so far",
+    "stack after, top on the right"
+   ],
+   "rows": [
+    [
+     "1",
+     "1",
+     "1",
+     "[3, 2]"
+    ],
+    [
+     "2",
+     "2",
+     "1 2",
+     "[3, 5, 4]"
+    ],
+    [
+     "3",
+     "4",
+     "1 2 4",
+     "[3, 5]"
+    ],
+    [
+     "4",
+     "5",
+     "1 2 4 5",
+     "[3]"
+    ],
+    [
+     "5",
+     "3",
+     "1 2 4 5 3",
+     "[6]"
+    ],
+    [
+     "6",
+     "6",
+     "1 2 4 5 3 6",
+     "[]"
+    ]
+   ]
+  },
+  {
+   "t": "p",
+   "x": "**Inorder** must visit a node only after its whole left subtree. So walk left as far as possible, pushing every node you pass. When you cannot go further left, pop the top node, visit it, then move to its right child and repeat the go-left loop from there."
+  },
+  {
+   "t": "code",
+   "x": "# TreeNode as defined above, and the example tree\nclass TreeNode:\n    def __init__(self, val, left=None, right=None):\n        self.val = val\n        self.left = left\n        self.right = right\n\nroot = TreeNode(1,\n    TreeNode(2, TreeNode(4), TreeNode(5)),\n    TreeNode(3, None, TreeNode(6)))\n\ndef inorder(root):\n    out, stack = [], []\n    node = root\n    while node or stack:\n        while node:            # go left as far as possible\n            stack.append(node)\n            node = node.left\n        node = stack.pop()\n        out.append(node.val)\n        node = node.right      # then try the right subtree\n    return out\n\nprint(inorder(root))",
+   "out": "[4, 2, 5, 1, 3, 6]"
+  },
+  {
+   "t": "table",
+   "head": [
+    "what happens",
+    "stack after",
+    "visited so far"
+   ],
+   "rows": [
+    [
+     "go left: push 1, 2, 4",
+     "[1, 2, 4]",
+     ""
+    ],
+    [
+     "pop 4, visit, its right is None",
+     "[1, 2]",
+     "4"
+    ],
+    [
+     "pop 2, visit, move right to 5",
+     "[1]",
+     "4 2"
+    ],
+    [
+     "go left: push 5",
+     "[1, 5]",
+     "4 2"
+    ],
+    [
+     "pop 5, visit, its right is None",
+     "[1]",
+     "4 2 5"
+    ],
+    [
+     "pop 1, visit, move right to 3",
+     "[]",
+     "4 2 5 1"
+    ],
+    [
+     "go left: push 3",
+     "[3]",
+     "4 2 5 1"
+    ],
+    [
+     "pop 3, visit, move right to 6",
+     "[]",
+     "4 2 5 1 3"
+    ],
+    [
+     "go left: push 6",
+     "[6]",
+     "4 2 5 1 3"
+    ],
+    [
+     "pop 6, visit, nothing left",
+     "[]",
+     "4 2 5 1 3 6"
+    ]
+   ]
+  },
+  {
+   "t": "p",
+   "x": "**Postorder** is the trickiest, because a node must wait until **both** subtrees are done. The neat trick uses **two stacks**. Run a preorder that pushes the left child before the right one: it visits node, right, left. Collect those nodes on a second stack. Reversed, node, right, left becomes left, right, node, which is postorder."
+  },
+  {
+   "t": "code",
+   "x": "# TreeNode as defined above, and the example tree\nclass TreeNode:\n    def __init__(self, val, left=None, right=None):\n        self.val = val\n        self.left = left\n        self.right = right\n\nroot = TreeNode(1,\n    TreeNode(2, TreeNode(4), TreeNode(5)),\n    TreeNode(3, None, TreeNode(6)))\n\ndef postorder(root):\n    if root is None:\n        return []\n    s1, s2 = [root], []\n    while s1:\n        node = s1.pop()\n        s2.append(node)        # order: node, right, left\n        if node.left:\n            s1.append(node.left)\n        if node.right:\n            s1.append(node.right)\n    return [n.val for n in reversed(s2)]\n\nprint(postorder(root))",
+   "out": "[4, 5, 2, 6, 3, 1]",
+   "cap": "s2 fills up as 1 3 6 2 5 4; reversed that is 4 5 2 6 3 1."
+  },
+  {
+   "t": "p",
+   "x": "With **one stack**, use the go-left loop from inorder, but before visiting the node on top, check its right child. If the right child exists and has not been visited yet, go there first. To know whether it has been visited, keep a pointer `last` to the node visited most recently: when you come back up to a node straight after finishing its right subtree, `last` is that right child."
+  },
+  {
+   "t": "code",
+   "x": "# TreeNode as defined above, and the example tree\nclass TreeNode:\n    def __init__(self, val, left=None, right=None):\n        self.val = val\n        self.left = left\n        self.right = right\n\nroot = TreeNode(1,\n    TreeNode(2, TreeNode(4), TreeNode(5)),\n    TreeNode(3, None, TreeNode(6)))\n\ndef postorder(root):\n    out, stack = [], []\n    node, last = root, None\n    while node or stack:\n        while node:\n            stack.append(node)\n            node = node.left\n        top = stack[-1]\n        # right subtree exists and is not done: go there\n        if top.right and top.right is not last:\n            node = top.right\n        else:\n            stack.pop()\n            out.append(top.val)\n            last = top\n    return out\n\nprint(postorder(root))",
+   "out": "[4, 5, 2, 6, 3, 1]"
+  },
+  {
+   "t": "ul",
+   "x": [
+    "Push 1, 2, 4. Top is 4 with no right child: visit **4**, `last` is 4.",
+    "Top is 2. Its right child 5 is not `last`, so go to 5 and push it.",
+    "Top is 5 with no right child: visit **5**, `last` is 5.",
+    "Top is 2 again. Its right child is `last`, so the right side is done: visit **2**.",
+    "Top is 1. Right child 3 is new: push 3. Top is 3, right child 6 is new: push 6.",
+    "Visit **6**, then 3 (its right child is `last`), then 1. The order is 4, 5, 2, 6, 3, 1."
+   ],
+   "ord": true
+  },
+  {
+   "t": "note",
+   "k": "why",
+   "x": "Without `last`, you reach a node twice from below (once after its left subtree, once after its right) and cannot tell which time it is. Comparing the right child with `last` answers that in O(1)."
+  },
+  {
+   "t": "note",
+   "k": "perf",
+   "x": "Every version pushes and pops each node once, so all are `O(n)` time. The stack holds at most the nodes on one path, `O(h)`, except the two-stack postorder, whose second stack holds all `n` nodes."
+  },
+  {
+   "t": "h",
+   "x": "Breadth-first: level order with a queue"
+  },
+  {
+   "t": "p",
+   "x": "**Breadth-first search** (BFS) visits the tree level by level: the root, then every node at depth 1 from left to right, then depth 2, and so on. This is **level order**. It needs a **queue**, because the nodes you discover first must be visited first. Use `collections.deque`: `append` adds at the back and `popleft` takes from the front, both in O(1). A plain list's `pop(0)` is O(n), since every other item has to shift along."
+  },
+  {
+   "t": "code",
+   "x": "# TreeNode as defined above, and the example tree\nclass TreeNode:\n    def __init__(self, val, left=None, right=None):\n        self.val = val\n        self.left = left\n        self.right = right\n\nroot = TreeNode(1,\n    TreeNode(2, TreeNode(4), TreeNode(5)),\n    TreeNode(3, None, TreeNode(6)))\n\nfrom collections import deque\n\ndef level_order(root):\n    if root is None:\n        return []\n    out, queue = [], deque([root])\n    while queue:\n        node = queue.popleft()\n        out.append(node.val)\n        if node.left:\n            queue.append(node.left)\n        if node.right:\n            queue.append(node.right)\n    return out\n\nprint(level_order(root))",
+   "out": "[1, 2, 3, 4, 5, 6]"
+  },
+  {
+   "t": "p",
+   "x": "Many problems want the levels **grouped**, one list per level. The key fact: at the start of each round of the outer loop, the queue holds **exactly one whole level**. So read `len(queue)` first, pop exactly that many nodes, and every child added during the round belongs to the next level."
+  },
+  {
+   "t": "code",
+   "x": "# TreeNode as defined above, and the example tree\nclass TreeNode:\n    def __init__(self, val, left=None, right=None):\n        self.val = val\n        self.left = left\n        self.right = right\n\nroot = TreeNode(1,\n    TreeNode(2, TreeNode(4), TreeNode(5)),\n    TreeNode(3, None, TreeNode(6)))\n\nfrom collections import deque\n\ndef levels(root):\n    if root is None:\n        return []\n    result, queue = [], deque([root])\n    while queue:\n        level = []\n        for _ in range(len(queue)):  # size of this level\n            node = queue.popleft()\n            level.append(node.val)\n            if node.left:\n                queue.append(node.left)\n            if node.right:\n                queue.append(node.right)\n        result.append(level)\n    return result\n\nprint(levels(root))",
+   "out": "[[1], [2, 3], [4, 5, 6]]",
+   "cap": "Grouping by level with the queue length."
+  },
+  {
+   "t": "table",
+   "head": [
+    "round",
+    "queue at start",
+    "size",
+    "level built",
+    "queue at end"
+   ],
+   "rows": [
+    [
+     "1",
+     "[1]",
+     "1",
+     "[1]",
+     "[2, 3]"
+    ],
+    [
+     "2",
+     "[2, 3]",
+     "2",
+     "[2, 3]",
+     "[4, 5, 6]"
+    ],
+    [
+     "3",
+     "[4, 5, 6]",
+     "3",
+     "[4, 5, 6]",
+     "[]"
+    ]
+   ]
+  },
+  {
+   "t": "note",
+   "k": "gotcha",
+   "x": "Read `len(queue)` **once**, before the inner loop, as `range(len(queue))` does. Checking the length again inside the loop would mix in children of this level."
+  },
+  {
+   "t": "note",
+   "k": "perf",
+   "x": "Each node enters and leaves the queue once: `O(n)` time. The queue holds about one level at a time, so the space is `O(w)`, where `w` is the largest number of nodes on any level. For a perfect tree the last level holds about half the nodes, so `w` can be close to `n / 2`."
+  },
+  {
+   "t": "note",
+   "k": "ask",
+   "x": "Many level questions are this same loop with a small change: reverse every other level (zigzag), keep only the last value of each level (right side view), or average each level. The next section covers the views."
+  },
+  {
+   "t": "h",
+   "x": "All three orders in one pass"
+  },
+  {
+   "t": "p",
+   "x": "Watch the recursive traversal closely and you see that it is at each node **three times**: when it first arrives, when the left subtree has finished, and when the right subtree has finished. Preorder records the node at the first moment, inorder at the second, postorder at the third."
+  },
+  {
+   "t": "p",
+   "x": "You can copy this with a stack of **pairs**: a node and a **state** number saying which moment comes next for it. State 1 means \"just arrived\", 2 means \"left subtree done\", 3 means \"both subtrees done\"."
+  },
+  {
+   "t": "ul",
+   "x": [
+    "Pop a node in state 1: add it to preorder, push it back as state 2, then push its left child in state 1.",
+    "Pop a node in state 2: add it to inorder, push it back as state 3, then push its right child in state 1.",
+    "Pop a node in state 3: add it to postorder. It is finished."
+   ]
+  },
+  {
+   "t": "code",
+   "x": "# TreeNode as defined above, and the example tree\nclass TreeNode:\n    def __init__(self, val, left=None, right=None):\n        self.val = val\n        self.left = left\n        self.right = right\n\nroot = TreeNode(1,\n    TreeNode(2, TreeNode(4), TreeNode(5)),\n    TreeNode(3, None, TreeNode(6)))\n\ndef all_orders(root):\n    pre, ino, post = [], [], []\n    if root is None:\n        return pre, ino, post\n    stack = [(root, 1)]\n    while stack:\n        node, state = stack.pop()\n        if state == 1:\n            pre.append(node.val)\n            stack.append((node, 2))\n            if node.left:\n                stack.append((node.left, 1))\n        elif state == 2:\n            ino.append(node.val)\n            stack.append((node, 3))\n            if node.right:\n                stack.append((node.right, 1))\n        else:\n            post.append(node.val)\n    return pre, ino, post\n\nfor order in all_orders(root):\n    print(order)",
+   "out": "[1, 2, 4, 5, 3, 6]\n[4, 2, 5, 1, 3, 6]\n[4, 5, 2, 6, 3, 1]"
+  },
+  {
+   "t": "p",
+   "x": "Here it is traced on a tiny tree: 1 with left child 2 and right child 3. Each stack entry is written as node:state."
+  },
+  {
+   "t": "table",
+   "head": [
+    "step",
+    "pop",
+    "action",
+    "stack after"
+   ],
+   "rows": [
+    [
+     "1",
+     "1:1",
+     "pre gets 1, push 1:2, push 2:1",
+     "[1:2, 2:1]"
+    ],
+    [
+     "2",
+     "2:1",
+     "pre gets 2, push 2:2, no left child",
+     "[1:2, 2:2]"
+    ],
+    [
+     "3",
+     "2:2",
+     "in gets 2, push 2:3, no right child",
+     "[1:2, 2:3]"
+    ],
+    [
+     "4",
+     "2:3",
+     "post gets 2",
+     "[1:2]"
+    ],
+    [
+     "5",
+     "1:2",
+     "in gets 1, push 1:3, push 3:1",
+     "[1:3, 3:1]"
+    ],
+    [
+     "6",
+     "3:1",
+     "pre gets 3, push 3:2",
+     "[1:3, 3:2]"
+    ],
+    [
+     "7",
+     "3:2",
+     "in gets 3, push 3:3",
+     "[1:3, 3:3]"
+    ],
+    [
+     "8",
+     "3:3",
+     "post gets 3",
+     "[1:3]"
+    ],
+    [
+     "9",
+     "1:3",
+     "post gets 1",
+     "[]"
+    ]
+   ]
+  },
+  {
+   "t": "p",
+   "x": "The result is preorder 1 2 3, inorder 2 1 3 and postorder 2 3 1, exactly what the three recursive functions give."
+  },
+  {
+   "t": "note",
+   "k": "perf",
+   "x": "Each node is pushed three times, once per state, so the work is about `3n`, which is `O(n)`. The stack holds the current path plus a few extra entries, `O(h)`."
+  },
+  {
+   "t": "h",
+   "x": "Thinking recursively about trees"
+  },
+  {
+   "t": "p",
+   "x": "Most tree problems give way to a single question: **if I already had the answer for the left subtree and for the right subtree, how would I get the answer for the whole tree?** Turn that into code with four steps:"
+  },
+  {
+   "t": "ul",
+   "x": [
+    "Decide what the function **returns** for a subtree: a count, a height, a sum, True or False.",
+    "Write the **base case**: what it returns for an empty tree, `None`.",
+    "Call the function on `node.left` and `node.right`, and **trust** the two answers. You do not need to trace inside them.",
+    "**Combine** the two answers with the node's own value and return the result."
+   ],
+   "ord": true
+  },
+  {
+   "t": "code",
+   "x": "# TreeNode as defined above, and the example tree\nclass TreeNode:\n    def __init__(self, val, left=None, right=None):\n        self.val = val\n        self.left = left\n        self.right = right\n\nroot = TreeNode(1,\n    TreeNode(2, TreeNode(4), TreeNode(5)),\n    TreeNode(3, None, TreeNode(6)))\n\ndef count(node):\n    if node is None:\n        return 0\n    return 1 + count(node.left) + count(node.right)\n\ndef total(node):\n    if node is None:\n        return 0\n    return node.val + total(node.left) + total(node.right)\n\ndef height(node):\n    if node is None:\n        return 0\n    return 1 + max(height(node.left), height(node.right))\n\nprint(count(root), total(root), height(root))",
+   "out": "6 21 3",
+   "cap": "Three answers, each built from the two children's answers."
+  },
+  {
+   "t": "p",
+   "x": "The answers come back up from the leaves, so this is really a postorder: a node finishes only after both children have finished. Here is `height` on the example tree, in the order the calls finish:"
+  },
+  {
+   "t": "table",
+   "head": [
+    "node",
+    "left answer",
+    "right answer",
+    "returns"
+   ],
+   "rows": [
+    [
+     "4",
+     "0",
+     "0",
+     "1"
+    ],
+    [
+     "5",
+     "0",
+     "0",
+     "1"
+    ],
+    [
+     "2",
+     "1",
+     "1",
+     "2"
+    ],
+    [
+     "6",
+     "0",
+     "0",
+     "1"
+    ],
+    [
+     "3",
+     "0",
+     "1",
+     "2"
+    ],
+    [
+     "1",
+     "2",
+     "2",
+     "3"
+    ]
+   ]
+  },
+  {
+   "t": "p",
+   "x": "Now a harder question: is the tree **balanced** (at every node, the left and right heights differ by at most 1)? The obvious way calls `height` on both children of every node and then checks the children the same way. But `height` walks the whole subtree, so a node gets walked again by every one of its ancestors. The total work is the sum of all the depths, which is `O(n * h)`: about `n log n` for a balanced tree."
+  },
+  {
+   "t": "p",
+   "x": "The fix is to let **one** function return the height **and** report trouble. A height is never negative, so return `-1` to mean \"this subtree is not balanced\". Once a child says -1, pass it straight up. Each node is now visited exactly once, so the whole check is `O(n)`."
+  },
+  {
+   "t": "code",
+   "x": "# TreeNode as defined above, and the example tree\nclass TreeNode:\n    def __init__(self, val, left=None, right=None):\n        self.val = val\n        self.left = left\n        self.right = right\n\nroot = TreeNode(1,\n    TreeNode(2, TreeNode(4), TreeNode(5)),\n    TreeNode(3, None, TreeNode(6)))\n\ndef check(node):\n    # height of the subtree, or -1 if it is unbalanced\n    if node is None:\n        return 0\n    lh = check(node.left)\n    if lh == -1:\n        return -1\n    rh = check(node.right)\n    if rh == -1:\n        return -1\n    if abs(lh - rh) > 1:\n        return -1\n    return 1 + max(lh, rh)\n\nprint(check(root))\nchain = TreeNode(1, TreeNode(2, TreeNode(3)))\nprint(check(chain))",
+   "out": "3\n-1",
+   "cap": "3 is the height, so balanced. The chain 1, 2, 3 going left returns -1."
+  },
+  {
+   "t": "p",
+   "x": "The **diameter** (the longest path between any two nodes, counted in edges) uses the same trick. Picture the highest node on the longest path. The path goes from there down the left side as far as possible and down the right side as far as possible, so its length is `left height + right height`. Every height is being worked out anyway, so keep the best sum seen in a variable outside the function."
+  },
+  {
+   "t": "code",
+   "x": "# TreeNode as defined above, and the example tree\nclass TreeNode:\n    def __init__(self, val, left=None, right=None):\n        self.val = val\n        self.left = left\n        self.right = right\n\nroot = TreeNode(1,\n    TreeNode(2, TreeNode(4), TreeNode(5)),\n    TreeNode(3, None, TreeNode(6)))\n\ndef diameter(root):\n    best = 0\n\n    def height(node):\n        nonlocal best\n        if node is None:\n            return 0\n        lh = height(node.left)\n        rh = height(node.right)\n        best = max(best, lh + rh)  # path turning here\n        return 1 + max(lh, rh)     # what the parent needs\n\n    height(root)\n    return best\n\nprint(diameter(root))",
+   "out": "4",
+   "cap": "The longest path is 4, 2, 1, 3, 6: four edges."
+  },
+  {
+   "t": "note",
+   "k": "why",
+   "x": "This is the pattern to remember: the function **returns** what the parent needs (a height) and **records** on the side what the question asks for (the best path). The parent cannot use a path that turns at a child, because a path cannot split in two, so the two values must be kept apart. The maximum path sum drill below works the same way."
+  },
+  {
+   "t": "note",
+   "k": "perf",
+   "x": "The recursion goes `h` calls deep. For a skewed tree of many thousands of nodes, Python hits its recursion limit, so either use a stack or raise the limit with `sys.setrecursionlimit` and accept the risk."
+  },
+  {
+   "t": "p",
+   "x": "Time to practise. Every drill takes the **root** of a tree (or `None` for an empty tree). The examples write each tree as a level-order list for `build`. Most problems here have a short recursive answer; make sure you can also explain its cost in terms of `n` (the number of nodes) and `h` (the height)."
+  },
+  {
+   "t": "drill",
+   "lvl": "beginner",
+   "title": "Inorder traversal",
+   "tag": "traversal",
+   "stmt": "Given the root of a binary tree, return a list of its values in **inorder**: the left subtree, then the node, then the right subtree. An empty tree (`root` is `None`) gives `[]`.",
+   "ex": "[1, 2, 3, 4, 5, None, 6]  ->  [4, 2, 5, 1, 3, 6]\n[1, None, 2, 3]  ->  [1, 3, 2]\n[]  ->  []",
+   "hint": "With recursion: handle `None`, then left, node, right. Without it: push nodes while you walk left, then pop one and step right.",
+   "approaches": [
+    {
+     "name": "Recursive",
+     "idea": "A helper walks the tree: it does nothing for `None`, otherwise it walks the left subtree, records the node, then walks the right subtree. The helper adds to one shared list, so no lists are copied.",
+     "code": "# TreeNode and build() are from the first topic.\ndef inorder(root):\n    out = []\n\n    def walk(node):\n        if node is None:\n            return\n        walk(node.left)\n        out.append(node.val)\n        walk(node.right)\n\n    walk(root)\n    return out",
+     "time": "O(n)",
+     "space": "O(h)",
+     "why": "Each of the `n` nodes is visited once with O(1) work, so O(n) time. The call stack holds one call per node on the current path, at most the height `h`: about log n when balanced, but `n` for a skewed tree. The output list is the answer itself, so it is not counted as extra space.",
+     "test": "class TreeNode:\n    def __init__(self, val, left=None, right=None):\n        self.val = val\n        self.left = left\n        self.right = right\n\nfrom collections import deque\n\ndef build(values):\n    # level-order list -> tree; None means no child\n    if not values or values[0] is None:\n        return None\n    root = TreeNode(values[0])\n    queue = deque([root])\n    i = 1\n    while queue and i < len(values):\n        node = queue.popleft()\n        # the next value is this node's left child\n        if values[i] is not None:\n            node.left = TreeNode(values[i])\n            queue.append(node.left)\n        i += 1\n        # then its right child, if any values remain\n        if i < len(values) and values[i] is not None:\n            node.right = TreeNode(values[i])\n            queue.append(node.right)\n        i += 1\n    return root\n\nassert inorder(build([1, 2, 3, 4, 5, None, 6])) == [4, 2, 5, 1, 3, 6]\nassert inorder(build([1, None, 2, 3])) == [1, 3, 2]\nassert inorder(build([])) == []\nassert inorder(build([7])) == [7]\nassert inorder(build([3, 2, None, 1])) == [1, 2, 3]\nassert inorder(build([1, None, 2, None, 3])) == [1, 2, 3]"
+    },
+    {
+     "name": "Iterative with a stack",
+     "idea": "Copy the call stack by hand. Push nodes while walking left. When there is no left child, pop the top node, record it, and move to its right child, then go left again from there.",
+     "code": "# TreeNode and build() are from the first topic.\ndef inorder(root):\n    out, stack = [], []\n    node = root\n    while node or stack:\n        while node:  # go left as far as possible\n            stack.append(node)\n            node = node.left\n        node = stack.pop()\n        out.append(node.val)\n        node = node.right\n    return out",
+     "time": "O(n)",
+     "space": "O(h)",
+     "why": "Every node is pushed once and popped once, so O(n) time. The stack only holds nodes on the path from the root to the current node, at most `h`. The cost matches recursion, but there is no recursion limit, so a chain of thousands of nodes works.",
+     "test": "class TreeNode:\n    def __init__(self, val, left=None, right=None):\n        self.val = val\n        self.left = left\n        self.right = right\n\nfrom collections import deque\n\ndef build(values):\n    # level-order list -> tree; None means no child\n    if not values or values[0] is None:\n        return None\n    root = TreeNode(values[0])\n    queue = deque([root])\n    i = 1\n    while queue and i < len(values):\n        node = queue.popleft()\n        # the next value is this node's left child\n        if values[i] is not None:\n            node.left = TreeNode(values[i])\n            queue.append(node.left)\n        i += 1\n        # then its right child, if any values remain\n        if i < len(values) and values[i] is not None:\n            node.right = TreeNode(values[i])\n            queue.append(node.right)\n        i += 1\n    return root\n\nassert inorder(build([1, 2, 3, 4, 5, None, 6])) == [4, 2, 5, 1, 3, 6]\nassert inorder(build([1, None, 2, 3])) == [1, 3, 2]\nassert inorder(build([])) == []\nassert inorder(build([7])) == [7]\nassert inorder(build([3, 2, None, 1])) == [1, 2, 3]\nassert inorder(build([1, None, 2, None, 3])) == [1, 2, 3]\ndeep = build([0] + [x for i in range(1, 5000)\n                    for x in (i, None)])\nassert inorder(deep) == list(range(4999, -1, -1))"
+    }
+   ],
+   "takeaway": "Inorder is left, node, right; the stack version walks left, pops, then steps right."
+  },
+  {
+   "t": "drill",
+   "lvl": "beginner",
+   "title": "Preorder traversal",
+   "tag": "traversal",
+   "stmt": "Given the root of a binary tree, return a list of its values in **preorder**: the node, then the left subtree, then the right subtree. An empty tree gives `[]`.",
+   "ex": "[1, 2, 3, 4, 5, None, 6]  ->  [1, 2, 4, 5, 3, 6]\n[1, None, 2, 3]  ->  [1, 2, 3]\n[]  ->  []",
+   "hint": "Record the node before visiting its children. With a stack, push the right child before the left one.",
+   "approaches": [
+    {
+     "name": "Recursive",
+     "idea": "Record the node, walk its left subtree, then walk its right subtree. Stop at `None`.",
+     "code": "# TreeNode and build() are from the first topic.\ndef preorder(root):\n    out = []\n\n    def walk(node):\n        if node is None:\n            return\n        out.append(node.val)\n        walk(node.left)\n        walk(node.right)\n\n    walk(root)\n    return out",
+     "time": "O(n)",
+     "space": "O(h)",
+     "why": "One visit per node with O(1) work gives O(n). The deepest the calls nest is the height `h`, so the call stack is O(h): O(log n) if balanced, O(n) if skewed.",
+     "test": "class TreeNode:\n    def __init__(self, val, left=None, right=None):\n        self.val = val\n        self.left = left\n        self.right = right\n\nfrom collections import deque\n\ndef build(values):\n    # level-order list -> tree; None means no child\n    if not values or values[0] is None:\n        return None\n    root = TreeNode(values[0])\n    queue = deque([root])\n    i = 1\n    while queue and i < len(values):\n        node = queue.popleft()\n        # the next value is this node's left child\n        if values[i] is not None:\n            node.left = TreeNode(values[i])\n            queue.append(node.left)\n        i += 1\n        # then its right child, if any values remain\n        if i < len(values) and values[i] is not None:\n            node.right = TreeNode(values[i])\n            queue.append(node.right)\n        i += 1\n    return root\n\nassert preorder(build([1, 2, 3, 4, 5, None, 6])) == [1, 2, 4, 5, 3, 6]\nassert preorder(build([1, None, 2, 3])) == [1, 2, 3]\nassert preorder(build([])) == []\nassert preorder(build([7])) == [7]\nassert preorder(build([3, 2, None, 1])) == [3, 2, 1]\nassert preorder(build([1, 2, 3, None, 4])) == [1, 2, 4, 3]"
+    },
+    {
+     "name": "Iterative with a stack",
+     "idea": "Start with the root on a stack. Pop a node, record it, then push its right child and then its left child, so the left child is on top and comes out next.",
+     "code": "# TreeNode and build() are from the first topic.\ndef preorder(root):\n    if root is None:\n        return []\n    out, stack = [], [root]\n    while stack:\n        node = stack.pop()\n        out.append(node.val)\n        if node.right:\n            stack.append(node.right)\n        if node.left:\n            stack.append(node.left)\n    return out",
+     "time": "O(n)",
+     "space": "O(h)",
+     "why": "Each node is pushed and popped once, so O(n). The stack holds the nodes waiting to be visited: for every node on the current path, at most its one pending right child, so O(h) entries. No recursion, so no depth limit.",
+     "test": "class TreeNode:\n    def __init__(self, val, left=None, right=None):\n        self.val = val\n        self.left = left\n        self.right = right\n\nfrom collections import deque\n\ndef build(values):\n    # level-order list -> tree; None means no child\n    if not values or values[0] is None:\n        return None\n    root = TreeNode(values[0])\n    queue = deque([root])\n    i = 1\n    while queue and i < len(values):\n        node = queue.popleft()\n        # the next value is this node's left child\n        if values[i] is not None:\n            node.left = TreeNode(values[i])\n            queue.append(node.left)\n        i += 1\n        # then its right child, if any values remain\n        if i < len(values) and values[i] is not None:\n            node.right = TreeNode(values[i])\n            queue.append(node.right)\n        i += 1\n    return root\n\nassert preorder(build([1, 2, 3, 4, 5, None, 6])) == [1, 2, 4, 5, 3, 6]\nassert preorder(build([1, None, 2, 3])) == [1, 2, 3]\nassert preorder(build([])) == []\nassert preorder(build([7])) == [7]\nassert preorder(build([3, 2, None, 1])) == [3, 2, 1]\nassert preorder(build([1, 2, 3, None, 4])) == [1, 2, 4, 3]\ndeep = build([0] + [x for i in range(1, 5000)\n                    for x in (i, None)])\nassert preorder(deep) == list(range(5000))"
+    }
+   ],
+   "takeaway": "Preorder records a node before its children; on a stack, push right before left."
+  },
+  {
+   "t": "drill",
+   "lvl": "easy",
+   "title": "Postorder traversal",
+   "tag": "traversal",
+   "stmt": "Given the root of a binary tree, return a list of its values in **postorder**: the left subtree, then the right subtree, then the node. An empty tree gives `[]`.",
+   "ex": "[1, 2, 3, 4, 5, None, 6]  ->  [4, 5, 2, 6, 3, 1]\n[1, None, 2, 3]  ->  [3, 2, 1]\n[]  ->  []",
+   "hint": "Recursively it is one line moved. Iteratively, try node, right, left and reverse it, or remember the last node you visited.",
+   "approaches": [
+    {
+     "name": "Recursive",
+     "idea": "Walk the left subtree, walk the right subtree, then record the node.",
+     "code": "# TreeNode and build() are from the first topic.\ndef postorder(root):\n    out = []\n\n    def walk(node):\n        if node is None:\n            return\n        walk(node.left)\n        walk(node.right)\n        out.append(node.val)\n\n    walk(root)\n    return out",
+     "time": "O(n)",
+     "space": "O(h)",
+     "why": "One visit per node gives O(n) time. The call stack is as deep as the current path, at most the height `h`.",
+     "test": "class TreeNode:\n    def __init__(self, val, left=None, right=None):\n        self.val = val\n        self.left = left\n        self.right = right\n\nfrom collections import deque\n\ndef build(values):\n    # level-order list -> tree; None means no child\n    if not values or values[0] is None:\n        return None\n    root = TreeNode(values[0])\n    queue = deque([root])\n    i = 1\n    while queue and i < len(values):\n        node = queue.popleft()\n        # the next value is this node's left child\n        if values[i] is not None:\n            node.left = TreeNode(values[i])\n            queue.append(node.left)\n        i += 1\n        # then its right child, if any values remain\n        if i < len(values) and values[i] is not None:\n            node.right = TreeNode(values[i])\n            queue.append(node.right)\n        i += 1\n    return root\n\nassert postorder(build([1, 2, 3, 4, 5, None, 6])) == [4, 5, 2, 6, 3, 1]\nassert postorder(build([1, None, 2, 3])) == [3, 2, 1]\nassert postorder(build([])) == []\nassert postorder(build([7])) == [7]\nassert postorder(build([3, 2, None, 1])) == [1, 2, 3]\nassert postorder(build([1, 2, 3, None, 4])) == [4, 2, 3, 1]"
+    },
+    {
+     "name": "Two stacks",
+     "idea": "A preorder that pushes left before right visits node, right, left. Collect the nodes in that order on a second stack. Reversed, that is left, right, node: postorder.",
+     "code": "# TreeNode and build() are from the first topic.\ndef postorder(root):\n    if root is None:\n        return []\n    s1, s2 = [root], []\n    while s1:\n        node = s1.pop()\n        s2.append(node)\n        if node.left:\n            s1.append(node.left)\n        if node.right:\n            s1.append(node.right)\n    return [n.val for n in reversed(s2)]",
+     "time": "O(n)",
+     "space": "O(n)",
+     "why": "Each node passes through both stacks once, so O(n) time. The second stack ends up holding all `n` nodes, so the extra space is O(n), more than the O(h) of the other approaches.",
+     "test": "class TreeNode:\n    def __init__(self, val, left=None, right=None):\n        self.val = val\n        self.left = left\n        self.right = right\n\nfrom collections import deque\n\ndef build(values):\n    # level-order list -> tree; None means no child\n    if not values or values[0] is None:\n        return None\n    root = TreeNode(values[0])\n    queue = deque([root])\n    i = 1\n    while queue and i < len(values):\n        node = queue.popleft()\n        # the next value is this node's left child\n        if values[i] is not None:\n            node.left = TreeNode(values[i])\n            queue.append(node.left)\n        i += 1\n        # then its right child, if any values remain\n        if i < len(values) and values[i] is not None:\n            node.right = TreeNode(values[i])\n            queue.append(node.right)\n        i += 1\n    return root\n\nassert postorder(build([1, 2, 3, 4, 5, None, 6])) == [4, 5, 2, 6, 3, 1]\nassert postorder(build([1, None, 2, 3])) == [3, 2, 1]\nassert postorder(build([])) == []\nassert postorder(build([7])) == [7]\nassert postorder(build([3, 2, None, 1])) == [1, 2, 3]\nassert postorder(build([1, 2, 3, None, 4])) == [4, 2, 3, 1]\ndeep = build([0] + [x for i in range(1, 5000)\n                    for x in (i, None)])\nassert postorder(deep) == list(range(4999, -1, -1))"
+    },
+    {
+     "name": "One stack and a last-visited pointer",
+     "idea": "Use the go-left loop from inorder. Look at the node on top of the stack. If it has a right child that is not the node you visited last, go and handle that right subtree first. Otherwise both sides are done: pop it, record it and remember it as `last`.",
+     "code": "# TreeNode and build() are from the first topic.\ndef postorder(root):\n    out, stack = [], []\n    node, last = root, None\n    while node or stack:\n        while node:\n            stack.append(node)\n            node = node.left\n        top = stack[-1]\n        if top.right and top.right is not last:\n            node = top.right  # right side not done yet\n        else:\n            stack.pop()\n            out.append(top.val)\n            last = top\n    return out",
+     "time": "O(n)",
+     "space": "O(h)",
+     "why": "Every node is pushed and popped once, and each look at the top of the stack either moves on or pops, so O(n). The stack only holds the current path, so O(h). Comparing with `last` replaces the whole second stack.",
+     "test": "class TreeNode:\n    def __init__(self, val, left=None, right=None):\n        self.val = val\n        self.left = left\n        self.right = right\n\nfrom collections import deque\n\ndef build(values):\n    # level-order list -> tree; None means no child\n    if not values or values[0] is None:\n        return None\n    root = TreeNode(values[0])\n    queue = deque([root])\n    i = 1\n    while queue and i < len(values):\n        node = queue.popleft()\n        # the next value is this node's left child\n        if values[i] is not None:\n            node.left = TreeNode(values[i])\n            queue.append(node.left)\n        i += 1\n        # then its right child, if any values remain\n        if i < len(values) and values[i] is not None:\n            node.right = TreeNode(values[i])\n            queue.append(node.right)\n        i += 1\n    return root\n\nassert postorder(build([1, 2, 3, 4, 5, None, 6])) == [4, 5, 2, 6, 3, 1]\nassert postorder(build([1, None, 2, 3])) == [3, 2, 1]\nassert postorder(build([])) == []\nassert postorder(build([7])) == [7]\nassert postorder(build([3, 2, None, 1])) == [1, 2, 3]\nassert postorder(build([1, 2, 3, None, 4])) == [4, 2, 3, 1]\ndeep = build([0] + [x for i in range(1, 5000)\n                    for x in (i, None)])\nassert postorder(deep) == list(range(4999, -1, -1))"
+    }
+   ],
+   "takeaway": "Postorder is preorder's mirror reversed, or one stack plus a pointer to the last node finished."
+  },
+  {
+   "t": "drill",
+   "lvl": "easy",
+   "title": "Level order traversal",
+   "tag": "bfs",
+   "stmt": "Given the root of a binary tree, return its values level by level: a list of lists, one inner list per level, top level first, each read left to right. An empty tree gives `[]`.",
+   "ex": "[1, 2, 3, 4, 5, None, 6]  ->  [[1], [2, 3], [4, 5, 6]]\n[5, 1, 8, None, 2, 6]  ->  [[5], [1, 8], [2, 6]]\n[]  ->  []",
+   "hint": "A queue holds exactly one level at the start of each round. Its length tells you how many nodes to pop.",
+   "approaches": [
+    {
+     "name": "One depth at a time",
+     "idea": "Work out the height. Then for each depth `d` from 0, walk the tree from the root and collect the nodes exactly `d` steps down, left before right.",
+     "code": "# TreeNode and build() are from the first topic.\ndef level_order(root):\n    def height(node):\n        if node is None:\n            return 0\n        return 1 + max(height(node.left),\n                       height(node.right))\n\n    def collect(node, d, out):\n        # add the values d steps below node\n        if node is None:\n            return\n        if d == 0:\n            out.append(node.val)\n            return\n        collect(node.left, d - 1, out)\n        collect(node.right, d - 1, out)\n\n    result = []\n    for d in range(height(root)):\n        level = []\n        collect(root, d, level)\n        result.append(level)\n    return result",
+     "time": "O(n * h)",
+     "space": "O(h)",
+     "why": "There are `h` depths, and collecting one depth can walk every node above it, up to `n`. So the time is O(n * h): fine when balanced (about n log n), but O(n²) for a skewed tree. The recursion goes at most `h` deep.",
+     "test": "class TreeNode:\n    def __init__(self, val, left=None, right=None):\n        self.val = val\n        self.left = left\n        self.right = right\n\nfrom collections import deque\n\ndef build(values):\n    # level-order list -> tree; None means no child\n    if not values or values[0] is None:\n        return None\n    root = TreeNode(values[0])\n    queue = deque([root])\n    i = 1\n    while queue and i < len(values):\n        node = queue.popleft()\n        # the next value is this node's left child\n        if values[i] is not None:\n            node.left = TreeNode(values[i])\n            queue.append(node.left)\n        i += 1\n        # then its right child, if any values remain\n        if i < len(values) and values[i] is not None:\n            node.right = TreeNode(values[i])\n            queue.append(node.right)\n        i += 1\n    return root\n\nassert level_order(build([1, 2, 3, 4, 5, None, 6])) == [[1], [2, 3], [4, 5, 6]]\nassert level_order(build([])) == []\nassert level_order(build([1])) == [[1]]\nassert level_order(build([1, None, 2, None, 3])) == [[1], [2], [3]]\nassert level_order(build([5, 1, 8, None, 2, 6])) == [[5], [1, 8], [2, 6]]"
+    },
+    {
+     "name": "Queue, one level per round",
+     "idea": "Put the root in a deque. Each round, read the queue's length, pop exactly that many nodes into one level list, and add their children to the back of the queue for the next round.",
+     "code": "# TreeNode and build() are from the first topic.\nfrom collections import deque\n\ndef level_order(root):\n    if root is None:\n        return []\n    result, queue = [], deque([root])\n    while queue:\n        level = []\n        for _ in range(len(queue)):\n            node = queue.popleft()\n            level.append(node.val)\n            if node.left:\n                queue.append(node.left)\n            if node.right:\n                queue.append(node.right)\n        result.append(level)\n    return result",
+     "time": "O(n)",
+     "space": "O(w)",
+     "why": "Each node is added to and removed from the queue once, so O(n). The queue holds at most about two levels' worth of nodes, so the space is O(w) for the widest level `w`, which can be about n / 2. The repeated walks from the root are gone: every node is touched once in total.",
+     "test": "class TreeNode:\n    def __init__(self, val, left=None, right=None):\n        self.val = val\n        self.left = left\n        self.right = right\n\nfrom collections import deque\n\ndef build(values):\n    # level-order list -> tree; None means no child\n    if not values or values[0] is None:\n        return None\n    root = TreeNode(values[0])\n    queue = deque([root])\n    i = 1\n    while queue and i < len(values):\n        node = queue.popleft()\n        # the next value is this node's left child\n        if values[i] is not None:\n            node.left = TreeNode(values[i])\n            queue.append(node.left)\n        i += 1\n        # then its right child, if any values remain\n        if i < len(values) and values[i] is not None:\n            node.right = TreeNode(values[i])\n            queue.append(node.right)\n        i += 1\n    return root\n\nassert level_order(build([1, 2, 3, 4, 5, None, 6])) == [[1], [2, 3], [4, 5, 6]]\nassert level_order(build([])) == []\nassert level_order(build([1])) == [[1]]\nassert level_order(build([1, None, 2, None, 3])) == [[1], [2], [3]]\nassert level_order(build([5, 1, 8, None, 2, 6])) == [[5], [1, 8], [2, 6]]"
+    },
+    {
+     "name": "Depth-first with a depth label",
+     "idea": "Walk in preorder, passing each node's depth. The first time a depth is reached, start a new inner list. Because left is visited before right, each level fills in left-to-right order.",
+     "code": "# TreeNode and build() are from the first topic.\ndef level_order(root):\n    result = []\n\n    def walk(node, depth):\n        if node is None:\n            return\n        if depth == len(result):\n            result.append([])  # first node at this depth\n        result[depth].append(node.val)\n        walk(node.left, depth + 1)\n        walk(node.right, depth + 1)\n\n    walk(root, 0)\n    return result",
+     "time": "O(n)",
+     "space": "O(h)",
+     "why": "One visit per node, so O(n). The extra space is the call stack, O(h), instead of the queue. Handy when you already have a recursive walk and only need grouping.",
+     "test": "class TreeNode:\n    def __init__(self, val, left=None, right=None):\n        self.val = val\n        self.left = left\n        self.right = right\n\nfrom collections import deque\n\ndef build(values):\n    # level-order list -> tree; None means no child\n    if not values or values[0] is None:\n        return None\n    root = TreeNode(values[0])\n    queue = deque([root])\n    i = 1\n    while queue and i < len(values):\n        node = queue.popleft()\n        # the next value is this node's left child\n        if values[i] is not None:\n            node.left = TreeNode(values[i])\n            queue.append(node.left)\n        i += 1\n        # then its right child, if any values remain\n        if i < len(values) and values[i] is not None:\n            node.right = TreeNode(values[i])\n            queue.append(node.right)\n        i += 1\n    return root\n\nassert level_order(build([1, 2, 3, 4, 5, None, 6])) == [[1], [2, 3], [4, 5, 6]]\nassert level_order(build([])) == []\nassert level_order(build([1])) == [[1]]\nassert level_order(build([1, None, 2, None, 3])) == [[1], [2], [3]]\nassert level_order(build([5, 1, 8, None, 2, 6])) == [[5], [1, 8], [2, 6]]"
+    }
+   ],
+   "takeaway": "Read the queue length before each level: that number of pops is exactly one level."
+  },
+  {
+   "t": "drill",
+   "lvl": "medium",
+   "title": "Preorder, inorder and postorder in one pass",
+   "tag": "traversal",
+   "stmt": "Given the root of a binary tree, return a tuple of three lists `(pre, ino, post)`: its preorder, inorder and postorder. An empty tree gives `([], [], [])`. The best answer walks the tree only once.",
+   "ex": "[1, 2, 3]  ->  ([1, 2, 3], [2, 1, 3], [2, 3, 1])\n[1, 2]  ->  ([1, 2], [2, 1], [2, 1])\n[]  ->  ([], [], [])",
+   "hint": "A recursive walk is at each node three times: on arrival, after the left side, after the right side. Record the node in a different list each time.",
+   "approaches": [
+    {
+     "name": "Three separate walks",
+     "idea": "Write the three recursive traversals and run each one.",
+     "code": "# TreeNode and build() are from the first topic.\ndef all_orders(root):\n    pre, ino, post = [], [], []\n\n    def walk_pre(node):\n        if node:\n            pre.append(node.val)\n            walk_pre(node.left)\n            walk_pre(node.right)\n\n    def walk_in(node):\n        if node:\n            walk_in(node.left)\n            ino.append(node.val)\n            walk_in(node.right)\n\n    def walk_post(node):\n        if node:\n            walk_post(node.left)\n            walk_post(node.right)\n            post.append(node.val)\n\n    walk_pre(root)\n    walk_in(root)\n    walk_post(root)\n    return pre, ino, post",
+     "time": "O(n)",
+     "space": "O(h)",
+     "why": "Each walk is O(n), and three of them is 3n steps, still O(n). Each walk uses a call stack up to `h` deep. Correct, but it walks the tree three times.",
+     "test": "class TreeNode:\n    def __init__(self, val, left=None, right=None):\n        self.val = val\n        self.left = left\n        self.right = right\n\nfrom collections import deque\n\ndef build(values):\n    # level-order list -> tree; None means no child\n    if not values or values[0] is None:\n        return None\n    root = TreeNode(values[0])\n    queue = deque([root])\n    i = 1\n    while queue and i < len(values):\n        node = queue.popleft()\n        # the next value is this node's left child\n        if values[i] is not None:\n            node.left = TreeNode(values[i])\n            queue.append(node.left)\n        i += 1\n        # then its right child, if any values remain\n        if i < len(values) and values[i] is not None:\n            node.right = TreeNode(values[i])\n            queue.append(node.right)\n        i += 1\n    return root\n\nassert all_orders(build([1, 2, 3, 4, 5, None, 6])) == ([1, 2, 4, 5, 3, 6], [4, 2, 5, 1, 3, 6],\n        [4, 5, 2, 6, 3, 1])\nassert all_orders(build([])) == ([], [], [])\nassert all_orders(build([1])) == ([1], [1], [1])\nassert all_orders(build([1, 2])) == ([1, 2], [2, 1], [2, 1])\nassert all_orders(build([1, None, 2, None, 3])) == ([1, 2, 3], [1, 2, 3], [3, 2, 1])"
+    },
+    {
+     "name": "One recursive walk",
+     "idea": "A single recursive function records the node in preorder before the left call, in inorder between the two calls, and in postorder after the right call.",
+     "code": "# TreeNode and build() are from the first topic.\ndef all_orders(root):\n    pre, ino, post = [], [], []\n\n    def walk(node):\n        if node is None:\n            return\n        pre.append(node.val)   # arriving\n        walk(node.left)\n        ino.append(node.val)   # left side done\n        walk(node.right)\n        post.append(node.val)  # both sides done\n\n    walk(root)\n    return pre, ino, post",
+     "time": "O(n)",
+     "space": "O(h)",
+     "why": "Now each node is visited by one call, so the tree is walked once: O(n). The call stack is still O(h).",
+     "test": "class TreeNode:\n    def __init__(self, val, left=None, right=None):\n        self.val = val\n        self.left = left\n        self.right = right\n\nfrom collections import deque\n\ndef build(values):\n    # level-order list -> tree; None means no child\n    if not values or values[0] is None:\n        return None\n    root = TreeNode(values[0])\n    queue = deque([root])\n    i = 1\n    while queue and i < len(values):\n        node = queue.popleft()\n        # the next value is this node's left child\n        if values[i] is not None:\n            node.left = TreeNode(values[i])\n            queue.append(node.left)\n        i += 1\n        # then its right child, if any values remain\n        if i < len(values) and values[i] is not None:\n            node.right = TreeNode(values[i])\n            queue.append(node.right)\n        i += 1\n    return root\n\nassert all_orders(build([1, 2, 3, 4, 5, None, 6])) == ([1, 2, 4, 5, 3, 6], [4, 2, 5, 1, 3, 6],\n        [4, 5, 2, 6, 3, 1])\nassert all_orders(build([])) == ([], [], [])\nassert all_orders(build([1])) == ([1], [1], [1])\nassert all_orders(build([1, 2])) == ([1, 2], [2, 1], [2, 1])\nassert all_orders(build([1, None, 2, None, 3])) == ([1, 2, 3], [1, 2, 3], [3, 2, 1])"
+    },
+    {
+     "name": "Stack of node and state",
+     "idea": "Push `(root, 1)`. Pop a pair. State 1: record in `pre`, push the node back as state 2 and push its left child as state 1. State 2: record in `ino`, push it back as state 3 and push its right child as state 1. State 3: record in `post`.",
+     "code": "# TreeNode and build() are from the first topic.\ndef all_orders(root):\n    pre, ino, post = [], [], []\n    stack = [(root, 1)] if root else []\n    while stack:\n        node, state = stack.pop()\n        if state == 1:\n            pre.append(node.val)\n            stack.append((node, 2))\n            if node.left:\n                stack.append((node.left, 1))\n        elif state == 2:\n            ino.append(node.val)\n            stack.append((node, 3))\n            if node.right:\n                stack.append((node.right, 1))\n        else:\n            post.append(node.val)\n    return pre, ino, post",
+     "time": "O(n)",
+     "space": "O(h)",
+     "why": "Each node is popped three times, once per state, so about 3n pops: O(n). The stack holds the current path with one pending entry per node on it, so O(h). No recursion, so deep trees are safe.",
+     "test": "class TreeNode:\n    def __init__(self, val, left=None, right=None):\n        self.val = val\n        self.left = left\n        self.right = right\n\nfrom collections import deque\n\ndef build(values):\n    # level-order list -> tree; None means no child\n    if not values or values[0] is None:\n        return None\n    root = TreeNode(values[0])\n    queue = deque([root])\n    i = 1\n    while queue and i < len(values):\n        node = queue.popleft()\n        # the next value is this node's left child\n        if values[i] is not None:\n            node.left = TreeNode(values[i])\n            queue.append(node.left)\n        i += 1\n        # then its right child, if any values remain\n        if i < len(values) and values[i] is not None:\n            node.right = TreeNode(values[i])\n            queue.append(node.right)\n        i += 1\n    return root\n\nassert all_orders(build([1, 2, 3, 4, 5, None, 6])) == ([1, 2, 4, 5, 3, 6], [4, 2, 5, 1, 3, 6],\n        [4, 5, 2, 6, 3, 1])\nassert all_orders(build([])) == ([], [], [])\nassert all_orders(build([1])) == ([1], [1], [1])\nassert all_orders(build([1, 2])) == ([1, 2], [2, 1], [2, 1])\nassert all_orders(build([1, None, 2, None, 3])) == ([1, 2, 3], [1, 2, 3], [3, 2, 1])\ndeep = build([0] + [x for i in range(1, 5000)\n                    for x in (i, None)])\np, i, q = all_orders(deep)\nassert p == list(range(5000))\nassert i == q == list(range(4999, -1, -1))"
+    }
+   ],
+   "takeaway": "A node has three moments in a walk; a state number per stack entry tells you which one comes next."
+  },
+  {
+   "t": "drill",
+   "lvl": "easy",
+   "title": "Maximum depth of a binary tree",
+   "tag": "height",
+   "stmt": "Given the root of a binary tree, return its **maximum depth**: the number of nodes on the longest path from the root down to a leaf. An empty tree has depth 0 and a single node has depth 1.",
+   "ex": "[1, 2, 3, 4, 5, None, 6]  ->  3\n[1, None, 2, None, 3, None, 4]  ->  4\n[]  ->  0",
+   "hint": "The depth of a tree is 1 more than the deeper of its two subtrees.",
+   "approaches": [
+    {
+     "name": "List every root-to-leaf path",
+     "idea": "Walk down from the root keeping the current path in a list. At each leaf, save a copy of the path. The answer is the length of the longest saved path.",
+     "code": "# TreeNode and build() are from the first topic.\ndef max_depth(root):\n    paths, path = [], []\n\n    def walk(node):\n        if node is None:\n            return\n        path.append(node.val)\n        if not node.left and not node.right:\n            paths.append(list(path))  # copy at a leaf\n        walk(node.left)\n        walk(node.right)\n        path.pop()\n\n    walk(root)\n    return max((len(p) for p in paths), default=0)",
+     "time": "O(n * h)",
+     "space": "O(n * h)",
+     "why": "The walk itself is O(n), but every leaf copies a path of up to `h` values. With up to about n / 2 leaves that is O(n * h) time and the same again to store all the paths. Most of that work is wasted, since only the longest length matters.",
+     "test": "class TreeNode:\n    def __init__(self, val, left=None, right=None):\n        self.val = val\n        self.left = left\n        self.right = right\n\nfrom collections import deque\n\ndef build(values):\n    # level-order list -> tree; None means no child\n    if not values or values[0] is None:\n        return None\n    root = TreeNode(values[0])\n    queue = deque([root])\n    i = 1\n    while queue and i < len(values):\n        node = queue.popleft()\n        # the next value is this node's left child\n        if values[i] is not None:\n            node.left = TreeNode(values[i])\n            queue.append(node.left)\n        i += 1\n        # then its right child, if any values remain\n        if i < len(values) and values[i] is not None:\n            node.right = TreeNode(values[i])\n            queue.append(node.right)\n        i += 1\n    return root\n\nassert max_depth(build([])) == 0\nassert max_depth(build([1])) == 1\nassert max_depth(build([1, 2, 3, 4, 5, None, 6])) == 3\nassert max_depth(build([1, None, 2, None, 3, None, 4])) == 4\nassert max_depth(build([1, 2, 3, 4, None, None, None, 5])) == 4"
+    },
+    {
+     "name": "Count levels with a queue",
+     "idea": "Run a level-order traversal and count how many levels it finds.",
+     "code": "# TreeNode and build() are from the first topic.\nfrom collections import deque\n\ndef max_depth(root):\n    if root is None:\n        return 0\n    queue, depth = deque([root]), 0\n    while queue:\n        depth += 1\n        for _ in range(len(queue)):\n            node = queue.popleft()\n            if node.left:\n                queue.append(node.left)\n            if node.right:\n                queue.append(node.right)\n    return depth",
+     "time": "O(n)",
+     "space": "O(w)",
+     "why": "Each node goes through the queue once, so O(n), and nothing is copied. The queue holds about one level, O(w) for the widest level `w`. No recursion, so a long chain is fine.",
+     "test": "class TreeNode:\n    def __init__(self, val, left=None, right=None):\n        self.val = val\n        self.left = left\n        self.right = right\n\nfrom collections import deque\n\ndef build(values):\n    # level-order list -> tree; None means no child\n    if not values or values[0] is None:\n        return None\n    root = TreeNode(values[0])\n    queue = deque([root])\n    i = 1\n    while queue and i < len(values):\n        node = queue.popleft()\n        # the next value is this node's left child\n        if values[i] is not None:\n            node.left = TreeNode(values[i])\n            queue.append(node.left)\n        i += 1\n        # then its right child, if any values remain\n        if i < len(values) and values[i] is not None:\n            node.right = TreeNode(values[i])\n            queue.append(node.right)\n        i += 1\n    return root\n\nassert max_depth(build([])) == 0\nassert max_depth(build([1])) == 1\nassert max_depth(build([1, 2, 3, 4, 5, None, 6])) == 3\nassert max_depth(build([1, None, 2, None, 3, None, 4])) == 4\nassert max_depth(build([1, 2, 3, 4, None, None, None, 5])) == 4\ndeep = build([0] + [x for i in range(1, 5000)\n                    for x in (i, None)])\nassert max_depth(deep) == 5000"
+    },
+    {
+     "name": "Height from the children",
+     "idea": "An empty tree has depth 0. Otherwise the depth is 1 (this node) plus the larger of the two subtree depths.",
+     "code": "# TreeNode and build() are from the first topic.\ndef max_depth(root):\n    if root is None:\n        return 0\n    return 1 + max(max_depth(root.left),\n                   max_depth(root.right))",
+     "time": "O(n)",
+     "space": "O(h)",
+     "why": "Each node makes one call and does O(1) work after its children answer, so O(n). The calls nest as deep as the tree, O(h). This is the shortest answer and the one interviewers expect first.",
+     "test": "class TreeNode:\n    def __init__(self, val, left=None, right=None):\n        self.val = val\n        self.left = left\n        self.right = right\n\nfrom collections import deque\n\ndef build(values):\n    # level-order list -> tree; None means no child\n    if not values or values[0] is None:\n        return None\n    root = TreeNode(values[0])\n    queue = deque([root])\n    i = 1\n    while queue and i < len(values):\n        node = queue.popleft()\n        # the next value is this node's left child\n        if values[i] is not None:\n            node.left = TreeNode(values[i])\n            queue.append(node.left)\n        i += 1\n        # then its right child, if any values remain\n        if i < len(values) and values[i] is not None:\n            node.right = TreeNode(values[i])\n            queue.append(node.right)\n        i += 1\n    return root\n\nassert max_depth(build([])) == 0\nassert max_depth(build([1])) == 1\nassert max_depth(build([1, 2, 3, 4, 5, None, 6])) == 3\nassert max_depth(build([1, None, 2, None, 3, None, 4])) == 4\nassert max_depth(build([1, 2, 3, 4, None, None, None, 5])) == 4"
+    }
+   ],
+   "takeaway": "Depth of a tree is 1 plus the deeper child: return the answer for a subtree and combine."
+  },
+  {
+   "t": "drill",
+   "lvl": "easy",
+   "title": "Identical trees",
+   "tag": "recursion",
+   "stmt": "Given the roots `p` and `q` of two binary trees, return `True` if they are **identical**: the same shape, with equal values in matching positions. Two empty trees are identical. An empty tree and a non-empty one are not.",
+   "ex": "[1, 2, 3], [1, 2, 3]  ->  True\n[1, 2], [1, None, 2]  ->  False\n[1, 2, 1], [1, 1, 2]  ->  False\n[], []  ->  True",
+   "hint": "Two trees match when their roots match, their left subtrees match and their right subtrees match.",
+   "approaches": [
+    {
+     "name": "Compare full preorder lists",
+     "idea": "Write each tree out in preorder, putting a marker `'#'` wherever a child is missing, and compare the two lists. The markers record the shape: without them `[1, 2]` and `[1, None, 2]` would both give 1, 2.",
+     "code": "# TreeNode and build() are from the first topic.\ndef is_same(p, q):\n    def walk(node, out):\n        if node is None:\n            out.append(\"#\")  # marks a missing child\n            return\n        out.append(node.val)\n        walk(node.left, out)\n        walk(node.right, out)\n\n    a, b = [], []\n    walk(p, a)\n    walk(q, b)\n    return a == b",
+     "time": "O(n + m)",
+     "space": "O(n + m)",
+     "why": "`n` and `m` are the sizes of the two trees. Both are walked in full even when the roots already differ, and each list holds every node plus about one marker per node, so O(n + m) time and space.",
+     "test": "class TreeNode:\n    def __init__(self, val, left=None, right=None):\n        self.val = val\n        self.left = left\n        self.right = right\n\nfrom collections import deque\n\ndef build(values):\n    # level-order list -> tree; None means no child\n    if not values or values[0] is None:\n        return None\n    root = TreeNode(values[0])\n    queue = deque([root])\n    i = 1\n    while queue and i < len(values):\n        node = queue.popleft()\n        # the next value is this node's left child\n        if values[i] is not None:\n            node.left = TreeNode(values[i])\n            queue.append(node.left)\n        i += 1\n        # then its right child, if any values remain\n        if i < len(values) and values[i] is not None:\n            node.right = TreeNode(values[i])\n            queue.append(node.right)\n        i += 1\n    return root\n\nassert is_same(build([1, 2, 3]), build([1, 2, 3])) == True\nassert is_same(build([1, 2]), build([1, None, 2])) == False\nassert is_same(build([]), build([])) == True\nassert is_same(build([1]), build([])) == False\nassert is_same(build([1, 2, 1]), build([1, 1, 2])) == False\nassert is_same(build([4, 2, 6, 1, 3, 5, 7]), build([4, 2, 6, 1, 3, 5, 7])) == True\nassert is_same(build([4, 2, 6, 1, 3, 5, 7]), build([4, 2, 6, 1, 3, 5, 8])) == False\nassert is_same(build([1, None, 2]), build([1, 2])) == False"
+    },
+    {
+     "name": "Walk both trees together",
+     "idea": "Compare the two roots. If both are `None` they match. If only one is `None`, or the values differ, they do not. Otherwise the answer is whether the left subtrees match and the right subtrees match.",
+     "code": "# TreeNode and build() are from the first topic.\ndef is_same(p, q):\n    if p is None and q is None:\n        return True\n    if p is None or q is None:\n        return False\n    return (p.val == q.val\n            and is_same(p.left, q.left)\n            and is_same(p.right, q.right))",
+     "time": "O(min(n, m))",
+     "space": "O(h)",
+     "why": "Each pair of matching positions is compared once, and the walk stops at the first difference because `and` stops early. It can never go past the smaller tree, so at most O(min(n, m)) steps. No lists are built: only the call stack, as deep as the shorter of the two heights, O(h).",
+     "test": "class TreeNode:\n    def __init__(self, val, left=None, right=None):\n        self.val = val\n        self.left = left\n        self.right = right\n\nfrom collections import deque\n\ndef build(values):\n    # level-order list -> tree; None means no child\n    if not values or values[0] is None:\n        return None\n    root = TreeNode(values[0])\n    queue = deque([root])\n    i = 1\n    while queue and i < len(values):\n        node = queue.popleft()\n        # the next value is this node's left child\n        if values[i] is not None:\n            node.left = TreeNode(values[i])\n            queue.append(node.left)\n        i += 1\n        # then its right child, if any values remain\n        if i < len(values) and values[i] is not None:\n            node.right = TreeNode(values[i])\n            queue.append(node.right)\n        i += 1\n    return root\n\nassert is_same(build([1, 2, 3]), build([1, 2, 3])) == True\nassert is_same(build([1, 2]), build([1, None, 2])) == False\nassert is_same(build([]), build([])) == True\nassert is_same(build([1]), build([])) == False\nassert is_same(build([1, 2, 1]), build([1, 1, 2])) == False\nassert is_same(build([4, 2, 6, 1, 3, 5, 7]), build([4, 2, 6, 1, 3, 5, 7])) == True\nassert is_same(build([4, 2, 6, 1, 3, 5, 7]), build([4, 2, 6, 1, 3, 5, 8])) == False"
+    },
+    {
+     "name": "Stack of pairs",
+     "idea": "Do the same comparison without recursion: keep a stack of node pairs still to compare. Pop a pair, check it, and push its two child pairs.",
+     "code": "# TreeNode and build() are from the first topic.\ndef is_same(p, q):\n    stack = [(p, q)]\n    while stack:\n        a, b = stack.pop()\n        if a is None and b is None:\n            continue\n        if a is None or b is None or a.val != b.val:\n            return False\n        stack.append((a.right, b.right))\n        stack.append((a.left, b.left))\n    return True",
+     "time": "O(min(n, m))",
+     "space": "O(h)",
+     "why": "Each pair is pushed and popped once and the loop stops at the first mismatch, so O(min(n, m)). As in preorder, the stack holds about one pending pair per level, O(h).",
+     "test": "class TreeNode:\n    def __init__(self, val, left=None, right=None):\n        self.val = val\n        self.left = left\n        self.right = right\n\nfrom collections import deque\n\ndef build(values):\n    # level-order list -> tree; None means no child\n    if not values or values[0] is None:\n        return None\n    root = TreeNode(values[0])\n    queue = deque([root])\n    i = 1\n    while queue and i < len(values):\n        node = queue.popleft()\n        # the next value is this node's left child\n        if values[i] is not None:\n            node.left = TreeNode(values[i])\n            queue.append(node.left)\n        i += 1\n        # then its right child, if any values remain\n        if i < len(values) and values[i] is not None:\n            node.right = TreeNode(values[i])\n            queue.append(node.right)\n        i += 1\n    return root\n\nassert is_same(build([1, 2, 3]), build([1, 2, 3])) == True\nassert is_same(build([1, 2]), build([1, None, 2])) == False\nassert is_same(build([]), build([])) == True\nassert is_same(build([1]), build([])) == False\nassert is_same(build([1, 2, 1]), build([1, 1, 2])) == False\nassert is_same(build([4, 2, 6, 1, 3, 5, 7]), build([4, 2, 6, 1, 3, 5, 7])) == True\nassert is_same(build([4, 2, 6, 1, 3, 5, 7]), build([4, 2, 6, 1, 3, 5, 8])) == False"
+    }
+   ],
+   "takeaway": "Compare roots, then trust the same function on the left pair and the right pair."
+  },
+  {
+   "t": "drill",
+   "lvl": "medium",
+   "title": "Balanced binary tree check",
+   "tag": "height",
+   "stmt": "A binary tree is **height-balanced** when, at **every** node, the heights of its left and right subtrees differ by at most 1. Given the root, return `True` if the tree is height-balanced. An empty tree is balanced. Checking only the root is not enough.",
+   "ex": "[1, 2, 3, 4, 5, None, 6]  ->  True\n[1, 2, None, 3]  ->  False\n[1, 2, 2, 3, 3, None, None, 4, 4]  ->  False\n[]  ->  True",
+   "hint": "A height is never negative. Could the height function return -1 to mean \"already unbalanced\"?",
+   "approaches": [
+    {
+     "name": "Height at every node",
+     "idea": "For each node, work out the height of both subtrees with a separate `height` function and compare them. Then check the two children the same way.",
+     "code": "# TreeNode and build() are from the first topic.\ndef is_balanced(root):\n    def height(node):\n        if node is None:\n            return 0\n        return 1 + max(height(node.left),\n                       height(node.right))\n\n    if root is None:\n        return True\n    if abs(height(root.left) - height(root.right)) > 1:\n        return False\n    return (is_balanced(root.left)\n            and is_balanced(root.right))",
+     "time": "O(n * h)",
+     "space": "O(h)",
+     "why": "Checking a node calls `height` on its subtrees, which walks all of them. So a node is walked once for each of its ancestors, about `h` times. Over `n` nodes that is O(n * h): O(n log n) for a balanced tree, which is exactly the case where nothing stops the checks early. The recursion goes O(h) deep.",
+     "test": "class TreeNode:\n    def __init__(self, val, left=None, right=None):\n        self.val = val\n        self.left = left\n        self.right = right\n\nfrom collections import deque\n\ndef build(values):\n    # level-order list -> tree; None means no child\n    if not values or values[0] is None:\n        return None\n    root = TreeNode(values[0])\n    queue = deque([root])\n    i = 1\n    while queue and i < len(values):\n        node = queue.popleft()\n        # the next value is this node's left child\n        if values[i] is not None:\n            node.left = TreeNode(values[i])\n            queue.append(node.left)\n        i += 1\n        # then its right child, if any values remain\n        if i < len(values) and values[i] is not None:\n            node.right = TreeNode(values[i])\n            queue.append(node.right)\n        i += 1\n    return root\n\nassert is_balanced(build([1, 2, 3, 4, 5, None, 6])) == True\nassert is_balanced(build([])) == True\nassert is_balanced(build([1])) == True\nassert is_balanced(build([1, 2, None, 3])) == False\nassert is_balanced(build([1, 2, 2, 3, 3, None, None, 4, 4])) == False\nassert is_balanced(build([1, 2, 3, 4, 5, None, None, 6])) == False\nassert is_balanced(build([1, None, 2])) == True\nassert is_balanced(build([1, 2, 3, 4])) == True"
+    },
+    {
+     "name": "Return height or -1",
+     "idea": "One function returns the height of a subtree, or -1 if the subtree is unbalanced. A node checks its left child, passes -1 straight up, checks its right child the same way, then returns -1 if the two heights differ by more than 1, or its own height otherwise.",
+     "code": "# TreeNode and build() are from the first topic.\ndef is_balanced(root):\n    def check(node):\n        if node is None:\n            return 0\n        lh = check(node.left)\n        if lh == -1:\n            return -1\n        rh = check(node.right)\n        if rh == -1:\n            return -1\n        if abs(lh - rh) > 1:\n            return -1\n        return 1 + max(lh, rh)\n\n    return check(root) != -1",
+     "time": "O(n)",
+     "space": "O(h)",
+     "why": "Each node is visited once, and its height is handed up to its parent instead of worked out again, so O(n). The call stack is O(h). Folding the balance check into the height calculation removes the repeated walks.",
+     "test": "class TreeNode:\n    def __init__(self, val, left=None, right=None):\n        self.val = val\n        self.left = left\n        self.right = right\n\nfrom collections import deque\n\ndef build(values):\n    # level-order list -> tree; None means no child\n    if not values or values[0] is None:\n        return None\n    root = TreeNode(values[0])\n    queue = deque([root])\n    i = 1\n    while queue and i < len(values):\n        node = queue.popleft()\n        # the next value is this node's left child\n        if values[i] is not None:\n            node.left = TreeNode(values[i])\n            queue.append(node.left)\n        i += 1\n        # then its right child, if any values remain\n        if i < len(values) and values[i] is not None:\n            node.right = TreeNode(values[i])\n            queue.append(node.right)\n        i += 1\n    return root\n\nassert is_balanced(build([1, 2, 3, 4, 5, None, 6])) == True\nassert is_balanced(build([])) == True\nassert is_balanced(build([1])) == True\nassert is_balanced(build([1, 2, None, 3])) == False\nassert is_balanced(build([1, 2, 2, 3, 3, None, None, 4, 4])) == False\nassert is_balanced(build([1, 2, 3, 4, 5, None, None, 6])) == False\nassert is_balanced(build([1, None, 2])) == True\nassert is_balanced(build([1, 2, 3, 4])) == True"
+    }
+   ],
+   "takeaway": "Return the height and signal failure with -1 so each node is visited once."
+  },
+  {
+   "t": "drill",
+   "lvl": "medium",
+   "title": "Diameter of a binary tree",
+   "tag": "height",
+   "stmt": "The **diameter** of a binary tree is the number of **edges** on the longest path between any two nodes. The path does not have to pass through the root. Given the root, return the diameter. An empty tree and a single node both have diameter 0.",
+   "ex": "[1, 2, 3, 4, 5, None, 6]  ->  4\n[1, 2, None, 3, 4, 5, None, None, 6]  ->  4\n[1, 2]  ->  1\n[1]  ->  0",
+   "hint": "The longest path has a highest node. Through that node, its length is the left height plus the right height.",
+   "approaches": [
+    {
+     "name": "Try every node as the turning point",
+     "idea": "For each node, the longest path that turns at it has length `height(left) + height(right)`. Visit every node, work out that sum with a separate `height` function, and keep the largest.",
+     "code": "# TreeNode and build() are from the first topic.\ndef diameter(root):\n    def height(node):\n        if node is None:\n            return 0\n        return 1 + max(height(node.left),\n                       height(node.right))\n\n    if root is None:\n        return 0\n    here = height(root.left) + height(root.right)\n    return max(here, diameter(root.left),\n               diameter(root.right))",
+     "time": "O(n * h)",
+     "space": "O(h)",
+     "why": "Every node calls `height` on its two subtrees, which walks all of them, so each node is walked once per ancestor. That is O(n * h) time, which is O(n²) for a skewed tree. The recursion is at most `h` deep.",
+     "test": "class TreeNode:\n    def __init__(self, val, left=None, right=None):\n        self.val = val\n        self.left = left\n        self.right = right\n\nfrom collections import deque\n\ndef build(values):\n    # level-order list -> tree; None means no child\n    if not values or values[0] is None:\n        return None\n    root = TreeNode(values[0])\n    queue = deque([root])\n    i = 1\n    while queue and i < len(values):\n        node = queue.popleft()\n        # the next value is this node's left child\n        if values[i] is not None:\n            node.left = TreeNode(values[i])\n            queue.append(node.left)\n        i += 1\n        # then its right child, if any values remain\n        if i < len(values) and values[i] is not None:\n            node.right = TreeNode(values[i])\n            queue.append(node.right)\n        i += 1\n    return root\n\nassert diameter(build([1, 2, 3, 4, 5, None, 6])) == 4\nassert diameter(build([])) == 0\nassert diameter(build([1])) == 0\nassert diameter(build([1, 2])) == 1\nassert diameter(build([1, 2, None, 3, 4, 5, None, None, 6])) == 4\nassert diameter(build([1, 2, None, 3, None, 4, None, 5])) == 4"
+    },
+    {
+     "name": "One pass returning height",
+     "idea": "A single helper returns the height of a subtree, as usual. While it has both child heights in hand, it also updates a running best with their sum, the longest path turning at this node.",
+     "code": "# TreeNode and build() are from the first topic.\ndef diameter(root):\n    best = 0\n\n    def height(node):\n        nonlocal best\n        if node is None:\n            return 0\n        lh = height(node.left)\n        rh = height(node.right)\n        best = max(best, lh + rh)\n        return 1 + max(lh, rh)\n\n    height(root)\n    return best",
+     "time": "O(n)",
+     "space": "O(h)",
+     "why": "Each node is visited once and does O(1) work with the two heights its children return, so O(n). The call stack is O(h). The heights are computed once and reused for the diameter, instead of being recomputed at every ancestor.",
+     "test": "class TreeNode:\n    def __init__(self, val, left=None, right=None):\n        self.val = val\n        self.left = left\n        self.right = right\n\nfrom collections import deque\n\ndef build(values):\n    # level-order list -> tree; None means no child\n    if not values or values[0] is None:\n        return None\n    root = TreeNode(values[0])\n    queue = deque([root])\n    i = 1\n    while queue and i < len(values):\n        node = queue.popleft()\n        # the next value is this node's left child\n        if values[i] is not None:\n            node.left = TreeNode(values[i])\n            queue.append(node.left)\n        i += 1\n        # then its right child, if any values remain\n        if i < len(values) and values[i] is not None:\n            node.right = TreeNode(values[i])\n            queue.append(node.right)\n        i += 1\n    return root\n\nassert diameter(build([1, 2, 3, 4, 5, None, 6])) == 4\nassert diameter(build([])) == 0\nassert diameter(build([1])) == 0\nassert diameter(build([1, 2])) == 1\nassert diameter(build([1, 2, None, 3, 4, 5, None, None, 6])) == 4\nassert diameter(build([1, 2, None, 3, None, 4, None, 5])) == 4"
+    }
+   ],
+   "takeaway": "Return the height to the parent; record left height plus right height on the side."
+  },
+  {
+   "t": "drill",
+   "lvl": "hard",
+   "title": "Maximum path sum",
+   "tag": "height",
+   "stmt": "A **path** is a sequence of nodes where each pair of neighbours is joined by an edge, and no node appears twice. It has at least one node and need not pass through the root. Its **sum** is the total of its values, which may be negative. Given the root of a non-empty binary tree, return the largest sum of any path.",
+   "ex": "[1, 2, 3]  ->  6\n[-5, 4, 8, None, None, 11, -2]  ->  19\n[-2, -1, -3]  ->  -1\n[-3]  ->  -3",
+   "hint": "Every path has one highest node. Below it, each side contributes the best downward sum, or nothing at all if that sum is negative.",
+   "approaches": [
+    {
+     "name": "Try every node as the top",
+     "idea": "A helper `gain(node)` gives the best sum of a path that **starts** at `node` and goes straight down: the node's value plus the better of its two children's gains, ignoring a negative one. For each node, the best path with that node at the top is its value plus the positive parts of both children's gains. Try every node.",
+     "code": "# TreeNode and build() are from the first topic.\ndef max_path_sum(root):\n    def gain(node):\n        # best downward path starting at node\n        if node is None:\n            return 0\n        return node.val + max(0, gain(node.left),\n                              gain(node.right))\n\n    def best_at(node):\n        if node is None:\n            return float(\"-inf\")\n        here = (node.val + max(0, gain(node.left))\n                + max(0, gain(node.right)))\n        return max(here, best_at(node.left),\n                   best_at(node.right))\n\n    return best_at(root)",
+     "time": "O(n * h)",
+     "space": "O(h)",
+     "why": "`best_at` visits all `n` nodes, and each visit calls `gain`, which walks the node's whole subtree. A node is walked once per ancestor, so O(n * h) time, O(n²) for a skewed tree. Both functions recurse at most `h` deep.",
+     "test": "class TreeNode:\n    def __init__(self, val, left=None, right=None):\n        self.val = val\n        self.left = left\n        self.right = right\n\nfrom collections import deque\n\ndef build(values):\n    # level-order list -> tree; None means no child\n    if not values or values[0] is None:\n        return None\n    root = TreeNode(values[0])\n    queue = deque([root])\n    i = 1\n    while queue and i < len(values):\n        node = queue.popleft()\n        # the next value is this node's left child\n        if values[i] is not None:\n            node.left = TreeNode(values[i])\n            queue.append(node.left)\n        i += 1\n        # then its right child, if any values remain\n        if i < len(values) and values[i] is not None:\n            node.right = TreeNode(values[i])\n            queue.append(node.right)\n        i += 1\n    return root\n\nassert max_path_sum(build([1, 2, 3])) == 6\nassert max_path_sum(build([-3])) == -3\nassert max_path_sum(build([-2, -1, -3])) == -1\nassert max_path_sum(build([-5, 4, 8, None, None, 11, -2])) == 19\nassert max_path_sum(build([2, -1])) == 2\nassert max_path_sum(build([1, None, 2, None, 3])) == 6\nassert max_path_sum(build([10, 2, 10, 20, 1, None, -25, None, None, None, None, 3, 4])) == 42\nassert max_path_sum(build([5, -9, 6, 4, 3])) == 11"
+    },
+    {
+     "name": "One pass returning the downward gain",
+     "idea": "One helper returns the best downward sum starting at a node, as `gain` did. On the way, with both child gains in hand (each clipped at 0), it records `node.val + left + right` in a running best. The parent only receives the one-sided value, because a path that bends at this node cannot also continue up to the parent.",
+     "code": "# TreeNode and build() are from the first topic.\ndef max_path_sum(root):\n    best = root.val\n\n    def gain(node):\n        nonlocal best\n        if node is None:\n            return 0\n        left = max(0, gain(node.left))   # skip if negative\n        right = max(0, gain(node.right))\n        best = max(best, node.val + left + right)\n        return node.val + max(left, right)\n\n    gain(root)\n    return best",
+     "time": "O(n)",
+     "space": "O(h)",
+     "why": "Each node is visited once and does O(1) work with its children's gains, so O(n). The call stack is O(h). Starting `best` at the root's value, not 0, matters when every value is negative: the answer is then the largest single value.",
+     "test": "class TreeNode:\n    def __init__(self, val, left=None, right=None):\n        self.val = val\n        self.left = left\n        self.right = right\n\nfrom collections import deque\n\ndef build(values):\n    # level-order list -> tree; None means no child\n    if not values or values[0] is None:\n        return None\n    root = TreeNode(values[0])\n    queue = deque([root])\n    i = 1\n    while queue and i < len(values):\n        node = queue.popleft()\n        # the next value is this node's left child\n        if values[i] is not None:\n            node.left = TreeNode(values[i])\n            queue.append(node.left)\n        i += 1\n        # then its right child, if any values remain\n        if i < len(values) and values[i] is not None:\n            node.right = TreeNode(values[i])\n            queue.append(node.right)\n        i += 1\n    return root\n\nassert max_path_sum(build([1, 2, 3])) == 6\nassert max_path_sum(build([-3])) == -3\nassert max_path_sum(build([-2, -1, -3])) == -1\nassert max_path_sum(build([-5, 4, 8, None, None, 11, -2])) == 19\nassert max_path_sum(build([2, -1])) == 2\nassert max_path_sum(build([1, None, 2, None, 3])) == 6\nassert max_path_sum(build([10, 2, 10, 20, 1, None, -25, None, None, None, None, 3, 4])) == 42\nassert max_path_sum(build([5, -9, 6, 4, 3])) == 11"
+    }
+   ],
+   "takeaway": "Return the best one-sided path to the parent; record the best two-sided path at each node."
+  },
+  {
+   "t": "drill",
+   "lvl": "easy",
+   "title": "Symmetric tree",
+   "tag": "recursion",
+   "stmt": "A binary tree is **symmetric** when it is a mirror image of itself down the middle: the left subtree is a mirror of the right subtree, in shape and in values. Given the root, return `True` if the tree is symmetric. An empty tree and a single node are symmetric.",
+   "ex": "[1, 2, 2, 3, 4, 4, 3]  ->  True\n[1, 2, 2, None, 3, None, 3]  ->  False\n[1, 2, 2, 3, None, None, 3]  ->  True\n[]  ->  True",
+   "hint": "Two subtrees are mirrors when their roots are equal, the outer pair (left's left and right's right) are mirrors, and the inner pair are mirrors.",
+   "approaches": [
+    {
+     "name": "Each level reads the same both ways",
+     "idea": "Go level by level. Write each level as a list of values, with `None` for every missing child of a real node. A symmetric tree gives a palindrome (a list equal to its own reverse) on every level. The `None` markers are needed so that shape is checked as well as values.",
+     "code": "# TreeNode and build() are from the first topic.\ndef is_symmetric(root):\n    level = [root]\n    while any(level):  # stop when only Nones remain\n        vals = [n.val if n else None for n in level]\n        if vals != vals[::-1]:\n            return False\n        nxt = []\n        for n in level:\n            if n:\n                nxt.append(n.left)\n                nxt.append(n.right)\n        level = nxt\n    return True",
+     "time": "O(n)",
+     "space": "O(w)",
+     "why": "Each node is listed once, and each level list has at most twice as many `None` markers as real nodes, so building and reversing the levels is O(n) in total. Only one level is held at a time, O(w) for the widest level `w`.",
+     "test": "class TreeNode:\n    def __init__(self, val, left=None, right=None):\n        self.val = val\n        self.left = left\n        self.right = right\n\nfrom collections import deque\n\ndef build(values):\n    # level-order list -> tree; None means no child\n    if not values or values[0] is None:\n        return None\n    root = TreeNode(values[0])\n    queue = deque([root])\n    i = 1\n    while queue and i < len(values):\n        node = queue.popleft()\n        # the next value is this node's left child\n        if values[i] is not None:\n            node.left = TreeNode(values[i])\n            queue.append(node.left)\n        i += 1\n        # then its right child, if any values remain\n        if i < len(values) and values[i] is not None:\n            node.right = TreeNode(values[i])\n            queue.append(node.right)\n        i += 1\n    return root\n\nassert is_symmetric(build([1, 2, 2, 3, 4, 4, 3])) == True\nassert is_symmetric(build([1, 2, 2, None, 3, None, 3])) == False\nassert is_symmetric(build([])) == True\nassert is_symmetric(build([1])) == True\nassert is_symmetric(build([1, 2, 3])) == False\nassert is_symmetric(build([1, 2, 2, 3, None, None, 3])) == True\nassert is_symmetric(build([1, 2, 2, None, 3, 3])) == True\nassert is_symmetric(build([1, 2])) == False"
+    },
+    {
+     "name": "Mirror check on two subtrees",
+     "idea": "A helper `mirror(a, b)` says whether two subtrees are mirror images: both `None` is True, one `None` is False, otherwise the values must match, `a.left` must mirror `b.right` and `a.right` must mirror `b.left`. The tree is symmetric when its two children are mirrors.",
+     "code": "# TreeNode and build() are from the first topic.\ndef is_symmetric(root):\n    def mirror(a, b):\n        if a is None and b is None:\n            return True\n        if a is None or b is None:\n            return False\n        return (a.val == b.val\n                and mirror(a.left, b.right)\n                and mirror(a.right, b.left))\n\n    return root is None or mirror(root.left, root.right)",
+     "time": "O(n)",
+     "space": "O(h)",
+     "why": "Each call compares one pair of nodes, and every node is in at most one pair, so O(n). The walk stops at the first mismatch. No level lists are built: only the call stack, O(h).",
+     "test": "class TreeNode:\n    def __init__(self, val, left=None, right=None):\n        self.val = val\n        self.left = left\n        self.right = right\n\nfrom collections import deque\n\ndef build(values):\n    # level-order list -> tree; None means no child\n    if not values or values[0] is None:\n        return None\n    root = TreeNode(values[0])\n    queue = deque([root])\n    i = 1\n    while queue and i < len(values):\n        node = queue.popleft()\n        # the next value is this node's left child\n        if values[i] is not None:\n            node.left = TreeNode(values[i])\n            queue.append(node.left)\n        i += 1\n        # then its right child, if any values remain\n        if i < len(values) and values[i] is not None:\n            node.right = TreeNode(values[i])\n            queue.append(node.right)\n        i += 1\n    return root\n\nassert is_symmetric(build([1, 2, 2, 3, 4, 4, 3])) == True\nassert is_symmetric(build([1, 2, 2, None, 3, None, 3])) == False\nassert is_symmetric(build([])) == True\nassert is_symmetric(build([1])) == True\nassert is_symmetric(build([1, 2, 3])) == False\nassert is_symmetric(build([1, 2, 2, 3, None, None, 3])) == True\nassert is_symmetric(build([1, 2, 2, None, 3, 3])) == True\nassert is_symmetric(build([1, 2])) == False"
+    },
+    {
+     "name": "Queue of pairs",
+     "idea": "The same pairing without recursion. Keep a queue of pairs that must be mirrors, starting with the root's two children. Pop a pair, check it, then add the outer pair and the inner pair.",
+     "code": "# TreeNode and build() are from the first topic.\nfrom collections import deque\n\ndef is_symmetric(root):\n    if root is None:\n        return True\n    queue = deque([(root.left, root.right)])\n    while queue:\n        a, b = queue.popleft()\n        if a is None and b is None:\n            continue\n        if a is None or b is None or a.val != b.val:\n            return False\n        queue.append((a.left, b.right))  # outer pair\n        queue.append((a.right, b.left))  # inner pair\n    return True",
+     "time": "O(n)",
+     "space": "O(w)",
+     "why": "Each pair enters the queue once, so O(n). The queue holds about one level's worth of pairs, O(w). Use it when the tree may be too deep for recursion.",
+     "test": "class TreeNode:\n    def __init__(self, val, left=None, right=None):\n        self.val = val\n        self.left = left\n        self.right = right\n\nfrom collections import deque\n\ndef build(values):\n    # level-order list -> tree; None means no child\n    if not values or values[0] is None:\n        return None\n    root = TreeNode(values[0])\n    queue = deque([root])\n    i = 1\n    while queue and i < len(values):\n        node = queue.popleft()\n        # the next value is this node's left child\n        if values[i] is not None:\n            node.left = TreeNode(values[i])\n            queue.append(node.left)\n        i += 1\n        # then its right child, if any values remain\n        if i < len(values) and values[i] is not None:\n            node.right = TreeNode(values[i])\n            queue.append(node.right)\n        i += 1\n    return root\n\nassert is_symmetric(build([1, 2, 2, 3, 4, 4, 3])) == True\nassert is_symmetric(build([1, 2, 2, None, 3, None, 3])) == False\nassert is_symmetric(build([])) == True\nassert is_symmetric(build([1])) == True\nassert is_symmetric(build([1, 2, 3])) == False\nassert is_symmetric(build([1, 2, 2, 3, None, None, 3])) == True\nassert is_symmetric(build([1, 2, 2, None, 3, 3])) == True\nassert is_symmetric(build([1, 2])) == False"
+    }
+   ],
+   "takeaway": "Symmetry is a mirror check between the left and right subtrees: outer with outer, inner with inner."
+  },
+  {
+   "t": "drill",
+   "lvl": "easy",
+   "title": "Children sum property",
+   "tag": "recursion",
+   "stmt": "A binary tree has the **children sum property** when every node that has at least one child holds a value equal to the sum of its children's values. A missing child counts as 0. Leaves have no rule. Given the root, return `True` if the property holds. An empty tree and a single node give `True`.",
+   "ex": "[10, 8, 2, 3, 5, 2]  ->  True\n[10, 8, 2, 3, 5, 1]  ->  False\n[5, 5]  ->  True\n[5, None, 4]  ->  False",
+   "hint": "Check one node against its children, then ask the same question of both subtrees.",
+   "approaches": [
+    {
+     "name": "Check each node from a queue",
+     "idea": "Visit every node in level order. For each node with a child, add up its children's values and compare.",
+     "code": "# TreeNode and build() are from the first topic.\nfrom collections import deque\n\ndef has_children_sum(root):\n    queue = deque([root] if root else [])\n    while queue:\n        node = queue.popleft()\n        kids = [c for c in (node.left, node.right) if c]\n        if kids and node.val != sum(c.val for c in kids):\n            return False\n        queue.extend(kids)\n    return True",
+     "time": "O(n)",
+     "space": "O(w)",
+     "why": "Each node is checked once with O(1) work, so O(n). The queue holds about one level, O(w).",
+     "test": "class TreeNode:\n    def __init__(self, val, left=None, right=None):\n        self.val = val\n        self.left = left\n        self.right = right\n\nfrom collections import deque\n\ndef build(values):\n    # level-order list -> tree; None means no child\n    if not values or values[0] is None:\n        return None\n    root = TreeNode(values[0])\n    queue = deque([root])\n    i = 1\n    while queue and i < len(values):\n        node = queue.popleft()\n        # the next value is this node's left child\n        if values[i] is not None:\n            node.left = TreeNode(values[i])\n            queue.append(node.left)\n        i += 1\n        # then its right child, if any values remain\n        if i < len(values) and values[i] is not None:\n            node.right = TreeNode(values[i])\n            queue.append(node.right)\n        i += 1\n    return root\n\nassert has_children_sum(build([10, 8, 2, 3, 5, 2])) == True\nassert has_children_sum(build([10, 8, 2, 3, 5, 1])) == False\nassert has_children_sum(build([])) == True\nassert has_children_sum(build([5])) == True\nassert has_children_sum(build([5, 5])) == True\nassert has_children_sum(build([5, None, 4])) == False\nassert has_children_sum(build([0, 0, 0])) == True\nassert has_children_sum(build([6, 2, 4, 1, 1, None, 3])) == False"
+    },
+    {
+     "name": "Recursive check",
+     "idea": "An empty tree or a leaf is fine. Otherwise the node's value must equal the sum of its children's values (0 for a missing one), and both subtrees must pass the same check.",
+     "code": "# TreeNode and build() are from the first topic.\ndef has_children_sum(root):\n    if root is None:\n        return True\n    if root.left is None and root.right is None:\n        return True\n    left = root.left.val if root.left else 0\n    right = root.right.val if root.right else 0\n    return (root.val == left + right\n            and has_children_sum(root.left)\n            and has_children_sum(root.right))",
+     "time": "O(n)",
+     "space": "O(h)",
+     "why": "Each node is checked once, so O(n), stopping early at the first failure. The call stack is O(h) instead of a queue.",
+     "test": "class TreeNode:\n    def __init__(self, val, left=None, right=None):\n        self.val = val\n        self.left = left\n        self.right = right\n\nfrom collections import deque\n\ndef build(values):\n    # level-order list -> tree; None means no child\n    if not values or values[0] is None:\n        return None\n    root = TreeNode(values[0])\n    queue = deque([root])\n    i = 1\n    while queue and i < len(values):\n        node = queue.popleft()\n        # the next value is this node's left child\n        if values[i] is not None:\n            node.left = TreeNode(values[i])\n            queue.append(node.left)\n        i += 1\n        # then its right child, if any values remain\n        if i < len(values) and values[i] is not None:\n            node.right = TreeNode(values[i])\n            queue.append(node.right)\n        i += 1\n    return root\n\nassert has_children_sum(build([10, 8, 2, 3, 5, 2])) == True\nassert has_children_sum(build([10, 8, 2, 3, 5, 1])) == False\nassert has_children_sum(build([])) == True\nassert has_children_sum(build([5])) == True\nassert has_children_sum(build([5, 5])) == True\nassert has_children_sum(build([5, None, 4])) == False\nassert has_children_sum(build([0, 0, 0])) == True\nassert has_children_sum(build([6, 2, 4, 1, 1, None, 3])) == False"
+    }
+   ],
+   "takeaway": "A whole-tree rule is a rule for one node plus the same rule for both subtrees."
+  },
+  {
+   "t": "drill",
+   "lvl": "medium",
+   "title": "Make the children sum property hold",
+   "tag": "recursion",
+   "stmt": "Every value in the tree is a whole number, 0 or more. Change the values **in place** so that the children sum property holds: every node with at least one child equals the sum of its children's values, a missing child counting as 0. The rules: you may **increase** any node's value by any amount, as many nodes as you like, but you may **never decrease** a value and never change the shape of the tree. Leaves may be increased too. Return the root (`None` for an empty tree). Many answers are possible, and any answer that follows the rules is accepted. The examples show one valid answer in level order.",
+   "ex": "[50, 7, 2, 3, 5, 1, 30]  ->  [200, 100, 100, 50, 50, 50, 50]\n[10, None, 3, None, 1]  ->  [10, 10, 10]\n[5, 9]  ->  [9, 9]",
+   "hint": "Two situations need fixing. Children summing to more than the parent: raise the parent. Children summing to less: you cannot lower the parent, so push extra value down into a child.",
+   "approaches": [
+    {
+     "name": "Fix from the bottom, push shortfalls down",
+     "idea": "Fix both subtrees first (postorder). Then look at the node. If its children sum to more, raise the node to that sum. If they sum to less by `d`, add `d` to one child. That child's subtree was already fixed, so the child is now `d` too big for its own children: add `d` to one of them as well, and so on down to a leaf, which has no rule.",
+     "code": "# TreeNode and build() are from the first topic.\ndef fix_children_sum(root):\n    def push_down(node, d):\n        # add d here and along one path to a leaf\n        while node:\n            node.val += d\n            node = node.left or node.right\n\n    def walk(node):\n        if node is None:\n            return\n        walk(node.left)\n        walk(node.right)\n        if node.left is None and node.right is None:\n            return\n        s = ((node.left.val if node.left else 0)\n             + (node.right.val if node.right else 0))\n        if s > node.val:\n            node.val = s\n        elif s < node.val:\n            push_down(node.left or node.right,\n                      node.val - s)\n\n    walk(root)\n    return root",
+     "time": "O(n * h)",
+     "space": "O(h)",
+     "why": "The postorder walk visits each of the `n` nodes once. But a node may push a shortfall down a path of up to `h` nodes, so the total is O(n * h), which is O(n²) for a skewed tree. The recursion is O(h) deep. Values only ever go up: a parent is raised to its children's sum, and a push adds a positive amount.",
+     "test": "class TreeNode:\n    def __init__(self, val, left=None, right=None):\n        self.val = val\n        self.left = left\n        self.right = right\n\nfrom collections import deque\n\ndef build(values):\n    # level-order list -> tree; None means no child\n    if not values or values[0] is None:\n        return None\n    root = TreeNode(values[0])\n    queue = deque([root])\n    i = 1\n    while queue and i < len(values):\n        node = queue.popleft()\n        # the next value is this node's left child\n        if values[i] is not None:\n            node.left = TreeNode(values[i])\n            queue.append(node.left)\n        i += 1\n        # then its right child, if any values remain\n        if i < len(values) and values[i] is not None:\n            node.right = TreeNode(values[i])\n            queue.append(node.right)\n        i += 1\n    return root\n\ndef snap(node):\n    # shape and values, to compare before and after\n    if node is None:\n        return None\n    return (node.val, snap(node.left), snap(node.right))\n\ndef follows_rules(before, node):\n    if before is None:\n        return node is None\n    if node is None or node.val < before[0]:\n        return False  # shape changed or value went down\n    kids = [c for c in (node.left, node.right) if c]\n    if kids and node.val != sum(c.val for c in kids):\n        return False\n    return (follows_rules(before[1], node.left)\n            and follows_rules(before[2], node.right))\n\ndef ok(values):\n    root = build(values)\n    before = snap(root)\n    return follows_rules(before, fix_children_sum(root))\n\nassert fix_children_sum(None) is None\nassert ok([50, 7, 2, 3, 5, 1, 30])\nassert ok([2, 35, 10, 2, 3, 5, 2])\nassert ok([4])\nassert ok([10, None, 3, None, 1])\nassert ok([0, 0, 0])\nassert ok([5, 9])\nassert ok([3, 1, 1, 4])\nassert ok([10, 8, 2, 3, 5, 2])\nassert ok([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12])"
+    },
+    {
+     "name": "Raise on the way down, sum on the way up",
+     "idea": "Going down, if the children sum to less than the node, set each existing child to the node's value. That only raises them, since each child was at most that smaller sum. Fix both subtrees. Coming back up, set the node to the sum of its (now final) children. The new sum is at least the old value, so the node never goes down either.",
+     "code": "# TreeNode and build() are from the first topic.\ndef fix_children_sum(root):\n    if root is None:\n        return root\n    left = root.left.val if root.left else 0\n    right = root.right.val if root.right else 0\n    if left + right < root.val:\n        # children too small: lift them to the parent\n        if root.left:\n            root.left.val = root.val\n        if root.right:\n            root.right.val = root.val\n    fix_children_sum(root.left)\n    fix_children_sum(root.right)\n    if root.left or root.right:\n        left = root.left.val if root.left else 0\n        right = root.right.val if root.right else 0\n        root.val = left + right\n    return root",
+     "time": "O(n)",
+     "space": "O(h)",
+     "why": "Each node is handled once on the way down and once on the way back up, both O(1), so O(n). The call stack is O(h). Lifting the children before going down means no shortfall ever has to be pushed down a second time, which removes the extra factor of `h`.",
+     "test": "class TreeNode:\n    def __init__(self, val, left=None, right=None):\n        self.val = val\n        self.left = left\n        self.right = right\n\nfrom collections import deque\n\ndef build(values):\n    # level-order list -> tree; None means no child\n    if not values or values[0] is None:\n        return None\n    root = TreeNode(values[0])\n    queue = deque([root])\n    i = 1\n    while queue and i < len(values):\n        node = queue.popleft()\n        # the next value is this node's left child\n        if values[i] is not None:\n            node.left = TreeNode(values[i])\n            queue.append(node.left)\n        i += 1\n        # then its right child, if any values remain\n        if i < len(values) and values[i] is not None:\n            node.right = TreeNode(values[i])\n            queue.append(node.right)\n        i += 1\n    return root\n\ndef snap(node):\n    # shape and values, to compare before and after\n    if node is None:\n        return None\n    return (node.val, snap(node.left), snap(node.right))\n\ndef follows_rules(before, node):\n    if before is None:\n        return node is None\n    if node is None or node.val < before[0]:\n        return False  # shape changed or value went down\n    kids = [c for c in (node.left, node.right) if c]\n    if kids and node.val != sum(c.val for c in kids):\n        return False\n    return (follows_rules(before[1], node.left)\n            and follows_rules(before[2], node.right))\n\ndef ok(values):\n    root = build(values)\n    before = snap(root)\n    return follows_rules(before, fix_children_sum(root))\n\nassert fix_children_sum(None) is None\nassert ok([50, 7, 2, 3, 5, 1, 30])\nassert ok([2, 35, 10, 2, 3, 5, 2])\nassert ok([4])\nassert ok([10, None, 3, None, 1])\nassert ok([0, 0, 0])\nassert ok([5, 9])\nassert ok([3, 1, 1, 4])\nassert ok([10, 8, 2, 3, 5, 2])\nassert ok([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12])"
+    }
+   ],
+   "takeaway": "When you may only increase values, push extra value down before recursing and sum it back up afterwards."
+  }
+ ]
+}

@@ -61,7 +61,7 @@ CURATED_METADATA = {
         "name": "Python",
         "category": "languages algorithms",
         "badge": "Core & Algorithms",
-        "description": "Beginner DSA sheet with pattern printing, maths, arrays, hashing, sorting, binary search, strings, recursion and backtracking, bit manipulation and greedy, Python 3 data structures & algorithms, CPython internals, Bytecode execution, Memory & GIL, Generators & Iterators, Decorators, Concurrency (asyncio, threading, multiprocessing), and Contest-level drills."
+        "description": "Beginner DSA sheet with pattern printing, maths, arrays, hashing, sorting, binary search, strings, recursion and backtracking, bit manipulation, greedy, sliding window, stacks and queues, trees and BSTs, Python 3 data structures & algorithms, CPython internals, Bytecode execution, Memory & GIL, Generators & Iterators, Decorators, Concurrency (asyncio, threading, multiprocessing), and Contest-level drills."
     },
     "react-nextjs.html": {
         "name": "React & Next.js",

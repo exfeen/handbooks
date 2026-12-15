@@ -1,0 +1,1140 @@
+{
+  "id": "sheet-sliding-window",
+  "title": "Sliding window and two pointers",
+  "blurb": "Move two indexes forwards to answer longest, shortest and counting questions about subarrays in O(n).",
+  "blocks": [
+    {
+      "t": "p",
+      "x": "A **subarray** (or, for text, a **substring**) is a run of items that sit next to each other, with no gaps. Many problems ask for the longest, the shortest or the number of subarrays that follow some rule. Checking every subarray costs O(n²) or worse, because there are about n²/2 of them. **Sliding window** and **two pointers** cut that to O(n) by moving two indexes forwards through the data and never going back. You have already met the idea twice: the at-most-k-distinct count in the strings section, and the warning in the hashing section that a window on sums needs non-negative numbers. This section turns those glimpses into one template you can reuse, and shows the small variations that cover almost every window problem."
+    },
+    {
+      "t": "h",
+      "x": "Two pointers versus sliding window"
+    },
+    {
+      "t": "p",
+      "x": "**Two pointers** means keeping two indexes into the same list and moving them by simple rules, instead of trying every pair. A classic case is a **sorted** list where you want two numbers that add up to a target. Start one pointer at each end. If the sum is too small, the only way to make it bigger is to move the left pointer right. If it is too big, move the right pointer left. Each step throws away one item for good, so the search takes O(n) steps instead of the O(n²) needed to try every pair."
+    },
+    {
+      "t": "code",
+      "x": "def pair_sum(a, target):\n    left, right = 0, len(a) - 1\n    while left < right:\n        s = a[left] + a[right]\n        print(left, right, s)\n        if s == target:\n            return a[left], a[right]\n        if s < target:\n            left += 1\n        else:\n            right -= 1\n    return None\n\nprint(pair_sum([1, 3, 4, 6, 9], 13))",
+      "out": "0 4 10\n1 4 12\n2 4 13\n(4, 9)",
+      "cap": "Each line shows left, right and their sum."
+    },
+    {
+      "t": "table",
+      "head": [
+        "left",
+        "right",
+        "Sum",
+        "Move"
+      ],
+      "rows": [
+        [
+          "0",
+          "4",
+          "1 + 9 = 10",
+          "too small, left += 1"
+        ],
+        [
+          "1",
+          "4",
+          "3 + 9 = 12",
+          "too small, left += 1"
+        ],
+        [
+          "2",
+          "4",
+          "4 + 9 = 13",
+          "found"
+        ]
+      ]
+    },
+    {
+      "t": "p",
+      "x": "A **sliding window** is a special kind of two pointers. Both indexes, `left` and `right`, only move **forwards**, and what matters is everything **between** them: the window `a[left..right]`, a contiguous range. You also keep a small summary of the window, called its **state**: a running sum, a count of zeros, or a dictionary of letter counts. When `right` moves, one item joins the state. When `left` moves, one item leaves it."
+    },
+    {
+      "t": "p",
+      "x": "A window works when the rule you are checking is **monotone**, which means it behaves the same way as the window grows. For example, \"the sum is at most 10\" with non-negative numbers: if a window passes, every smaller window inside it also passes, and if it fails, every bigger window around it also fails. That is what lets `left` move forwards only. Once a window starting at `left` has failed, no later `right` can rescue it, so `left` can be dropped for good."
+    },
+    {
+      "t": "ul",
+      "x": [
+        "**Two pointers from both ends**: sorted data, pairs, reversing, or comparing the two ends of a string.",
+        "**Sliding window**: the answer is a contiguous subarray or substring, and the rule is monotone as the window grows or shrinks.",
+        "**Neither**: the answer is a **subsequence** (items in order but with gaps allowed), or the rule is not monotone, such as sums with negative numbers. Then reach for prefix sums with a dictionary, or dynamic programming."
+      ]
+    },
+    {
+      "t": "note",
+      "k": "gotcha",
+      "x": "\"Subarray\" and \"substring\" mean contiguous. \"Subsequence\" does not. A window can never skip an item in the middle, so it cannot answer a subsequence question directly."
+    },
+    {
+      "t": "h",
+      "x": "Fixed-size windows and taking from both ends"
+    },
+    {
+      "t": "p",
+      "x": "In a **fixed-size window** the window always holds exactly `k` items. Take the question: what is the largest sum of `k` items in a row? The slow way adds up every window from scratch, which costs `k` steps for each of the n - k + 1 windows, so O(n·k) in total. But two neighbouring windows share all but two items. Moving the window one step right **adds** the new item `a[right]` and **drops** the old item `a[right - k]`. That is O(1) work per step, so O(n) in total."
+    },
+    {
+      "t": "code",
+      "x": "def max_sum_slow(a, k):\n    return max(sum(a[i:i + k])\n               for i in range(len(a) - k + 1))\n\ndef max_sum_fast(a, k):\n    s = sum(a[:k])          # the first window\n    best = s\n    for right in range(k, len(a)):\n        s += a[right]       # new item joins\n        s -= a[right - k]   # oldest item leaves\n        best = max(best, s)\n    return best\n\na = [2, 1, 5, 1, 3, 2]\nprint(max_sum_slow(a, 3), max_sum_fast(a, 3))",
+      "out": "9 9"
+    },
+    {
+      "t": "p",
+      "x": "Here is the fast version by hand, with `k = 3`:"
+    },
+    {
+      "t": "table",
+      "head": [
+        "right",
+        "Add",
+        "Drop",
+        "Window",
+        "Sum",
+        "Best"
+      ],
+      "rows": [
+        [
+          "2",
+          "5",
+          "none",
+          "[2, 1, 5]",
+          "8",
+          "8"
+        ],
+        [
+          "3",
+          "1",
+          "2",
+          "[1, 5, 1]",
+          "7",
+          "8"
+        ],
+        [
+          "4",
+          "3",
+          "1",
+          "[5, 1, 3]",
+          "9",
+          "9"
+        ],
+        [
+          "5",
+          "2",
+          "5",
+          "[1, 3, 2]",
+          "6",
+          "9"
+        ]
+      ]
+    },
+    {
+      "t": "p",
+      "x": "Some problems hide a fixed window. Suppose you may take exactly `k` cards from a row, each time from the **left end or the right end**, and you want the biggest total. Whatever you choose, you end up with some `i` cards from the front and `k - i` from the back. So there are only k + 1 possible choices, and you can slide between them: start with all `k` from the front, then repeatedly give back the last front card and take one more card from the back. Each move is one subtraction and one addition."
+    },
+    {
+      "t": "code",
+      "x": "cards = [1, 2, 3, 4, 5, 6, 1]\nk, n = 3, len(cards)\ncur = sum(cards[:k])        # 3 from the front\nbest = cur\nfor i in range(1, k + 1):\n    cur -= cards[k - i]     # give back a front card\n    cur += cards[n - i]     # take a back card\n    best = max(best, cur)\n    print(k - i, \"front,\", i, \"back:\", cur)\nprint(\"best:\", best)",
+      "out": "2 front, 1 back: 4\n1 front, 2 back: 8\n0 front, 3 back: 12\nbest: 12"
+    },
+    {
+      "t": "table",
+      "head": [
+        "Front cards",
+        "Back cards",
+        "Total"
+      ],
+      "rows": [
+        [
+          "[1, 2, 3]",
+          "[]",
+          "6"
+        ],
+        [
+          "[1, 2]",
+          "[1]",
+          "4"
+        ],
+        [
+          "[1]",
+          "[6, 1]",
+          "8"
+        ],
+        [
+          "[]",
+          "[5, 6, 1]",
+          "12"
+        ]
+      ]
+    },
+    {
+      "t": "note",
+      "k": "tip",
+      "x": "Another way to see it: the cards you **leave behind** always form one contiguous block of n - k cards in the middle. Maximising what you take is the same as minimising the sum of that middle window, which is a plain fixed-size window.",
+      "title": "The window in the middle"
+    },
+    {
+      "t": "h",
+      "x": "The variable window template"
+    },
+    {
+      "t": "p",
+      "x": "Most window problems do not fix the size. They ask for the longest or shortest window that obeys a rule, so the window must grow and shrink. Almost all of them fit one template. Learn this shape and you can write most window solutions from memory:"
+    },
+    {
+      "t": "ul",
+      "x": [
+        "**Grow**: move `right` one step and add `a[right]` to the state.",
+        "**Shrink**: while the window breaks the rule, remove `a[left]` from the state and move `left` one step.",
+        "**Record**: the window is now valid, so update the answer."
+      ],
+      "ord": true
+    },
+    {
+      "t": "p",
+      "x": "Here it is for the question: what is the longest subarray with sum at most `limit`, when every number is 0 or more? The state is just the running sum `s` of the window."
+    },
+    {
+      "t": "code",
+      "x": "def longest_at_most(a, limit):\n    left = s = best = 0\n    for right, x in enumerate(a):\n        s += x                    # 1. grow\n        while s > limit:          # 2. shrink while invalid\n            s -= a[left]\n            left += 1\n        best = max(best, right - left + 1)  # 3. record\n    return best\n\nprint(longest_at_most([3, 1, 2, 1, 4, 1, 1], 5))",
+      "out": "3"
+    },
+    {
+      "t": "table",
+      "head": [
+        "right",
+        "Add",
+        "left after shrinking",
+        "Window",
+        "Sum",
+        "Best"
+      ],
+      "rows": [
+        [
+          "0",
+          "3",
+          "0",
+          "[3]",
+          "3",
+          "1"
+        ],
+        [
+          "1",
+          "1",
+          "0",
+          "[3, 1]",
+          "4",
+          "2"
+        ],
+        [
+          "2",
+          "2",
+          "1",
+          "[1, 2]",
+          "3",
+          "2"
+        ],
+        [
+          "3",
+          "1",
+          "1",
+          "[1, 2, 1]",
+          "4",
+          "3"
+        ],
+        [
+          "4",
+          "4",
+          "3",
+          "[1, 4]",
+          "5",
+          "3"
+        ],
+        [
+          "5",
+          "1",
+          "4",
+          "[4, 1]",
+          "5",
+          "3"
+        ],
+        [
+          "6",
+          "1",
+          "5",
+          "[1, 1]",
+          "2",
+          "3"
+        ]
+      ]
+    },
+    {
+      "t": "p",
+      "x": "At `right = 4` the sum jumps to 8, so the loop drops 1 and then 2 (sum 5) before the window is valid again. The answer is 3, from the window `[1, 2, 1]`."
+    },
+    {
+      "t": "note",
+      "k": "perf",
+      "x": "There is a `while` inside a `for`, yet the time is O(n), not O(n²). Every index joins the window once (when `right` reaches it) and leaves at most once (when `left` passes it). That is at most 2n moves in total, however they are spread across the loop.",
+      "title": "Why a loop inside a loop is still O(n)"
+    },
+    {
+      "t": "note",
+      "k": "why",
+      "x": "The shrink loop is only safe because the rule is monotone. If the sum is too big, any window that still starts at `left` and ends at a later `right` is at least as big, so `left` can never be part of a valid window again. With negative numbers that promise breaks, which is why the hashing section used prefix sums instead."
+    },
+    {
+      "t": "h",
+      "x": "Longest window versus smallest window"
+    },
+    {
+      "t": "p",
+      "x": "The template has one decision that changes with the question: **where you record the answer**."
+    },
+    {
+      "t": "ul",
+      "x": [
+        "**Longest valid window**: valid windows are \"small enough\", so shrink **while invalid**, then record **after** the loop. At that point the window is the longest valid one that ends at `right`.",
+        "**Smallest valid window**: valid windows are \"big enough\", so shrink **while valid**, and record **inside** the loop, before each removal. Every pass of the loop is a valid window that is shorter than the one before."
+      ]
+    },
+    {
+      "t": "p",
+      "x": "Take the smallest subarray with sum at least `target`, again with non-negative numbers. Once the sum reaches `target`, try to make the window shorter by dropping items from the left for as long as it stays valid."
+    },
+    {
+      "t": "code",
+      "x": "def shortest_at_least(a, target):\n    left = s = 0\n    best = len(a) + 1          # means none found yet\n    for right, x in enumerate(a):\n        s += x\n        while s >= target:     # valid: record, then shrink\n            best = min(best, right - left + 1)\n            s -= a[left]\n            left += 1\n    return 0 if best > len(a) else best\n\nprint(shortest_at_least([2, 3, 1, 2, 4, 3], 7))\nprint(shortest_at_least([1, 1, 1], 10))",
+      "out": "2\n0",
+      "cap": "0 means no subarray reaches the target."
+    },
+    {
+      "t": "table",
+      "head": [
+        "right",
+        "Add",
+        "Valid windows recorded",
+        "Window after the loop",
+        "Best"
+      ],
+      "rows": [
+        [
+          "0",
+          "2",
+          "none",
+          "[2]",
+          "none"
+        ],
+        [
+          "1",
+          "3",
+          "none",
+          "[2, 3]",
+          "none"
+        ],
+        [
+          "2",
+          "1",
+          "none",
+          "[2, 3, 1]",
+          "none"
+        ],
+        [
+          "3",
+          "2",
+          "[2, 3, 1, 2] sum 8",
+          "[3, 1, 2]",
+          "4"
+        ],
+        [
+          "4",
+          "4",
+          "[3, 1, 2, 4] sum 10, [1, 2, 4] sum 7",
+          "[2, 4]",
+          "3"
+        ],
+        [
+          "5",
+          "3",
+          "[2, 4, 3] sum 9, [4, 3] sum 7",
+          "[3]",
+          "2"
+        ]
+      ]
+    },
+    {
+      "t": "note",
+      "k": "gotcha",
+      "x": "Recording after the loop in a smallest-window problem is a common bug: by then the window has just become **invalid**, so you would record a window that does not qualify. Ask yourself \"is the window valid at the moment I record it?\""
+    },
+    {
+      "t": "h",
+      "x": "Shifting instead of shrinking for the longest window"
+    },
+    {
+      "t": "p",
+      "x": "For a longest-window problem there is a neat shortcut. Once you have found a valid window of size 3, you never care about windows of size 2 again. So why shrink below 3? Replace the `while` with an `if`: when the window breaks the rule, drop just **one** item from the left. Since `right` also moved one step, the window keeps its size and simply **shifts** one place to the right. It only grows when the new, bigger window is valid."
+    },
+    {
+      "t": "code",
+      "x": "def longest_at_most(a, limit):\n    left = s = 0\n    for x in a:\n        s += x\n        if s > limit:       # shift, do not shrink\n            s -= a[left]\n            left += 1\n    return len(a) - left    # the window's final size\n\nprint(longest_at_most([3, 1, 2, 1, 4, 1, 1], 5))",
+      "out": "3"
+    },
+    {
+      "t": "table",
+      "head": [
+        "right",
+        "Add",
+        "left",
+        "Window",
+        "Sum",
+        "Size"
+      ],
+      "rows": [
+        [
+          "0",
+          "3",
+          "0",
+          "[3]",
+          "3",
+          "1"
+        ],
+        [
+          "1",
+          "1",
+          "0",
+          "[3, 1]",
+          "4",
+          "2"
+        ],
+        [
+          "2",
+          "2",
+          "1",
+          "[1, 2]",
+          "3",
+          "2"
+        ],
+        [
+          "3",
+          "1",
+          "1",
+          "[1, 2, 1]",
+          "4",
+          "3"
+        ],
+        [
+          "4",
+          "4",
+          "2",
+          "[2, 1, 4]",
+          "7",
+          "3"
+        ],
+        [
+          "5",
+          "1",
+          "3",
+          "[1, 4, 1]",
+          "6",
+          "3"
+        ],
+        [
+          "6",
+          "1",
+          "4",
+          "[4, 1, 1]",
+          "6",
+          "3"
+        ]
+      ]
+    },
+    {
+      "t": "p",
+      "x": "Compare this with the table in the template topic. From `right = 4` the window here is **invalid** (sum 7 and 6), but that does not matter. Its size stays at 3, the best size found so far, and it would only grow if some window of size 4 had a sum of at most 5. At the end, the size of the window is the answer: `len(a) - left`."
+    },
+    {
+      "t": "note",
+      "k": "why",
+      "x": "The size grows by one exactly when the window, at its new size, is valid. So the size is never more than the longest valid window. And when the longest valid window ends at some `right`, the current window is at most that long and starts no earlier, so it is inside the valid window, passes the check, and grows. That is why the final size is exactly the answer."
+    },
+    {
+      "t": "note",
+      "k": "tip",
+      "x": "This trick only works for **longest** problems, where all you need is the length. If you also need the window itself, or you are counting windows, use the normal `while` version."
+    },
+    {
+      "t": "h",
+      "x": "Counting subarrays with at most k and exactly k"
+    },
+    {
+      "t": "p",
+      "x": "Counting questions ask how many subarrays obey a rule. The strings section showed the key step: after shrinking, the window `a[left..right]` is the **longest** valid window that ends at `right`. Every shorter window that ends at `right` sits inside it, so with a monotone rule it is valid too. Those windows start at `left`, `left + 1`, up to `right`, which is `right - left + 1` subarrays. Adding that number at each step counts every valid subarray exactly once, grouped by where it ends."
+    },
+    {
+      "t": "p",
+      "x": "Take a list of 0s and 1s and count subarrays with sum **at most** 2, then at most 1:"
+    },
+    {
+      "t": "code",
+      "x": "def at_most(a, k):\n    if k < 0:\n        return 0\n    left = s = total = 0\n    for right, x in enumerate(a):\n        s += x\n        while s > k:\n            s -= a[left]\n            left += 1\n        total += right - left + 1\n    return total\n\na = [1, 0, 1, 0, 1]\nprint(at_most(a, 2), at_most(a, 1))\nprint(\"exactly 2:\", at_most(a, 2) - at_most(a, 1))",
+      "out": "14 10\nexactly 2: 4"
+    },
+    {
+      "t": "table",
+      "head": [
+        "right",
+        "Item",
+        "Window for k = 2",
+        "Added",
+        "Total",
+        "Window for k = 1",
+        "Added",
+        "Total"
+      ],
+      "rows": [
+        [
+          "0",
+          "1",
+          "[1]",
+          "1",
+          "1",
+          "[1]",
+          "1",
+          "1"
+        ],
+        [
+          "1",
+          "0",
+          "[1, 0]",
+          "2",
+          "3",
+          "[1, 0]",
+          "2",
+          "3"
+        ],
+        [
+          "2",
+          "1",
+          "[1, 0, 1]",
+          "3",
+          "6",
+          "[0, 1]",
+          "2",
+          "5"
+        ],
+        [
+          "3",
+          "0",
+          "[1, 0, 1, 0]",
+          "4",
+          "10",
+          "[0, 1, 0]",
+          "3",
+          "8"
+        ],
+        [
+          "4",
+          "1",
+          "[0, 1, 0, 1]",
+          "4",
+          "14",
+          "[0, 1]",
+          "2",
+          "10"
+        ]
+      ]
+    },
+    {
+      "t": "p",
+      "x": "Why not slide straight for \"exactly 2\"? Because the zeros make the rule non-monotone in the useful direction. The window `[0, 1, 0, 1]` has sum exactly 2, and so does `[1, 0, 1]` inside it, but `[1]` inside that does not. There is no single `left` that marks where valid starts begin and end. Subtraction fixes it: subarrays with sum at most 2 include those with sum at most 1, and what is left over has sum exactly 2. So `exactly(k) = at_most(k) - at_most(k - 1)`, two O(n) passes."
+    },
+    {
+      "t": "note",
+      "k": "tip",
+      "x": "The hashing section solved \"count subarrays with sum k\" with prefix sums and a dictionary. That works for any numbers, including negatives, but uses O(n) memory. The at-most trick needs O(1) memory, but only when the rule is monotone, such as sums of non-negative numbers or counts of distinct values.",
+      "title": "Two tools for the same count"
+    },
+    {
+      "t": "note",
+      "k": "gotcha",
+      "x": "Watch `at_most(-1)`. When k is 0, the formula asks for at most -1, which should be 0. Without the `if k < 0` guard the shrink loop would push `left` past `right` and count nonsense."
+    },
+    {
+      "t": "guess",
+      "code": "a = [1, 1, 1]\nleft = s = total = 0\nfor right, x in enumerate(a):\n    s += x\n    while s > 2:\n        s -= a[left]\n        left += 1\n    total += right - left + 1\nprint(total)",
+      "out": "5",
+      "why": "Ending at index 0: `[1]` adds 1. Ending at 1: `[1, 1]` adds 2. Ending at 2 the sum is 3, so `left` moves to 1 and the window `[1, 1]` adds 2. Total 5: every subarray except the whole list."
+    },
+    {
+      "t": "h",
+      "x": "Need and have counters for covering a target"
+    },
+    {
+      "t": "p",
+      "x": "Some windows must **cover** a target: contain every letter of a string `t`, counting repeats. For `t = \"aba\"` a window needs at least two `a` and at least one `b`. Keep two frequency maps: `need`, the letter counts of `t`, and `have`, the letter counts of the window. The window covers `t` when `have[c] >= need[c]` for every letter `c` in `need`."
+    },
+    {
+      "t": "p",
+      "x": "Checking every letter at every step is slow. Instead keep one number, `missing`: how many letters of `t` are still not matched by the window. It starts at `len(t)`. When a letter joins and `have[c]` is still at most `need[c]`, it fills a gap, so `missing` drops by one. Extra copies beyond what is needed change nothing. When a letter leaves and `have[c]` falls below `need[c]`, a gap opens, so `missing` goes up by one. The window covers `t` exactly when `missing == 0`."
+    },
+    {
+      "t": "p",
+      "x": "This is a smallest-window problem, so the template records inside the shrink loop:"
+    },
+    {
+      "t": "code",
+      "x": "from collections import Counter\n\ndef min_cover(s, t):\n    need, have = Counter(t), Counter()\n    missing, left, best = len(t), 0, \"\"\n    for right, ch in enumerate(s):\n        have[ch] += 1\n        if have[ch] <= need[ch]:\n            missing -= 1          # filled a gap\n        while missing == 0:       # covers t: record, shrink\n            if not best or right - left + 1 < len(best):\n                best = s[left:right + 1]\n            gone = s[left]\n            have[gone] -= 1\n            if have[gone] < need[gone]:\n                missing += 1      # opened a gap\n            left += 1\n    return best\n\nprint(min_cover(\"acbbaca\", \"aba\"))",
+      "out": "baca"
+    },
+    {
+      "t": "table",
+      "head": [
+        "right",
+        "Char",
+        "missing after adding",
+        "Windows recorded while covering",
+        "Best"
+      ],
+      "rows": [
+        [
+          "0",
+          "a",
+          "2",
+          "none",
+          "none"
+        ],
+        [
+          "1",
+          "c",
+          "2",
+          "none",
+          "none"
+        ],
+        [
+          "2",
+          "b",
+          "1",
+          "none",
+          "none"
+        ],
+        [
+          "3",
+          "b",
+          "1 (extra b)",
+          "none",
+          "none"
+        ],
+        [
+          "4",
+          "a",
+          "0",
+          "acbba, then dropping a reopens a gap",
+          "acbba"
+        ],
+        [
+          "5",
+          "c",
+          "1",
+          "none",
+          "acbba"
+        ],
+        [
+          "6",
+          "a",
+          "0",
+          "cbbaca, bbaca, baca, then dropping b reopens a gap",
+          "baca"
+        ]
+      ]
+    },
+    {
+      "t": "note",
+      "k": "why",
+      "x": "Reading `need[ch]` on a `Counter` for a letter that is not in `t` gives 0 instead of raising an error. So letters that `t` does not care about never change `missing`, which is exactly what we want."
+    },
+    {
+      "t": "note",
+      "k": "ask",
+      "x": "Interviewers often follow up with: what if `t` has repeated letters (handled by counts, not a set), what if no window exists (return an empty string), and which window to return on a tie (recording only when strictly shorter keeps the leftmost one).",
+      "title": "Follow-ups"
+    },
+    {
+      "t": "p",
+      "x": "Time to practise. The first drills use the longest-window template, the middle ones use the smallest-window and covering ideas, and the last four are counting problems built on at-most-k. For each, try to name the state, the rule, and where you record the answer before you look at the code."
+    },
+    {
+      "t": "drill",
+      "lvl": "medium",
+      "title": "Maximum points from cards",
+      "tag": "fixed window",
+      "stmt": "A row of cards is given as a list `cards` of positive whole numbers. In one move you take either the leftmost or the rightmost remaining card and score its points. You make exactly `k` moves, where `0 <= k <= len(cards)`. Return the largest total score you can reach.",
+      "ex": "cards = [1, 2, 3, 4, 5, 6, 1], k = 3  ->  12\ncards = [2, 2, 2], k = 2  ->  4\ncards = [1, 1000, 1], k = 1  ->  1",
+      "hint": "However you play, you end with some cards from the front and the rest from the back. How many such splits are there?",
+      "approaches": [
+        {
+          "name": "Try every choice",
+          "idea": "Recursively try both moves at each step: take the left end or the right end, then solve the smaller row with one fewer move. Return the better of the two.",
+          "code": "def max_card_points(cards, k):\n    def best(lo, hi, moves):\n        # cards[lo..hi] remain, `moves` left\n        if moves == 0:\n            return 0\n        a = cards[lo] + best(lo + 1, hi, moves - 1)\n        b = cards[hi] + best(lo, hi - 1, moves - 1)\n        return max(a, b)\n    return best(0, len(cards) - 1, k)",
+          "time": "O(2ᵏ)",
+          "space": "O(k)",
+          "why": "Each call makes two more calls until `k` moves are used, so the call tree has about 2ᵏ leaves. The recursion is `k` calls deep, which is the O(k) space. Much of the work is repeated: taking left then right reaches the same row as right then left.",
+          "test": "assert max_card_points([1, 2, 3, 4, 5, 6, 1], 3) == 12\nassert max_card_points([2, 2, 2], 2) == 4\nassert max_card_points([9, 7, 7, 9, 7, 7, 9], 7) == 55\nassert max_card_points([1, 1000, 1], 1) == 1\nassert max_card_points([1, 79, 80, 1, 1, 1, 200, 1], 3) == 202\nassert max_card_points([5], 1) == 5\nassert max_card_points([4, 5], 0) == 0\nimport random\nrandom.seed(25)\ndef slow_(c, k):\n    n = len(c)\n    return max(sum(c[:i]) + sum(c[n - (k - i):])\n               for i in range(k + 1))\nfor _ in range(300):\n    c = [random.randint(1, 20) for _ in range(random.randint(1, 9))]\n    k = random.randint(0, len(c))\n    assert max_card_points(c, k) == slow_(c, k), (c, k)"
+        },
+        {
+          "name": "Try every split",
+          "idea": "Every play ends with `i` cards from the front and `k - i` from the back, for some `i` from 0 to `k`. Order does not matter, only the split. Try all k + 1 splits and add up each one with slices.",
+          "code": "def max_card_points(cards, k):\n    n = len(cards)\n    best = 0\n    for i in range(k + 1):   # i from the front\n        j = k - i            # j from the back\n        total = sum(cards[:i]) + sum(cards[n - j:])\n        best = max(best, total)\n    return best",
+          "time": "O(k²)",
+          "space": "O(k)",
+          "why": "There are k + 1 splits and each sums `k` cards from two slices, so O(k²). The slices hold up to `k` cards, which is the O(k) space. Seeing that only the split matters removes all the repeated orderings of the first approach.",
+          "test": "assert max_card_points([1, 2, 3, 4, 5, 6, 1], 3) == 12\nassert max_card_points([2, 2, 2], 2) == 4\nassert max_card_points([9, 7, 7, 9, 7, 7, 9], 7) == 55\nassert max_card_points([1, 1000, 1], 1) == 1\nassert max_card_points([1, 79, 80, 1, 1, 1, 200, 1], 3) == 202\nassert max_card_points([5], 1) == 5\nassert max_card_points([4, 5], 0) == 0\nimport random\nrandom.seed(25)\ndef slow_(c, k):\n    n = len(c)\n    return max(sum(c[:i]) + sum(c[n - (k - i):])\n               for i in range(k + 1))\nfor _ in range(300):\n    c = [random.randint(1, 20) for _ in range(random.randint(1, 9))]\n    k = random.randint(0, len(c))\n    assert max_card_points(c, k) == slow_(c, k), (c, k)"
+        },
+        {
+          "name": "Slide the split",
+          "idea": "Start with all `k` cards from the front. Then move the split one step at a time: give back the last front card and take the next card from the back. Each new total comes from the old one with one subtraction and one addition, which is a fixed-size window that wraps around the ends.",
+          "code": "def max_card_points(cards, k):\n    n = len(cards)\n    cur = 0\n    for i in range(k):       # all k from the front\n        cur += cards[i]\n    best = cur\n    for i in range(1, k + 1):\n        cur -= cards[k - i]  # give back a front card\n        cur += cards[n - i]  # take a back card\n        best = max(best, cur)\n    return best",
+          "time": "O(k)",
+          "space": "O(1)",
+          "why": "The first sum costs `k` steps and each of the `k` moves costs O(1), so O(k) in total. Only a few numbers are stored, and the first sum is a plain loop so no slice is made. Neighbouring splits share all but two cards, so there is no need to add them up again.",
+          "test": "assert max_card_points([1, 2, 3, 4, 5, 6, 1], 3) == 12\nassert max_card_points([2, 2, 2], 2) == 4\nassert max_card_points([9, 7, 7, 9, 7, 7, 9], 7) == 55\nassert max_card_points([1, 1000, 1], 1) == 1\nassert max_card_points([1, 79, 80, 1, 1, 1, 200, 1], 3) == 202\nassert max_card_points([5], 1) == 5\nassert max_card_points([4, 5], 0) == 0\nimport random\nrandom.seed(25)\ndef slow_(c, k):\n    n = len(c)\n    return max(sum(c[:i]) + sum(c[n - (k - i):])\n               for i in range(k + 1))\nfor _ in range(300):\n    c = [random.randint(1, 20) for _ in range(random.randint(1, 9))]\n    k = random.randint(0, len(c))\n    assert max_card_points(c, k) == slow_(c, k), (c, k)"
+        }
+      ],
+      "takeaway": "When you can only take from the ends, think about the split or the middle block left behind: both turn it into a fixed window."
+    },
+    {
+      "t": "drill",
+      "lvl": "medium",
+      "title": "Longest substring without repeating characters",
+      "tag": "variable window",
+      "stmt": "Given a string `s`, return the length of the longest substring in which no character appears twice. Any character can appear, including spaces. An empty string gives 0.",
+      "ex": "\"abcabcbb\"  ->  3\n\"bbbbb\"  ->  1\n\"pwwkew\"  ->  3\n\"\"  ->  0",
+      "hint": "When the new character is already in the window, where must the window start so that it is not?",
+      "approaches": [
+        {
+          "name": "Check every substring",
+          "idea": "Try every start `i` and end `j`, slice the substring, and keep its length when turning it into a set loses nothing (so all characters are different).",
+          "code": "def longest_unique(s):\n    n, best = len(s), 0\n    for i in range(n):\n        for j in range(i, n):\n            part = s[i:j + 1]\n            if len(set(part)) == len(part):\n                best = max(best, j - i + 1)\n    return best",
+          "time": "O(n³)",
+          "space": "O(n)",
+          "why": "There are about n²/2 substrings, and slicing one and building its set costs up to n more steps, so O(n³). One slice and one set of up to n characters exist at a time: O(n) space.",
+          "test": "assert longest_unique(\"abcabcbb\") == 3\nassert longest_unique(\"bbbbb\") == 1\nassert longest_unique(\"pwwkew\") == 3\nassert longest_unique(\"\") == 0\nassert longest_unique(\"a\") == 1\nassert longest_unique(\"abba\") == 2\nassert longest_unique(\"dvdf\") == 3\nassert longest_unique(\"a b c\") == 3\nimport random\nrandom.seed(26)\ndef slow_(s):\n    return max([j - i for i in range(len(s))\n                for j in range(i + 1, len(s) + 1)\n                if len(set(s[i:j])) == j - i] + [0])\nfor _ in range(300):\n    s = \"\".join(random.choice(\"abcd\") for _ in range(random.randint(0, 12)))\n    assert longest_unique(s) == slow_(s), s"
+        },
+        {
+          "name": "Grow from each start",
+          "idea": "Fix the start and walk forwards, adding characters to a set. The first time a character is already in the set, every longer substring from this start also has that repeat, so stop.",
+          "code": "def longest_unique(s):\n    best = 0\n    for i in range(len(s)):\n        seen = set()\n        j = i\n        while j < len(s) and s[j] not in seen:\n            seen.add(s[j])\n            j += 1\n        best = max(best, j - i)\n    return best",
+          "time": "O(n²)",
+          "space": "O(min(n, σ))",
+          "why": "Two nested loops over start and end with O(1) set work inside, so O(n²). In fact the inner loop stops after at most σ + 1 steps, where σ is the number of different characters that can appear, since by then a repeat is certain. The set holds at most min(n, σ) characters. Growing instead of slicing removes a factor of n.",
+          "test": "assert longest_unique(\"abcabcbb\") == 3\nassert longest_unique(\"bbbbb\") == 1\nassert longest_unique(\"pwwkew\") == 3\nassert longest_unique(\"\") == 0\nassert longest_unique(\"a\") == 1\nassert longest_unique(\"abba\") == 2\nassert longest_unique(\"dvdf\") == 3\nassert longest_unique(\"a b c\") == 3\nimport random\nrandom.seed(26)\ndef slow_(s):\n    return max([j - i for i in range(len(s))\n                for j in range(i + 1, len(s) + 1)\n                if len(set(s[i:j])) == j - i] + [0])\nfor _ in range(300):\n    s = \"\".join(random.choice(\"abcd\") for _ in range(random.randint(0, 12)))\n    assert longest_unique(s) == slow_(s), s"
+        },
+        {
+          "name": "Window with last positions",
+          "idea": "Slide a window that never contains a repeat. Remember the last index of each character in a dict. When `s[right]` was last seen inside the window (at or after `left`), jump `left` to just past that copy. The window is now repeat-free, so record its length.",
+          "code": "def longest_unique(s):\n    last = {}          # char -> latest index\n    left = best = 0\n    for right, ch in enumerate(s):\n        if last.get(ch, -1) >= left:\n            left = last[ch] + 1  # skip the copy\n        last[ch] = right\n        best = max(best, right - left + 1)\n    return best",
+          "time": "O(n)",
+          "space": "O(min(n, σ))",
+          "why": "`right` visits each index once and every step does O(1) dict work, so O(n). `left` jumps straight to its new place instead of stepping, so there is not even an inner loop. The dict holds one entry per different character, at most min(n, σ). The check `>= left` matters: a copy seen before `left` is no longer in the window, as in `\"abba\"`, where the second `a` must not pull `left` backwards.",
+          "test": "assert longest_unique(\"abcabcbb\") == 3\nassert longest_unique(\"bbbbb\") == 1\nassert longest_unique(\"pwwkew\") == 3\nassert longest_unique(\"\") == 0\nassert longest_unique(\"a\") == 1\nassert longest_unique(\"abba\") == 2\nassert longest_unique(\"dvdf\") == 3\nassert longest_unique(\"a b c\") == 3\nimport random\nrandom.seed(26)\ndef slow_(s):\n    return max([j - i for i in range(len(s))\n                for j in range(i + 1, len(s) + 1)\n                if len(set(s[i:j])) == j - i] + [0])\nfor _ in range(300):\n    s = \"\".join(random.choice(\"abcd\") for _ in range(random.randint(0, 12)))\n    assert longest_unique(s) == slow_(s), s"
+        }
+      ],
+      "takeaway": "If you know exactly where the window must restart, jump `left` there instead of stepping it."
+    },
+    {
+      "t": "drill",
+      "lvl": "medium",
+      "title": "Max consecutive ones III",
+      "tag": "variable window",
+      "stmt": "Given a list `nums` of 0s and 1s and a whole number `k >= 0`, you may flip at most `k` of the 0s into 1s. Return the length of the longest run of 1s you can make. An empty list gives 0.",
+      "ex": "nums = [1, 1, 1, 0, 0, 0, 1, 1, 1, 1, 0], k = 2  ->  6\nnums = [0, 0, 0], k = 0  ->  0\nnums = [0, 0, 0], k = 5  ->  3",
+      "hint": "Restate it: the longest subarray that contains at most `k` zeros.",
+      "approaches": [
+        {
+          "name": "Grow from each start",
+          "idea": "A run of 1s after flipping is just a subarray with at most `k` zeros. For each start, walk forwards counting zeros, record the length while the count is at most `k`, and stop once it goes over, since longer subarrays only add zeros.",
+          "code": "def longest_ones(nums, k):\n    n, best = len(nums), 0\n    for i in range(n):\n        zeros = 0\n        for j in range(i, n):\n            zeros += nums[j] == 0\n            if zeros > k:\n                break\n            best = max(best, j - i + 1)\n    return best",
+          "time": "O(n²)",
+          "space": "O(1)",
+          "why": "n starts, and each walks up to n items with O(1) work, so O(n²) in the worst case (for example when there are few zeros). Only a counter and a few indexes are stored.",
+          "test": "assert longest_ones([1, 1, 1, 0, 0, 0, 1, 1, 1, 1, 0], 2) == 6\nassert longest_ones([0, 0, 1, 1, 0, 0, 1, 1, 1, 0, 1, 1, 0, 0, 0, 1, 1, 1, 1], 3) == 10\nassert longest_ones([], 1) == 0\nassert longest_ones([0, 0, 0], 0) == 0\nassert longest_ones([0, 0, 0], 5) == 3\nassert longest_ones([1, 1], 0) == 2\nassert longest_ones([0], 1) == 1\nimport random\nrandom.seed(27)\ndef slow_(a, k):\n    return max([j - i for i in range(len(a))\n                for j in range(i + 1, len(a) + 1)\n                if a[i:j].count(0) <= k] + [0])\nfor _ in range(300):\n    a = [random.randint(0, 1) for _ in range(random.randint(0, 12))]\n    k = random.randint(0, 3)\n    assert longest_ones(a, k) == slow_(a, k), (a, k)"
+        },
+        {
+          "name": "Shrink while too many zeros",
+          "idea": "Use the variable window template. The state is the number of zeros in the window. Grow by one item, shrink from the left while there are more than `k` zeros, then record the length.",
+          "code": "def longest_ones(nums, k):\n    left = zeros = best = 0\n    for right, x in enumerate(nums):\n        zeros += x == 0\n        while zeros > k:\n            zeros -= nums[left] == 0\n            left += 1\n        best = max(best, right - left + 1)\n    return best",
+          "time": "O(n)",
+          "space": "O(1)",
+          "why": "Each index joins the window once and leaves at most once, so at most 2n moves: O(n). The state is one counter. Compared with growing from each start, `left` never goes back, so no work is repeated.",
+          "test": "assert longest_ones([1, 1, 1, 0, 0, 0, 1, 1, 1, 1, 0], 2) == 6\nassert longest_ones([0, 0, 1, 1, 0, 0, 1, 1, 1, 0, 1, 1, 0, 0, 0, 1, 1, 1, 1], 3) == 10\nassert longest_ones([], 1) == 0\nassert longest_ones([0, 0, 0], 0) == 0\nassert longest_ones([0, 0, 0], 5) == 3\nassert longest_ones([1, 1], 0) == 2\nassert longest_ones([0], 1) == 1\nimport random\nrandom.seed(27)\ndef slow_(a, k):\n    return max([j - i for i in range(len(a))\n                for j in range(i + 1, len(a) + 1)\n                if a[i:j].count(0) <= k] + [0])\nfor _ in range(300):\n    a = [random.randint(0, 1) for _ in range(random.randint(0, 12))]\n    k = random.randint(0, 3)\n    assert longest_ones(a, k) == slow_(a, k), (a, k)"
+        },
+        {
+          "name": "Shift, never shrink",
+          "idea": "Only the length is wanted, so use the shifting trick. When the window has too many zeros, drop one item from the left instead of looping. The window keeps its size and moves along, and it only grows when a bigger window fits the rule. The answer is its final size.",
+          "code": "def longest_ones(nums, k):\n    left = zeros = 0\n    for x in nums:\n        zeros += x == 0\n        if zeros > k:     # slide, keep the size\n            zeros -= nums[left] == 0\n            left += 1\n    return len(nums) - left",
+          "time": "O(n)",
+          "space": "O(1)",
+          "why": "One pass with O(1) work per item, so O(n), with a counter as the only state. It does the same amount of work as the `while` version in the worst case, but `left` moves at most once per step, and there is no `best` to update.",
+          "test": "assert longest_ones([1, 1, 1, 0, 0, 0, 1, 1, 1, 1, 0], 2) == 6\nassert longest_ones([0, 0, 1, 1, 0, 0, 1, 1, 1, 0, 1, 1, 0, 0, 0, 1, 1, 1, 1], 3) == 10\nassert longest_ones([], 1) == 0\nassert longest_ones([0, 0, 0], 0) == 0\nassert longest_ones([0, 0, 0], 5) == 3\nassert longest_ones([1, 1], 0) == 2\nassert longest_ones([0], 1) == 1\nimport random\nrandom.seed(27)\ndef slow_(a, k):\n    return max([j - i for i in range(len(a))\n                for j in range(i + 1, len(a) + 1)\n                if a[i:j].count(0) <= k] + [0])\nfor _ in range(300):\n    a = [random.randint(0, 1) for _ in range(random.randint(0, 12))]\n    k = random.randint(0, 3)\n    assert longest_ones(a, k) == slow_(a, k), (a, k)"
+        }
+      ],
+      "takeaway": "\"Flip at most k\" usually means \"a window with at most k bad items\"."
+    },
+    {
+      "t": "drill",
+      "lvl": "medium",
+      "title": "Fruit into baskets",
+      "tag": "at most two kinds",
+      "stmt": "Trees stand in a row and `fruits[i]` is the type of fruit on tree `i` (a whole number). You have two baskets, and each basket may hold any amount of fruit but only of one type. Start at any tree and move right, picking exactly one fruit from every tree, until you reach a fruit that fits in neither basket. Return the most fruit you can pick. An empty row gives 0.",
+      "ex": "[1, 2, 1]  ->  3\n[0, 1, 2, 2]  ->  3\n[1, 2, 3, 2, 2]  ->  4\n[3, 3, 3, 1, 2, 1, 1, 2, 3, 3, 4]  ->  5",
+      "hint": "Strip away the story: you want the longest subarray with at most two different values.",
+      "approaches": [
+        {
+          "name": "Grow from each start",
+          "idea": "For each starting tree, walk right and add each type to a set. Stop when the set would hold a third type. The distance walked is what you can pick from that start.",
+          "code": "def total_fruit(fruits):\n    best = 0\n    for i in range(len(fruits)):\n        kinds = set()\n        j = i\n        while j < len(fruits):\n            kinds.add(fruits[j])\n            if len(kinds) > 2:\n                break\n            j += 1\n        best = max(best, j - i)\n    return best",
+          "time": "O(n²)",
+          "space": "O(1)",
+          "why": "n starts and up to n trees from each, with O(1) set work, so O(n²), for example when the row has only two types. The set never holds more than 3 types, a fixed bound, so O(1) space.",
+          "test": "assert total_fruit([1, 2, 1]) == 3\nassert total_fruit([0, 1, 2, 2]) == 3\nassert total_fruit([1, 2, 3, 2, 2]) == 4\nassert total_fruit([3, 3, 3, 1, 2, 1, 1, 2, 3, 3, 4]) == 5\nassert total_fruit([]) == 0\nassert total_fruit([7]) == 1\nassert total_fruit([1, 2, 1, 2, 3, 3, 3, 3]) == 5\nassert total_fruit([4, 4, 4, 4]) == 4\nimport random\nrandom.seed(28)\ndef slow_(a):\n    return max([j - i for i in range(len(a))\n                for j in range(i + 1, len(a) + 1)\n                if len(set(a[i:j])) <= 2] + [0])\nfor _ in range(300):\n    a = [random.randint(0, 3) for _ in range(random.randint(0, 12))]\n    assert total_fruit(a) == slow_(a), a"
+        },
+        {
+          "name": "Window with a count map",
+          "idea": "Use the template with a dict from type to count in the window. Add the new tree. While the dict has more than two keys, remove the leftmost tree, deleting its key when the count reaches 0. Record the window length.",
+          "code": "def total_fruit(fruits):\n    count, left, best = {}, 0, 0\n    for right, x in enumerate(fruits):\n        count[x] = count.get(x, 0) + 1\n        while len(count) > 2:\n            y = fruits[left]\n            count[y] -= 1\n            if count[y] == 0:\n                del count[y]\n            left += 1\n        best = max(best, right - left + 1)\n    return best",
+          "time": "O(n)",
+          "space": "O(1)",
+          "why": "Each tree joins and leaves the window at most once, so O(n). The dict holds at most 3 keys. This is the same template as the at-most-k-distinct count in the strings section, with k = 2 and the answer recorded as a length instead of a count.",
+          "test": "assert total_fruit([1, 2, 1]) == 3\nassert total_fruit([0, 1, 2, 2]) == 3\nassert total_fruit([1, 2, 3, 2, 2]) == 4\nassert total_fruit([3, 3, 3, 1, 2, 1, 1, 2, 3, 3, 4]) == 5\nassert total_fruit([]) == 0\nassert total_fruit([7]) == 1\nassert total_fruit([1, 2, 1, 2, 3, 3, 3, 3]) == 5\nassert total_fruit([4, 4, 4, 4]) == 4\nimport random\nrandom.seed(28)\ndef slow_(a):\n    return max([j - i for i in range(len(a))\n                for j in range(i + 1, len(a) + 1)\n                if len(set(a[i:j])) <= 2] + [0])\nfor _ in range(300):\n    a = [random.randint(0, 3) for _ in range(random.randint(0, 12))]\n    assert total_fruit(a) == slow_(a), a"
+        },
+        {
+          "name": "One pass with the last run",
+          "idea": "With only two types allowed, you do not need a map. Track the last two types seen (`b` is the most recent), the length `cur` of the best window ending here, and `run`, how many of the latest trees in a row are type `b`. A tree of a known type extends the window. A new type starts a window made of the run of `b` plus this tree, because anything before that run held the type that is now pushed out.",
+          "code": "def total_fruit(fruits):\n    a = b = None   # b is the most recent type\n    cur = run = best = 0\n    for x in fruits:\n        if x == a or x == b:\n            cur += 1\n        else:\n            cur = run + 1   # keep only b's run\n        if x == b:\n            run += 1\n        else:\n            run = 1\n            a, b = b, x\n        best = max(best, cur)\n    return best",
+          "time": "O(n)",
+          "space": "O(1)",
+          "why": "One pass with a handful of comparisons per tree, so O(n), and only five variables. It does the same job as the window but replaces \"shrink until one type is gone\" with one jump, because the trees that must stay are exactly the last run of `b`.",
+          "test": "assert total_fruit([1, 2, 1]) == 3\nassert total_fruit([0, 1, 2, 2]) == 3\nassert total_fruit([1, 2, 3, 2, 2]) == 4\nassert total_fruit([3, 3, 3, 1, 2, 1, 1, 2, 3, 3, 4]) == 5\nassert total_fruit([]) == 0\nassert total_fruit([7]) == 1\nassert total_fruit([1, 2, 1, 2, 3, 3, 3, 3]) == 5\nassert total_fruit([4, 4, 4, 4]) == 4\nimport random\nrandom.seed(28)\ndef slow_(a):\n    return max([j - i for i in range(len(a))\n                for j in range(i + 1, len(a) + 1)\n                if len(set(a[i:j])) <= 2] + [0])\nfor _ in range(300):\n    a = [random.randint(0, 3) for _ in range(random.randint(0, 12))]\n    assert total_fruit(a) == slow_(a), a"
+        }
+      ],
+      "takeaway": "Word problems often hide a plain window rule: here, at most two distinct values."
+    },
+    {
+      "t": "drill",
+      "lvl": "hard",
+      "title": "Longest substring with at most k distinct characters",
+      "tag": "variable window",
+      "stmt": "Given a string `s` and a whole number `k >= 0`, return the length of the longest substring that contains at most `k` different characters. If `k` is 0 or `s` is empty, the answer is 0.",
+      "ex": "s = \"eceba\", k = 2  ->  3\ns = \"aa\", k = 1  ->  2\ns = \"abc\", k = 0  ->  0",
+      "hint": "The strings section counted these windows. Here you only need the longest one, so where do you record?",
+      "approaches": [
+        {
+          "name": "Grow from each start",
+          "idea": "For each start, walk forwards adding characters to a set, and stop as soon as the set has more than `k` characters. Every longer substring from this start would only add more.",
+          "code": "def longest_k_distinct(s, k):\n    best = 0\n    for i in range(len(s)):\n        seen = set()\n        for j in range(i, len(s)):\n            seen.add(s[j])\n            if len(seen) > k:\n                break\n            best = max(best, j - i + 1)\n    return best",
+          "time": "O(n²)",
+          "space": "O(k)",
+          "why": "n starts times up to n steps each with O(1) set work, so O(n²). The set holds at most k + 1 characters before the break.",
+          "test": "assert longest_k_distinct(\"eceba\", 2) == 3\nassert longest_k_distinct(\"aa\", 1) == 2\nassert longest_k_distinct(\"\", 2) == 0\nassert longest_k_distinct(\"abc\", 0) == 0\nassert longest_k_distinct(\"abc\", 5) == 3\nassert longest_k_distinct(\"aabbcc\", 1) == 2\nassert longest_k_distinct(\"aabacbebebe\", 3) == 7\nimport random\nrandom.seed(29)\ndef slow_(s, k):\n    return max([j - i for i in range(len(s))\n                for j in range(i + 1, len(s) + 1)\n                if len(set(s[i:j])) <= k] + [0])\nfor _ in range(300):\n    s = \"\".join(random.choice(\"abcde\") for _ in range(random.randint(0, 12)))\n    k = random.randint(0, 4)\n    assert longest_k_distinct(s, k) == slow_(s, k), (s, k)"
+        },
+        {
+          "name": "Shrink while too many kinds",
+          "idea": "The variable window template with a frequency map. Add `s[right]`. While the map has more than `k` keys, remove `s[left]`, deleting its key when the count hits 0. Then the window is the longest valid one ending at `right`, so record its length after the loop.",
+          "code": "def longest_k_distinct(s, k):\n    freq, left, best = {}, 0, 0\n    for right, ch in enumerate(s):\n        freq[ch] = freq.get(ch, 0) + 1\n        while len(freq) > k:\n            gone = s[left]\n            freq[gone] -= 1\n            if freq[gone] == 0:\n                del freq[gone]\n            left += 1\n        best = max(best, right - left + 1)\n    return best",
+          "time": "O(n)",
+          "space": "O(k)",
+          "why": "Each character joins and leaves at most once, so O(n) despite the inner loop. The map holds at most k + 1 keys. `left` never moving backwards is what removes the repeated work of the first approach.",
+          "test": "assert longest_k_distinct(\"eceba\", 2) == 3\nassert longest_k_distinct(\"aa\", 1) == 2\nassert longest_k_distinct(\"\", 2) == 0\nassert longest_k_distinct(\"abc\", 0) == 0\nassert longest_k_distinct(\"abc\", 5) == 3\nassert longest_k_distinct(\"aabbcc\", 1) == 2\nassert longest_k_distinct(\"aabacbebebe\", 3) == 7\nimport random\nrandom.seed(29)\ndef slow_(s, k):\n    return max([j - i for i in range(len(s))\n                for j in range(i + 1, len(s) + 1)\n                if len(set(s[i:j])) <= k] + [0])\nfor _ in range(300):\n    s = \"\".join(random.choice(\"abcde\") for _ in range(random.randint(0, 12)))\n    k = random.randint(0, 4)\n    assert longest_k_distinct(s, k) == slow_(s, k), (s, k)"
+        },
+        {
+          "name": "Shift, never shrink",
+          "idea": "Replace the `while` with an `if`: when the map has too many keys, drop one character from the left so the window shifts instead of shrinking. Its size only grows when a bigger window has at most `k` kinds, so the final size `len(s) - left` is the answer.",
+          "code": "def longest_k_distinct(s, k):\n    freq, left = {}, 0\n    for ch in s:\n        freq[ch] = freq.get(ch, 0) + 1\n        if len(freq) > k:   # shift by one\n            gone = s[left]\n            freq[gone] -= 1\n            if freq[gone] == 0:\n                del freq[gone]\n            left += 1\n    return len(s) - left",
+          "time": "O(n)",
+          "space": "O(min(n, σ))",
+          "why": "One pass with O(1) dict work per character, so O(n). The space is subtler: the window can stay invalid while it shifts, so the map may hold more than k + 1 keys. It still holds at most one key per character in the window, which is at most min(n, σ), where σ is the number of different characters that can appear. When σ is small (say 26 letters) this is O(1).",
+          "test": "assert longest_k_distinct(\"eceba\", 2) == 3\nassert longest_k_distinct(\"aa\", 1) == 2\nassert longest_k_distinct(\"\", 2) == 0\nassert longest_k_distinct(\"abc\", 0) == 0\nassert longest_k_distinct(\"abc\", 5) == 3\nassert longest_k_distinct(\"aabbcc\", 1) == 2\nassert longest_k_distinct(\"aabacbebebe\", 3) == 7\nimport random\nrandom.seed(29)\ndef slow_(s, k):\n    return max([j - i for i in range(len(s))\n                for j in range(i + 1, len(s) + 1)\n                if len(set(s[i:j])) <= k] + [0])\nfor _ in range(300):\n    s = \"\".join(random.choice(\"abcde\") for _ in range(random.randint(0, 12)))\n    k = random.randint(0, 4)\n    assert longest_k_distinct(s, k) == slow_(s, k), (s, k)"
+        }
+      ],
+      "takeaway": "Longest windows record after shrinking, and if only the length matters, shifting saves the inner loop."
+    },
+    {
+      "t": "drill",
+      "lvl": "hard",
+      "title": "Longest repeating character replacement",
+      "tag": "window with a max count",
+      "stmt": "Given a string `s` of capital letters and a whole number `k >= 0`, you may change at most `k` characters of `s` into any capital letters. Return the length of the longest substring made of one repeated letter that you can get. An empty string gives 0.",
+      "ex": "s = \"ABAB\", k = 2  ->  4\ns = \"AABABBA\", k = 1  ->  4\ns = \"ABCD\", k = 0  ->  1",
+      "hint": "To turn a window into one letter, which letter do you keep, and how many changes does that cost?",
+      "approaches": [
+        {
+          "name": "Grow from each start",
+          "idea": "The cheapest way to make a window one letter is to keep its most common letter and change the rest. So a window is fine when `length - top <= k`, where `top` is the count of its most common letter. For each start, grow the window, update the counts and `top`, and record lengths that are fine. Once a window fails it stays failing, because adding one letter raises the length by 1 and `top` by at most 1.",
+          "code": "def char_replacement(s, k):\n    n, best = len(s), 0\n    for i in range(n):\n        count, top = {}, 0\n        for j in range(i, n):\n            ch = s[j]\n            count[ch] = count.get(ch, 0) + 1\n            top = max(top, count[ch])\n            if (j - i + 1) - top > k:\n                break\n            best = max(best, j - i + 1)\n    return best",
+          "time": "O(n²)",
+          "space": "O(1)",
+          "why": "n starts and up to n steps from each, with O(1) work per step, so O(n²). The count map holds at most 26 capital letters, a fixed bound, so O(1) space.",
+          "test": "assert char_replacement(\"ABAB\", 2) == 4\nassert char_replacement(\"AABABBA\", 1) == 4\nassert char_replacement(\"\", 3) == 0\nassert char_replacement(\"A\", 0) == 1\nassert char_replacement(\"AAAA\", 0) == 4\nassert char_replacement(\"ABCD\", 0) == 1\nassert char_replacement(\"ABCDE\", 10) == 5\nassert char_replacement(\"BAAAB\", 2) == 5\nimport random\nrandom.seed(30)\ndef slow_(s, k):\n    best = 0\n    for i in range(len(s)):\n        for j in range(i + 1, len(s) + 1):\n            part = s[i:j]\n            top = max(part.count(c) for c in set(part))\n            if len(part) - top <= k:\n                best = max(best, len(part))\n    return best\nfor _ in range(300):\n    s = \"\".join(random.choice(\"ABC\") for _ in range(random.randint(0, 12)))\n    k = random.randint(0, 3)\n    assert char_replacement(s, k) == slow_(s, k), (s, k)"
+        },
+        {
+          "name": "Shrink with a fresh max",
+          "idea": "Use the template. Add `s[right]`, then shrink while the window costs more than `k` changes, working out the most common count from scratch with `max(count.values())` each time.",
+          "code": "def char_replacement(s, k):\n    count, left, best = {}, 0, 0\n    for right, ch in enumerate(s):\n        count[ch] = count.get(ch, 0) + 1\n        size = right - left + 1\n        while size - max(count.values()) > k:\n            count[s[left]] -= 1\n            left += 1\n            size -= 1\n        best = max(best, size)\n    return best",
+          "time": "O(n·σ)",
+          "space": "O(σ)",
+          "why": "There are at most 2n window moves, and each check scans the count map, which has up to σ keys (σ = 26 here). So O(n·σ), which is O(n) for a fixed alphabet but with a factor of 26 hiding inside. The map is the O(σ) space.",
+          "test": "assert char_replacement(\"ABAB\", 2) == 4\nassert char_replacement(\"AABABBA\", 1) == 4\nassert char_replacement(\"\", 3) == 0\nassert char_replacement(\"A\", 0) == 1\nassert char_replacement(\"AAAA\", 0) == 4\nassert char_replacement(\"ABCD\", 0) == 1\nassert char_replacement(\"ABCDE\", 10) == 5\nassert char_replacement(\"BAAAB\", 2) == 5\nimport random\nrandom.seed(30)\ndef slow_(s, k):\n    best = 0\n    for i in range(len(s)):\n        for j in range(i + 1, len(s) + 1):\n            part = s[i:j]\n            top = max(part.count(c) for c in set(part))\n            if len(part) - top <= k:\n                best = max(best, len(part))\n    return best\nfor _ in range(300):\n    s = \"\".join(random.choice(\"ABC\") for _ in range(random.randint(0, 12)))\n    k = random.randint(0, 3)\n    assert char_replacement(s, k) == slow_(s, k), (s, k)"
+        },
+        {
+          "name": "Shift with a stale max",
+          "idea": "Keep `top` as the highest letter count ever seen in the window, and never lower it. When the window costs too much, shift it by one instead of shrinking. The answer is the final size. A too-high `top` looks wrong, but it can only stop the window from shrinking, which we did not want anyway.",
+          "code": "def char_replacement(s, k):\n    count, left, top = {}, 0, 0\n    for right, ch in enumerate(s):\n        count[ch] = count.get(ch, 0) + 1\n        top = max(top, count[ch])\n        if (right - left + 1) - top > k:\n            count[s[left]] -= 1   # shift\n            left += 1\n    return len(s) - left",
+          "time": "O(n)",
+          "space": "O(σ)",
+          "why": "One pass with O(1) work per letter, so O(n) with no scan of the map. Why the stale `top` is safe: the window only grows while size - top <= k, so its size never passes top + k. Once it has to shift, it stays at that size until some letter reaches a new, higher count, and that count is real, measured in the window right then. Every growth step happens right after such a record while `left` stands still, so the window really holds those `top` copies and really is valid. The map is O(σ) space.",
+          "test": "assert char_replacement(\"ABAB\", 2) == 4\nassert char_replacement(\"AABABBA\", 1) == 4\nassert char_replacement(\"\", 3) == 0\nassert char_replacement(\"A\", 0) == 1\nassert char_replacement(\"AAAA\", 0) == 4\nassert char_replacement(\"ABCD\", 0) == 1\nassert char_replacement(\"ABCDE\", 10) == 5\nassert char_replacement(\"BAAAB\", 2) == 5\nimport random\nrandom.seed(30)\ndef slow_(s, k):\n    best = 0\n    for i in range(len(s)):\n        for j in range(i + 1, len(s) + 1):\n            part = s[i:j]\n            top = max(part.count(c) for c in set(part))\n            if len(part) - top <= k:\n                best = max(best, len(part))\n    return best\nfor _ in range(300):\n    s = \"\".join(random.choice(\"ABC\") for _ in range(random.randint(0, 12)))\n    k = random.randint(0, 3)\n    assert char_replacement(s, k) == slow_(s, k), (s, k)"
+        }
+      ],
+      "takeaway": "For a longest window you only need to know when the answer could improve, so a record that never goes down is enough."
+    },
+    {
+      "t": "drill",
+      "lvl": "hard",
+      "title": "Minimum window substring",
+      "tag": "covering window",
+      "stmt": "Given strings `s` and `t`, return the shortest substring of `s` that contains every character of `t`, counting repeats (if `t` has two `a`, the substring needs at least two `a`). Upper and lower case are different characters. If several substrings are equally short, return the one that starts first. If there is none, or `t` is empty, return `\"\"`.",
+      "ex": "s = \"acbbaca\", t = \"aba\"  ->  \"baca\"\ns = \"a\", t = \"aa\"  ->  \"\"\ns = \"baxab\", t = \"ab\"  ->  \"ba\"",
+      "hint": "Keep one number that says how many letters of `t` the window still lacks, and update it in O(1) as letters come and go.",
+      "approaches": [
+        {
+          "name": "Check every substring",
+          "idea": "Try lengths from short to long, and for each length try starts from left to right, so the first match is the shortest and leftmost. A substring covers `t` when subtracting its `Counter` from `t`'s leaves nothing behind (`Counter` subtraction drops counts that fall to 0 or below).",
+          "code": "from collections import Counter\n\ndef min_window(s, t):\n    if not t:\n        return \"\"\n    need, n = Counter(t), len(s)\n    for size in range(len(t), n + 1):\n        for i in range(n - size + 1):\n            part = s[i:i + size]\n            if not need - Counter(part):\n                return part\n    return \"\"",
+          "time": "O(n³)",
+          "space": "O(n)",
+          "why": "About n²/2 substrings, and building a `Counter` of one costs up to n steps, so O(n³). One slice and one counter exist at a time, which is O(n) space. Starting at length `len(t)` skips windows that are too short to cover `t`.",
+          "test": "assert min_window(\"acbbaca\", \"aba\") == \"baca\"\nassert min_window(\"a\", \"a\") == \"a\"\nassert min_window(\"a\", \"aa\") == \"\"\nassert min_window(\"\", \"a\") == \"\"\nassert min_window(\"abc\", \"\") == \"\"\nassert min_window(\"xyzzy\", \"zz\") == \"zz\"\nassert min_window(\"abxba\", \"ab\") == \"ab\"\nassert min_window(\"baxab\", \"ab\") == \"ba\"\nassert min_window(\"ADOBECODEBANC\", \"ABC\") == \"BANC\"\nimport random\nfrom collections import Counter as C_\nrandom.seed(31)\ndef slow_(s, t):\n    if not t:\n        return \"\"\n    for size in range(1, len(s) + 1):\n        for i in range(len(s) - size + 1):\n            if not C_(t) - C_(s[i:i + size]):\n                return s[i:i + size]\n    return \"\"\nfor _ in range(300):\n    s = \"\".join(random.choice(\"abc\") for _ in range(random.randint(0, 10)))\n    t = \"\".join(random.choice(\"abc\") for _ in range(random.randint(0, 3)))\n    assert min_window(s, t) == slow_(s, t), (s, t)"
+        },
+        {
+          "name": "Grow from each start",
+          "idea": "For each start, walk right keeping a `missing` count, as in the topic above. The first end where `missing` reaches 0 gives the shortest covering window from that start, so compare it with the best and move to the next start. Keep a new window only if it is strictly shorter, so ties keep the earlier start.",
+          "code": "from collections import Counter\n\ndef min_window(s, t):\n    if not t:\n        return \"\"\n    best = \"\"\n    for i in range(len(s)):\n        need, missing = Counter(t), len(t)\n        for j in range(i, len(s)):\n            if need[s[j]] > 0:\n                missing -= 1\n            need[s[j]] -= 1\n            if missing == 0:\n                if not best or j - i + 1 < len(best):\n                    best = s[i:j + 1]\n                break\n    return best",
+          "time": "O(n·(n + m))",
+          "space": "O(n + m)",
+          "why": "There are n starts. Each one builds a fresh counter from `t` (m = len(t) steps) and walks up to n characters with O(1) work, so O(n·(n + m)). The counter holds at most one key per different character, and the best slice is up to n long. The `missing` count is what removes the O(n) counter comparison of the first approach.",
+          "test": "assert min_window(\"acbbaca\", \"aba\") == \"baca\"\nassert min_window(\"a\", \"a\") == \"a\"\nassert min_window(\"a\", \"aa\") == \"\"\nassert min_window(\"\", \"a\") == \"\"\nassert min_window(\"abc\", \"\") == \"\"\nassert min_window(\"xyzzy\", \"zz\") == \"zz\"\nassert min_window(\"abxba\", \"ab\") == \"ab\"\nassert min_window(\"baxab\", \"ab\") == \"ba\"\nassert min_window(\"ADOBECODEBANC\", \"ABC\") == \"BANC\"\nimport random\nfrom collections import Counter as C_\nrandom.seed(31)\ndef slow_(s, t):\n    if not t:\n        return \"\"\n    for size in range(1, len(s) + 1):\n        for i in range(len(s) - size + 1):\n            if not C_(t) - C_(s[i:i + size]):\n                return s[i:i + size]\n    return \"\"\nfor _ in range(300):\n    s = \"\".join(random.choice(\"abc\") for _ in range(random.randint(0, 10)))\n    t = \"\".join(random.choice(\"abc\") for _ in range(random.randint(0, 3)))\n    assert min_window(s, t) == slow_(s, t), (s, t)"
+        },
+        {
+          "name": "Sliding window with need and missing",
+          "idea": "One window, one map. `need[c]` starts as the count of `c` in `t`, and every letter that joins the window lowers it. A letter whose `need` was above 0 fills a gap, so `missing` drops. While `missing` is 0 the window covers `t`: record it if strictly shorter, then drop the left letter, raising its `need`, and if that goes above 0 a gap has opened. Letters not in `t` simply go negative and never matter.",
+          "code": "from collections import Counter\n\ndef min_window(s, t):\n    if not t:\n        return \"\"\n    need, missing = Counter(t), len(t)\n    left, start, size = 0, 0, len(s) + 1\n    for right, ch in enumerate(s):\n        if need[ch] > 0:\n            missing -= 1\n        need[ch] -= 1\n        while missing == 0:      # covers t\n            if right - left + 1 < size:\n                start = left\n                size = right - left + 1\n            gone = s[left]\n            need[gone] += 1\n            if need[gone] > 0:\n                missing += 1     # gap opened\n            left += 1\n    if size > len(s):\n        return \"\"\n    return s[start:start + size]",
+          "time": "O(n + m)",
+          "space": "O(σ)",
+          "why": "Building `need` costs m steps. Then each character of `s` joins and leaves the window at most once, with O(1) work each, so O(n + m). The map holds one key per different character seen, at most σ, the size of the alphabet. Storing `start` and `size` instead of slicing on every improvement keeps each record O(1). Compared with growing from each start, `left` never goes back, so nothing is recounted.",
+          "test": "assert min_window(\"acbbaca\", \"aba\") == \"baca\"\nassert min_window(\"a\", \"a\") == \"a\"\nassert min_window(\"a\", \"aa\") == \"\"\nassert min_window(\"\", \"a\") == \"\"\nassert min_window(\"abc\", \"\") == \"\"\nassert min_window(\"xyzzy\", \"zz\") == \"zz\"\nassert min_window(\"abxba\", \"ab\") == \"ab\"\nassert min_window(\"baxab\", \"ab\") == \"ba\"\nassert min_window(\"ADOBECODEBANC\", \"ABC\") == \"BANC\"\nimport random\nfrom collections import Counter as C_\nrandom.seed(31)\ndef slow_(s, t):\n    if not t:\n        return \"\"\n    for size in range(1, len(s) + 1):\n        for i in range(len(s) - size + 1):\n            if not C_(t) - C_(s[i:i + size]):\n                return s[i:i + size]\n    return \"\"\nfor _ in range(300):\n    s = \"\".join(random.choice(\"abc\") for _ in range(random.randint(0, 10)))\n    t = \"\".join(random.choice(\"abc\") for _ in range(random.randint(0, 3)))\n    assert min_window(s, t) == slow_(s, t), (s, t)"
+        }
+      ],
+      "takeaway": "A single `missing` counter turns \"does the window cover t?\" from a full comparison into an O(1) check."
+    },
+    {
+      "t": "drill",
+      "lvl": "hard",
+      "title": "Minimum window subsequence",
+      "tag": "subsequence window",
+      "stmt": "Given strings `s` and `t`, where `t` has at least one character, find the shortest substring `w` of `s` such that `t` is a **subsequence** of `w`: the characters of `t` appear in `w` in the same order, though not necessarily next to each other. If several are equally short, return the one that starts first. If there is none, return `\"\"`.",
+      "ex": "s = \"xaybzaxb\", t = \"ab\"  ->  \"ayb\"\ns = \"abc\", t = \"abc\"  ->  \"abc\"\ns = \"cba\", t = \"abc\"  ->  \"\"",
+      "hint": "Counts are not enough here, because order matters. For each position in `s`, what is the latest start from which `t[:j + 1]` can be matched in order ending by that position?",
+      "approaches": [
+        {
+          "name": "Check every substring",
+          "idea": "Try lengths from short to long and starts from left to right, so the first hit is the answer. To test a substring, walk through it with a pointer into `t`, moving the pointer on each match. It contains `t` in order when the pointer reaches the end.",
+          "code": "def min_window_subseq(s, t):\n    def contains(w):\n        k = 0\n        for ch in w:\n            if k < len(t) and ch == t[k]:\n                k += 1\n        return k == len(t)\n    n = len(s)\n    for size in range(len(t), n + 1):\n        for i in range(n - size + 1):\n            if contains(s[i:i + size]):\n                return s[i:i + size]\n    return \"\"",
+          "time": "O(n³)",
+          "space": "O(n)",
+          "why": "About n²/2 substrings, each tested in up to n steps, so O(n³). One slice of up to n characters exists at a time.",
+          "test": "assert min_window_subseq(\"xaybzaxb\", \"ab\") == \"ayb\"\nassert min_window_subseq(\"abcdebdde\", \"bde\") == \"bcde\"\nassert min_window_subseq(\"abc\", \"abc\") == \"abc\"\nassert min_window_subseq(\"abc\", \"d\") == \"\"\nassert min_window_subseq(\"aaa\", \"aa\") == \"aa\"\nassert min_window_subseq(\"cba\", \"abc\") == \"\"\nassert min_window_subseq(\"ab\", \"b\") == \"b\"\nassert min_window_subseq(\"\", \"a\") == \"\"\nimport random\nrandom.seed(32)\ndef slow_(s, t):\n    def ok(w):\n        it = iter(w)\n        return all(c in it for c in t)\n    for size in range(1, len(s) + 1):\n        for i in range(len(s) - size + 1):\n            if ok(s[i:i + size]):\n                return s[i:i + size]\n    return \"\"\nfor _ in range(300):\n    s = \"\".join(random.choice(\"abc\") for _ in range(random.randint(0, 10)))\n    t = \"\".join(random.choice(\"abc\") for _ in range(random.randint(1, 3)))\n    assert min_window_subseq(s, t) == slow_(s, t), (s, t)"
+        },
+        {
+          "name": "Greedy from each start",
+          "idea": "Only starts where `s[i] == t[0]` can begin the best window. From such a start, match the letters of `t` in order, each as early as possible. Matching early can only finish earlier, so the first end where all of `t` is matched gives the shortest window from that start. Keep it if strictly shorter than the best so far.",
+          "code": "def min_window_subseq(s, t):\n    best = \"\"\n    for i in range(len(s)):\n        if s[i] != t[0]:\n            continue\n        k = 0\n        for j in range(i, len(s)):\n            if s[j] == t[k]:\n                k += 1\n                if k == len(t):\n                    size = j - i + 1\n                    if not best or size < len(best):\n                        best = s[i:j + 1]\n                    break\n    return best",
+          "time": "O(n²)",
+          "space": "O(n)",
+          "why": "Up to n starts, each scanning up to n characters with O(1) work, so O(n²). Slicing a new best costs up to n steps, but there are at most n of those, which is still O(n²). The best slice is up to n characters. Greedy matching replaces trying every end with one forward scan per start.",
+          "test": "assert min_window_subseq(\"xaybzaxb\", \"ab\") == \"ayb\"\nassert min_window_subseq(\"abcdebdde\", \"bde\") == \"bcde\"\nassert min_window_subseq(\"abc\", \"abc\") == \"abc\"\nassert min_window_subseq(\"abc\", \"d\") == \"\"\nassert min_window_subseq(\"aaa\", \"aa\") == \"aa\"\nassert min_window_subseq(\"cba\", \"abc\") == \"\"\nassert min_window_subseq(\"ab\", \"b\") == \"b\"\nassert min_window_subseq(\"\", \"a\") == \"\"\nimport random\nrandom.seed(32)\ndef slow_(s, t):\n    def ok(w):\n        it = iter(w)\n        return all(c in it for c in t)\n    for size in range(1, len(s) + 1):\n        for i in range(len(s) - size + 1):\n            if ok(s[i:i + size]):\n                return s[i:i + size]\n    return \"\"\nfor _ in range(300):\n    s = \"\".join(random.choice(\"abc\") for _ in range(random.randint(0, 10)))\n    t = \"\".join(random.choice(\"abc\") for _ in range(random.randint(1, 3)))\n    assert min_window_subseq(s, t) == slow_(s, t), (s, t)"
+        },
+        {
+          "name": "Latest start for each prefix",
+          "idea": "Scan `s` once. Keep `start[j]`: the latest index from which `t[:j + 1]` can be matched in order, ending at or before the current position (-1 if impossible). When `s[i] == t[j]`, that letter can finish the prefix, so `start[j]` becomes `start[j - 1]` (or `i` itself when `j` is 0). Go through `j` from high to low so each update uses the value from before this letter. When the last letter of `t` matches with a real start, the window from `start[-1]` to `i` is the shortest one ending at `i`.",
+          "code": "def min_window_subseq(s, t):\n    m = len(t)\n    start = [-1] * m\n    lo, size = 0, len(s) + 1\n    for i, ch in enumerate(s):\n        for j in range(m - 1, -1, -1):\n            if ch == t[j]:\n                start[j] = i if j == 0 else start[j - 1]\n        if ch == t[-1] and start[-1] != -1:\n            if i - start[-1] + 1 < size:\n                lo = start[-1]\n                size = i - start[-1] + 1\n    return \"\" if size > len(s) else s[lo:lo + size]",
+          "time": "O(n·m)",
+          "space": "O(m)",
+          "why": "For each of the n characters of `s`, the inner loop visits the m letters of `t`, so O(n·m), which beats O(n²) when `t` is short. The list `start` holds m numbers. The latest start gives the shortest window ending at each `i`, and since `i` only increases, keeping only strictly shorter windows returns the leftmost one on a tie.",
+          "test": "assert min_window_subseq(\"xaybzaxb\", \"ab\") == \"ayb\"\nassert min_window_subseq(\"abcdebdde\", \"bde\") == \"bcde\"\nassert min_window_subseq(\"abc\", \"abc\") == \"abc\"\nassert min_window_subseq(\"abc\", \"d\") == \"\"\nassert min_window_subseq(\"aaa\", \"aa\") == \"aa\"\nassert min_window_subseq(\"cba\", \"abc\") == \"\"\nassert min_window_subseq(\"ab\", \"b\") == \"b\"\nassert min_window_subseq(\"\", \"a\") == \"\"\nimport random\nrandom.seed(32)\ndef slow_(s, t):\n    def ok(w):\n        it = iter(w)\n        return all(c in it for c in t)\n    for size in range(1, len(s) + 1):\n        for i in range(len(s) - size + 1):\n            if ok(s[i:i + size]):\n                return s[i:i + size]\n    return \"\"\nfor _ in range(300):\n    s = \"\".join(random.choice(\"abc\") for _ in range(random.randint(0, 10)))\n    t = \"\".join(random.choice(\"abc\") for _ in range(random.randint(1, 3)))\n    assert min_window_subseq(s, t) == slow_(s, t), (s, t)"
+        }
+      ],
+      "takeaway": "When order matters, a count-based window fails, so track for each prefix of the target the latest place it could have started."
+    },
+    {
+      "t": "drill",
+      "lvl": "medium",
+      "title": "Substrings containing all three characters",
+      "tag": "counting at least",
+      "stmt": "Given a string `s` made only of the letters `a`, `b` and `c`, count the substrings that contain at least one of each letter. Substrings are counted by position, so equal substrings in different places each count.",
+      "ex": "\"abcabc\"  ->  10\n\"aaacb\"  ->  3\n\"abc\"  ->  1\n\"aaa\"  ->  0",
+      "hint": "If a substring contains all three letters, so does every longer substring around it. For a fixed end, which starts work?",
+      "approaches": [
+        {
+          "name": "Check every substring",
+          "idea": "Try every start and end, build the set of letters in the slice, and count it when the set has 3 letters.",
+          "code": "def count_abc(s):\n    n, total = len(s), 0\n    for i in range(n):\n        for j in range(i, n):\n            if len(set(s[i:j + 1])) == 3:\n                total += 1\n    return total",
+          "time": "O(n³)",
+          "space": "O(n)",
+          "why": "About n²/2 substrings, each sliced and turned into a set in up to n steps, so O(n³). One slice exists at a time: O(n) space.",
+          "test": "assert count_abc(\"abcabc\") == 10\nassert count_abc(\"aaacb\") == 3\nassert count_abc(\"abc\") == 1\nassert count_abc(\"aaa\") == 0\nassert count_abc(\"\") == 0\nassert count_abc(\"cba\") == 1\nassert count_abc(\"abcc\") == 2\nimport random\nrandom.seed(33)\ndef slow_(s):\n    return sum(len(set(s[i:j])) == 3\n               for i in range(len(s))\n               for j in range(i + 1, len(s) + 1))\nfor _ in range(300):\n    s = \"\".join(random.choice(\"abc\") for _ in range(random.randint(0, 12)))\n    assert count_abc(s) == slow_(s), s"
+        },
+        {
+          "name": "Grow until complete",
+          "idea": "For each start, walk right until all three letters have appeared, say at index `j`. Every end from `j` to the last index also works, which is `n - j` substrings, so add that and move to the next start.",
+          "code": "def count_abc(s):\n    n, total = len(s), 0\n    for i in range(n):\n        seen = set()\n        for j in range(i, n):\n            seen.add(s[j])\n            if len(seen) == 3:\n                total += n - j\n                break\n    return total",
+          "time": "O(n²)",
+          "space": "O(1)",
+          "why": "n starts and up to n steps from each, so O(n²) in the worst case, such as `\"aaaa...abc\"`, where each start walks almost to the end. The set holds at most 3 letters. Counting all longer ends at once removes the innermost loop of the first approach.",
+          "test": "assert count_abc(\"abcabc\") == 10\nassert count_abc(\"aaacb\") == 3\nassert count_abc(\"abc\") == 1\nassert count_abc(\"aaa\") == 0\nassert count_abc(\"\") == 0\nassert count_abc(\"cba\") == 1\nassert count_abc(\"abcc\") == 2\nimport random\nrandom.seed(33)\ndef slow_(s):\n    return sum(len(set(s[i:j])) == 3\n               for i in range(len(s))\n               for j in range(i + 1, len(s) + 1))\nfor _ in range(300):\n    s = \"\".join(random.choice(\"abc\") for _ in range(random.randint(0, 12)))\n    assert count_abc(s) == slow_(s), s"
+        },
+        {
+          "name": "Window that stays incomplete",
+          "idea": "Keep the window `s[left..right]` always **missing** at least one letter. After adding `s[right]`, shrink from the left while the window has all three. Now `s[left - 1..right]` was complete and `s[left..right]` is not, so exactly the starts `0` to `left - 1` give valid substrings ending at `right`. Add `left`.",
+          "code": "def count_abc(s):\n    count = {\"a\": 0, \"b\": 0, \"c\": 0}\n    left = total = 0\n    for ch in s:\n        count[ch] += 1\n        while all(count.values()):  # has a, b, c\n            count[s[left]] -= 1\n            left += 1\n        total += left   # starts 0 .. left - 1\n    return total",
+          "time": "O(n)",
+          "space": "O(1)",
+          "why": "Each character joins and leaves the window at most once, and checking three counts is O(1), so O(n). The state is three counters. This is the mirror image of at-most counting: for an \"at least\" rule, the good starts are the ones **before** `left`, not after it.",
+          "test": "assert count_abc(\"abcabc\") == 10\nassert count_abc(\"aaacb\") == 3\nassert count_abc(\"abc\") == 1\nassert count_abc(\"aaa\") == 0\nassert count_abc(\"\") == 0\nassert count_abc(\"cba\") == 1\nassert count_abc(\"abcc\") == 2\nimport random\nrandom.seed(33)\ndef slow_(s):\n    return sum(len(set(s[i:j])) == 3\n               for i in range(len(s))\n               for j in range(i + 1, len(s) + 1))\nfor _ in range(300):\n    s = \"\".join(random.choice(\"abc\") for _ in range(random.randint(0, 12)))\n    assert count_abc(s) == slow_(s), s"
+        }
+      ],
+      "takeaway": "For an \"at least\" rule, shrink while valid and count the starts you dropped, which is just `left`."
+    },
+    {
+      "t": "drill",
+      "lvl": "medium",
+      "title": "Binary subarrays with sum",
+      "tag": "exactly k",
+      "stmt": "Given a list `nums` of 0s and 1s and a whole number `goal >= 0`, count the non-empty subarrays whose sum is exactly `goal`.",
+      "ex": "nums = [1, 0, 1, 0, 1], goal = 2  ->  4\nnums = [0, 0, 0, 0, 0], goal = 0  ->  15\nnums = [1, 1, 1], goal = 4  ->  0",
+      "hint": "Counting sum at most `goal` is a plain window. How do you get exactly from at most?",
+      "approaches": [
+        {
+          "name": "Every start with a running sum",
+          "idea": "For each start, walk right adding to a running sum, and count each end where the sum equals `goal`. Stop early once the sum passes `goal`, since 0s and 1s can never bring it down.",
+          "code": "def count_binary_sum(nums, goal):\n    n, total = len(nums), 0\n    for i in range(n):\n        s = 0\n        for j in range(i, n):\n            s += nums[j]\n            if s > goal:\n                break\n            if s == goal:\n                total += 1\n    return total",
+          "time": "O(n²)",
+          "space": "O(1)",
+          "why": "n starts and up to n ends each, with O(1) work, so O(n²), for example with many zeros. Only a running sum is kept.",
+          "test": "assert count_binary_sum([1, 0, 1, 0, 1], 2) == 4\nassert count_binary_sum([0, 0, 0, 0, 0], 0) == 15\nassert count_binary_sum([], 0) == 0\nassert count_binary_sum([1], 1) == 1\nassert count_binary_sum([1], 0) == 0\nassert count_binary_sum([1, 1, 1], 4) == 0\nassert count_binary_sum([1, 1, 1], 3) == 1\nimport random\nrandom.seed(34)\ndef slow_(a, g):\n    return sum(sum(a[i:j]) == g\n               for i in range(len(a))\n               for j in range(i + 1, len(a) + 1))\nfor _ in range(300):\n    a = [random.randint(0, 1) for _ in range(random.randint(0, 12))]\n    g = random.randint(0, 4)\n    assert count_binary_sum(a, g) == slow_(a, g), (a, g)"
+        },
+        {
+          "name": "Prefix sums with counts",
+          "idea": "This is \"count subarrays with sum k\" from the hashing section. Keep the running sum and a dict counting how often each running sum has appeared, starting with `{0: 1}`. At each step, the earlier running sums equal to `s - goal` each start a subarray ending here with sum `goal`.",
+          "code": "def count_binary_sum(nums, goal):\n    seen = {0: 1}\n    s = total = 0\n    for x in nums:\n        s += x\n        total += seen.get(s - goal, 0)\n        seen[s] = seen.get(s, 0) + 1\n    return total",
+          "time": "O(n)",
+          "space": "O(n)",
+          "why": "One pass with O(1) average dict work per item, so O(n). The dict can hold up to n + 1 different running sums, which is O(n) space. One lookup replaces walking over every start.",
+          "test": "assert count_binary_sum([1, 0, 1, 0, 1], 2) == 4\nassert count_binary_sum([0, 0, 0, 0, 0], 0) == 15\nassert count_binary_sum([], 0) == 0\nassert count_binary_sum([1], 1) == 1\nassert count_binary_sum([1], 0) == 0\nassert count_binary_sum([1, 1, 1], 4) == 0\nassert count_binary_sum([1, 1, 1], 3) == 1\nimport random\nrandom.seed(34)\ndef slow_(a, g):\n    return sum(sum(a[i:j]) == g\n               for i in range(len(a))\n               for j in range(i + 1, len(a) + 1))\nfor _ in range(300):\n    a = [random.randint(0, 1) for _ in range(random.randint(0, 12))]\n    g = random.randint(0, 4)\n    assert count_binary_sum(a, g) == slow_(a, g), (a, g)"
+        },
+        {
+          "name": "At most goal minus at most goal - 1",
+          "idea": "With no negative numbers, \"sum at most k\" is monotone, so count those subarrays with a window, adding `right - left + 1` at each step. Subarrays with sum at most `goal` minus those with sum at most `goal - 1` leaves exactly those with sum `goal`. When `goal` is 0, at most -1 is simply 0.",
+          "code": "def at_most(nums, k):\n    if k < 0:\n        return 0\n    left = s = total = 0\n    for right, x in enumerate(nums):\n        s += x\n        while s > k:\n            s -= nums[left]\n            left += 1\n        total += right - left + 1\n    return total\n\ndef count_binary_sum(nums, goal):\n    return (at_most(nums, goal)\n            - at_most(nums, goal - 1))",
+          "time": "O(n)",
+          "space": "O(1)",
+          "why": "Each `at_most` call moves `right` across the list once and `left` at most n times, so O(n), and two calls are still O(n). Only a few numbers are stored, so O(1) space, which beats the dict of the prefix-sum approach. The price is that it only works because no number is negative.",
+          "test": "assert count_binary_sum([1, 0, 1, 0, 1], 2) == 4\nassert count_binary_sum([0, 0, 0, 0, 0], 0) == 15\nassert count_binary_sum([], 0) == 0\nassert count_binary_sum([1], 1) == 1\nassert count_binary_sum([1], 0) == 0\nassert count_binary_sum([1, 1, 1], 4) == 0\nassert count_binary_sum([1, 1, 1], 3) == 1\nimport random\nrandom.seed(34)\ndef slow_(a, g):\n    return sum(sum(a[i:j]) == g\n               for i in range(len(a))\n               for j in range(i + 1, len(a) + 1))\nfor _ in range(300):\n    a = [random.randint(0, 1) for _ in range(random.randint(0, 12))]\n    g = random.randint(0, 4)\n    assert count_binary_sum(a, g) == slow_(a, g), (a, g)"
+        }
+      ],
+      "takeaway": "Exactly k from a window is at_most(k) - at_most(k - 1), as long as the rule is monotone."
+    },
+    {
+      "t": "drill",
+      "lvl": "hard",
+      "title": "Count nice subarrays",
+      "tag": "exactly k",
+      "stmt": "Given a list of whole numbers `nums` (which may be negative) and a whole number `k >= 0`, count the non-empty subarrays that contain exactly `k` odd numbers. Remember that negative numbers such as -3 can be odd.",
+      "ex": "nums = [1, 1, 2, 1, 1], k = 3  ->  2\nnums = [2, 4, 6], k = 1  ->  0\nnums = [2, 2, 2, 1, 2, 2, 1, 2, 2, 2], k = 2  ->  16",
+      "hint": "Replace each number by 1 if it is odd and 0 if it is even. Which drill is this now?",
+      "approaches": [
+        {
+          "name": "Every start with an odd count",
+          "idea": "For each start, walk right counting odd numbers, and count each end where the count is exactly `k`. Stop once the count passes `k`. In Python `x % 2` is 1 for every odd number, negative ones included, because `%` follows the sign of the divisor.",
+          "code": "def count_nice(nums, k):\n    n, total = len(nums), 0\n    for i in range(n):\n        odd = 0\n        for j in range(i, n):\n            odd += nums[j] % 2\n            if odd > k:\n                break\n            if odd == k:\n                total += 1\n    return total",
+          "time": "O(n²)",
+          "space": "O(1)",
+          "why": "n starts and up to n ends each, with O(1) work, so O(n²). Only one counter is kept.",
+          "test": "assert count_nice([1, 1, 2, 1, 1], 3) == 2\nassert count_nice([2, 4, 6], 1) == 0\nassert count_nice([2, 2, 2, 1, 2, 2, 1, 2, 2, 2], 2) == 16\nassert count_nice([], 1) == 0\nassert count_nice([-3, 2], 1) == 2\nassert count_nice([2, 4], 0) == 3\nassert count_nice([7], 1) == 1\nimport random\nrandom.seed(35)\ndef slow_(a, k):\n    return sum(sum(x % 2 for x in a[i:j]) == k\n               for i in range(len(a))\n               for j in range(i + 1, len(a) + 1))\nfor _ in range(300):\n    a = [random.randint(-5, 5) for _ in range(random.randint(0, 12))]\n    k = random.randint(0, 4)\n    assert count_nice(a, k) == slow_(a, k), (a, k)"
+        },
+        {
+          "name": "Prefix odd counts",
+          "idea": "Keep the number of odd values seen so far, and a dict counting how often each such running count has appeared, starting with `{0: 1}`. A subarray ending here has exactly `k` odd numbers when it starts right after a point where the running count was `odd - k`.",
+          "code": "def count_nice(nums, k):\n    seen = {0: 1}\n    odd = total = 0\n    for x in nums:\n        odd += x % 2\n        total += seen.get(odd - k, 0)\n        seen[odd] = seen.get(odd, 0) + 1\n    return total",
+          "time": "O(n)",
+          "space": "O(n)",
+          "why": "One pass with O(1) average dict work per number, so O(n). The dict holds up to n + 1 running counts. It is the prefix-sum idea from the hashing section, applied to the 0s and 1s of \"is it odd\".",
+          "test": "assert count_nice([1, 1, 2, 1, 1], 3) == 2\nassert count_nice([2, 4, 6], 1) == 0\nassert count_nice([2, 2, 2, 1, 2, 2, 1, 2, 2, 2], 2) == 16\nassert count_nice([], 1) == 0\nassert count_nice([-3, 2], 1) == 2\nassert count_nice([2, 4], 0) == 3\nassert count_nice([7], 1) == 1\nimport random\nrandom.seed(35)\ndef slow_(a, k):\n    return sum(sum(x % 2 for x in a[i:j]) == k\n               for i in range(len(a))\n               for j in range(i + 1, len(a) + 1))\nfor _ in range(300):\n    a = [random.randint(-5, 5) for _ in range(random.randint(0, 12))]\n    k = random.randint(0, 4)\n    assert count_nice(a, k) == slow_(a, k), (a, k)"
+        },
+        {
+          "name": "At most k minus at most k - 1",
+          "idea": "Count subarrays with at most `k` odd numbers using a window whose state is the number of odd values inside, adding `right - left + 1` per step. Then subtract the count for at most `k - 1`.",
+          "code": "def at_most(nums, k):\n    if k < 0:\n        return 0\n    left = odd = total = 0\n    for right, x in enumerate(nums):\n        odd += x % 2\n        while odd > k:\n            odd -= nums[left] % 2\n            left += 1\n        total += right - left + 1\n    return total\n\ndef count_nice(nums, k):\n    return at_most(nums, k) - at_most(nums, k - 1)",
+          "time": "O(n)",
+          "space": "O(1)",
+          "why": "Two window passes, each O(n) because both pointers only move forwards. One counter is all the state, so O(1) space. Unlike sums of the numbers themselves, a count of odd values can never go down when the window grows, even with negative numbers, which is why the window is safe here.",
+          "test": "assert count_nice([1, 1, 2, 1, 1], 3) == 2\nassert count_nice([2, 4, 6], 1) == 0\nassert count_nice([2, 2, 2, 1, 2, 2, 1, 2, 2, 2], 2) == 16\nassert count_nice([], 1) == 0\nassert count_nice([-3, 2], 1) == 2\nassert count_nice([2, 4], 0) == 3\nassert count_nice([7], 1) == 1\nimport random\nrandom.seed(35)\ndef slow_(a, k):\n    return sum(sum(x % 2 for x in a[i:j]) == k\n               for i in range(len(a))\n               for j in range(i + 1, len(a) + 1))\nfor _ in range(300):\n    a = [random.randint(-5, 5) for _ in range(random.randint(0, 12))]\n    k = random.randint(0, 4)\n    assert count_nice(a, k) == slow_(a, k), (a, k)"
+        }
+      ],
+      "takeaway": "Map each item to 0 or 1 for the property you count, and many counting problems become binary subarrays with sum."
+    },
+    {
+      "t": "drill",
+      "lvl": "hard",
+      "title": "Subarrays with k different integers",
+      "tag": "exactly k distinct",
+      "stmt": "Given a list of whole numbers `nums` and a whole number `k >= 1`, count the subarrays that contain exactly `k` different values.",
+      "ex": "nums = [1, 2, 1, 2, 3], k = 2  ->  7\nnums = [1, 2, 1, 3, 4], k = 3  ->  3\nnums = [5, 5, 5], k = 1  ->  6",
+      "hint": "This is the strings drill on k distinct characters, with numbers instead of letters. Can you also do it in a single pass?",
+      "approaches": [
+        {
+          "name": "Grow from each start",
+          "idea": "For each start, walk right adding values to a set, and count each end where the set has exactly `k` values. Stop when it has more than `k`, since it can only grow.",
+          "code": "def count_k_different(nums, k):\n    n, total = len(nums), 0\n    for i in range(n):\n        seen = set()\n        for j in range(i, n):\n            seen.add(nums[j])\n            if len(seen) > k:\n                break\n            if len(seen) == k:\n                total += 1\n    return total",
+          "time": "O(n²)",
+          "space": "O(k)",
+          "why": "n starts and up to n ends each, with O(1) set work, so O(n²). The set holds at most k + 1 values before the break.",
+          "test": "assert count_k_different([1, 2, 1, 2, 3], 2) == 7\nassert count_k_different([1, 2, 1, 3, 4], 3) == 3\nassert count_k_different([], 1) == 0\nassert count_k_different([5], 1) == 1\nassert count_k_different([5, 5, 5], 1) == 6\nassert count_k_different([1, 2, 3], 4) == 0\nassert count_k_different([-1, 2, -1], 2) == 3\nimport random\nrandom.seed(36)\ndef slow_(a, k):\n    return sum(len(set(a[i:j])) == k\n               for i in range(len(a))\n               for j in range(i + 1, len(a) + 1))\nfor _ in range(300):\n    a = [random.randint(-2, 2) for _ in range(random.randint(0, 12))]\n    k = random.randint(1, 4)\n    assert count_k_different(a, k) == slow_(a, k), (a, k)"
+        },
+        {
+          "name": "At most k minus at most k - 1",
+          "idea": "Count subarrays with at most `k` different values using a window and a count map, adding `right - left + 1` each step, then subtract the count for `k - 1`. Exactly the same code as in the strings section, because a list of numbers indexes just like a string.",
+          "code": "def at_most(nums, k):\n    freq, left, total = {}, 0, 0\n    for right, x in enumerate(nums):\n        freq[x] = freq.get(x, 0) + 1\n        while len(freq) > k:\n            y = nums[left]\n            freq[y] -= 1\n            if freq[y] == 0:\n                del freq[y]\n            left += 1\n        total += right - left + 1\n    return total\n\ndef count_k_different(nums, k):\n    return at_most(nums, k) - at_most(nums, k - 1)",
+          "time": "O(n)",
+          "space": "O(k)",
+          "why": "Each `at_most` pass is O(n) because `left` and `right` only move forwards, and two passes are still O(n). Each map holds at most k + 1 keys. With k - 1 = 0 the window shrinks to empty every step, which correctly counts 0.",
+          "test": "assert count_k_different([1, 2, 1, 2, 3], 2) == 7\nassert count_k_different([1, 2, 1, 3, 4], 3) == 3\nassert count_k_different([], 1) == 0\nassert count_k_different([5], 1) == 1\nassert count_k_different([5, 5, 5], 1) == 6\nassert count_k_different([1, 2, 3], 4) == 0\nassert count_k_different([-1, 2, -1], 2) == 3\nimport random\nrandom.seed(36)\ndef slow_(a, k):\n    return sum(len(set(a[i:j])) == k\n               for i in range(len(a))\n               for j in range(i + 1, len(a) + 1))\nfor _ in range(300):\n    a = [random.randint(-2, 2) for _ in range(random.randint(0, 12))]\n    k = random.randint(1, 4)\n    assert count_k_different(a, k) == slow_(a, k), (a, k)"
+        },
+        {
+          "name": "One pass with two left edges",
+          "idea": "Run both windows at once. `far` is the leftmost start with at most `k` values, and `near` is the leftmost start with at most `k - 1` values. Starts from `far` up to `near - 1` give exactly `k` values, so add `near - far` at each step.",
+          "code": "def count_k_different(nums, k):\n    big, small = {}, {}\n    far = near = total = 0\n    for x in nums:\n        big[x] = big.get(x, 0) + 1\n        small[x] = small.get(x, 0) + 1\n        while len(big) > k:\n            y = nums[far]\n            big[y] -= 1\n            if big[y] == 0:\n                del big[y]\n            far += 1\n        while len(small) > k - 1:\n            y = nums[near]\n            small[y] -= 1\n            if small[y] == 0:\n                del small[y]\n            near += 1\n        total += near - far\n    return total",
+          "time": "O(n)",
+          "space": "O(k)",
+          "why": "One pass where `far` and `near` each move forwards at most n times, so O(n). Two maps of at most k + 1 keys each. It does the same work as the two passes, merged into one loop: at each `right`, at_most(k) adds `right - far + 1` and at_most(k - 1) adds `right - near + 1`, and their difference is `near - far`.",
+          "test": "assert count_k_different([1, 2, 1, 2, 3], 2) == 7\nassert count_k_different([1, 2, 1, 3, 4], 3) == 3\nassert count_k_different([], 1) == 0\nassert count_k_different([5], 1) == 1\nassert count_k_different([5, 5, 5], 1) == 6\nassert count_k_different([1, 2, 3], 4) == 0\nassert count_k_different([-1, 2, -1], 2) == 3\nimport random\nrandom.seed(36)\ndef slow_(a, k):\n    return sum(len(set(a[i:j])) == k\n               for i in range(len(a))\n               for j in range(i + 1, len(a) + 1))\nfor _ in range(300):\n    a = [random.randint(-2, 2) for _ in range(random.randint(0, 12))]\n    k = random.randint(1, 4)\n    assert count_k_different(a, k) == slow_(a, k), (a, k)"
+        }
+      ],
+      "takeaway": "Exactly k distinct is the gap between two left edges: the one for at most k and the one for at most k - 1."
+    }
+  ]
+}

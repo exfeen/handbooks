@@ -1,0 +1,1142 @@
+{
+ "id": "sheet-bst",
+ "title": "Binary search trees",
+ "blurb": "The BST rule, O(h) search, insert and delete, range checks, stack iterators and bottom-up subtree info.",
+ "blocks": [
+  {
+   "t": "p",
+   "x": "A **binary search tree** (BST) is a binary tree with one extra promise about where values live: smaller values go to the left, larger values go to the right. That promise turns the tree into a sorted collection that you can search, grow and shrink by walking a single path down from the root, instead of visiting every node. This section builds on the binary tree sections before it (nodes, children, subtrees, height and the inorder traversal) and shows what the ordering buys you. Throughout, `n` is the number of nodes and `h` is the **height** of the tree: the number of edges on the longest path from the root down to a leaf, so a single node has height 0."
+  },
+  {
+   "t": "p",
+   "x": "The code uses the same small toolkit as the other tree sections: a `TreeNode` class, `build(values)`, which makes a tree from a level-order list with `None` for a missing child, and `insert_all(values)`, which makes a BST by inserting the values one at a time. `insert_all` is often the easiest way to get a BST for an example, because you never have to work out where the `None` gaps go. The examples after this one repeat the class so that each runs on its own."
+  },
+  {
+   "t": "code",
+   "x": "from collections import deque\n\nclass TreeNode:\n    def __init__(self, val, left=None, right=None):\n        self.val = val\n        self.left = left\n        self.right = right\n\ndef build(values):\n    # Level-order list, None for a missing child.\n    if not values or values[0] is None:\n        return None\n    root = TreeNode(values[0])\n    queue = deque([root])\n    i = 1\n    while queue and i < len(values):\n        node = queue.popleft()\n        if values[i] is not None:\n            node.left = TreeNode(values[i])\n            queue.append(node.left)\n        i += 1\n        if i < len(values) and values[i] is not None:\n            node.right = TreeNode(values[i])\n            queue.append(node.right)\n        i += 1\n    return root\n\ndef insert_all(values):\n    # Insert in order; a repeated value is skipped.\n    root = None\n    for v in values:\n        if root is None:\n            root = TreeNode(v)\n            continue\n        node = root\n        while node.val != v:\n            if v < node.val:\n                if node.left is None:\n                    node.left = TreeNode(v)\n                node = node.left\n            else:\n                if node.right is None:\n                    node.right = TreeNode(v)\n                node = node.right\n    return root\n\na = insert_all([8, 3, 10, 1, 6, 14, 4, 7, 13])\nb = build([8, 3, 10, 1, 6, None, 14,\n           None, None, 4, 7, 13])\nprint(a.val, a.left.val, a.right.val)\nprint(a.right.right.left.val, b.right.right.left.val)",
+   "out": "8 3 10\n13 13",
+   "cap": "The toolkit. Both calls at the bottom make the same tree, drawn in the first topic."
+  },
+  {
+   "t": "p",
+   "x": "`insert_all` walks down from the root, going left for a smaller value and right for a larger one, until it finds a free spot. When it creates the new child it steps into it, so `node.val != v` becomes false and the loop ends. If the value is already in the tree, the loop ends at that node without adding anything."
+  },
+  {
+   "t": "h",
+   "x": "The BST rule and why inorder is sorted"
+  },
+  {
+   "t": "p",
+   "x": "The **BST rule**: for every node, every value in its **left subtree** is smaller than the node's value, and every value in its **right subtree** is larger. Notice the word subtree: the rule is about all the nodes below on that side, not just the direct child. Here is the tree from the toolkit example:"
+  },
+  {
+   "t": "code",
+   "x": "     8\n   /   \\\n  3     10\n / \\      \\\n1   6      14\n   / \\    /\n  4   7  13"
+  },
+  {
+   "t": "p",
+   "x": "Check the rule at the root: the left subtree holds 1, 3, 4, 6 and 7, all below 8, and the right subtree holds 10, 13 and 14, all above 8. Check it again at 3: the left side has 1, the right side has 4, 6 and 7. It holds at every node, so this is a BST."
+  },
+  {
+   "t": "p",
+   "x": "**Duplicates.** In this section the values in a BST are all different unless a problem says otherwise, and `insert_all` skips a value that is already there. When a problem does allow repeats, it has to say which side an equal value goes to. The usual choice is the right, which turns the rule into `left < node <= right`."
+  },
+  {
+   "t": "p",
+   "x": "**Why inorder gives sorted order.** Inorder visits the left subtree, then the node, then the right subtree. Every value printed before the root comes from its left subtree, so it is smaller; every value printed after comes from the right subtree, so it is larger. The root therefore lands exactly in its sorted position. The same argument works inside each subtree, so every node lands in its sorted position, and the whole output is sorted. Here is the walk on the tree above:"
+  },
+  {
+   "t": "ul",
+   "x": [
+    "Start at 8 and keep going left: 8, 3, 1. Node 1 has no left child, so print **1**.",
+    "Back at 3, its left side is finished: print **3**, then go right to 6.",
+    "From 6 go left to 4 and print **4**. Back at 6, print **6**. Go right and print **7**.",
+    "The whole left subtree of 8 is finished: print **8**, then go right to 10.",
+    "10 has no left child: print **10**. Go right to 14, then left to 13: print **13**, then **14**."
+   ],
+   "ord": true
+  },
+  {
+   "t": "code",
+   "x": "class TreeNode:\n    def __init__(self, val, left=None, right=None):\n        self.val = val\n        self.left = left\n        self.right = right\n\nT = TreeNode\nroot = T(8, T(3, T(1), T(6, T(4), T(7))),\n         T(10, None, T(14, T(13))))\n\ndef inorder(node, out):\n    if node is not None:\n        inorder(node.left, out)\n        out.append(node.val)\n        inorder(node.right, out)\n    return out\n\nvals = inorder(root, [])\nprint(vals)\nprint(vals == sorted(vals))",
+   "out": "[1, 3, 4, 6, 7, 8, 10, 13, 14]\nTrue"
+  },
+  {
+   "t": "note",
+   "k": "tip",
+   "x": "It works the other way round too: a binary tree is a BST exactly when its inorder output is strictly increasing. That gives a simple way to check a tree, which comes back in the validation topic."
+  },
+  {
+   "t": "h",
+   "x": "Searching and the cost of a search"
+  },
+  {
+   "t": "p",
+   "x": "To **search** for a value, start at the root and compare. If it matches, you are done. If the target is smaller, it can only be in the left subtree, because everything on the right is larger, so go left. If it is larger, go right. If you step onto a missing child (`None`), the value is not in the tree. This is binary search again: each comparison throws away a whole side."
+  },
+  {
+   "t": "code",
+   "x": "class TreeNode:\n    def __init__(self, val, left=None, right=None):\n        self.val = val\n        self.left = left\n        self.right = right\n\nT = TreeNode\nroot = T(8, T(3, T(1), T(6, T(4), T(7))),\n         T(10, None, T(14, T(13))))\n\ndef search(node, target):\n    path = []\n    while node is not None:\n        path.append(node.val)\n        if target == node.val:\n            return path, True\n        if target < node.val:\n            node = node.left\n        else:\n            node = node.right\n    return path, False\n\nprint(search(root, 7))\nprint(search(root, 5))",
+   "out": "([8, 3, 6, 7], True)\n([8, 3, 6, 4], False)",
+   "cap": "The path shows which nodes were compared."
+  },
+  {
+   "t": "p",
+   "x": "Here is the search for 5, which is not in the tree:"
+  },
+  {
+   "t": "table",
+   "head": [
+    "Node",
+    "Compare",
+    "Move"
+   ],
+   "rows": [
+    [
+     "8",
+     "5 < 8",
+     "go left"
+    ],
+    [
+     "3",
+     "5 > 3",
+     "go right"
+    ],
+    [
+     "6",
+     "5 < 6",
+     "go left"
+    ],
+    [
+     "4",
+     "5 > 4",
+     "go right"
+    ],
+    [
+     "None",
+     "nothing there",
+     "stop: not found"
+    ]
+   ]
+  },
+  {
+   "t": "p",
+   "x": "**Cost.** Each comparison moves one level down, so a search looks at no more than `h + 1` nodes: `O(h)` time. The loop keeps only the current node, so the extra space is `O(1)`. A recursive search does the same comparisons but uses `O(h)` space for the call stack."
+  },
+  {
+   "t": "p",
+   "x": "So everything depends on the height. A **balanced** tree, where the two sides of every node have about the same number of nodes, has height about `log2 n`. A **skewed** tree, where every node has at most one child, is really a linked list with height `n - 1`. You get a skewed tree simply by inserting values that are already sorted: each new value is the biggest so far, so it always goes right."
+  },
+  {
+   "t": "code",
+   "x": "insert_all([1, 2, 3, 4, 5])   insert_all([3, 1, 4, 2, 5])\n\n1                                 3\n \\                               / \\\n  2                             1   4\n   \\                             \\   \\\n    3                             2   5\n     \\\n      4\n       \\\n        5",
+   "cap": "Same values, different order: height 4 against height 2."
+  },
+  {
+   "t": "code",
+   "x": "class TreeNode:\n    def __init__(self, val, left=None, right=None):\n        self.val = val\n        self.left = left\n        self.right = right\n\ndef insert_all(values):\n    root = None\n    for v in values:\n        if root is None:\n            root = TreeNode(v)\n            continue\n        node = root\n        while node.val != v:\n            if v < node.val:\n                if node.left is None:\n                    node.left = TreeNode(v)\n                node = node.left\n            else:\n                if node.right is None:\n                    node.right = TreeNode(v)\n                node = node.right\n    return root\n\ndef height(node):\n    # Edges on the longest downward path.\n    if node is None:\n        return -1\n    return 1 + max(height(node.left), height(node.right))\n\ndef steps(node, target):\n    count = 0\n    while node is not None:\n        count += 1\n        if target == node.val:\n            break\n        node = node.left if target < node.val else node.right\n    return count\n\nskewed = insert_all(range(1, 8))\nbalanced = insert_all([4, 2, 6, 1, 3, 5, 7])\nprint(height(skewed), height(balanced))\nprint(steps(skewed, 7), steps(balanced, 7))",
+   "out": "6 2\n7 3",
+   "cap": "Seven values: the skewed tree needs 7 comparisons to reach 7, the balanced one needs 3."
+  },
+  {
+   "t": "table",
+   "head": [
+    "Nodes n",
+    "Balanced height, about",
+    "Skewed height"
+   ],
+   "rows": [
+    [
+     "7",
+     "2",
+     "6"
+    ],
+    [
+     "1,000",
+     "9",
+     "999"
+    ],
+    [
+     "1,000,000",
+     "19",
+     "999,999"
+    ]
+   ]
+  },
+  {
+   "t": "note",
+   "k": "perf",
+   "x": "A plain BST makes no promise about its height. **Self-balancing** trees, such as AVL trees and red-black trees, rearrange nodes after each insert or delete to keep the height `O(log n)`. Python's standard library has none; a sorted list with the `bisect` module covers many of the same jobs. In an interview, give the cost as `O(h)`, then say what `h` is for a balanced and a skewed tree."
+  },
+  {
+   "t": "guess",
+   "code": "class TreeNode:\n    def __init__(self, val, left=None, right=None):\n        self.val = val\n        self.left = left\n        self.right = right\n\ndef insert(node, v):\n    if node is None:\n        return TreeNode(v)\n    if v < node.val:\n        node.left = insert(node.left, v)\n    else:\n        node.right = insert(node.right, v)\n    return node\n\ndef inorder(node):\n    if node is None:\n        return []\n    return (inorder(node.left) + [node.val]\n            + inorder(node.right))\n\na = b = None\nfor v in [4, 2, 6, 1, 3]:\n    a = insert(a, v)\nfor v in [1, 2, 3, 4, 6]:\n    b = insert(b, v)\nprint(inorder(a) == inorder(b), a.val, b.val)",
+   "out": "True 4 1",
+   "why": "The insertion order decides the **shape** (and the root, which is always the first value inserted), but any BST holding the same values has the same inorder output: the values in sorted order. So the lists match, while the roots are 4 and 1."
+  },
+  {
+   "t": "h",
+   "x": "Min, max, floor and ceil"
+  },
+  {
+   "t": "p",
+   "x": "The **minimum** of a BST is its leftmost node: from the root, keep going left until there is no left child. Anything smaller would have to be further left, and there is nothing there. The **maximum** is the rightmost node. Each walk follows one path down, so both cost `O(h)` time and `O(1)` space."
+  },
+  {
+   "t": "p",
+   "x": "The **floor** of `x` is the largest value in the tree that is `<= x`. The **ceil** (short for ceiling) is the smallest value that is `>= x`. Either may not exist: a tree whose smallest value is 1 has no floor for 0. To find the floor, walk down as if searching for `x`, and remember the best candidate seen so far:"
+  },
+  {
+   "t": "ul",
+   "x": [
+    "If the node equals `x`, it is the floor. Stop.",
+    "If the node is bigger than `x`, it cannot be the floor, and nor can anything to its right. Go left.",
+    "If the node is smaller than `x`, it is a candidate, so remember it. A bigger value that is still `<= x` can only be to its right, so go right."
+   ]
+  },
+  {
+   "t": "p",
+   "x": "The ceil is the mirror image: a node bigger than `x` is a candidate, and you go left to look for a smaller one. Here are both walks for `x = 5` on the tree from the first topic:"
+  },
+  {
+   "t": "table",
+   "head": [
+    "Node",
+    "Floor walk",
+    "Best floor",
+    "Ceil walk",
+    "Best ceil"
+   ],
+   "rows": [
+    [
+     "8",
+     "8 > 5: go left",
+     "none",
+     "8 > 5: remember, go left",
+     "8"
+    ],
+    [
+     "3",
+     "3 < 5: remember, go right",
+     "3",
+     "3 < 5: go right",
+     "8"
+    ],
+    [
+     "6",
+     "6 > 5: go left",
+     "3",
+     "6 > 5: remember, go left",
+     "6"
+    ],
+    [
+     "4",
+     "4 < 5: remember, go right",
+     "4",
+     "4 < 5: go right",
+     "6"
+    ],
+    [
+     "None",
+     "stop",
+     "**4**",
+     "stop",
+     "**6**"
+    ]
+   ]
+  },
+  {
+   "t": "code",
+   "x": "class TreeNode:\n    def __init__(self, val, left=None, right=None):\n        self.val = val\n        self.left = left\n        self.right = right\n\nT = TreeNode\nroot = T(8, T(3, T(1), T(6, T(4), T(7))),\n         T(10, None, T(14, T(13))))\n\ndef min_val(node):\n    while node.left is not None:\n        node = node.left\n    return node.val\n\ndef max_val(node):\n    while node.right is not None:\n        node = node.right\n    return node.val\n\ndef floor_val(node, x):\n    best = None\n    while node is not None:\n        if node.val == x:\n            return x\n        if node.val > x:\n            node = node.left\n        else:\n            best = node.val       # a candidate\n            node = node.right\n    return best\n\ndef ceil_val(node, x):\n    best = None\n    while node is not None:\n        if node.val == x:\n            return x\n        if node.val < x:\n            node = node.right\n        else:\n            best = node.val       # a candidate\n            node = node.left\n    return best\n\nprint(min_val(root), max_val(root))\nfor x in [5, 7, 0, 15, 12]:\n    print(x, floor_val(root, x), ceil_val(root, x))",
+   "out": "1 14\n5 4 6\n7 7 7\n0 None 1\n15 14 None\n12 10 13",
+   "cap": "Each line shows x, its floor and its ceil."
+  },
+  {
+   "t": "note",
+   "k": "why",
+   "x": "Why is the last candidate the answer? When you go right from a candidate, the values you skip (its left subtree) are all smaller than the candidate, so none of them could beat it. When you go left, the values you skip are all bigger than `x`, so none of them could be the floor at all. No possible floor is ever skipped, and each new candidate is bigger than the last.",
+   "title": "Why it works"
+  },
+  {
+   "t": "h",
+   "x": "Inserting and deleting"
+  },
+  {
+   "t": "p",
+   "x": "To **insert** a new value, search for it. The search ends at a missing child, and that empty spot is exactly where the value belongs, so hang a new leaf there. Nothing else moves, so insert costs `O(h)`. Inserting 5 into the tree above walks 8, 3, 6, 4 and makes 5 the right child of 4:"
+  },
+  {
+   "t": "code",
+   "x": "     8\n   /   \\\n  3     10\n / \\      \\\n1   6      14\n   / \\    /\n  4   7  13\n   \\\n    5"
+  },
+  {
+   "t": "code",
+   "x": "class TreeNode:\n    def __init__(self, val, left=None, right=None):\n        self.val = val\n        self.left = left\n        self.right = right\n\nT = TreeNode\nroot = T(8, T(3, T(1), T(6, T(4), T(7))),\n         T(10, None, T(14, T(13))))\n\ndef insert(node, val):\n    if node is None:\n        return TreeNode(val)      # the empty spot\n    if val < node.val:\n        node.left = insert(node.left, val)\n    elif val > node.val:\n        node.right = insert(node.right, val)\n    return node                   # equal: no change\n\nroot = insert(root, 5)\nprint(root.left.right.left.right.val)",
+   "out": "5"
+  },
+  {
+   "t": "p",
+   "x": "This recursive version returns the root of the subtree it was given, and each caller stores that back into `node.left` or `node.right`. For most calls this just stores the same child again, but at the empty spot it stores the new node. The same return-the-new-subtree pattern makes delete much easier to write."
+  },
+  {
+   "t": "p",
+   "x": "To **delete** a value, find its node first. What happens next depends on how many children that node has."
+  },
+  {
+   "t": "p",
+   "x": "**Case 1: a leaf.** It has no children, so just remove it: its parent's link becomes `None`. Deleting 13 from the tree:"
+  },
+  {
+   "t": "code",
+   "x": "10                10\n  \\                 \\\n   14      ->        14\n  /\n13"
+  },
+  {
+   "t": "p",
+   "x": "**Case 2: one child.** Let the child take the node's place. The child's whole subtree was already on the correct side of every node above, so the rule still holds. Deleting 14, whose only child is 13:"
+  },
+  {
+   "t": "code",
+   "x": "10                10\n  \\                 \\\n   14      ->        13\n  /\n13"
+  },
+  {
+   "t": "p",
+   "x": "**Case 3: two children.** You cannot just remove the node, because two subtrees would then need to share one link. Instead, find its **inorder successor**: the smallest value in its right subtree (go right once, then left as far as possible). Copy that value into the node, then delete the successor from the right subtree. The successor has no left child, otherwise it would not be the smallest, so that second delete is always case 1 or case 2. Deleting 3 from the full tree, its successor is 4:"
+  },
+  {
+   "t": "code",
+   "x": "     8                       8\n   /   \\                   /   \\\n  3     10                4     10\n / \\      \\       ->     / \\      \\\n1   6      14           1   6      14\n   / \\    /                  \\    /\n  4   7  13                   7  13"
+  },
+  {
+   "t": "p",
+   "x": "Why the successor fits: it is larger than everything in the left subtree (because it is larger than the node itself) and smaller than everything left in the right subtree (because it was the smallest there). So it can sit in the node's place without breaking the rule. The **inorder predecessor**, the largest value in the left subtree, works just as well."
+  },
+  {
+   "t": "code",
+   "x": "class TreeNode:\n    def __init__(self, val, left=None, right=None):\n        self.val = val\n        self.left = left\n        self.right = right\n\ndef make():\n    T = TreeNode\n    return T(8, T(3, T(1), T(6, T(4), T(7))),\n             T(10, None, T(14, T(13))))\n\ndef levels(node):\n    rows, row = [], [node] if node else []\n    while row:\n        rows.append([n.val for n in row])\n        row = [c for n in row\n               for c in (n.left, n.right) if c]\n    return rows\n\ndef delete(node, key):\n    if node is None:\n        return None               # key not found\n    if key < node.val:\n        node.left = delete(node.left, key)\n    elif key > node.val:\n        node.right = delete(node.right, key)\n    elif node.left is None:       # case 1 or 2\n        return node.right\n    elif node.right is None:      # case 2\n        return node.left\n    else:                         # case 3\n        succ = node.right\n        while succ.left is not None:\n            succ = succ.left\n        node.val = succ.val\n        node.right = delete(node.right, succ.val)\n    return node\n\nfor key in [13, 14, 3, 99]:\n    print(key, levels(delete(make(), key)))",
+   "out": "13 [[8], [3, 10], [1, 6, 14], [4, 7]]\n14 [[8], [3, 10], [1, 6, 13], [4, 7]]\n3 [[8], [4, 10], [1, 6, 14], [7, 13]]\n99 [[8], [3, 10], [1, 6, 14], [4, 7, 13]]",
+   "cap": "Each line deletes one key from a fresh copy of the tree and prints it level by level. 99 is not there, so nothing changes."
+  },
+  {
+   "t": "p",
+   "x": "Delete walks down to the node and then down again to the successor, both along one path, so it costs `O(h)` time, plus `O(h)` stack for this recursive version. A leaf has `node.left is None`, so it falls into the first branch and returns `node.right`, which is `None`: cases 1 and 2 share code."
+  },
+  {
+   "t": "note",
+   "k": "gotcha",
+   "x": "Always store the result: `root = delete(root, key)`. When the root itself is removed, for example in a one-node tree, the function returns a different node or `None`. If you ignore the return value you are still holding the deleted node."
+  },
+  {
+   "t": "h",
+   "x": "Validating with ranges"
+  },
+  {
+   "t": "p",
+   "x": "Given any binary tree, is it a valid BST? The tempting check is local: for each node, make sure its left child is smaller and its right child is larger. That is **not enough**, because the rule is about whole subtrees. This tree passes the local check but is not a BST:"
+  },
+  {
+   "t": "code",
+   "x": "    5\n   / \\\n  3   8\n / \\\n1   6"
+  },
+  {
+   "t": "p",
+   "x": "Every parent and child pair looks fine: 3 < 5, 8 > 5, 1 < 3 and 6 > 3. But 6 sits in the left subtree of 5, and 6 > 5. An inorder walk shows the problem at once: 1, 3, 6, 5, 8 is not sorted."
+  },
+  {
+   "t": "p",
+   "x": "The fix is to pass down the **range** of values each node is allowed to hold, as a pair `(low, high)`. The root may hold anything: `(-inf, inf)`. Going left from a node with value `v`, everything must stay below `v`, so the range becomes `(low, v)`. Going right, it becomes `(v, high)`. A node is fine when `low < val < high` and both its subtrees are fine with their narrower ranges."
+  },
+  {
+   "t": "table",
+   "head": [
+    "Node",
+    "Allowed range",
+    "Fits?"
+   ],
+   "rows": [
+    [
+     "5",
+     "(-inf, inf)",
+     "yes"
+    ],
+    [
+     "3",
+     "(-inf, 5)",
+     "yes"
+    ],
+    [
+     "1",
+     "(-inf, 3)",
+     "yes"
+    ],
+    [
+     "6",
+     "(3, 5)",
+     "**no**: 6 is not below 5"
+    ],
+    [
+     "8",
+     "(5, inf)",
+     "yes"
+    ]
+   ]
+  },
+  {
+   "t": "code",
+   "x": "class TreeNode:\n    def __init__(self, val, left=None, right=None):\n        self.val = val\n        self.left = left\n        self.right = right\n\ndef local_check(node):\n    if node is None:\n        return True\n    if node.left and node.left.val >= node.val:\n        return False\n    if node.right and node.right.val <= node.val:\n        return False\n    return (local_check(node.left)\n            and local_check(node.right))\n\ndef is_bst(node, low=float(\"-inf\"), high=float(\"inf\")):\n    if node is None:\n        return True\n    if not low < node.val < high:\n        return False\n    return (is_bst(node.left, low, node.val)\n            and is_bst(node.right, node.val, high))\n\nT = TreeNode\nbad = T(5, T(3, T(1), T(6)), T(8))\ngood = T(5, T(3, T(1), T(4)), T(8))\nprint(local_check(bad), is_bst(bad))\nprint(local_check(good), is_bst(good))",
+   "out": "True False\nTrue True",
+   "cap": "The local check is fooled by the bad tree; the range check is not."
+  },
+  {
+   "t": "p",
+   "x": "Each node is checked once with two comparisons, so the range check takes `O(n)` time, and the recursion goes as deep as the tree, so `O(h)` space. The strict `<` makes a repeated value invalid, which matches this section's rule. A problem that allows `left < node <= right` would change one comparison."
+  },
+  {
+   "t": "note",
+   "k": "tip",
+   "x": "The other correct method comes from the first topic: walk in inorder and check that every value is bigger than the one before. Keep only the previous value, not a whole list, and it also runs in `O(n)` time and `O(h)` space."
+  },
+  {
+   "t": "h",
+   "x": "Using sorted order"
+  },
+  {
+   "t": "p",
+   "x": "Because inorder gives sorted order, many BST problems are sorted-list problems in disguise. The skill is to use the order **while walking**, instead of copying every value into a list first."
+  },
+  {
+   "t": "p",
+   "x": "**Kth smallest.** The kth value an inorder walk produces is the kth smallest. So walk in inorder, count, and stop the moment the count reaches `k`. The iterative inorder (a stack of nodes waiting to be visited) makes stopping easy: just `return`. The cost is `O(h + k)`: about `h` steps to reach the smallest node, then a little work per value. For the kth **largest**, walk in reverse inorder: right, node, left."
+  },
+  {
+   "t": "code",
+   "x": "class TreeNode:\n    def __init__(self, val, left=None, right=None):\n        self.val = val\n        self.left = left\n        self.right = right\n\nT = TreeNode\nroot = T(8, T(3, T(1), T(6, T(4), T(7))),\n         T(10, None, T(14, T(13))))\n\ndef kth_smallest(root, k):\n    stack, node, seen = [], root, 0\n    while stack or node:\n        while node:            # go as far left as possible\n            stack.append(node)\n            node = node.left\n        node = stack.pop()\n        seen += 1\n        print(\"visit\", node.val)\n        if seen == k:\n            return node.val\n        node = node.right\n    return None                # fewer than k nodes\n\nprint(\"answer\", kth_smallest(root, 3))",
+   "out": "visit 1\nvisit 3\nvisit 4\nanswer 4",
+   "cap": "Only three values are visited; 6, 7, 8 and the right subtree are never touched."
+  },
+  {
+   "t": "p",
+   "x": "**Two sum.** Is there a pair of different nodes whose values add up to a target? On a sorted list you would use two pointers, one at the smallest value and one at the largest. If their sum is too small, move the left pointer up to a bigger value; if it is too big, move the right pointer down. With the inorder list of the tree above and target 16:"
+  },
+  {
+   "t": "table",
+   "head": [
+    "Left",
+    "Right",
+    "Sum",
+    "Move"
+   ],
+   "rows": [
+    [
+     "1",
+     "14",
+     "15",
+     "too small: left pointer up"
+    ],
+    [
+     "3",
+     "14",
+     "17",
+     "too big: right pointer down"
+    ],
+    [
+     "3",
+     "13",
+     "16",
+     "**found**"
+    ]
+   ]
+  },
+  {
+   "t": "p",
+   "x": "The list costs `O(n)` extra space. To avoid it, replace each pointer with an **iterator**: one that hands out values in increasing order (inorder) and one in decreasing order (reverse inorder). Each keeps only a stack along one path, so the extra space drops to `O(h)`. The next topic builds that iterator, and the Two sum in a BST drill puts two of them together."
+  },
+  {
+   "t": "p",
+   "x": "**Two swapped nodes.** Suppose someone swapped the values of two nodes in a BST. Its inorder list is then sorted except for those two values. Look for **drops**, places where a value is smaller than the one just before it:"
+  },
+  {
+   "t": "ul",
+   "x": [
+    "If the two values were next to each other in sorted order, there is **one** drop, and its two values are the swapped pair. Swapping 3 and 4 in 1, 3, 4, 6, 7 gives 1, 4, 3, 6, 7: one drop, from 4 to 3.",
+    "Otherwise there are **two** drops. The bigger swapped value is the first value of the first drop; the smaller one is the second value of the second drop. Swapping 3 and 7 gives 1, 7, 4, 6, 3: drops from 7 to 4 and from 6 to 3, so the pair is 7 and 3."
+   ]
+  },
+  {
+   "t": "p",
+   "x": "Both cases follow one rule: `first` is the earlier value at the first drop, and `second` is the later value at the most recent drop. Swap them back and the tree is fixed. On a tree you find the drops during an inorder walk, keeping a pointer to the previous node instead of a list."
+  },
+  {
+   "t": "code",
+   "x": "def find_swapped(vals):\n    first = second = None\n    for i in range(1, len(vals)):\n        if vals[i] < vals[i - 1]:      # a drop\n            if first is None:\n                first = vals[i - 1]\n            second = vals[i]\n    return first, second\n\nprint(find_swapped([1, 4, 3, 6, 7]))\nprint(find_swapped([1, 7, 4, 6, 3]))",
+   "out": "(4, 3)\n(7, 3)",
+   "cap": "The rule on plain lists, before using it on a tree."
+  },
+  {
+   "t": "h",
+   "x": "Iterators with a stack"
+  },
+  {
+   "t": "p",
+   "x": "An **iterator** hands out values one at a time when asked. For a BST we want `next()` to return the next smallest value and `has_next()` to say whether any are left. The easy way is to build the full inorder list up front, but that costs `O(n)` memory even if the caller only wants three values."
+  },
+  {
+   "t": "p",
+   "x": "The **controlled inorder** keeps just a stack of nodes whose values are still to come, along the path to the next smallest one:"
+  },
+  {
+   "t": "ul",
+   "x": [
+    "At the start, push the root and keep going left, pushing each node. This path is called the **left spine**. The top of the stack is now the smallest value.",
+    "`next()`: pop the top node; its value is the answer. Before returning, push the left spine of its right child, because those values come next in sorted order.",
+    "`has_next()`: there is a next value exactly when the stack is not empty."
+   ],
+   "ord": true
+  },
+  {
+   "t": "code",
+   "x": "    6\n   / \\\n  2   9\n / \\   \\\n1   4   12"
+  },
+  {
+   "t": "table",
+   "head": [
+    "Call",
+    "Returns",
+    "Stack after, top on the right"
+   ],
+   "rows": [
+    [
+     "start",
+     "",
+     "[6, 2, 1]"
+    ],
+    [
+     "next()",
+     "1",
+     "[6, 2]"
+    ],
+    [
+     "next()",
+     "2",
+     "[6, 4]"
+    ],
+    [
+     "next()",
+     "4",
+     "[6]"
+    ],
+    [
+     "next()",
+     "6",
+     "[9]"
+    ],
+    [
+     "next()",
+     "9",
+     "[12]"
+    ],
+    [
+     "next()",
+     "12",
+     "[]"
+    ]
+   ]
+  },
+  {
+   "t": "code",
+   "x": "class TreeNode:\n    def __init__(self, val, left=None, right=None):\n        self.val = val\n        self.left = left\n        self.right = right\n\nclass BSTIterator:\n    def __init__(self, root):\n        self.stack = []\n        self._push_left(root)\n\n    def _push_left(self, node):\n        while node is not None:\n            self.stack.append(node)\n            node = node.left\n\n    def next(self):\n        node = self.stack.pop()\n        self._push_left(node.right)\n        return node.val\n\n    def has_next(self):\n        return len(self.stack) > 0\n\nT = TreeNode\nit = BSTIterator(T(6, T(2, T(1), T(4)), T(9, None, T(12))))\nwhile it.has_next():\n    v = it.next()\n    print(v, [n.val for n in it.stack])",
+   "out": "1 [6, 2]\n2 [6, 4]\n4 [6]\n6 [9]\n9 [12]\n12 []",
+   "cap": "Each line: the value returned, then the stack."
+  },
+  {
+   "t": "p",
+   "x": "**Why amortised O(1).** One `next()` can push many nodes (a long left spine), so a single call can cost `O(h)`. But over the whole run every node is pushed exactly once and popped exactly once. So `n` calls do `O(n)` work in total, which is `O(1)` per call on average. That is what **amortised** means: the cost averaged over a whole sequence of calls, even if a few of them are slow. The stack never holds more than one path from the root, so the space is `O(h)`."
+  },
+  {
+   "t": "note",
+   "k": "tip",
+   "x": "For a **descending** iterator, swap the sides: push the right spine, and after popping a node push the right spine of its left child. Two sum in a BST uses one of each."
+  },
+  {
+   "t": "note",
+   "k": "ask",
+   "x": "Interviewers often ask why not just use a list, and what happens if the tree changes while the iterator is in use. Answer the first with `O(h)` against `O(n)` memory. For the second, say plainly that this iterator assumes the tree does not change; an insert could add a node the stack never sees."
+  },
+  {
+   "t": "h",
+   "x": "Bottom-up info for the largest BST"
+  },
+  {
+   "t": "p",
+   "x": "Some problems need a fact about every subtree. For example: in a plain binary tree, how big is the largest subtree that is also a valid BST? (A subtree here means a node with everything below it.) Running the range check from every node costs up to `O(n)` per node, so `O(n²)` in the worst case, and most of that work is repeated: the check at a node re-examines every subtree below it, which were already checked."
+  },
+  {
+   "t": "p",
+   "x": "The fix is a **postorder** walk (children first, then the node) in which each call returns a short summary of its subtree, and each parent builds its own summary from its children's. Here every subtree reports four things:"
+  },
+  {
+   "t": "ul",
+   "x": [
+    "`is_bst`: is this subtree a valid BST?",
+    "`size`: how many nodes it has.",
+    "`lo` and `hi`: its smallest and largest values."
+   ]
+  },
+  {
+   "t": "p",
+   "x": "A node is the root of a BST exactly when both its subtrees are BSTs and the largest value on the left is below it and the smallest value on the right is above it: `left.hi < node.val < right.lo`. Then its size is `left.size + 1 + right.size`, its `lo` is the smaller of `left.lo` and its own value, and its `hi` is the larger of `right.hi` and its own value. An empty subtree reports `(True, 0, inf, -inf)`. Those odd-looking bounds make the comparison pass by themselves: every value is below `inf` and above `-inf`."
+  },
+  {
+   "t": "code",
+   "x": "    10\n   /  \\\n  5    15\n / \\     \\\n1   8     7"
+  },
+  {
+   "t": "table",
+   "head": [
+    "Node",
+    "is_bst",
+    "size",
+    "lo",
+    "hi",
+    "Reason"
+   ],
+   "rows": [
+    [
+     "1",
+     "yes",
+     "1",
+     "1",
+     "1",
+     "a single node is always a BST"
+    ],
+    [
+     "8",
+     "yes",
+     "1",
+     "8",
+     "8",
+     "a single node"
+    ],
+    [
+     "5",
+     "yes",
+     "3",
+     "1",
+     "8",
+     "1 < 5 < 8"
+    ],
+    [
+     "7",
+     "yes",
+     "1",
+     "7",
+     "7",
+     "a single node"
+    ],
+    [
+     "15",
+     "no",
+     "",
+     "",
+     "",
+     "the right side's lo is 7, not above 15"
+    ],
+    [
+     "10",
+     "no",
+     "",
+     "",
+     "",
+     "its right subtree is not a BST"
+    ]
+   ]
+  },
+  {
+   "t": "p",
+   "x": "The answer is the biggest `size` among the subtrees that were BSTs: 3, the subtree rooted at 5."
+  },
+  {
+   "t": "code",
+   "x": "class TreeNode:\n    def __init__(self, val, left=None, right=None):\n        self.val = val\n        self.left = left\n        self.right = right\n\nINF = float(\"inf\")\n\ndef largest_bst(root):\n    best = 0\n\n    def info(node):\n        nonlocal best\n        if node is None:\n            return True, 0, INF, -INF\n        lb, ls, llo, lhi = info(node.left)\n        rb, rs, rlo, rhi = info(node.right)\n        if lb and rb and lhi < node.val < rlo:\n            size = ls + 1 + rs\n            best = max(best, size)\n            print(node.val, \"is a BST of size\", size)\n            return (True, size,\n                    min(llo, node.val), max(rhi, node.val))\n        print(node.val, \"is not a BST\")\n        return False, 0, 0, 0\n\n    info(root)\n    return best\n\nT = TreeNode\nroot = T(10, T(5, T(1), T(8)), T(15, None, T(7)))\nprint(\"largest:\", largest_bst(root))",
+   "out": "1 is a BST of size 1\n8 is a BST of size 1\n5 is a BST of size 3\n7 is a BST of size 1\n15 is not a BST\n10 is not a BST\nlargest: 3",
+   "cap": "The prints come out in postorder: children before parents."
+  },
+  {
+   "t": "p",
+   "x": "Each node is visited once and does a fixed amount of work with its children's summaries: `O(n)` time and `O(h)` stack. Once a subtree is not a BST, its `lo` and `hi` no longer matter, because no node above it can be a BST either; that is why the code returns zeros there."
+  },
+  {
+   "t": "note",
+   "k": "tip",
+   "x": "Returning a summary from each subtree is one of the most useful tree patterns: diameter, balance checks and maximum path sums all use it. Ask what a parent needs to know about each child, and return exactly that."
+  },
+  {
+   "t": "p",
+   "x": "Time to practise. For each problem, first ask what the BST rule lets you skip. Search-like problems drop a whole subtree with every comparison and cost `O(h)`; order-based problems walk in inorder and cost up to `O(n)`, often with an early stop. Draw a small tree and trace the first example by hand before you write code. Trees in the examples are written as level-order lists, the input to `build`."
+  },
+  {
+   "t": "drill",
+   "lvl": "beginner",
+   "title": "Search in a BST",
+   "tag": "search",
+   "stmt": "Write `search_bst(root, target)` that returns the node whose value is `target`, or `None` if no node has that value. The tree is a BST with distinct values and may be empty.",
+   "ex": "[8, 3, 10, 1, 6], target 6  ->  the node holding 6\n[8, 3, 10, 1, 6], target 5  ->  None\nempty tree, target 1  ->  None",
+   "hint": "Compare the target with the current node. Which side can it not be on?",
+   "approaches": [
+    {
+     "name": "Visit every node",
+     "idea": "Ignore the order: check the node, then search the left subtree, and if that finds nothing, search the right one.",
+     "code": "# TreeNode and build() are from the start of the section.\ndef search_bst(root, target):\n    if root is None:\n        return None\n    if root.val == target:\n        return root\n    found = search_bst(root.left, target)\n    if found is not None:\n        return found\n    return search_bst(root.right, target)",
+     "time": "O(n)",
+     "space": "O(h)",
+     "why": "In the worst case (value missing) every one of the `n` nodes is checked. The recursion goes as deep as the tree, so the call stack holds up to `h + 1` frames.",
+     "test": "from collections import deque\nimport random\n\nclass TreeNode:\n    def __init__(self, val, left=None, right=None):\n        self.val = val\n        self.left = left\n        self.right = right\n\ndef build(values):\n    if not values or values[0] is None:\n        return None\n    root = TreeNode(values[0])\n    queue = deque([root])\n    i = 1\n    while queue and i < len(values):\n        node = queue.popleft()\n        if values[i] is not None:\n            node.left = TreeNode(values[i])\n            queue.append(node.left)\n        i += 1\n        if i < len(values) and values[i] is not None:\n            node.right = TreeNode(values[i])\n            queue.append(node.right)\n        i += 1\n    return root\n\ndef insert_all(values):\n    root = None\n    for v in values:\n        if root is None:\n            root = TreeNode(v)\n            continue\n        node = root\n        while node.val != v:\n            if v < node.val:\n                if node.left is None:\n                    node.left = TreeNode(v)\n                node = node.left\n            else:\n                if node.right is None:\n                    node.right = TreeNode(v)\n                node = node.right\n    return root\n\ndef _inorder(node):\n    out, stack = [], []\n    while stack or node:\n        while node:\n            stack.append(node)\n            node = node.left\n        node = stack.pop()\n        out.append(node.val)\n        node = node.right\n    return out\n\ndef _preorder(node):\n    out, stack = [], [node] if node else []\n    while stack:\n        n = stack.pop()\n        out.append(n.val)\n        for c in (n.right, n.left):\n            if c:\n                stack.append(c)\n    return out\n\ndef _shape(node):\n    if node is None:\n        return None\n    return (node.val, _shape(node.left), _shape(node.right))\n\ndef _valid(node):\n    vals = _inorder(node)\n    return all(a < b for a, b in zip(vals, vals[1:]))\n\ndef _rand_bst(rng, n, lo=-50, hi=50):\n    vals = rng.sample(range(lo, hi + 1), n)\n    return insert_all(vals), sorted(vals)\n\ndef _rand_tree(rng, n, lo=-9, hi=9):\n    vals = [rng.randint(lo, hi) if rng.random() < 0.8 else None\n            for _ in range(n)]\n    return build(vals)\n\nMAIN = [8, 3, 10, 1, 6, None, 14, None, None, 4, 7, 13]\n_rng = random.Random(30)\n\nroot = build(MAIN)\nfor v in [8, 3, 10, 1, 6, 14, 4, 7, 13]:\n    node = search_bst(root, v)\n    assert node is not None and node.val == v\nassert search_bst(root, 5) is None\nassert search_bst(root, 100) is None\nassert search_bst(root, -1) is None\nassert search_bst(None, 1) is None\none = TreeNode(5)\nassert search_bst(one, 5) is one\nassert search_bst(one, 4) is None\nsk = insert_all(range(1, 300))\nassert search_bst(sk, 299).val == 299\nassert search_bst(sk, 300) is None\nassert search_bst(insert_all([-5, -10, 0]), -10).val == -10"
+    },
+    {
+     "name": "Walk down recursively",
+     "idea": "If the node matches, return it. If the target is smaller, only the left subtree can hold it, so recurse left; otherwise recurse right. Only one recursive call is ever made.",
+     "code": "# TreeNode and build() are from the start of the section.\ndef search_bst(root, target):\n    if root is None or root.val == target:\n        return root\n    if target < root.val:\n        return search_bst(root.left, target)\n    return search_bst(root.right, target)",
+     "time": "O(h)",
+     "space": "O(h)",
+     "why": "Each call moves one level down and never comes back up, so at most `h + 1` nodes are compared. The BST rule is what removes the work: every comparison rules out a whole subtree. The stack still holds one frame per level.",
+     "test": "from collections import deque\nimport random\n\nclass TreeNode:\n    def __init__(self, val, left=None, right=None):\n        self.val = val\n        self.left = left\n        self.right = right\n\ndef build(values):\n    if not values or values[0] is None:\n        return None\n    root = TreeNode(values[0])\n    queue = deque([root])\n    i = 1\n    while queue and i < len(values):\n        node = queue.popleft()\n        if values[i] is not None:\n            node.left = TreeNode(values[i])\n            queue.append(node.left)\n        i += 1\n        if i < len(values) and values[i] is not None:\n            node.right = TreeNode(values[i])\n            queue.append(node.right)\n        i += 1\n    return root\n\ndef insert_all(values):\n    root = None\n    for v in values:\n        if root is None:\n            root = TreeNode(v)\n            continue\n        node = root\n        while node.val != v:\n            if v < node.val:\n                if node.left is None:\n                    node.left = TreeNode(v)\n                node = node.left\n            else:\n                if node.right is None:\n                    node.right = TreeNode(v)\n                node = node.right\n    return root\n\ndef _inorder(node):\n    out, stack = [], []\n    while stack or node:\n        while node:\n            stack.append(node)\n            node = node.left\n        node = stack.pop()\n        out.append(node.val)\n        node = node.right\n    return out\n\ndef _preorder(node):\n    out, stack = [], [node] if node else []\n    while stack:\n        n = stack.pop()\n        out.append(n.val)\n        for c in (n.right, n.left):\n            if c:\n                stack.append(c)\n    return out\n\ndef _shape(node):\n    if node is None:\n        return None\n    return (node.val, _shape(node.left), _shape(node.right))\n\ndef _valid(node):\n    vals = _inorder(node)\n    return all(a < b for a, b in zip(vals, vals[1:]))\n\ndef _rand_bst(rng, n, lo=-50, hi=50):\n    vals = rng.sample(range(lo, hi + 1), n)\n    return insert_all(vals), sorted(vals)\n\ndef _rand_tree(rng, n, lo=-9, hi=9):\n    vals = [rng.randint(lo, hi) if rng.random() < 0.8 else None\n            for _ in range(n)]\n    return build(vals)\n\nMAIN = [8, 3, 10, 1, 6, None, 14, None, None, 4, 7, 13]\n_rng = random.Random(30)\n\nroot = build(MAIN)\nfor v in [8, 3, 10, 1, 6, 14, 4, 7, 13]:\n    node = search_bst(root, v)\n    assert node is not None and node.val == v\nassert search_bst(root, 5) is None\nassert search_bst(root, 100) is None\nassert search_bst(root, -1) is None\nassert search_bst(None, 1) is None\none = TreeNode(5)\nassert search_bst(one, 5) is one\nassert search_bst(one, 4) is None\nsk = insert_all(range(1, 300))\nassert search_bst(sk, 299).val == 299\nassert search_bst(sk, 300) is None\nassert search_bst(insert_all([-5, -10, 0]), -10).val == -10"
+    },
+    {
+     "name": "Walk down with a loop",
+     "idea": "The recursive version only ever makes a call as its last step, so replace the call with a loop that moves `node` left or right.",
+     "code": "# TreeNode and build() are from the start of the section.\ndef search_bst(root, target):\n    node = root\n    while node is not None and node.val != target:\n        if target < node.val:\n            node = node.left\n        else:\n            node = node.right\n    return node",
+     "time": "O(h)",
+     "space": "O(1)",
+     "why": "The same at most `h + 1` comparisons, but the loop keeps only the current node, so there is no call stack.",
+     "test": "from collections import deque\nimport random\n\nclass TreeNode:\n    def __init__(self, val, left=None, right=None):\n        self.val = val\n        self.left = left\n        self.right = right\n\ndef build(values):\n    if not values or values[0] is None:\n        return None\n    root = TreeNode(values[0])\n    queue = deque([root])\n    i = 1\n    while queue and i < len(values):\n        node = queue.popleft()\n        if values[i] is not None:\n            node.left = TreeNode(values[i])\n            queue.append(node.left)\n        i += 1\n        if i < len(values) and values[i] is not None:\n            node.right = TreeNode(values[i])\n            queue.append(node.right)\n        i += 1\n    return root\n\ndef insert_all(values):\n    root = None\n    for v in values:\n        if root is None:\n            root = TreeNode(v)\n            continue\n        node = root\n        while node.val != v:\n            if v < node.val:\n                if node.left is None:\n                    node.left = TreeNode(v)\n                node = node.left\n            else:\n                if node.right is None:\n                    node.right = TreeNode(v)\n                node = node.right\n    return root\n\ndef _inorder(node):\n    out, stack = [], []\n    while stack or node:\n        while node:\n            stack.append(node)\n            node = node.left\n        node = stack.pop()\n        out.append(node.val)\n        node = node.right\n    return out\n\ndef _preorder(node):\n    out, stack = [], [node] if node else []\n    while stack:\n        n = stack.pop()\n        out.append(n.val)\n        for c in (n.right, n.left):\n            if c:\n                stack.append(c)\n    return out\n\ndef _shape(node):\n    if node is None:\n        return None\n    return (node.val, _shape(node.left), _shape(node.right))\n\ndef _valid(node):\n    vals = _inorder(node)\n    return all(a < b for a, b in zip(vals, vals[1:]))\n\ndef _rand_bst(rng, n, lo=-50, hi=50):\n    vals = rng.sample(range(lo, hi + 1), n)\n    return insert_all(vals), sorted(vals)\n\ndef _rand_tree(rng, n, lo=-9, hi=9):\n    vals = [rng.randint(lo, hi) if rng.random() < 0.8 else None\n            for _ in range(n)]\n    return build(vals)\n\nMAIN = [8, 3, 10, 1, 6, None, 14, None, None, 4, 7, 13]\n_rng = random.Random(30)\n\nroot = build(MAIN)\nfor v in [8, 3, 10, 1, 6, 14, 4, 7, 13]:\n    node = search_bst(root, v)\n    assert node is not None and node.val == v\nassert search_bst(root, 5) is None\nassert search_bst(root, 100) is None\nassert search_bst(root, -1) is None\nassert search_bst(None, 1) is None\none = TreeNode(5)\nassert search_bst(one, 5) is one\nassert search_bst(one, 4) is None\nsk = insert_all(range(1, 300))\nassert search_bst(sk, 299).val == 299\nassert search_bst(sk, 300) is None\nassert search_bst(insert_all([-5, -10, 0]), -10).val == -10"
+    }
+   ],
+   "takeaway": "In a BST one comparison tells you which side to drop, so a search is one path long."
+  },
+  {
+   "t": "drill",
+   "lvl": "beginner",
+   "title": "Minimum and maximum in a BST",
+   "tag": "min and max",
+   "stmt": "Write `min_max(root)` that returns a tuple `(smallest, largest)` of the values in a BST, or `None` if the tree is empty.",
+   "ex": "[8, 3, 10, 1, 6, None, 14]  ->  (1, 14)\n[5]  ->  (5, 5)\nempty tree  ->  None",
+   "hint": "Where must the smallest value be, if nothing can be to its left?",
+   "approaches": [
+    {
+     "name": "Inorder into a list",
+     "idea": "An inorder walk lists the values in sorted order, so the first and last items are the answer.",
+     "code": "# TreeNode and build() are from the start of the section.\ndef min_max(root):\n    vals = []\n\n    def inorder(node):\n        if node is not None:\n            inorder(node.left)\n            vals.append(node.val)\n            inorder(node.right)\n\n    inorder(root)\n    if not vals:\n        return None\n    return vals[0], vals[-1]",
+     "time": "O(n)",
+     "space": "O(n)",
+     "why": "Every node is visited once to build the list, and the list holds all `n` values. The recursion adds `O(h)`, which is at most `O(n)`.",
+     "test": "from collections import deque\nimport random\n\nclass TreeNode:\n    def __init__(self, val, left=None, right=None):\n        self.val = val\n        self.left = left\n        self.right = right\n\ndef build(values):\n    if not values or values[0] is None:\n        return None\n    root = TreeNode(values[0])\n    queue = deque([root])\n    i = 1\n    while queue and i < len(values):\n        node = queue.popleft()\n        if values[i] is not None:\n            node.left = TreeNode(values[i])\n            queue.append(node.left)\n        i += 1\n        if i < len(values) and values[i] is not None:\n            node.right = TreeNode(values[i])\n            queue.append(node.right)\n        i += 1\n    return root\n\ndef insert_all(values):\n    root = None\n    for v in values:\n        if root is None:\n            root = TreeNode(v)\n            continue\n        node = root\n        while node.val != v:\n            if v < node.val:\n                if node.left is None:\n                    node.left = TreeNode(v)\n                node = node.left\n            else:\n                if node.right is None:\n                    node.right = TreeNode(v)\n                node = node.right\n    return root\n\ndef _inorder(node):\n    out, stack = [], []\n    while stack or node:\n        while node:\n            stack.append(node)\n            node = node.left\n        node = stack.pop()\n        out.append(node.val)\n        node = node.right\n    return out\n\ndef _preorder(node):\n    out, stack = [], [node] if node else []\n    while stack:\n        n = stack.pop()\n        out.append(n.val)\n        for c in (n.right, n.left):\n            if c:\n                stack.append(c)\n    return out\n\ndef _shape(node):\n    if node is None:\n        return None\n    return (node.val, _shape(node.left), _shape(node.right))\n\ndef _valid(node):\n    vals = _inorder(node)\n    return all(a < b for a, b in zip(vals, vals[1:]))\n\ndef _rand_bst(rng, n, lo=-50, hi=50):\n    vals = rng.sample(range(lo, hi + 1), n)\n    return insert_all(vals), sorted(vals)\n\ndef _rand_tree(rng, n, lo=-9, hi=9):\n    vals = [rng.randint(lo, hi) if rng.random() < 0.8 else None\n            for _ in range(n)]\n    return build(vals)\n\nMAIN = [8, 3, 10, 1, 6, None, 14, None, None, 4, 7, 13]\n_rng = random.Random(30)\n\nassert min_max(build(MAIN)) == (1, 14)\nassert min_max(None) is None\nassert min_max(TreeNode(5)) == (5, 5)\nassert min_max(insert_all(range(1, 300))) == (1, 299)\nassert min_max(insert_all(range(299, 0, -1))) == (1, 299)\nassert min_max(insert_all([-3, -7, -1, -9])) == (-9, -1)\nfor _ in range(100):\n    t, vals = _rand_bst(_rng, _rng.randint(1, 30))\n    assert min_max(t) == (vals[0], vals[-1])"
+    },
+    {
+     "name": "Walk to the edges",
+     "idea": "The smallest value is the leftmost node: keep going left until there is no left child. The largest is the rightmost node.",
+     "code": "# TreeNode and build() are from the start of the section.\ndef min_max(root):\n    if root is None:\n        return None\n    lo = hi = root\n    while lo.left is not None:\n        lo = lo.left\n    while hi.right is not None:\n        hi = hi.right\n    return lo.val, hi.val",
+     "time": "O(h)",
+     "space": "O(1)",
+     "why": "Each walk follows one path down, at most `h` steps. Nothing is stored but two node references. The BST rule removes the work: a smaller value can only be to the left, so no other branch needs a look.",
+     "test": "from collections import deque\nimport random\n\nclass TreeNode:\n    def __init__(self, val, left=None, right=None):\n        self.val = val\n        self.left = left\n        self.right = right\n\ndef build(values):\n    if not values or values[0] is None:\n        return None\n    root = TreeNode(values[0])\n    queue = deque([root])\n    i = 1\n    while queue and i < len(values):\n        node = queue.popleft()\n        if values[i] is not None:\n            node.left = TreeNode(values[i])\n            queue.append(node.left)\n        i += 1\n        if i < len(values) and values[i] is not None:\n            node.right = TreeNode(values[i])\n            queue.append(node.right)\n        i += 1\n    return root\n\ndef insert_all(values):\n    root = None\n    for v in values:\n        if root is None:\n            root = TreeNode(v)\n            continue\n        node = root\n        while node.val != v:\n            if v < node.val:\n                if node.left is None:\n                    node.left = TreeNode(v)\n                node = node.left\n            else:\n                if node.right is None:\n                    node.right = TreeNode(v)\n                node = node.right\n    return root\n\ndef _inorder(node):\n    out, stack = [], []\n    while stack or node:\n        while node:\n            stack.append(node)\n            node = node.left\n        node = stack.pop()\n        out.append(node.val)\n        node = node.right\n    return out\n\ndef _preorder(node):\n    out, stack = [], [node] if node else []\n    while stack:\n        n = stack.pop()\n        out.append(n.val)\n        for c in (n.right, n.left):\n            if c:\n                stack.append(c)\n    return out\n\ndef _shape(node):\n    if node is None:\n        return None\n    return (node.val, _shape(node.left), _shape(node.right))\n\ndef _valid(node):\n    vals = _inorder(node)\n    return all(a < b for a, b in zip(vals, vals[1:]))\n\ndef _rand_bst(rng, n, lo=-50, hi=50):\n    vals = rng.sample(range(lo, hi + 1), n)\n    return insert_all(vals), sorted(vals)\n\ndef _rand_tree(rng, n, lo=-9, hi=9):\n    vals = [rng.randint(lo, hi) if rng.random() < 0.8 else None\n            for _ in range(n)]\n    return build(vals)\n\nMAIN = [8, 3, 10, 1, 6, None, 14, None, None, 4, 7, 13]\n_rng = random.Random(30)\n\nassert min_max(build(MAIN)) == (1, 14)\nassert min_max(None) is None\nassert min_max(TreeNode(5)) == (5, 5)\nassert min_max(insert_all(range(1, 300))) == (1, 299)\nassert min_max(insert_all(range(299, 0, -1))) == (1, 299)\nassert min_max(insert_all([-3, -7, -1, -9])) == (-9, -1)\nfor _ in range(100):\n    t, vals = _rand_bst(_rng, _rng.randint(1, 30))\n    assert min_max(t) == (vals[0], vals[-1])"
+    }
+   ],
+   "takeaway": "Minimum is all the way left, maximum all the way right."
+  },
+  {
+   "t": "drill",
+   "lvl": "easy",
+   "title": "Floor and ceil in a BST",
+   "tag": "floor and ceil",
+   "stmt": "Write `floor_ceil(root, x)` that returns `(floor, ceil)`, where the floor is the largest value in the BST that is `<= x` and the ceil is the smallest value that is `>= x`. Use `None` for one that does not exist. The values are distinct, `x` need not be in the tree, and the tree may be empty.",
+   "ex": "[8, 3, 10, 1, 6, None, 14], x = 5  ->  (3, 6)\nsame tree, x = 6  ->  (6, 6)\nsame tree, x = 0  ->  (None, 1)",
+   "hint": "Walk down as if searching for `x`, and remember each node that could be the answer.",
+   "approaches": [
+    {
+     "name": "Inorder into a list",
+     "idea": "Collect the values in sorted order, then scan: the floor is the last value `<= x`, the ceil is the first value `>= x`.",
+     "code": "# TreeNode and build() are from the start of the section.\ndef floor_ceil(root, x):\n    vals = []\n\n    def inorder(node):\n        if node is not None:\n            inorder(node.left)\n            vals.append(node.val)\n            inorder(node.right)\n\n    inorder(root)\n    fl = ce = None\n    for v in vals:\n        if v <= x:\n            fl = v\n        if v >= x and ce is None:\n            ce = v\n    return fl, ce",
+     "time": "O(n)",
+     "space": "O(n)",
+     "why": "Building the list visits all `n` nodes and stores all `n` values; the scan is one more pass over them.",
+     "test": "from collections import deque\nimport random\n\nclass TreeNode:\n    def __init__(self, val, left=None, right=None):\n        self.val = val\n        self.left = left\n        self.right = right\n\ndef build(values):\n    if not values or values[0] is None:\n        return None\n    root = TreeNode(values[0])\n    queue = deque([root])\n    i = 1\n    while queue and i < len(values):\n        node = queue.popleft()\n        if values[i] is not None:\n            node.left = TreeNode(values[i])\n            queue.append(node.left)\n        i += 1\n        if i < len(values) and values[i] is not None:\n            node.right = TreeNode(values[i])\n            queue.append(node.right)\n        i += 1\n    return root\n\ndef insert_all(values):\n    root = None\n    for v in values:\n        if root is None:\n            root = TreeNode(v)\n            continue\n        node = root\n        while node.val != v:\n            if v < node.val:\n                if node.left is None:\n                    node.left = TreeNode(v)\n                node = node.left\n            else:\n                if node.right is None:\n                    node.right = TreeNode(v)\n                node = node.right\n    return root\n\ndef _inorder(node):\n    out, stack = [], []\n    while stack or node:\n        while node:\n            stack.append(node)\n            node = node.left\n        node = stack.pop()\n        out.append(node.val)\n        node = node.right\n    return out\n\ndef _preorder(node):\n    out, stack = [], [node] if node else []\n    while stack:\n        n = stack.pop()\n        out.append(n.val)\n        for c in (n.right, n.left):\n            if c:\n                stack.append(c)\n    return out\n\ndef _shape(node):\n    if node is None:\n        return None\n    return (node.val, _shape(node.left), _shape(node.right))\n\ndef _valid(node):\n    vals = _inorder(node)\n    return all(a < b for a, b in zip(vals, vals[1:]))\n\ndef _rand_bst(rng, n, lo=-50, hi=50):\n    vals = rng.sample(range(lo, hi + 1), n)\n    return insert_all(vals), sorted(vals)\n\ndef _rand_tree(rng, n, lo=-9, hi=9):\n    vals = [rng.randint(lo, hi) if rng.random() < 0.8 else None\n            for _ in range(n)]\n    return build(vals)\n\nMAIN = [8, 3, 10, 1, 6, None, 14, None, None, 4, 7, 13]\n_rng = random.Random(30)\n\nroot = build(MAIN)\nassert floor_ceil(root, 5) == (4, 6)\nassert floor_ceil(root, 7) == (7, 7)\nassert floor_ceil(root, 0) == (None, 1)\nassert floor_ceil(root, 15) == (14, None)\nassert floor_ceil(root, 12) == (10, 13)\nassert floor_ceil(None, 3) == (None, None)\nassert floor_ceil(TreeNode(5), 5) == (5, 5)\nassert floor_ceil(TreeNode(5), 2) == (None, 5)\nsk = insert_all(range(0, 300, 3))\nassert floor_ceil(sk, 100) == (99, 102)\nfor _ in range(200):\n    t, vals = _rand_bst(_rng, _rng.randint(0, 25))\n    x = _rng.randint(-60, 60)\n    fl = max((v for v in vals if v <= x), default=None)\n    ce = min((v for v in vals if v >= x), default=None)\n    assert floor_ceil(t, x) == (fl, ce), (vals, x)"
+    },
+    {
+     "name": "Walk down, remember the best",
+     "idea": "One walk for each. For the floor: a node `<= x` is a candidate, so remember it and go right to look for a bigger one; a node `> x` is useless, so go left. The ceil walk is the mirror image.",
+     "code": "# TreeNode and build() are from the start of the section.\ndef floor_ceil(root, x):\n    fl, node = None, root\n    while node is not None:\n        if node.val <= x:\n            fl = node.val          # candidate\n            node = node.right\n        else:\n            node = node.left\n    ce, node = None, root\n    while node is not None:\n        if node.val >= x:\n            ce = node.val          # candidate\n            node = node.left\n        else:\n            node = node.right\n    return fl, ce",
+     "time": "O(h)",
+     "space": "O(1)",
+     "why": "Each walk goes down one path, at most `h + 1` nodes, so two walks are still `O(h)`. Only two values and one node reference are kept. Compared with the list, each comparison discards a whole subtree that cannot hold a better candidate. When the node equals `x`, the walk keeps going, but nothing it meets can beat `x` itself, so the answer stays right.",
+     "test": "from collections import deque\nimport random\n\nclass TreeNode:\n    def __init__(self, val, left=None, right=None):\n        self.val = val\n        self.left = left\n        self.right = right\n\ndef build(values):\n    if not values or values[0] is None:\n        return None\n    root = TreeNode(values[0])\n    queue = deque([root])\n    i = 1\n    while queue and i < len(values):\n        node = queue.popleft()\n        if values[i] is not None:\n            node.left = TreeNode(values[i])\n            queue.append(node.left)\n        i += 1\n        if i < len(values) and values[i] is not None:\n            node.right = TreeNode(values[i])\n            queue.append(node.right)\n        i += 1\n    return root\n\ndef insert_all(values):\n    root = None\n    for v in values:\n        if root is None:\n            root = TreeNode(v)\n            continue\n        node = root\n        while node.val != v:\n            if v < node.val:\n                if node.left is None:\n                    node.left = TreeNode(v)\n                node = node.left\n            else:\n                if node.right is None:\n                    node.right = TreeNode(v)\n                node = node.right\n    return root\n\ndef _inorder(node):\n    out, stack = [], []\n    while stack or node:\n        while node:\n            stack.append(node)\n            node = node.left\n        node = stack.pop()\n        out.append(node.val)\n        node = node.right\n    return out\n\ndef _preorder(node):\n    out, stack = [], [node] if node else []\n    while stack:\n        n = stack.pop()\n        out.append(n.val)\n        for c in (n.right, n.left):\n            if c:\n                stack.append(c)\n    return out\n\ndef _shape(node):\n    if node is None:\n        return None\n    return (node.val, _shape(node.left), _shape(node.right))\n\ndef _valid(node):\n    vals = _inorder(node)\n    return all(a < b for a, b in zip(vals, vals[1:]))\n\ndef _rand_bst(rng, n, lo=-50, hi=50):\n    vals = rng.sample(range(lo, hi + 1), n)\n    return insert_all(vals), sorted(vals)\n\ndef _rand_tree(rng, n, lo=-9, hi=9):\n    vals = [rng.randint(lo, hi) if rng.random() < 0.8 else None\n            for _ in range(n)]\n    return build(vals)\n\nMAIN = [8, 3, 10, 1, 6, None, 14, None, None, 4, 7, 13]\n_rng = random.Random(30)\n\nroot = build(MAIN)\nassert floor_ceil(root, 5) == (4, 6)\nassert floor_ceil(root, 7) == (7, 7)\nassert floor_ceil(root, 0) == (None, 1)\nassert floor_ceil(root, 15) == (14, None)\nassert floor_ceil(root, 12) == (10, 13)\nassert floor_ceil(None, 3) == (None, None)\nassert floor_ceil(TreeNode(5), 5) == (5, 5)\nassert floor_ceil(TreeNode(5), 2) == (None, 5)\nsk = insert_all(range(0, 300, 3))\nassert floor_ceil(sk, 100) == (99, 102)\nfor _ in range(200):\n    t, vals = _rand_bst(_rng, _rng.randint(0, 25))\n    x = _rng.randint(-60, 60)\n    fl = max((v for v in vals if v <= x), default=None)\n    ce = min((v for v in vals if v >= x), default=None)\n    assert floor_ceil(t, x) == (fl, ce), (vals, x)"
+    }
+   ],
+   "takeaway": "Floor and ceil are searches that remember the best candidate on the way down."
+  },
+  {
+   "t": "drill",
+   "lvl": "easy",
+   "title": "Insert into a BST",
+   "tag": "insert",
+   "stmt": "Write `insert_bst(root, val)` that inserts `val` into a BST as a new leaf and returns the root of the tree. Existing links must not change. If `val` is already in the tree, leave the tree as it is. The tree may be empty, in which case the new node is the root.",
+   "ex": "[8, 3, 10, 1, 6], val 5  ->  5 becomes the left child of 6\nempty tree, val 4  ->  a single node 4\n[8, 3, 10], val 3  ->  unchanged",
+   "hint": "Search for `val`. Where does the search fall off the tree?",
+   "approaches": [
+    {
+     "name": "Recursive with returned subtrees",
+     "idea": "If the subtree is empty, the new node is the whole subtree, so return it. Otherwise insert into the correct side and store the returned subtree back in that link.",
+     "code": "# TreeNode and build() are from the start of the section.\ndef insert_bst(root, val):\n    if root is None:\n        return TreeNode(val)\n    if val < root.val:\n        root.left = insert_bst(root.left, val)\n    elif val > root.val:\n        root.right = insert_bst(root.right, val)\n    return root",
+     "time": "O(h)",
+     "space": "O(h)",
+     "why": "Each call goes one level down, at most `h + 1` calls. Every call waits on the stack for the one below it, so the stack holds `O(h)` frames.",
+     "test": "from collections import deque\nimport random\n\nclass TreeNode:\n    def __init__(self, val, left=None, right=None):\n        self.val = val\n        self.left = left\n        self.right = right\n\ndef build(values):\n    if not values or values[0] is None:\n        return None\n    root = TreeNode(values[0])\n    queue = deque([root])\n    i = 1\n    while queue and i < len(values):\n        node = queue.popleft()\n        if values[i] is not None:\n            node.left = TreeNode(values[i])\n            queue.append(node.left)\n        i += 1\n        if i < len(values) and values[i] is not None:\n            node.right = TreeNode(values[i])\n            queue.append(node.right)\n        i += 1\n    return root\n\ndef insert_all(values):\n    root = None\n    for v in values:\n        if root is None:\n            root = TreeNode(v)\n            continue\n        node = root\n        while node.val != v:\n            if v < node.val:\n                if node.left is None:\n                    node.left = TreeNode(v)\n                node = node.left\n            else:\n                if node.right is None:\n                    node.right = TreeNode(v)\n                node = node.right\n    return root\n\ndef _inorder(node):\n    out, stack = [], []\n    while stack or node:\n        while node:\n            stack.append(node)\n            node = node.left\n        node = stack.pop()\n        out.append(node.val)\n        node = node.right\n    return out\n\ndef _preorder(node):\n    out, stack = [], [node] if node else []\n    while stack:\n        n = stack.pop()\n        out.append(n.val)\n        for c in (n.right, n.left):\n            if c:\n                stack.append(c)\n    return out\n\ndef _shape(node):\n    if node is None:\n        return None\n    return (node.val, _shape(node.left), _shape(node.right))\n\ndef _valid(node):\n    vals = _inorder(node)\n    return all(a < b for a, b in zip(vals, vals[1:]))\n\ndef _rand_bst(rng, n, lo=-50, hi=50):\n    vals = rng.sample(range(lo, hi + 1), n)\n    return insert_all(vals), sorted(vals)\n\ndef _rand_tree(rng, n, lo=-9, hi=9):\n    vals = [rng.randint(lo, hi) if rng.random() < 0.8 else None\n            for _ in range(n)]\n    return build(vals)\n\nMAIN = [8, 3, 10, 1, 6, None, 14, None, None, 4, 7, 13]\n_rng = random.Random(30)\n\nroot = build(MAIN)\nr = insert_bst(root, 5)\nassert r is root\nassert r.left.right.left.right.val == 5\nassert _inorder(r) == [1, 3, 4, 5, 6, 7, 8, 10, 13, 14]\nr = insert_bst(r, 11)\nassert r.right.right.left.left.val == 11\nassert _inorder(insert_bst(build(MAIN), 7)) == _inorder(build(MAIN))\none = insert_bst(None, 4)\nassert one.val == 4 and one.left is None and one.right is None\nt = insert_bst(TreeNode(5), 2)\nassert t.val == 5 and t.left.val == 2\nsk = insert_all(range(1, 300))\nsk = insert_bst(sk, 300)\nassert _inorder(sk) == list(range(1, 301))\nassert insert_bst(insert_all([-2, -8]), -5).left.right.val == -5\nfor _ in range(100):\n    vals = _rng.sample(range(-40, 40), _rng.randint(0, 25))\n    t = None\n    for v in vals:\n        t = insert_bst(t, v)\n    assert _shape(t) == _shape(insert_all(vals))"
+    },
+    {
+     "name": "Loop and attach",
+     "idea": "Walk down with a loop. Before stepping into a missing child, attach the new node there and stop.",
+     "code": "# TreeNode and build() are from the start of the section.\ndef insert_bst(root, val):\n    new = TreeNode(val)\n    if root is None:\n        return new\n    node = root\n    while True:\n        if val == node.val:\n            return root            # already there\n        if val < node.val:\n            if node.left is None:\n                node.left = new\n                return root\n            node = node.left\n        else:\n            if node.right is None:\n                node.right = new\n                return root\n            node = node.right",
+     "time": "O(h)",
+     "space": "O(1)",
+     "why": "The same single path of at most `h + 1` nodes, but the loop remembers only the current node, so no call stack builds up.",
+     "test": "from collections import deque\nimport random\n\nclass TreeNode:\n    def __init__(self, val, left=None, right=None):\n        self.val = val\n        self.left = left\n        self.right = right\n\ndef build(values):\n    if not values or values[0] is None:\n        return None\n    root = TreeNode(values[0])\n    queue = deque([root])\n    i = 1\n    while queue and i < len(values):\n        node = queue.popleft()\n        if values[i] is not None:\n            node.left = TreeNode(values[i])\n            queue.append(node.left)\n        i += 1\n        if i < len(values) and values[i] is not None:\n            node.right = TreeNode(values[i])\n            queue.append(node.right)\n        i += 1\n    return root\n\ndef insert_all(values):\n    root = None\n    for v in values:\n        if root is None:\n            root = TreeNode(v)\n            continue\n        node = root\n        while node.val != v:\n            if v < node.val:\n                if node.left is None:\n                    node.left = TreeNode(v)\n                node = node.left\n            else:\n                if node.right is None:\n                    node.right = TreeNode(v)\n                node = node.right\n    return root\n\ndef _inorder(node):\n    out, stack = [], []\n    while stack or node:\n        while node:\n            stack.append(node)\n            node = node.left\n        node = stack.pop()\n        out.append(node.val)\n        node = node.right\n    return out\n\ndef _preorder(node):\n    out, stack = [], [node] if node else []\n    while stack:\n        n = stack.pop()\n        out.append(n.val)\n        for c in (n.right, n.left):\n            if c:\n                stack.append(c)\n    return out\n\ndef _shape(node):\n    if node is None:\n        return None\n    return (node.val, _shape(node.left), _shape(node.right))\n\ndef _valid(node):\n    vals = _inorder(node)\n    return all(a < b for a, b in zip(vals, vals[1:]))\n\ndef _rand_bst(rng, n, lo=-50, hi=50):\n    vals = rng.sample(range(lo, hi + 1), n)\n    return insert_all(vals), sorted(vals)\n\ndef _rand_tree(rng, n, lo=-9, hi=9):\n    vals = [rng.randint(lo, hi) if rng.random() < 0.8 else None\n            for _ in range(n)]\n    return build(vals)\n\nMAIN = [8, 3, 10, 1, 6, None, 14, None, None, 4, 7, 13]\n_rng = random.Random(30)\n\nroot = build(MAIN)\nr = insert_bst(root, 5)\nassert r is root\nassert r.left.right.left.right.val == 5\nassert _inorder(r) == [1, 3, 4, 5, 6, 7, 8, 10, 13, 14]\nr = insert_bst(r, 11)\nassert r.right.right.left.left.val == 11\nassert _inorder(insert_bst(build(MAIN), 7)) == _inorder(build(MAIN))\none = insert_bst(None, 4)\nassert one.val == 4 and one.left is None and one.right is None\nt = insert_bst(TreeNode(5), 2)\nassert t.val == 5 and t.left.val == 2\nsk = insert_all(range(1, 300))\nsk = insert_bst(sk, 300)\nassert _inorder(sk) == list(range(1, 301))\nassert insert_bst(insert_all([-2, -8]), -5).left.right.val == -5\nfor _ in range(100):\n    vals = _rng.sample(range(-40, 40), _rng.randint(0, 25))\n    t = None\n    for v in vals:\n        t = insert_bst(t, v)\n    assert _shape(t) == _shape(insert_all(vals))"
+    }
+   ],
+   "takeaway": "Insert is a search that ends by hanging a new leaf on the empty spot it reached."
+  },
+  {
+   "t": "drill",
+   "lvl": "medium",
+   "title": "Delete from a BST",
+   "tag": "delete",
+   "stmt": "Write `delete_bst(root, key)` that removes the node holding `key` from a BST with distinct values and returns the root of the resulting tree, which must still be a BST. If `key` is not in the tree, return it unchanged. Deleting the only node gives an empty tree, `None`.",
+   "ex": "[8, 3, 10, 1, 6, None, 14], key 3  ->  inorder 1, 6, 8, 10, 14\n[8, 3, 10], key 8  ->  inorder 3, 10\n[5], key 5  ->  None",
+   "hint": "A node with two children can borrow a value from its right subtree. Which value keeps the rule true?",
+   "approaches": [
+    {
+     "name": "Rebuild from the sorted values",
+     "idea": "Collect the inorder list, drop the key, and build a fresh balanced BST: the middle value becomes the root, and each half becomes a subtree in the same way.",
+     "code": "# TreeNode and build() are from the start of the section.\ndef delete_bst(root, key):\n    vals = []\n\n    def inorder(node):\n        if node is not None:\n            inorder(node.left)\n            vals.append(node.val)\n            inorder(node.right)\n\n    def make(lo, hi):\n        if lo > hi:\n            return None\n        mid = (lo + hi) // 2\n        return TreeNode(vals[mid], make(lo, mid - 1),\n                        make(mid + 1, hi))\n\n    inorder(root)\n    if key not in vals:\n        return root\n    vals.remove(key)\n    return make(0, len(vals) - 1)",
+     "time": "O(n)",
+     "space": "O(n)",
+     "why": "The walk, the `in` check, `remove` and the rebuild each touch all `n` values once. The list and the new nodes take `O(n)` space. It works, but it throws the whole tree away to change one node.",
+     "test": "from collections import deque\nimport random\n\nclass TreeNode:\n    def __init__(self, val, left=None, right=None):\n        self.val = val\n        self.left = left\n        self.right = right\n\ndef build(values):\n    if not values or values[0] is None:\n        return None\n    root = TreeNode(values[0])\n    queue = deque([root])\n    i = 1\n    while queue and i < len(values):\n        node = queue.popleft()\n        if values[i] is not None:\n            node.left = TreeNode(values[i])\n            queue.append(node.left)\n        i += 1\n        if i < len(values) and values[i] is not None:\n            node.right = TreeNode(values[i])\n            queue.append(node.right)\n        i += 1\n    return root\n\ndef insert_all(values):\n    root = None\n    for v in values:\n        if root is None:\n            root = TreeNode(v)\n            continue\n        node = root\n        while node.val != v:\n            if v < node.val:\n                if node.left is None:\n                    node.left = TreeNode(v)\n                node = node.left\n            else:\n                if node.right is None:\n                    node.right = TreeNode(v)\n                node = node.right\n    return root\n\ndef _inorder(node):\n    out, stack = [], []\n    while stack or node:\n        while node:\n            stack.append(node)\n            node = node.left\n        node = stack.pop()\n        out.append(node.val)\n        node = node.right\n    return out\n\ndef _preorder(node):\n    out, stack = [], [node] if node else []\n    while stack:\n        n = stack.pop()\n        out.append(n.val)\n        for c in (n.right, n.left):\n            if c:\n                stack.append(c)\n    return out\n\ndef _shape(node):\n    if node is None:\n        return None\n    return (node.val, _shape(node.left), _shape(node.right))\n\ndef _valid(node):\n    vals = _inorder(node)\n    return all(a < b for a, b in zip(vals, vals[1:]))\n\ndef _rand_bst(rng, n, lo=-50, hi=50):\n    vals = rng.sample(range(lo, hi + 1), n)\n    return insert_all(vals), sorted(vals)\n\ndef _rand_tree(rng, n, lo=-9, hi=9):\n    vals = [rng.randint(lo, hi) if rng.random() < 0.8 else None\n            for _ in range(n)]\n    return build(vals)\n\nMAIN = [8, 3, 10, 1, 6, None, 14, None, None, 4, 7, 13]\n_rng = random.Random(30)\n\nfull = [1, 3, 4, 6, 7, 8, 10, 13, 14]\nfor key in full:\n    r = delete_bst(build(MAIN), key)\n    assert _inorder(r) == [v for v in full if v != key]\nassert _inorder(delete_bst(build(MAIN), 5)) == full\nassert delete_bst(None, 3) is None\nassert delete_bst(TreeNode(3), 3) is None\nassert delete_bst(TreeNode(3), 4).val == 3\nsk = insert_all(range(1, 300))\nassert _inorder(delete_bst(sk, 150)) == [\n    v for v in range(1, 300) if v != 150]\nfor _ in range(60):\n    t, vals = _rand_bst(_rng, _rng.randint(1, 25))\n    order = vals[:]\n    _rng.shuffle(order)\n    left = set(vals)\n    for key in order:\n        t = delete_bst(t, key)\n        left.discard(key)\n        assert _inorder(t) == sorted(left)\n    assert t is None"
+    },
+    {
+     "name": "Recursive with the successor",
+     "idea": "Find the key the way search does. A node with at most one child is replaced by that child (or `None`). A node with two children takes the value of its inorder successor, the leftmost node of its right subtree, and that successor is then deleted from the right subtree.",
+     "code": "# TreeNode and build() are from the start of the section.\ndef delete_bst(root, key):\n    if root is None:\n        return None\n    if key < root.val:\n        root.left = delete_bst(root.left, key)\n    elif key > root.val:\n        root.right = delete_bst(root.right, key)\n    elif root.left is None:\n        return root.right\n    elif root.right is None:\n        return root.left\n    else:\n        succ = root.right\n        while succ.left is not None:\n            succ = succ.left\n        root.val = succ.val\n        root.right = delete_bst(root.right, succ.val)\n    return root",
+     "time": "O(h)",
+     "space": "O(h)",
+     "why": "Finding the node is one path down; finding and deleting the successor continues down the same right subtree, so the total is still within one root-to-leaf path, `O(h)`. The successor has no left child, so its own delete is always the easy case. The recursion keeps `O(h)` frames on the stack.",
+     "test": "from collections import deque\nimport random\n\nclass TreeNode:\n    def __init__(self, val, left=None, right=None):\n        self.val = val\n        self.left = left\n        self.right = right\n\ndef build(values):\n    if not values or values[0] is None:\n        return None\n    root = TreeNode(values[0])\n    queue = deque([root])\n    i = 1\n    while queue and i < len(values):\n        node = queue.popleft()\n        if values[i] is not None:\n            node.left = TreeNode(values[i])\n            queue.append(node.left)\n        i += 1\n        if i < len(values) and values[i] is not None:\n            node.right = TreeNode(values[i])\n            queue.append(node.right)\n        i += 1\n    return root\n\ndef insert_all(values):\n    root = None\n    for v in values:\n        if root is None:\n            root = TreeNode(v)\n            continue\n        node = root\n        while node.val != v:\n            if v < node.val:\n                if node.left is None:\n                    node.left = TreeNode(v)\n                node = node.left\n            else:\n                if node.right is None:\n                    node.right = TreeNode(v)\n                node = node.right\n    return root\n\ndef _inorder(node):\n    out, stack = [], []\n    while stack or node:\n        while node:\n            stack.append(node)\n            node = node.left\n        node = stack.pop()\n        out.append(node.val)\n        node = node.right\n    return out\n\ndef _preorder(node):\n    out, stack = [], [node] if node else []\n    while stack:\n        n = stack.pop()\n        out.append(n.val)\n        for c in (n.right, n.left):\n            if c:\n                stack.append(c)\n    return out\n\ndef _shape(node):\n    if node is None:\n        return None\n    return (node.val, _shape(node.left), _shape(node.right))\n\ndef _valid(node):\n    vals = _inorder(node)\n    return all(a < b for a, b in zip(vals, vals[1:]))\n\ndef _rand_bst(rng, n, lo=-50, hi=50):\n    vals = rng.sample(range(lo, hi + 1), n)\n    return insert_all(vals), sorted(vals)\n\ndef _rand_tree(rng, n, lo=-9, hi=9):\n    vals = [rng.randint(lo, hi) if rng.random() < 0.8 else None\n            for _ in range(n)]\n    return build(vals)\n\nMAIN = [8, 3, 10, 1, 6, None, 14, None, None, 4, 7, 13]\n_rng = random.Random(30)\n\nfull = [1, 3, 4, 6, 7, 8, 10, 13, 14]\nfor key in full:\n    r = delete_bst(build(MAIN), key)\n    assert _inorder(r) == [v for v in full if v != key]\nassert _inorder(delete_bst(build(MAIN), 5)) == full\nassert delete_bst(None, 3) is None\nassert delete_bst(TreeNode(3), 3) is None\nassert delete_bst(TreeNode(3), 4).val == 3\nsk = insert_all(range(1, 300))\nassert _inorder(delete_bst(sk, 150)) == [\n    v for v in range(1, 300) if v != 150]\nfor _ in range(60):\n    t, vals = _rand_bst(_rng, _rng.randint(1, 25))\n    order = vals[:]\n    _rng.shuffle(order)\n    left = set(vals)\n    for key in order:\n        t = delete_bst(t, key)\n        left.discard(key)\n        assert _inorder(t) == sorted(left)\n    assert t is None"
+    }
+   ],
+   "takeaway": "Leaf: remove it. One child: splice it out. Two children: copy the successor in, then delete the successor."
+  },
+  {
+   "t": "drill",
+   "lvl": "easy",
+   "title": "Kth smallest and largest in a BST",
+   "tag": "inorder order",
+   "stmt": "Write `kth_smallest_largest(root, k)` that returns a tuple `(kth smallest, kth largest)` of the values in a BST with distinct values, counting from 1. If `k` is less than 1 or more than the number of nodes, return `None`.",
+   "ex": "[8, 3, 10, 1, 6, None, 14, None, None, 4, 7, 13], k = 3  ->  (4, 10)\nsame tree, k = 1  ->  (1, 14)\n[5], k = 2  ->  None",
+   "hint": "Which traversal produces values smallest first? Which one produces them largest first?",
+   "approaches": [
+    {
+     "name": "Inorder into a list",
+     "idea": "Build the sorted list with an inorder walk. The kth smallest is at index `k - 1` and the kth largest at index `-k`.",
+     "code": "# TreeNode and build() are from the start of the section.\ndef kth_smallest_largest(root, k):\n    vals = []\n\n    def inorder(node):\n        if node is not None:\n            inorder(node.left)\n            vals.append(node.val)\n            inorder(node.right)\n\n    inorder(root)\n    if k < 1 or k > len(vals):\n        return None\n    return vals[k - 1], vals[-k]",
+     "time": "O(n)",
+     "space": "O(n)",
+     "why": "The walk visits all `n` nodes and the list holds all `n` values, even when `k` is 1.",
+     "test": "from collections import deque\nimport random\n\nclass TreeNode:\n    def __init__(self, val, left=None, right=None):\n        self.val = val\n        self.left = left\n        self.right = right\n\ndef build(values):\n    if not values or values[0] is None:\n        return None\n    root = TreeNode(values[0])\n    queue = deque([root])\n    i = 1\n    while queue and i < len(values):\n        node = queue.popleft()\n        if values[i] is not None:\n            node.left = TreeNode(values[i])\n            queue.append(node.left)\n        i += 1\n        if i < len(values) and values[i] is not None:\n            node.right = TreeNode(values[i])\n            queue.append(node.right)\n        i += 1\n    return root\n\ndef insert_all(values):\n    root = None\n    for v in values:\n        if root is None:\n            root = TreeNode(v)\n            continue\n        node = root\n        while node.val != v:\n            if v < node.val:\n                if node.left is None:\n                    node.left = TreeNode(v)\n                node = node.left\n            else:\n                if node.right is None:\n                    node.right = TreeNode(v)\n                node = node.right\n    return root\n\ndef _inorder(node):\n    out, stack = [], []\n    while stack or node:\n        while node:\n            stack.append(node)\n            node = node.left\n        node = stack.pop()\n        out.append(node.val)\n        node = node.right\n    return out\n\ndef _preorder(node):\n    out, stack = [], [node] if node else []\n    while stack:\n        n = stack.pop()\n        out.append(n.val)\n        for c in (n.right, n.left):\n            if c:\n                stack.append(c)\n    return out\n\ndef _shape(node):\n    if node is None:\n        return None\n    return (node.val, _shape(node.left), _shape(node.right))\n\ndef _valid(node):\n    vals = _inorder(node)\n    return all(a < b for a, b in zip(vals, vals[1:]))\n\ndef _rand_bst(rng, n, lo=-50, hi=50):\n    vals = rng.sample(range(lo, hi + 1), n)\n    return insert_all(vals), sorted(vals)\n\ndef _rand_tree(rng, n, lo=-9, hi=9):\n    vals = [rng.randint(lo, hi) if rng.random() < 0.8 else None\n            for _ in range(n)]\n    return build(vals)\n\nMAIN = [8, 3, 10, 1, 6, None, 14, None, None, 4, 7, 13]\n_rng = random.Random(30)\n\nroot = build(MAIN)\nassert kth_smallest_largest(root, 1) == (1, 14)\nassert kth_smallest_largest(root, 3) == (4, 10)\nassert kth_smallest_largest(root, 9) == (14, 1)\nassert kth_smallest_largest(root, 10) is None\nassert kth_smallest_largest(root, 0) is None\nassert kth_smallest_largest(None, 1) is None\nassert kth_smallest_largest(TreeNode(5), 1) == (5, 5)\nsk = insert_all(range(1, 300))\nassert kth_smallest_largest(sk, 5) == (5, 295)\nfor _ in range(100):\n    t, vals = _rand_bst(_rng, _rng.randint(1, 25))\n    k = _rng.randint(1, len(vals))\n    assert kth_smallest_largest(t, k) == (vals[k - 1], vals[-k])"
+    },
+    {
+     "name": "Stop early on both walks",
+     "idea": "Run an iterative inorder and stop at the kth value. Then run the same walk with left and right swapped (reverse inorder), which produces values largest first, and stop at the kth.",
+     "code": "# TreeNode and build() are from the start of the section.\ndef kth_smallest_largest(root, k):\n    def kth(first, second):\n        stack, node, seen = [], root, 0\n        while stack or node:\n            while node:\n                stack.append(node)\n                node = getattr(node, first)\n            node = stack.pop()\n            seen += 1\n            if seen == k:\n                return node.val\n            node = getattr(node, second)\n        return None\n\n    small = kth(\"left\", \"right\")\n    if small is None:\n        return None\n    return small, kth(\"right\", \"left\")",
+     "time": "O(h + k)",
+     "space": "O(h)",
+     "why": "Reaching the first value takes up to `h` pushes; after that, each of the `k` values costs `O(1)` on average, because each node is pushed and popped at most once. So each walk is `O(h + k)`, which is `O(n)` only when `k` is close to `n` (or out of range). The stack holds one path, `O(h)`. Stopping early is what saves the work.",
+     "test": "from collections import deque\nimport random\n\nclass TreeNode:\n    def __init__(self, val, left=None, right=None):\n        self.val = val\n        self.left = left\n        self.right = right\n\ndef build(values):\n    if not values or values[0] is None:\n        return None\n    root = TreeNode(values[0])\n    queue = deque([root])\n    i = 1\n    while queue and i < len(values):\n        node = queue.popleft()\n        if values[i] is not None:\n            node.left = TreeNode(values[i])\n            queue.append(node.left)\n        i += 1\n        if i < len(values) and values[i] is not None:\n            node.right = TreeNode(values[i])\n            queue.append(node.right)\n        i += 1\n    return root\n\ndef insert_all(values):\n    root = None\n    for v in values:\n        if root is None:\n            root = TreeNode(v)\n            continue\n        node = root\n        while node.val != v:\n            if v < node.val:\n                if node.left is None:\n                    node.left = TreeNode(v)\n                node = node.left\n            else:\n                if node.right is None:\n                    node.right = TreeNode(v)\n                node = node.right\n    return root\n\ndef _inorder(node):\n    out, stack = [], []\n    while stack or node:\n        while node:\n            stack.append(node)\n            node = node.left\n        node = stack.pop()\n        out.append(node.val)\n        node = node.right\n    return out\n\ndef _preorder(node):\n    out, stack = [], [node] if node else []\n    while stack:\n        n = stack.pop()\n        out.append(n.val)\n        for c in (n.right, n.left):\n            if c:\n                stack.append(c)\n    return out\n\ndef _shape(node):\n    if node is None:\n        return None\n    return (node.val, _shape(node.left), _shape(node.right))\n\ndef _valid(node):\n    vals = _inorder(node)\n    return all(a < b for a, b in zip(vals, vals[1:]))\n\ndef _rand_bst(rng, n, lo=-50, hi=50):\n    vals = rng.sample(range(lo, hi + 1), n)\n    return insert_all(vals), sorted(vals)\n\ndef _rand_tree(rng, n, lo=-9, hi=9):\n    vals = [rng.randint(lo, hi) if rng.random() < 0.8 else None\n            for _ in range(n)]\n    return build(vals)\n\nMAIN = [8, 3, 10, 1, 6, None, 14, None, None, 4, 7, 13]\n_rng = random.Random(30)\n\nroot = build(MAIN)\nassert kth_smallest_largest(root, 1) == (1, 14)\nassert kth_smallest_largest(root, 3) == (4, 10)\nassert kth_smallest_largest(root, 9) == (14, 1)\nassert kth_smallest_largest(root, 10) is None\nassert kth_smallest_largest(root, 0) is None\nassert kth_smallest_largest(None, 1) is None\nassert kth_smallest_largest(TreeNode(5), 1) == (5, 5)\nsk = insert_all(range(1, 300))\nassert kth_smallest_largest(sk, 5) == (5, 295)\nfor _ in range(100):\n    t, vals = _rand_bst(_rng, _rng.randint(1, 25))\n    k = _rng.randint(1, len(vals))\n    assert kth_smallest_largest(t, k) == (vals[k - 1], vals[-k])"
+    }
+   ],
+   "takeaway": "Inorder gives the kth smallest, reverse inorder the kth largest, and both can stop as soon as they have it."
+  },
+  {
+   "t": "drill",
+   "lvl": "medium",
+   "title": "Validate a BST",
+   "tag": "ranges",
+   "stmt": "Write `is_valid_bst(root)` that returns `True` if a binary tree follows the BST rule: for every node, all values in its left subtree are smaller and all values in its right subtree are larger. Equal values make it invalid. An empty tree is valid.",
+   "ex": "[2, 1, 3]  ->  True\n[5, 3, 8, 1, 6]  ->  False   (6 is in the left subtree of 5)\n[2, 2]  ->  False",
+   "hint": "Checking each node against its children only is not enough. What range must each node's value lie in?",
+   "approaches": [
+    {
+     "name": "Compare with whole subtrees",
+     "idea": "Follow the definition word for word: for every node, find the largest value in its left subtree and the smallest in its right subtree, and compare them with the node.",
+     "code": "# TreeNode and build() are from the start of the section.\ndef is_valid_bst(root):\n    def lo_hi(node):\n        if node is None:\n            return float(\"inf\"), float(\"-inf\")\n        llo, lhi = lo_hi(node.left)\n        rlo, rhi = lo_hi(node.right)\n        return (min(llo, rlo, node.val),\n                max(lhi, rhi, node.val))\n\n    def check(node):\n        if node is None:\n            return True\n        if lo_hi(node.left)[1] >= node.val:\n            return False\n        if lo_hi(node.right)[0] <= node.val:\n            return False\n        return check(node.left) and check(node.right)\n\n    return check(root)",
+     "time": "O(n²)",
+     "space": "O(h)",
+     "why": "At every node, `lo_hi` scans both of its subtrees again. A node at depth `d` gets scanned once for each of its `d` ancestors, so the total is `O(n·h)`, which is `O(n²)` for a skewed tree. The two recursions each go at most `h` deep.",
+     "test": "from collections import deque\nimport random\n\nclass TreeNode:\n    def __init__(self, val, left=None, right=None):\n        self.val = val\n        self.left = left\n        self.right = right\n\ndef build(values):\n    if not values or values[0] is None:\n        return None\n    root = TreeNode(values[0])\n    queue = deque([root])\n    i = 1\n    while queue and i < len(values):\n        node = queue.popleft()\n        if values[i] is not None:\n            node.left = TreeNode(values[i])\n            queue.append(node.left)\n        i += 1\n        if i < len(values) and values[i] is not None:\n            node.right = TreeNode(values[i])\n            queue.append(node.right)\n        i += 1\n    return root\n\ndef insert_all(values):\n    root = None\n    for v in values:\n        if root is None:\n            root = TreeNode(v)\n            continue\n        node = root\n        while node.val != v:\n            if v < node.val:\n                if node.left is None:\n                    node.left = TreeNode(v)\n                node = node.left\n            else:\n                if node.right is None:\n                    node.right = TreeNode(v)\n                node = node.right\n    return root\n\ndef _inorder(node):\n    out, stack = [], []\n    while stack or node:\n        while node:\n            stack.append(node)\n            node = node.left\n        node = stack.pop()\n        out.append(node.val)\n        node = node.right\n    return out\n\ndef _preorder(node):\n    out, stack = [], [node] if node else []\n    while stack:\n        n = stack.pop()\n        out.append(n.val)\n        for c in (n.right, n.left):\n            if c:\n                stack.append(c)\n    return out\n\ndef _shape(node):\n    if node is None:\n        return None\n    return (node.val, _shape(node.left), _shape(node.right))\n\ndef _valid(node):\n    vals = _inorder(node)\n    return all(a < b for a, b in zip(vals, vals[1:]))\n\ndef _rand_bst(rng, n, lo=-50, hi=50):\n    vals = rng.sample(range(lo, hi + 1), n)\n    return insert_all(vals), sorted(vals)\n\ndef _rand_tree(rng, n, lo=-9, hi=9):\n    vals = [rng.randint(lo, hi) if rng.random() < 0.8 else None\n            for _ in range(n)]\n    return build(vals)\n\nMAIN = [8, 3, 10, 1, 6, None, 14, None, None, 4, 7, 13]\n_rng = random.Random(30)\n\nassert is_valid_bst(build(MAIN)) is True\nassert is_valid_bst(build([5, 3, 8, 1, 6])) is False\nassert is_valid_bst(build([5, 1, 4, None, None, 3, 6])) is False\nassert is_valid_bst(build([2, 2, 2])) is False\nassert is_valid_bst(build([2, 1, 2])) is False\nassert is_valid_bst(None) is True\nassert is_valid_bst(TreeNode(7)) is True\nassert is_valid_bst(insert_all(range(250))) is True\nassert is_valid_bst(build([-2, -5, 0])) is True\nfor _ in range(200):\n    t = _rand_tree(_rng, _rng.randint(0, 12), 0, 6)\n    assert is_valid_bst(t) == _valid(t)\nfor _ in range(50):\n    t, vals = _rand_bst(_rng, _rng.randint(1, 30))\n    assert is_valid_bst(t) is True"
+    },
+    {
+     "name": "Inorder into a list",
+     "idea": "A tree is a BST exactly when its inorder list is strictly increasing. Build the list and check each neighbouring pair.",
+     "code": "# TreeNode and build() are from the start of the section.\ndef is_valid_bst(root):\n    vals = []\n\n    def inorder(node):\n        if node is not None:\n            inorder(node.left)\n            vals.append(node.val)\n            inorder(node.right)\n\n    inorder(root)\n    return all(a < b for a, b in zip(vals, vals[1:]))",
+     "time": "O(n)",
+     "space": "O(n)",
+     "why": "One visit per node to build the list and one pass over it. The list stores all `n` values. Using the sorted-order fact replaces the repeated subtree scans with a single walk.",
+     "test": "from collections import deque\nimport random\n\nclass TreeNode:\n    def __init__(self, val, left=None, right=None):\n        self.val = val\n        self.left = left\n        self.right = right\n\ndef build(values):\n    if not values or values[0] is None:\n        return None\n    root = TreeNode(values[0])\n    queue = deque([root])\n    i = 1\n    while queue and i < len(values):\n        node = queue.popleft()\n        if values[i] is not None:\n            node.left = TreeNode(values[i])\n            queue.append(node.left)\n        i += 1\n        if i < len(values) and values[i] is not None:\n            node.right = TreeNode(values[i])\n            queue.append(node.right)\n        i += 1\n    return root\n\ndef insert_all(values):\n    root = None\n    for v in values:\n        if root is None:\n            root = TreeNode(v)\n            continue\n        node = root\n        while node.val != v:\n            if v < node.val:\n                if node.left is None:\n                    node.left = TreeNode(v)\n                node = node.left\n            else:\n                if node.right is None:\n                    node.right = TreeNode(v)\n                node = node.right\n    return root\n\ndef _inorder(node):\n    out, stack = [], []\n    while stack or node:\n        while node:\n            stack.append(node)\n            node = node.left\n        node = stack.pop()\n        out.append(node.val)\n        node = node.right\n    return out\n\ndef _preorder(node):\n    out, stack = [], [node] if node else []\n    while stack:\n        n = stack.pop()\n        out.append(n.val)\n        for c in (n.right, n.left):\n            if c:\n                stack.append(c)\n    return out\n\ndef _shape(node):\n    if node is None:\n        return None\n    return (node.val, _shape(node.left), _shape(node.right))\n\ndef _valid(node):\n    vals = _inorder(node)\n    return all(a < b for a, b in zip(vals, vals[1:]))\n\ndef _rand_bst(rng, n, lo=-50, hi=50):\n    vals = rng.sample(range(lo, hi + 1), n)\n    return insert_all(vals), sorted(vals)\n\ndef _rand_tree(rng, n, lo=-9, hi=9):\n    vals = [rng.randint(lo, hi) if rng.random() < 0.8 else None\n            for _ in range(n)]\n    return build(vals)\n\nMAIN = [8, 3, 10, 1, 6, None, 14, None, None, 4, 7, 13]\n_rng = random.Random(30)\n\nassert is_valid_bst(build(MAIN)) is True\nassert is_valid_bst(build([5, 3, 8, 1, 6])) is False\nassert is_valid_bst(build([5, 1, 4, None, None, 3, 6])) is False\nassert is_valid_bst(build([2, 2, 2])) is False\nassert is_valid_bst(build([2, 1, 2])) is False\nassert is_valid_bst(None) is True\nassert is_valid_bst(TreeNode(7)) is True\nassert is_valid_bst(insert_all(range(250))) is True\nassert is_valid_bst(build([-2, -5, 0])) is True\nfor _ in range(200):\n    t = _rand_tree(_rng, _rng.randint(0, 12), 0, 6)\n    assert is_valid_bst(t) == _valid(t)\nfor _ in range(50):\n    t, vals = _rand_bst(_rng, _rng.randint(1, 30))\n    assert is_valid_bst(t) is True"
+    },
+    {
+     "name": "Ranges passed down",
+     "idea": "Carry the open range `(low, high)` the node must fit in. Going left narrows `high` to the node's value; going right narrows `low`.",
+     "code": "# TreeNode and build() are from the start of the section.\ndef is_valid_bst(root):\n    def ok(node, low, high):\n        if node is None:\n            return True\n        if not low < node.val < high:\n            return False\n        return (ok(node.left, low, node.val)\n                and ok(node.right, node.val, high))\n\n    return ok(root, float(\"-inf\"), float(\"inf\"))",
+     "time": "O(n)",
+     "space": "O(h)",
+     "why": "Each node is checked once with two comparisons, so `O(n)` time. No list is kept; the only memory is the recursion, one frame per level, `O(h)`. The range holds everything a node needs to know about all its ancestors at once.",
+     "test": "from collections import deque\nimport random\n\nclass TreeNode:\n    def __init__(self, val, left=None, right=None):\n        self.val = val\n        self.left = left\n        self.right = right\n\ndef build(values):\n    if not values or values[0] is None:\n        return None\n    root = TreeNode(values[0])\n    queue = deque([root])\n    i = 1\n    while queue and i < len(values):\n        node = queue.popleft()\n        if values[i] is not None:\n            node.left = TreeNode(values[i])\n            queue.append(node.left)\n        i += 1\n        if i < len(values) and values[i] is not None:\n            node.right = TreeNode(values[i])\n            queue.append(node.right)\n        i += 1\n    return root\n\ndef insert_all(values):\n    root = None\n    for v in values:\n        if root is None:\n            root = TreeNode(v)\n            continue\n        node = root\n        while node.val != v:\n            if v < node.val:\n                if node.left is None:\n                    node.left = TreeNode(v)\n                node = node.left\n            else:\n                if node.right is None:\n                    node.right = TreeNode(v)\n                node = node.right\n    return root\n\ndef _inorder(node):\n    out, stack = [], []\n    while stack or node:\n        while node:\n            stack.append(node)\n            node = node.left\n        node = stack.pop()\n        out.append(node.val)\n        node = node.right\n    return out\n\ndef _preorder(node):\n    out, stack = [], [node] if node else []\n    while stack:\n        n = stack.pop()\n        out.append(n.val)\n        for c in (n.right, n.left):\n            if c:\n                stack.append(c)\n    return out\n\ndef _shape(node):\n    if node is None:\n        return None\n    return (node.val, _shape(node.left), _shape(node.right))\n\ndef _valid(node):\n    vals = _inorder(node)\n    return all(a < b for a, b in zip(vals, vals[1:]))\n\ndef _rand_bst(rng, n, lo=-50, hi=50):\n    vals = rng.sample(range(lo, hi + 1), n)\n    return insert_all(vals), sorted(vals)\n\ndef _rand_tree(rng, n, lo=-9, hi=9):\n    vals = [rng.randint(lo, hi) if rng.random() < 0.8 else None\n            for _ in range(n)]\n    return build(vals)\n\nMAIN = [8, 3, 10, 1, 6, None, 14, None, None, 4, 7, 13]\n_rng = random.Random(30)\n\nassert is_valid_bst(build(MAIN)) is True\nassert is_valid_bst(build([5, 3, 8, 1, 6])) is False\nassert is_valid_bst(build([5, 1, 4, None, None, 3, 6])) is False\nassert is_valid_bst(build([2, 2, 2])) is False\nassert is_valid_bst(build([2, 1, 2])) is False\nassert is_valid_bst(None) is True\nassert is_valid_bst(TreeNode(7)) is True\nassert is_valid_bst(insert_all(range(250))) is True\nassert is_valid_bst(build([-2, -5, 0])) is True\nfor _ in range(200):\n    t = _rand_tree(_rng, _rng.randint(0, 12), 0, 6)\n    assert is_valid_bst(t) == _valid(t)\nfor _ in range(50):\n    t, vals = _rand_bst(_rng, _rng.randint(1, 30))\n    assert is_valid_bst(t) is True"
+    }
+   ],
+   "takeaway": "Pass down the range a node may hold; parent-and-child checks miss values further up."
+  },
+  {
+   "t": "drill",
+   "lvl": "medium",
+   "title": "LCA in a BST",
+   "tag": "lowest common ancestor",
+   "stmt": "Write `lca_bst(root, p, q)` that returns the **lowest common ancestor** of the nodes holding values `p` and `q` in a BST: the deepest node that has both of them in its subtree. A node counts as being in its own subtree, so if `p` is an ancestor of `q`, the answer is `p`'s node. Values are distinct, both `p` and `q` are in the tree, and they may be equal.",
+   "ex": "[8, 3, 10, 1, 6, None, 14, None, None, 4, 7], p 1, q 7  ->  node 3\nsame tree, p 4, q 7  ->  node 6\nsame tree, p 3, q 7  ->  node 3",
+   "hint": "Follow both values down from the root together. Where do their paths part?",
+   "approaches": [
+    {
+     "name": "General binary tree method",
+     "idea": "Ignore the order and use the method from the binary tree problems section: a call returns the node if it is `p` or `q`, otherwise it asks both children. If both sides found something, this node is where the paths meet.",
+     "code": "# TreeNode and build() are from the start of the section.\ndef lca_bst(root, p, q):\n    if root is None or root.val in (p, q):\n        return root\n    left = lca_bst(root.left, p, q)\n    right = lca_bst(root.right, p, q)\n    if left and right:\n        return root\n    return left or right",
+     "time": "O(n)",
+     "space": "O(h)",
+     "why": "Without the order it may have to look at every one of the `n` nodes to find `p` and `q`. The recursion stack goes `h` deep.",
+     "test": "from collections import deque\nimport random\n\nclass TreeNode:\n    def __init__(self, val, left=None, right=None):\n        self.val = val\n        self.left = left\n        self.right = right\n\ndef build(values):\n    if not values or values[0] is None:\n        return None\n    root = TreeNode(values[0])\n    queue = deque([root])\n    i = 1\n    while queue and i < len(values):\n        node = queue.popleft()\n        if values[i] is not None:\n            node.left = TreeNode(values[i])\n            queue.append(node.left)\n        i += 1\n        if i < len(values) and values[i] is not None:\n            node.right = TreeNode(values[i])\n            queue.append(node.right)\n        i += 1\n    return root\n\ndef insert_all(values):\n    root = None\n    for v in values:\n        if root is None:\n            root = TreeNode(v)\n            continue\n        node = root\n        while node.val != v:\n            if v < node.val:\n                if node.left is None:\n                    node.left = TreeNode(v)\n                node = node.left\n            else:\n                if node.right is None:\n                    node.right = TreeNode(v)\n                node = node.right\n    return root\n\ndef _inorder(node):\n    out, stack = [], []\n    while stack or node:\n        while node:\n            stack.append(node)\n            node = node.left\n        node = stack.pop()\n        out.append(node.val)\n        node = node.right\n    return out\n\ndef _preorder(node):\n    out, stack = [], [node] if node else []\n    while stack:\n        n = stack.pop()\n        out.append(n.val)\n        for c in (n.right, n.left):\n            if c:\n                stack.append(c)\n    return out\n\ndef _shape(node):\n    if node is None:\n        return None\n    return (node.val, _shape(node.left), _shape(node.right))\n\ndef _valid(node):\n    vals = _inorder(node)\n    return all(a < b for a, b in zip(vals, vals[1:]))\n\ndef _rand_bst(rng, n, lo=-50, hi=50):\n    vals = rng.sample(range(lo, hi + 1), n)\n    return insert_all(vals), sorted(vals)\n\ndef _rand_tree(rng, n, lo=-9, hi=9):\n    vals = [rng.randint(lo, hi) if rng.random() < 0.8 else None\n            for _ in range(n)]\n    return build(vals)\n\nMAIN = [8, 3, 10, 1, 6, None, 14, None, None, 4, 7, 13]\n_rng = random.Random(30)\n\nroot = build(MAIN)\nassert lca_bst(root, 1, 7).val == 3\nassert lca_bst(root, 4, 7).val == 6\nassert lca_bst(root, 1, 14).val == 8\nassert lca_bst(root, 13, 14).val == 14\nassert lca_bst(root, 14, 13).val == 14\nassert lca_bst(root, 3, 3).val == 3\nassert lca_bst(root, 10, 13).val == 10\none = TreeNode(5)\nassert lca_bst(one, 5, 5) is one\nsk = insert_all(range(1, 300))\nassert lca_bst(sk, 250, 120).val == 120\nfor _ in range(100):\n    t, vals = _rand_bst(_rng, _rng.randint(1, 25))\n    p, q = _rng.choice(vals), _rng.choice(vals)\n    node, best = t, None\n    while node is not None:         # deepest common node on both paths\n        best = node\n        if p < node.val and q < node.val:\n            node = node.left\n        elif p > node.val and q > node.val:\n            node = node.right\n        else:\n            break\n    assert lca_bst(t, p, q) is best"
+    },
+    {
+     "name": "Walk down to the split",
+     "idea": "If both values are smaller than the node, the answer is in the left subtree; if both are larger, it is in the right. Otherwise they sit on different sides, or one of them is this node, so this node is the answer.",
+     "code": "# TreeNode and build() are from the start of the section.\ndef lca_bst(root, p, q):\n    node = root\n    while node is not None:\n        if p < node.val and q < node.val:\n            node = node.left\n        elif p > node.val and q > node.val:\n            node = node.right\n        else:\n            return node\n    return None",
+     "time": "O(h)",
+     "space": "O(1)",
+     "why": "One step down per comparison, at most `h + 1` nodes, and only the current node is stored. The BST rule tells you which side both values are on without searching, which is exactly what the general method has to discover by visiting nodes.",
+     "test": "from collections import deque\nimport random\n\nclass TreeNode:\n    def __init__(self, val, left=None, right=None):\n        self.val = val\n        self.left = left\n        self.right = right\n\ndef build(values):\n    if not values or values[0] is None:\n        return None\n    root = TreeNode(values[0])\n    queue = deque([root])\n    i = 1\n    while queue and i < len(values):\n        node = queue.popleft()\n        if values[i] is not None:\n            node.left = TreeNode(values[i])\n            queue.append(node.left)\n        i += 1\n        if i < len(values) and values[i] is not None:\n            node.right = TreeNode(values[i])\n            queue.append(node.right)\n        i += 1\n    return root\n\ndef insert_all(values):\n    root = None\n    for v in values:\n        if root is None:\n            root = TreeNode(v)\n            continue\n        node = root\n        while node.val != v:\n            if v < node.val:\n                if node.left is None:\n                    node.left = TreeNode(v)\n                node = node.left\n            else:\n                if node.right is None:\n                    node.right = TreeNode(v)\n                node = node.right\n    return root\n\ndef _inorder(node):\n    out, stack = [], []\n    while stack or node:\n        while node:\n            stack.append(node)\n            node = node.left\n        node = stack.pop()\n        out.append(node.val)\n        node = node.right\n    return out\n\ndef _preorder(node):\n    out, stack = [], [node] if node else []\n    while stack:\n        n = stack.pop()\n        out.append(n.val)\n        for c in (n.right, n.left):\n            if c:\n                stack.append(c)\n    return out\n\ndef _shape(node):\n    if node is None:\n        return None\n    return (node.val, _shape(node.left), _shape(node.right))\n\ndef _valid(node):\n    vals = _inorder(node)\n    return all(a < b for a, b in zip(vals, vals[1:]))\n\ndef _rand_bst(rng, n, lo=-50, hi=50):\n    vals = rng.sample(range(lo, hi + 1), n)\n    return insert_all(vals), sorted(vals)\n\ndef _rand_tree(rng, n, lo=-9, hi=9):\n    vals = [rng.randint(lo, hi) if rng.random() < 0.8 else None\n            for _ in range(n)]\n    return build(vals)\n\nMAIN = [8, 3, 10, 1, 6, None, 14, None, None, 4, 7, 13]\n_rng = random.Random(30)\n\nroot = build(MAIN)\nassert lca_bst(root, 1, 7).val == 3\nassert lca_bst(root, 4, 7).val == 6\nassert lca_bst(root, 1, 14).val == 8\nassert lca_bst(root, 13, 14).val == 14\nassert lca_bst(root, 14, 13).val == 14\nassert lca_bst(root, 3, 3).val == 3\nassert lca_bst(root, 10, 13).val == 10\none = TreeNode(5)\nassert lca_bst(one, 5, 5) is one\nsk = insert_all(range(1, 300))\nassert lca_bst(sk, 250, 120).val == 120\nfor _ in range(100):\n    t, vals = _rand_bst(_rng, _rng.randint(1, 25))\n    p, q = _rng.choice(vals), _rng.choice(vals)\n    node, best = t, None\n    while node is not None:         # deepest common node on both paths\n        best = node\n        if p < node.val and q < node.val:\n            node = node.left\n        elif p > node.val and q > node.val:\n            node = node.right\n        else:\n            break\n    assert lca_bst(t, p, q) is best"
+    }
+   ],
+   "takeaway": "In a BST the LCA is the first node where `p` and `q` stop going the same way; a general tree needs a full search."
+  },
+  {
+   "t": "drill",
+   "lvl": "medium",
+   "title": "Build a BST from preorder",
+   "tag": "construction",
+   "stmt": "Write `bst_from_preorder(pre)` that rebuilds a BST from its preorder list (node, then left subtree, then right subtree) and returns the root. The values are distinct and `pre` is the preorder of some BST, so the answer is unique. An empty list gives `None`.",
+   "ex": "[8, 5, 1, 7, 10, 12]  ->  8 with left 5 (children 1, 7) and right 10 (right child 12)\n[1, 3]  ->  1 with right child 3\n[]  ->  None",
+   "hint": "The first value is the root. Which of the following values belong to its left subtree?",
+   "approaches": [
+    {
+     "name": "Insert one by one",
+     "idea": "Inserting values in preorder order puts every node back where it was: each node is inserted before anything below it, and the search path to its spot is the same as in the original tree.",
+     "code": "# TreeNode and build() are from the start of the section.\ndef bst_from_preorder(pre):\n    root = None\n    for v in pre:\n        new = TreeNode(v)\n        if root is None:\n            root = new\n            continue\n        node = root\n        while True:\n            side = \"left\" if v < node.val else \"right\"\n            child = getattr(node, side)\n            if child is None:\n                setattr(node, side, new)\n                break\n            node = child\n    return root",
+     "time": "O(n·h)",
+     "space": "O(n)",
+     "why": "Each of the `n` inserts walks one path of up to `h` steps, so `O(n·h)`, which is `O(n²)` when the input is sorted and the tree is skewed. The space is the `n` new nodes; the loop itself needs only `O(1)` extra.",
+     "test": "from collections import deque\nimport random\n\nclass TreeNode:\n    def __init__(self, val, left=None, right=None):\n        self.val = val\n        self.left = left\n        self.right = right\n\ndef build(values):\n    if not values or values[0] is None:\n        return None\n    root = TreeNode(values[0])\n    queue = deque([root])\n    i = 1\n    while queue and i < len(values):\n        node = queue.popleft()\n        if values[i] is not None:\n            node.left = TreeNode(values[i])\n            queue.append(node.left)\n        i += 1\n        if i < len(values) and values[i] is not None:\n            node.right = TreeNode(values[i])\n            queue.append(node.right)\n        i += 1\n    return root\n\ndef insert_all(values):\n    root = None\n    for v in values:\n        if root is None:\n            root = TreeNode(v)\n            continue\n        node = root\n        while node.val != v:\n            if v < node.val:\n                if node.left is None:\n                    node.left = TreeNode(v)\n                node = node.left\n            else:\n                if node.right is None:\n                    node.right = TreeNode(v)\n                node = node.right\n    return root\n\ndef _inorder(node):\n    out, stack = [], []\n    while stack or node:\n        while node:\n            stack.append(node)\n            node = node.left\n        node = stack.pop()\n        out.append(node.val)\n        node = node.right\n    return out\n\ndef _preorder(node):\n    out, stack = [], [node] if node else []\n    while stack:\n        n = stack.pop()\n        out.append(n.val)\n        for c in (n.right, n.left):\n            if c:\n                stack.append(c)\n    return out\n\ndef _shape(node):\n    if node is None:\n        return None\n    return (node.val, _shape(node.left), _shape(node.right))\n\ndef _valid(node):\n    vals = _inorder(node)\n    return all(a < b for a, b in zip(vals, vals[1:]))\n\ndef _rand_bst(rng, n, lo=-50, hi=50):\n    vals = rng.sample(range(lo, hi + 1), n)\n    return insert_all(vals), sorted(vals)\n\ndef _rand_tree(rng, n, lo=-9, hi=9):\n    vals = [rng.randint(lo, hi) if rng.random() < 0.8 else None\n            for _ in range(n)]\n    return build(vals)\n\nMAIN = [8, 3, 10, 1, 6, None, 14, None, None, 4, 7, 13]\n_rng = random.Random(30)\n\nfor pre in ([8, 5, 1, 7, 10, 12], [1, 3], [3, 1], [5],\n            [4, 2, 1, 3, 6, 5, 7], [-2, -9, 0]):\n    t = bst_from_preorder(pre)\n    assert _preorder(t) == pre and _valid(t)\nassert bst_from_preorder([]) is None\nt = bst_from_preorder([8, 5, 1, 7, 10, 12])\nassert t.val == 8 and t.left.val == 5 and t.right.val == 10\nassert t.left.right.val == 7 and t.right.right.val == 12\nup = list(range(1, 300))\nassert _preorder(bst_from_preorder(up)) == up\ndown = list(range(299, 0, -1))\nassert _preorder(bst_from_preorder(down)) == down\nfor _ in range(100):\n    vals = _rng.sample(range(-50, 50), _rng.randint(1, 30))\n    pre = _preorder(insert_all(vals))\n    t = bst_from_preorder(pre)\n    assert _shape(t) == _shape(insert_all(vals))"
+    },
+    {
+     "name": "Sort for the inorder, then split",
+     "idea": "The inorder of a BST is just the sorted values. With preorder and inorder you can rebuild the tree, as in the binary tree problems section: the next preorder value is the root, and its position in the inorder list splits the rest into left and right.",
+     "code": "# TreeNode and build() are from the start of the section.\ndef bst_from_preorder(pre):\n    where = {v: i for i, v in enumerate(sorted(pre))}\n    nxt = 0\n\n    def make(lo, hi):\n        # Builds the subtree of inorder positions lo..hi.\n        nonlocal nxt\n        if lo > hi:\n            return None\n        val = pre[nxt]\n        nxt += 1\n        mid = where[val]\n        node = TreeNode(val)\n        node.left = make(lo, mid - 1)\n        node.right = make(mid + 1, hi)\n        return node\n\n    return make(0, len(pre) - 1)",
+     "time": "O(n log n)",
+     "space": "O(n)",
+     "why": "Sorting costs `O(n log n)`. After that each node is made once with a dictionary lookup, `O(n)`. The dictionary takes `O(n)` space and the recursion `O(h)`. Compared with inserting, no path is ever walked twice.",
+     "test": "from collections import deque\nimport random\n\nclass TreeNode:\n    def __init__(self, val, left=None, right=None):\n        self.val = val\n        self.left = left\n        self.right = right\n\ndef build(values):\n    if not values or values[0] is None:\n        return None\n    root = TreeNode(values[0])\n    queue = deque([root])\n    i = 1\n    while queue and i < len(values):\n        node = queue.popleft()\n        if values[i] is not None:\n            node.left = TreeNode(values[i])\n            queue.append(node.left)\n        i += 1\n        if i < len(values) and values[i] is not None:\n            node.right = TreeNode(values[i])\n            queue.append(node.right)\n        i += 1\n    return root\n\ndef insert_all(values):\n    root = None\n    for v in values:\n        if root is None:\n            root = TreeNode(v)\n            continue\n        node = root\n        while node.val != v:\n            if v < node.val:\n                if node.left is None:\n                    node.left = TreeNode(v)\n                node = node.left\n            else:\n                if node.right is None:\n                    node.right = TreeNode(v)\n                node = node.right\n    return root\n\ndef _inorder(node):\n    out, stack = [], []\n    while stack or node:\n        while node:\n            stack.append(node)\n            node = node.left\n        node = stack.pop()\n        out.append(node.val)\n        node = node.right\n    return out\n\ndef _preorder(node):\n    out, stack = [], [node] if node else []\n    while stack:\n        n = stack.pop()\n        out.append(n.val)\n        for c in (n.right, n.left):\n            if c:\n                stack.append(c)\n    return out\n\ndef _shape(node):\n    if node is None:\n        return None\n    return (node.val, _shape(node.left), _shape(node.right))\n\ndef _valid(node):\n    vals = _inorder(node)\n    return all(a < b for a, b in zip(vals, vals[1:]))\n\ndef _rand_bst(rng, n, lo=-50, hi=50):\n    vals = rng.sample(range(lo, hi + 1), n)\n    return insert_all(vals), sorted(vals)\n\ndef _rand_tree(rng, n, lo=-9, hi=9):\n    vals = [rng.randint(lo, hi) if rng.random() < 0.8 else None\n            for _ in range(n)]\n    return build(vals)\n\nMAIN = [8, 3, 10, 1, 6, None, 14, None, None, 4, 7, 13]\n_rng = random.Random(30)\n\nfor pre in ([8, 5, 1, 7, 10, 12], [1, 3], [3, 1], [5],\n            [4, 2, 1, 3, 6, 5, 7], [-2, -9, 0]):\n    t = bst_from_preorder(pre)\n    assert _preorder(t) == pre and _valid(t)\nassert bst_from_preorder([]) is None\nt = bst_from_preorder([8, 5, 1, 7, 10, 12])\nassert t.val == 8 and t.left.val == 5 and t.right.val == 10\nassert t.left.right.val == 7 and t.right.right.val == 12\nup = list(range(1, 300))\nassert _preorder(bst_from_preorder(up)) == up\ndown = list(range(299, 0, -1))\nassert _preorder(bst_from_preorder(down)) == down\nfor _ in range(100):\n    vals = _rng.sample(range(-50, 50), _rng.randint(1, 30))\n    pre = _preorder(insert_all(vals))\n    t = bst_from_preorder(pre)\n    assert _shape(t) == _shape(insert_all(vals))"
+    },
+    {
+     "name": "Upper bounds",
+     "idea": "Read the preorder once, left to right. Each recursive call is given the bound its values must stay below. It takes the next value as its root if it fits; then the left subtree is built with the root's value as the bound, and the right subtree with the caller's bound.",
+     "code": "# TreeNode and build() are from the start of the section.\ndef bst_from_preorder(pre):\n    i = 0\n\n    def make(bound):\n        nonlocal i\n        if i == len(pre) or pre[i] > bound:\n            return None\n        node = TreeNode(pre[i])\n        i += 1\n        node.left = make(node.val)\n        node.right = make(bound)\n        return node\n\n    return make(float(\"inf\"))",
+     "time": "O(n)",
+     "space": "O(h)",
+     "why": "Each value is read once and becomes a node once. Every call either makes a node or returns `None` straight away, and each node makes at most two such empty calls, so the work is `O(n)`. No sorting and no dictionary: the bound replaces the inorder lookup. The recursion goes `O(h)` deep.",
+     "test": "from collections import deque\nimport random\n\nclass TreeNode:\n    def __init__(self, val, left=None, right=None):\n        self.val = val\n        self.left = left\n        self.right = right\n\ndef build(values):\n    if not values or values[0] is None:\n        return None\n    root = TreeNode(values[0])\n    queue = deque([root])\n    i = 1\n    while queue and i < len(values):\n        node = queue.popleft()\n        if values[i] is not None:\n            node.left = TreeNode(values[i])\n            queue.append(node.left)\n        i += 1\n        if i < len(values) and values[i] is not None:\n            node.right = TreeNode(values[i])\n            queue.append(node.right)\n        i += 1\n    return root\n\ndef insert_all(values):\n    root = None\n    for v in values:\n        if root is None:\n            root = TreeNode(v)\n            continue\n        node = root\n        while node.val != v:\n            if v < node.val:\n                if node.left is None:\n                    node.left = TreeNode(v)\n                node = node.left\n            else:\n                if node.right is None:\n                    node.right = TreeNode(v)\n                node = node.right\n    return root\n\ndef _inorder(node):\n    out, stack = [], []\n    while stack or node:\n        while node:\n            stack.append(node)\n            node = node.left\n        node = stack.pop()\n        out.append(node.val)\n        node = node.right\n    return out\n\ndef _preorder(node):\n    out, stack = [], [node] if node else []\n    while stack:\n        n = stack.pop()\n        out.append(n.val)\n        for c in (n.right, n.left):\n            if c:\n                stack.append(c)\n    return out\n\ndef _shape(node):\n    if node is None:\n        return None\n    return (node.val, _shape(node.left), _shape(node.right))\n\ndef _valid(node):\n    vals = _inorder(node)\n    return all(a < b for a, b in zip(vals, vals[1:]))\n\ndef _rand_bst(rng, n, lo=-50, hi=50):\n    vals = rng.sample(range(lo, hi + 1), n)\n    return insert_all(vals), sorted(vals)\n\ndef _rand_tree(rng, n, lo=-9, hi=9):\n    vals = [rng.randint(lo, hi) if rng.random() < 0.8 else None\n            for _ in range(n)]\n    return build(vals)\n\nMAIN = [8, 3, 10, 1, 6, None, 14, None, None, 4, 7, 13]\n_rng = random.Random(30)\n\nfor pre in ([8, 5, 1, 7, 10, 12], [1, 3], [3, 1], [5],\n            [4, 2, 1, 3, 6, 5, 7], [-2, -9, 0]):\n    t = bst_from_preorder(pre)\n    assert _preorder(t) == pre and _valid(t)\nassert bst_from_preorder([]) is None\nt = bst_from_preorder([8, 5, 1, 7, 10, 12])\nassert t.val == 8 and t.left.val == 5 and t.right.val == 10\nassert t.left.right.val == 7 and t.right.right.val == 12\nup = list(range(1, 300))\nassert _preorder(bst_from_preorder(up)) == up\ndown = list(range(299, 0, -1))\nassert _preorder(bst_from_preorder(down)) == down\nfor _ in range(100):\n    vals = _rng.sample(range(-50, 50), _rng.randint(1, 30))\n    pre = _preorder(insert_all(vals))\n    t = bst_from_preorder(pre)\n    assert _shape(t) == _shape(insert_all(vals))"
+    }
+   ],
+   "takeaway": "In preorder, a subtree's values come in one run; a bound tells you where the run ends."
+  },
+  {
+   "t": "drill",
+   "lvl": "medium",
+   "title": "Inorder successor and predecessor",
+   "tag": "successor",
+   "stmt": "Write `pred_succ(root, key)` that returns a tuple `(predecessor, successor)` for `key` in a BST with distinct values. The predecessor is the largest value strictly smaller than `key`, and the successor is the smallest value strictly larger. `key` need not be in the tree. Use `None` for one that does not exist.",
+   "ex": "[8, 3, 10, 1, 6, None, 14, None, None, 4, 7, 13], key 6  ->  (4, 7)\nsame tree, key 5  ->  (4, 6)\nsame tree, key 14  ->  (13, None)",
+   "hint": "This is floor and ceil with strict comparisons.",
+   "approaches": [
+    {
+     "name": "Inorder into a list",
+     "idea": "Build the sorted list, then scan it: the predecessor is the last value below `key`, the successor the first value above it.",
+     "code": "# TreeNode and build() are from the start of the section.\ndef pred_succ(root, key):\n    vals = []\n\n    def inorder(node):\n        if node is not None:\n            inorder(node.left)\n            vals.append(node.val)\n            inorder(node.right)\n\n    inorder(root)\n    pred = succ = None\n    for v in vals:\n        if v < key:\n            pred = v\n        elif v > key and succ is None:\n            succ = v\n    return pred, succ",
+     "time": "O(n)",
+     "space": "O(n)",
+     "why": "All `n` nodes are visited and stored, then scanned once.",
+     "test": "from collections import deque\nimport random\n\nclass TreeNode:\n    def __init__(self, val, left=None, right=None):\n        self.val = val\n        self.left = left\n        self.right = right\n\ndef build(values):\n    if not values or values[0] is None:\n        return None\n    root = TreeNode(values[0])\n    queue = deque([root])\n    i = 1\n    while queue and i < len(values):\n        node = queue.popleft()\n        if values[i] is not None:\n            node.left = TreeNode(values[i])\n            queue.append(node.left)\n        i += 1\n        if i < len(values) and values[i] is not None:\n            node.right = TreeNode(values[i])\n            queue.append(node.right)\n        i += 1\n    return root\n\ndef insert_all(values):\n    root = None\n    for v in values:\n        if root is None:\n            root = TreeNode(v)\n            continue\n        node = root\n        while node.val != v:\n            if v < node.val:\n                if node.left is None:\n                    node.left = TreeNode(v)\n                node = node.left\n            else:\n                if node.right is None:\n                    node.right = TreeNode(v)\n                node = node.right\n    return root\n\ndef _inorder(node):\n    out, stack = [], []\n    while stack or node:\n        while node:\n            stack.append(node)\n            node = node.left\n        node = stack.pop()\n        out.append(node.val)\n        node = node.right\n    return out\n\ndef _preorder(node):\n    out, stack = [], [node] if node else []\n    while stack:\n        n = stack.pop()\n        out.append(n.val)\n        for c in (n.right, n.left):\n            if c:\n                stack.append(c)\n    return out\n\ndef _shape(node):\n    if node is None:\n        return None\n    return (node.val, _shape(node.left), _shape(node.right))\n\ndef _valid(node):\n    vals = _inorder(node)\n    return all(a < b for a, b in zip(vals, vals[1:]))\n\ndef _rand_bst(rng, n, lo=-50, hi=50):\n    vals = rng.sample(range(lo, hi + 1), n)\n    return insert_all(vals), sorted(vals)\n\ndef _rand_tree(rng, n, lo=-9, hi=9):\n    vals = [rng.randint(lo, hi) if rng.random() < 0.8 else None\n            for _ in range(n)]\n    return build(vals)\n\nMAIN = [8, 3, 10, 1, 6, None, 14, None, None, 4, 7, 13]\n_rng = random.Random(30)\n\nroot = build(MAIN)\nassert pred_succ(root, 6) == (4, 7)\nassert pred_succ(root, 8) == (7, 10)\nassert pred_succ(root, 1) == (None, 3)\nassert pred_succ(root, 14) == (13, None)\nassert pred_succ(root, 5) == (4, 6)\nassert pred_succ(root, 100) == (14, None)\nassert pred_succ(None, 3) == (None, None)\nassert pred_succ(TreeNode(5), 5) == (None, None)\nsk = insert_all(range(1, 300))\nassert pred_succ(sk, 150) == (149, 151)\nfor _ in range(200):\n    t, vals = _rand_bst(_rng, _rng.randint(0, 25))\n    key = _rng.randint(-55, 55)\n    p = max((v for v in vals if v < key), default=None)\n    s = min((v for v in vals if v > key), default=None)\n    assert pred_succ(t, key) == (p, s)"
+    },
+    {
+     "name": "Two walks down",
+     "idea": "For the successor, walk down from the root: a node above `key` is a candidate, so remember it and go left to look for a smaller one; otherwise go right. The predecessor walk is the mirror image.",
+     "code": "# TreeNode and build() are from the start of the section.\ndef pred_succ(root, key):\n    succ, node = None, root\n    while node is not None:\n        if node.val > key:\n            succ = node.val\n            node = node.left\n        else:\n            node = node.right\n    pred, node = None, root\n    while node is not None:\n        if node.val < key:\n            pred = node.val\n            node = node.right\n        else:\n            node = node.left\n    return pred, succ",
+     "time": "O(h)",
+     "space": "O(1)",
+     "why": "Each walk follows one path, at most `h + 1` nodes, and keeps two variables. When `key` is in the tree, the walk passes through it and continues into the right (or left) subtree, which is where the answer is if that subtree is not empty, so no special case is needed.",
+     "test": "from collections import deque\nimport random\n\nclass TreeNode:\n    def __init__(self, val, left=None, right=None):\n        self.val = val\n        self.left = left\n        self.right = right\n\ndef build(values):\n    if not values or values[0] is None:\n        return None\n    root = TreeNode(values[0])\n    queue = deque([root])\n    i = 1\n    while queue and i < len(values):\n        node = queue.popleft()\n        if values[i] is not None:\n            node.left = TreeNode(values[i])\n            queue.append(node.left)\n        i += 1\n        if i < len(values) and values[i] is not None:\n            node.right = TreeNode(values[i])\n            queue.append(node.right)\n        i += 1\n    return root\n\ndef insert_all(values):\n    root = None\n    for v in values:\n        if root is None:\n            root = TreeNode(v)\n            continue\n        node = root\n        while node.val != v:\n            if v < node.val:\n                if node.left is None:\n                    node.left = TreeNode(v)\n                node = node.left\n            else:\n                if node.right is None:\n                    node.right = TreeNode(v)\n                node = node.right\n    return root\n\ndef _inorder(node):\n    out, stack = [], []\n    while stack or node:\n        while node:\n            stack.append(node)\n            node = node.left\n        node = stack.pop()\n        out.append(node.val)\n        node = node.right\n    return out\n\ndef _preorder(node):\n    out, stack = [], [node] if node else []\n    while stack:\n        n = stack.pop()\n        out.append(n.val)\n        for c in (n.right, n.left):\n            if c:\n                stack.append(c)\n    return out\n\ndef _shape(node):\n    if node is None:\n        return None\n    return (node.val, _shape(node.left), _shape(node.right))\n\ndef _valid(node):\n    vals = _inorder(node)\n    return all(a < b for a, b in zip(vals, vals[1:]))\n\ndef _rand_bst(rng, n, lo=-50, hi=50):\n    vals = rng.sample(range(lo, hi + 1), n)\n    return insert_all(vals), sorted(vals)\n\ndef _rand_tree(rng, n, lo=-9, hi=9):\n    vals = [rng.randint(lo, hi) if rng.random() < 0.8 else None\n            for _ in range(n)]\n    return build(vals)\n\nMAIN = [8, 3, 10, 1, 6, None, 14, None, None, 4, 7, 13]\n_rng = random.Random(30)\n\nroot = build(MAIN)\nassert pred_succ(root, 6) == (4, 7)\nassert pred_succ(root, 8) == (7, 10)\nassert pred_succ(root, 1) == (None, 3)\nassert pred_succ(root, 14) == (13, None)\nassert pred_succ(root, 5) == (4, 6)\nassert pred_succ(root, 100) == (14, None)\nassert pred_succ(None, 3) == (None, None)\nassert pred_succ(TreeNode(5), 5) == (None, None)\nsk = insert_all(range(1, 300))\nassert pred_succ(sk, 150) == (149, 151)\nfor _ in range(200):\n    t, vals = _rand_bst(_rng, _rng.randint(0, 25))\n    key = _rng.randint(-55, 55)\n    p = max((v for v in vals if v < key), default=None)\n    s = min((v for v in vals if v > key), default=None)\n    assert pred_succ(t, key) == (p, s)"
+    }
+   ],
+   "takeaway": "Successor and predecessor are a ceil and a floor that refuse to accept `key` itself."
+  },
+  {
+   "t": "drill",
+   "lvl": "medium",
+   "title": "BST iterator",
+   "tag": "controlled inorder",
+   "stmt": "Write a class `BSTIterator` built from the root of a BST (possibly empty). `next()` returns the next smallest value not yet returned, and `has_next()` returns whether there is one. `next()` is only called when `has_next()` would be `True`. Several iterators may exist at once and must not affect each other.",
+   "ex": "it = BSTIterator(tree [7, 3, 15, None, None, 9, 20])\nit.next(), it.next(), it.has_next()  ->  3, 7, True\nit.next(), it.next(), it.next(), it.has_next()  ->  9, 15, 20, False",
+   "hint": "Keep only the nodes that are still waiting, along one path.",
+   "approaches": [
+    {
+     "name": "Flatten up front",
+     "idea": "Build the whole inorder list in the constructor and hand it out with an index.",
+     "code": "# TreeNode and build() are from the start of the section.\nclass BSTIterator:\n    def __init__(self, root):\n        self.vals = []\n        self._walk(root)\n        self.i = 0\n\n    def _walk(self, node):\n        if node is not None:\n            self._walk(node.left)\n            self.vals.append(node.val)\n            self._walk(node.right)\n\n    def next(self):\n        self.i += 1\n        return self.vals[self.i - 1]\n\n    def has_next(self):\n        return self.i < len(self.vals)",
+     "time": "O(n) setup, O(1) per call",
+     "space": "O(n)",
+     "why": "The constructor visits all `n` nodes once; after that each call is a list index. But the list holds all `n` values for the whole life of the iterator, even if only a few are read.",
+     "test": "from collections import deque\nimport random\n\nclass TreeNode:\n    def __init__(self, val, left=None, right=None):\n        self.val = val\n        self.left = left\n        self.right = right\n\ndef build(values):\n    if not values or values[0] is None:\n        return None\n    root = TreeNode(values[0])\n    queue = deque([root])\n    i = 1\n    while queue and i < len(values):\n        node = queue.popleft()\n        if values[i] is not None:\n            node.left = TreeNode(values[i])\n            queue.append(node.left)\n        i += 1\n        if i < len(values) and values[i] is not None:\n            node.right = TreeNode(values[i])\n            queue.append(node.right)\n        i += 1\n    return root\n\ndef insert_all(values):\n    root = None\n    for v in values:\n        if root is None:\n            root = TreeNode(v)\n            continue\n        node = root\n        while node.val != v:\n            if v < node.val:\n                if node.left is None:\n                    node.left = TreeNode(v)\n                node = node.left\n            else:\n                if node.right is None:\n                    node.right = TreeNode(v)\n                node = node.right\n    return root\n\ndef _inorder(node):\n    out, stack = [], []\n    while stack or node:\n        while node:\n            stack.append(node)\n            node = node.left\n        node = stack.pop()\n        out.append(node.val)\n        node = node.right\n    return out\n\ndef _preorder(node):\n    out, stack = [], [node] if node else []\n    while stack:\n        n = stack.pop()\n        out.append(n.val)\n        for c in (n.right, n.left):\n            if c:\n                stack.append(c)\n    return out\n\ndef _shape(node):\n    if node is None:\n        return None\n    return (node.val, _shape(node.left), _shape(node.right))\n\ndef _valid(node):\n    vals = _inorder(node)\n    return all(a < b for a, b in zip(vals, vals[1:]))\n\ndef _rand_bst(rng, n, lo=-50, hi=50):\n    vals = rng.sample(range(lo, hi + 1), n)\n    return insert_all(vals), sorted(vals)\n\ndef _rand_tree(rng, n, lo=-9, hi=9):\n    vals = [rng.randint(lo, hi) if rng.random() < 0.8 else None\n            for _ in range(n)]\n    return build(vals)\n\nMAIN = [8, 3, 10, 1, 6, None, 14, None, None, 4, 7, 13]\n_rng = random.Random(30)\n\ndef run(root, check_twice=False):\n    it, out = BSTIterator(root), []\n    while it.has_next():\n        if check_twice:\n            assert it.has_next()\n        out.append(it.next())\n    assert not it.has_next()\n    return out\n\nassert run(build(MAIN)) == [1, 3, 4, 6, 7, 8, 10, 13, 14]\nassert run(None) == []\nassert run(TreeNode(5)) == [5]\nassert run(insert_all(range(1, 300))) == list(range(1, 300))\nassert run(insert_all(range(299, 0, -1)), True) == list(range(1, 300))\na = BSTIterator(build(MAIN))\nb = BSTIterator(build(MAIN))\nassert a.next() == 1 and a.next() == 3 and b.next() == 1\nfor _ in range(50):\n    t, vals = _rand_bst(_rng, _rng.randint(0, 30))\n    assert run(t, True) == vals"
+    },
+    {
+     "name": "Controlled inorder with a stack",
+     "idea": "Push the left spine of the root. `next()` pops the top node, pushes the left spine of that node's right child, and returns the popped value. `has_next()` checks whether the stack is empty.",
+     "code": "# TreeNode and build() are from the start of the section.\nclass BSTIterator:\n    def __init__(self, root):\n        self.stack = []\n        self._push_left(root)\n\n    def _push_left(self, node):\n        while node is not None:\n            self.stack.append(node)\n            node = node.left\n\n    def next(self):\n        node = self.stack.pop()\n        self._push_left(node.right)\n        return node.val\n\n    def has_next(self):\n        return bool(self.stack)",
+     "time": "O(1) amortised per call",
+     "space": "O(h)",
+     "why": "A single `next()` can push up to `h` nodes, but across all `n` calls each node is pushed once and popped once, so the total is `O(n)` and the average per call is `O(1)`. The stack only ever holds nodes along one path from the root, so it never has more than `h + 1` entries.",
+     "test": "from collections import deque\nimport random\n\nclass TreeNode:\n    def __init__(self, val, left=None, right=None):\n        self.val = val\n        self.left = left\n        self.right = right\n\ndef build(values):\n    if not values or values[0] is None:\n        return None\n    root = TreeNode(values[0])\n    queue = deque([root])\n    i = 1\n    while queue and i < len(values):\n        node = queue.popleft()\n        if values[i] is not None:\n            node.left = TreeNode(values[i])\n            queue.append(node.left)\n        i += 1\n        if i < len(values) and values[i] is not None:\n            node.right = TreeNode(values[i])\n            queue.append(node.right)\n        i += 1\n    return root\n\ndef insert_all(values):\n    root = None\n    for v in values:\n        if root is None:\n            root = TreeNode(v)\n            continue\n        node = root\n        while node.val != v:\n            if v < node.val:\n                if node.left is None:\n                    node.left = TreeNode(v)\n                node = node.left\n            else:\n                if node.right is None:\n                    node.right = TreeNode(v)\n                node = node.right\n    return root\n\ndef _inorder(node):\n    out, stack = [], []\n    while stack or node:\n        while node:\n            stack.append(node)\n            node = node.left\n        node = stack.pop()\n        out.append(node.val)\n        node = node.right\n    return out\n\ndef _preorder(node):\n    out, stack = [], [node] if node else []\n    while stack:\n        n = stack.pop()\n        out.append(n.val)\n        for c in (n.right, n.left):\n            if c:\n                stack.append(c)\n    return out\n\ndef _shape(node):\n    if node is None:\n        return None\n    return (node.val, _shape(node.left), _shape(node.right))\n\ndef _valid(node):\n    vals = _inorder(node)\n    return all(a < b for a, b in zip(vals, vals[1:]))\n\ndef _rand_bst(rng, n, lo=-50, hi=50):\n    vals = rng.sample(range(lo, hi + 1), n)\n    return insert_all(vals), sorted(vals)\n\ndef _rand_tree(rng, n, lo=-9, hi=9):\n    vals = [rng.randint(lo, hi) if rng.random() < 0.8 else None\n            for _ in range(n)]\n    return build(vals)\n\nMAIN = [8, 3, 10, 1, 6, None, 14, None, None, 4, 7, 13]\n_rng = random.Random(30)\n\ndef run(root, check_twice=False):\n    it, out = BSTIterator(root), []\n    while it.has_next():\n        if check_twice:\n            assert it.has_next()\n        out.append(it.next())\n    assert not it.has_next()\n    return out\n\nassert run(build(MAIN)) == [1, 3, 4, 6, 7, 8, 10, 13, 14]\nassert run(None) == []\nassert run(TreeNode(5)) == [5]\nassert run(insert_all(range(1, 300))) == list(range(1, 300))\nassert run(insert_all(range(299, 0, -1)), True) == list(range(1, 300))\na = BSTIterator(build(MAIN))\nb = BSTIterator(build(MAIN))\nassert a.next() == 1 and a.next() == 3 and b.next() == 1\nfor _ in range(50):\n    t, vals = _rand_bst(_rng, _rng.randint(0, 30))\n    assert run(t, True) == vals"
+    }
+   ],
+   "takeaway": "Pause an inorder walk by keeping its stack; each node is pushed and popped once, so the average call is O(1)."
+  },
+  {
+   "t": "drill",
+   "lvl": "medium",
+   "title": "Two sum in a BST",
+   "tag": "two iterators",
+   "stmt": "Write `two_sum_bst(root, target)` that returns `True` if two different nodes of a BST have values that add up to `target`, otherwise `False`. Values are distinct and may be negative. A node cannot be paired with itself.",
+   "ex": "[8, 3, 10, 1, 6, None, 14, None, None, 4, 7, 13], 16  ->  True   (3 + 13)\nsame tree, 28  ->  False   (14 + 14 would use one node twice)\nempty tree, 0  ->  False",
+   "hint": "Two pointers work on a sorted list. Can you get the sorted values one at a time from each end?",
+   "approaches": [
+    {
+     "name": "Set of seen values",
+     "idea": "Walk the tree in any order. For each value `v`, if `target - v` was seen already, there is a pair; otherwise add `v` to the set.",
+     "code": "# TreeNode and build() are from the start of the section.\ndef two_sum_bst(root, target):\n    seen, stack = set(), [root] if root else []\n    while stack:\n        node = stack.pop()\n        if target - node.val in seen:\n            return True\n        seen.add(node.val)\n        for child in (node.left, node.right):\n            if child is not None:\n                stack.append(child)\n    return False",
+     "time": "O(n)",
+     "space": "O(n)",
+     "why": "Each node is visited once with an `O(1)` average set lookup. The set can grow to `n` values. Because a value is checked before it is added, a node is never paired with itself. This ignores the BST rule completely.",
+     "test": "from collections import deque\nimport random\n\nclass TreeNode:\n    def __init__(self, val, left=None, right=None):\n        self.val = val\n        self.left = left\n        self.right = right\n\ndef build(values):\n    if not values or values[0] is None:\n        return None\n    root = TreeNode(values[0])\n    queue = deque([root])\n    i = 1\n    while queue and i < len(values):\n        node = queue.popleft()\n        if values[i] is not None:\n            node.left = TreeNode(values[i])\n            queue.append(node.left)\n        i += 1\n        if i < len(values) and values[i] is not None:\n            node.right = TreeNode(values[i])\n            queue.append(node.right)\n        i += 1\n    return root\n\ndef insert_all(values):\n    root = None\n    for v in values:\n        if root is None:\n            root = TreeNode(v)\n            continue\n        node = root\n        while node.val != v:\n            if v < node.val:\n                if node.left is None:\n                    node.left = TreeNode(v)\n                node = node.left\n            else:\n                if node.right is None:\n                    node.right = TreeNode(v)\n                node = node.right\n    return root\n\ndef _inorder(node):\n    out, stack = [], []\n    while stack or node:\n        while node:\n            stack.append(node)\n            node = node.left\n        node = stack.pop()\n        out.append(node.val)\n        node = node.right\n    return out\n\ndef _preorder(node):\n    out, stack = [], [node] if node else []\n    while stack:\n        n = stack.pop()\n        out.append(n.val)\n        for c in (n.right, n.left):\n            if c:\n                stack.append(c)\n    return out\n\ndef _shape(node):\n    if node is None:\n        return None\n    return (node.val, _shape(node.left), _shape(node.right))\n\ndef _valid(node):\n    vals = _inorder(node)\n    return all(a < b for a, b in zip(vals, vals[1:]))\n\ndef _rand_bst(rng, n, lo=-50, hi=50):\n    vals = rng.sample(range(lo, hi + 1), n)\n    return insert_all(vals), sorted(vals)\n\ndef _rand_tree(rng, n, lo=-9, hi=9):\n    vals = [rng.randint(lo, hi) if rng.random() < 0.8 else None\n            for _ in range(n)]\n    return build(vals)\n\nMAIN = [8, 3, 10, 1, 6, None, 14, None, None, 4, 7, 13]\n_rng = random.Random(30)\n\nroot = build(MAIN)\nassert two_sum_bst(root, 16) is True\nassert two_sum_bst(root, 9) is True\nassert two_sum_bst(root, 27) is True\nassert two_sum_bst(root, 2) is False\nassert two_sum_bst(root, 28) is False\nassert two_sum_bst(root, 100) is False\nassert two_sum_bst(None, 0) is False\nassert two_sum_bst(TreeNode(5), 10) is False\nassert two_sum_bst(insert_all([0, -3, 3]), 0) is True\nsk = insert_all(range(1, 300))\nassert two_sum_bst(sk, 597) is True\nassert two_sum_bst(sk, 598) is False\nfor _ in range(200):\n    t, vals = _rand_bst(_rng, _rng.randint(0, 20))\n    target = _rng.randint(-100, 100)\n    want = any(a + b == target\n               for i, a in enumerate(vals) for b in vals[i + 1:])\n    assert two_sum_bst(t, target) is want"
+    },
+    {
+     "name": "Inorder list and two pointers",
+     "idea": "Build the sorted list with an inorder walk. Put `i` at the start and `j` at the end. If the sum is too small, move `i` right; if too big, move `j` left; stop when they meet.",
+     "code": "# TreeNode and build() are from the start of the section.\ndef two_sum_bst(root, target):\n    vals = []\n\n    def inorder(node):\n        if node is not None:\n            inorder(node.left)\n            vals.append(node.val)\n            inorder(node.right)\n\n    inorder(root)\n    i, j = 0, len(vals) - 1\n    while i < j:\n        s = vals[i] + vals[j]\n        if s == target:\n            return True\n        if s < target:\n            i += 1\n        else:\n            j -= 1\n    return False",
+     "time": "O(n)",
+     "space": "O(n)",
+     "why": "The walk is `O(n)` and each pointer move discards one value for good, so at most `n` moves. The list still stores all `n` values. Using sorted order replaces hashing, but not the memory.",
+     "test": "from collections import deque\nimport random\n\nclass TreeNode:\n    def __init__(self, val, left=None, right=None):\n        self.val = val\n        self.left = left\n        self.right = right\n\ndef build(values):\n    if not values or values[0] is None:\n        return None\n    root = TreeNode(values[0])\n    queue = deque([root])\n    i = 1\n    while queue and i < len(values):\n        node = queue.popleft()\n        if values[i] is not None:\n            node.left = TreeNode(values[i])\n            queue.append(node.left)\n        i += 1\n        if i < len(values) and values[i] is not None:\n            node.right = TreeNode(values[i])\n            queue.append(node.right)\n        i += 1\n    return root\n\ndef insert_all(values):\n    root = None\n    for v in values:\n        if root is None:\n            root = TreeNode(v)\n            continue\n        node = root\n        while node.val != v:\n            if v < node.val:\n                if node.left is None:\n                    node.left = TreeNode(v)\n                node = node.left\n            else:\n                if node.right is None:\n                    node.right = TreeNode(v)\n                node = node.right\n    return root\n\ndef _inorder(node):\n    out, stack = [], []\n    while stack or node:\n        while node:\n            stack.append(node)\n            node = node.left\n        node = stack.pop()\n        out.append(node.val)\n        node = node.right\n    return out\n\ndef _preorder(node):\n    out, stack = [], [node] if node else []\n    while stack:\n        n = stack.pop()\n        out.append(n.val)\n        for c in (n.right, n.left):\n            if c:\n                stack.append(c)\n    return out\n\ndef _shape(node):\n    if node is None:\n        return None\n    return (node.val, _shape(node.left), _shape(node.right))\n\ndef _valid(node):\n    vals = _inorder(node)\n    return all(a < b for a, b in zip(vals, vals[1:]))\n\ndef _rand_bst(rng, n, lo=-50, hi=50):\n    vals = rng.sample(range(lo, hi + 1), n)\n    return insert_all(vals), sorted(vals)\n\ndef _rand_tree(rng, n, lo=-9, hi=9):\n    vals = [rng.randint(lo, hi) if rng.random() < 0.8 else None\n            for _ in range(n)]\n    return build(vals)\n\nMAIN = [8, 3, 10, 1, 6, None, 14, None, None, 4, 7, 13]\n_rng = random.Random(30)\n\nroot = build(MAIN)\nassert two_sum_bst(root, 16) is True\nassert two_sum_bst(root, 9) is True\nassert two_sum_bst(root, 27) is True\nassert two_sum_bst(root, 2) is False\nassert two_sum_bst(root, 28) is False\nassert two_sum_bst(root, 100) is False\nassert two_sum_bst(None, 0) is False\nassert two_sum_bst(TreeNode(5), 10) is False\nassert two_sum_bst(insert_all([0, -3, 3]), 0) is True\nsk = insert_all(range(1, 300))\nassert two_sum_bst(sk, 597) is True\nassert two_sum_bst(sk, 598) is False\nfor _ in range(200):\n    t, vals = _rand_bst(_rng, _rng.randint(0, 20))\n    target = _rng.randint(-100, 100)\n    want = any(a + b == target\n               for i, a in enumerate(vals) for b in vals[i + 1:])\n    assert two_sum_bst(t, target) is want"
+    },
+    {
+     "name": "Two stack iterators",
+     "idea": "Replace the list with two controlled inorder stacks: one produces values in increasing order (left spines), the other in decreasing order (right spines). They play the parts of `i` and `j`.",
+     "code": "# TreeNode and build() are from the start of the section.\ndef two_sum_bst(root, target):\n    low, high = [], []\n\n    def push(stack, node, side):\n        while node is not None:\n            stack.append(node)\n            node = getattr(node, side)\n\n    def step(stack, side, other):\n        node = stack.pop()\n        push(stack, getattr(node, other), side)\n\n    push(low, root, \"left\")\n    push(high, root, \"right\")\n    while low and high and low[-1] is not high[-1]:\n        s = low[-1].val + high[-1].val\n        if s == target:\n            return True\n        if s < target:\n            step(low, \"left\", \"right\")\n        else:\n            step(high, \"right\", \"left\")\n    return False",
+     "time": "O(n)",
+     "space": "O(h)",
+     "why": "Each step pops one node from one stack and the two meet after at most `n` steps; every node is pushed at most once per stack, so the total work is `O(n)`. Each stack holds one path, so the memory is `O(h)` instead of `O(n)`. The loop stops when both stacks show the same node, which is the meeting point of the two pointers.",
+     "test": "from collections import deque\nimport random\n\nclass TreeNode:\n    def __init__(self, val, left=None, right=None):\n        self.val = val\n        self.left = left\n        self.right = right\n\ndef build(values):\n    if not values or values[0] is None:\n        return None\n    root = TreeNode(values[0])\n    queue = deque([root])\n    i = 1\n    while queue and i < len(values):\n        node = queue.popleft()\n        if values[i] is not None:\n            node.left = TreeNode(values[i])\n            queue.append(node.left)\n        i += 1\n        if i < len(values) and values[i] is not None:\n            node.right = TreeNode(values[i])\n            queue.append(node.right)\n        i += 1\n    return root\n\ndef insert_all(values):\n    root = None\n    for v in values:\n        if root is None:\n            root = TreeNode(v)\n            continue\n        node = root\n        while node.val != v:\n            if v < node.val:\n                if node.left is None:\n                    node.left = TreeNode(v)\n                node = node.left\n            else:\n                if node.right is None:\n                    node.right = TreeNode(v)\n                node = node.right\n    return root\n\ndef _inorder(node):\n    out, stack = [], []\n    while stack or node:\n        while node:\n            stack.append(node)\n            node = node.left\n        node = stack.pop()\n        out.append(node.val)\n        node = node.right\n    return out\n\ndef _preorder(node):\n    out, stack = [], [node] if node else []\n    while stack:\n        n = stack.pop()\n        out.append(n.val)\n        for c in (n.right, n.left):\n            if c:\n                stack.append(c)\n    return out\n\ndef _shape(node):\n    if node is None:\n        return None\n    return (node.val, _shape(node.left), _shape(node.right))\n\ndef _valid(node):\n    vals = _inorder(node)\n    return all(a < b for a, b in zip(vals, vals[1:]))\n\ndef _rand_bst(rng, n, lo=-50, hi=50):\n    vals = rng.sample(range(lo, hi + 1), n)\n    return insert_all(vals), sorted(vals)\n\ndef _rand_tree(rng, n, lo=-9, hi=9):\n    vals = [rng.randint(lo, hi) if rng.random() < 0.8 else None\n            for _ in range(n)]\n    return build(vals)\n\nMAIN = [8, 3, 10, 1, 6, None, 14, None, None, 4, 7, 13]\n_rng = random.Random(30)\n\nroot = build(MAIN)\nassert two_sum_bst(root, 16) is True\nassert two_sum_bst(root, 9) is True\nassert two_sum_bst(root, 27) is True\nassert two_sum_bst(root, 2) is False\nassert two_sum_bst(root, 28) is False\nassert two_sum_bst(root, 100) is False\nassert two_sum_bst(None, 0) is False\nassert two_sum_bst(TreeNode(5), 10) is False\nassert two_sum_bst(insert_all([0, -3, 3]), 0) is True\nsk = insert_all(range(1, 300))\nassert two_sum_bst(sk, 597) is True\nassert two_sum_bst(sk, 598) is False\nfor _ in range(200):\n    t, vals = _rand_bst(_rng, _rng.randint(0, 20))\n    target = _rng.randint(-100, 100)\n    want = any(a + b == target\n               for i, a in enumerate(vals) for b in vals[i + 1:])\n    assert two_sum_bst(t, target) is want"
+    }
+   ],
+   "takeaway": "Two pointers on a BST become two iterators: one walking up from the smallest value, one walking down from the largest."
+  },
+  {
+   "t": "drill",
+   "lvl": "hard",
+   "title": "Recover a BST with two swapped nodes",
+   "tag": "inorder drops",
+   "stmt": "The values of exactly two nodes in a BST with distinct values were swapped by mistake. Write `recover_bst(root)` that fixes the tree in place by swapping those two values back, without changing any links. It returns `None`. The tree has at least two nodes.",
+   "ex": "[1, 3, None, None, 2]  ->  becomes [3, 1, None, None, 2]\n[3, 1, 4, None, None, 2]  ->  becomes [2, 1, 4, None, None, 3]\n[2, 3, 1]  ->  becomes [2, 1, 3]",
+   "hint": "Write out the inorder values. Where is the order broken, and how many times?",
+   "approaches": [
+    {
+     "name": "Sort the values and write back",
+     "idea": "Collect the nodes in inorder. Their values should be sorted, so sort the values and write them back into the nodes in the same order.",
+     "code": "# TreeNode and build() are from the start of the section.\ndef recover_bst(root):\n    nodes = []\n\n    def inorder(node):\n        if node is not None:\n            inorder(node.left)\n            nodes.append(node)\n            inorder(node.right)\n\n    inorder(root)\n    vals = sorted(n.val for n in nodes)\n    for node, v in zip(nodes, vals):\n        node.val = v",
+     "time": "O(n log n)",
+     "space": "O(n)",
+     "why": "Sorting `n` values is `O(n log n)`; the walk and the write-back are `O(n)`. The node list and the sorted values take `O(n)` space. It never uses the fact that only two values are out of place.",
+     "test": "from collections import deque\nimport random\n\nclass TreeNode:\n    def __init__(self, val, left=None, right=None):\n        self.val = val\n        self.left = left\n        self.right = right\n\ndef build(values):\n    if not values or values[0] is None:\n        return None\n    root = TreeNode(values[0])\n    queue = deque([root])\n    i = 1\n    while queue and i < len(values):\n        node = queue.popleft()\n        if values[i] is not None:\n            node.left = TreeNode(values[i])\n            queue.append(node.left)\n        i += 1\n        if i < len(values) and values[i] is not None:\n            node.right = TreeNode(values[i])\n            queue.append(node.right)\n        i += 1\n    return root\n\ndef insert_all(values):\n    root = None\n    for v in values:\n        if root is None:\n            root = TreeNode(v)\n            continue\n        node = root\n        while node.val != v:\n            if v < node.val:\n                if node.left is None:\n                    node.left = TreeNode(v)\n                node = node.left\n            else:\n                if node.right is None:\n                    node.right = TreeNode(v)\n                node = node.right\n    return root\n\ndef _inorder(node):\n    out, stack = [], []\n    while stack or node:\n        while node:\n            stack.append(node)\n            node = node.left\n        node = stack.pop()\n        out.append(node.val)\n        node = node.right\n    return out\n\ndef _preorder(node):\n    out, stack = [], [node] if node else []\n    while stack:\n        n = stack.pop()\n        out.append(n.val)\n        for c in (n.right, n.left):\n            if c:\n                stack.append(c)\n    return out\n\ndef _shape(node):\n    if node is None:\n        return None\n    return (node.val, _shape(node.left), _shape(node.right))\n\ndef _valid(node):\n    vals = _inorder(node)\n    return all(a < b for a, b in zip(vals, vals[1:]))\n\ndef _rand_bst(rng, n, lo=-50, hi=50):\n    vals = rng.sample(range(lo, hi + 1), n)\n    return insert_all(vals), sorted(vals)\n\ndef _rand_tree(rng, n, lo=-9, hi=9):\n    vals = [rng.randint(lo, hi) if rng.random() < 0.8 else None\n            for _ in range(n)]\n    return build(vals)\n\nMAIN = [8, 3, 10, 1, 6, None, 14, None, None, 4, 7, 13]\n_rng = random.Random(30)\n\ndef broken(vals, a, b):\n    t = insert_all(vals)\n    nodes, stack, node = [], [], t\n    while stack or node:\n        while node:\n            stack.append(node)\n            node = node.left\n        node = stack.pop()\n        nodes.append(node)\n        node = node.right\n    x, y = nodes[a], nodes[b]\n    x.val, y.val = y.val, x.val\n    return t\n\nfor vals, a, b in [([2, 1, 3], 0, 2), ([2, 1, 3], 0, 1),\n                   ([2, 1], 0, 1), ([1, 2], 0, 1),\n                   ([8, 3, 10, 1, 6, 14, 4, 7, 13], 2, 3),\n                   ([8, 3, 10, 1, 6, 14, 4, 7, 13], 0, 8),\n                   ([8, 3, 10, 1, 6, 14, 4, 7, 13], 1, 5)]:\n    t = broken(vals, a, b)\n    assert recover_bst(t) is None\n    assert _shape(t) == _shape(insert_all(vals))\nt = build([3, 1, 4, None, None, 2])\nrecover_bst(t)\nassert _shape(t) == _shape(build([2, 1, 4, None, None, 3]))\nsk = broken(list(range(1, 300)), 10, 250)\nrecover_bst(sk)\nassert _inorder(sk) == list(range(1, 300))\nfor _ in range(150):\n    n = _rng.randint(2, 30)\n    vals = _rng.sample(range(-50, 50), n)\n    a, b = _rng.sample(range(n), 2)\n    t = broken(vals, a, b)\n    recover_bst(t)\n    assert _shape(t) == _shape(insert_all(vals))"
+    },
+    {
+     "name": "Inorder with a previous pointer",
+     "idea": "Walk in inorder, remembering the previous node. At each drop (previous value bigger than current), set `first` to the previous node if it is not set yet, and always set `second` to the current node. Swap the values of `first` and `second` at the end.",
+     "code": "# TreeNode and build() are from the start of the section.\ndef recover_bst(root):\n    prev = first = second = None\n\n    def inorder(node):\n        nonlocal prev, first, second\n        if node is None:\n            return\n        inorder(node.left)\n        if prev is not None and prev.val > node.val:\n            if first is None:\n                first = prev\n            second = node\n        prev = node\n        inorder(node.right)\n\n    inorder(root)\n    first.val, second.val = second.val, first.val",
+     "time": "O(n)",
+     "space": "O(h)",
+     "why": "One inorder walk visits each node once with a constant check, so `O(n)`, and no sorting. Instead of a list, only three node references are kept, plus the `O(h)` recursion stack. This handles both cases: one drop (neighbours swapped) sets `first` and `second` at the same drop, two drops set `second` again at the second one.",
+     "test": "from collections import deque\nimport random\n\nclass TreeNode:\n    def __init__(self, val, left=None, right=None):\n        self.val = val\n        self.left = left\n        self.right = right\n\ndef build(values):\n    if not values or values[0] is None:\n        return None\n    root = TreeNode(values[0])\n    queue = deque([root])\n    i = 1\n    while queue and i < len(values):\n        node = queue.popleft()\n        if values[i] is not None:\n            node.left = TreeNode(values[i])\n            queue.append(node.left)\n        i += 1\n        if i < len(values) and values[i] is not None:\n            node.right = TreeNode(values[i])\n            queue.append(node.right)\n        i += 1\n    return root\n\ndef insert_all(values):\n    root = None\n    for v in values:\n        if root is None:\n            root = TreeNode(v)\n            continue\n        node = root\n        while node.val != v:\n            if v < node.val:\n                if node.left is None:\n                    node.left = TreeNode(v)\n                node = node.left\n            else:\n                if node.right is None:\n                    node.right = TreeNode(v)\n                node = node.right\n    return root\n\ndef _inorder(node):\n    out, stack = [], []\n    while stack or node:\n        while node:\n            stack.append(node)\n            node = node.left\n        node = stack.pop()\n        out.append(node.val)\n        node = node.right\n    return out\n\ndef _preorder(node):\n    out, stack = [], [node] if node else []\n    while stack:\n        n = stack.pop()\n        out.append(n.val)\n        for c in (n.right, n.left):\n            if c:\n                stack.append(c)\n    return out\n\ndef _shape(node):\n    if node is None:\n        return None\n    return (node.val, _shape(node.left), _shape(node.right))\n\ndef _valid(node):\n    vals = _inorder(node)\n    return all(a < b for a, b in zip(vals, vals[1:]))\n\ndef _rand_bst(rng, n, lo=-50, hi=50):\n    vals = rng.sample(range(lo, hi + 1), n)\n    return insert_all(vals), sorted(vals)\n\ndef _rand_tree(rng, n, lo=-9, hi=9):\n    vals = [rng.randint(lo, hi) if rng.random() < 0.8 else None\n            for _ in range(n)]\n    return build(vals)\n\nMAIN = [8, 3, 10, 1, 6, None, 14, None, None, 4, 7, 13]\n_rng = random.Random(30)\n\ndef broken(vals, a, b):\n    t = insert_all(vals)\n    nodes, stack, node = [], [], t\n    while stack or node:\n        while node:\n            stack.append(node)\n            node = node.left\n        node = stack.pop()\n        nodes.append(node)\n        node = node.right\n    x, y = nodes[a], nodes[b]\n    x.val, y.val = y.val, x.val\n    return t\n\nfor vals, a, b in [([2, 1, 3], 0, 2), ([2, 1, 3], 0, 1),\n                   ([2, 1], 0, 1), ([1, 2], 0, 1),\n                   ([8, 3, 10, 1, 6, 14, 4, 7, 13], 2, 3),\n                   ([8, 3, 10, 1, 6, 14, 4, 7, 13], 0, 8),\n                   ([8, 3, 10, 1, 6, 14, 4, 7, 13], 1, 5)]:\n    t = broken(vals, a, b)\n    assert recover_bst(t) is None\n    assert _shape(t) == _shape(insert_all(vals))\nt = build([3, 1, 4, None, None, 2])\nrecover_bst(t)\nassert _shape(t) == _shape(build([2, 1, 4, None, None, 3]))\nsk = broken(list(range(1, 300)), 10, 250)\nrecover_bst(sk)\nassert _inorder(sk) == list(range(1, 300))\nfor _ in range(150):\n    n = _rng.randint(2, 30)\n    vals = _rng.sample(range(-50, 50), n)\n    a, b = _rng.sample(range(n), 2)\n    t = broken(vals, a, b)\n    recover_bst(t)\n    assert _shape(t) == _shape(insert_all(vals))"
+    },
+    {
+     "name": "Morris inorder",
+     "idea": "Do the same drop check, but walk with Morris traversal from the binary tree problems section, so no stack is needed. Before going left, find the node's inorder predecessor and point its empty right link back at the node; when you come back along that thread, remove it and visit the node.",
+     "code": "# TreeNode and build() are from the start of the section.\ndef recover_bst(root):\n    prev = first = second = None\n    node = root\n    while node is not None:\n        if node.left is None:\n            visit = node\n            node = node.right\n        else:\n            pre = node.left\n            while pre.right and pre.right is not node:\n                pre = pre.right\n            if pre.right is None:\n                pre.right = node      # make a thread\n                node = node.left\n                continue\n            pre.right = None          # remove it\n            visit = node\n            node = node.right\n        if prev is not None and prev.val > visit.val:\n            if first is None:\n                first = prev\n            second = visit\n        prev = visit\n    first.val, second.val = second.val, first.val",
+     "time": "O(n)",
+     "space": "O(1)",
+     "why": "Each edge of the tree is walked a constant number of times (finding predecessors walks each left subtree's right edge twice in total), so the time stays `O(n)`. The threads reuse empty right links, so there is no stack at all: `O(1)` extra space. Every thread is removed, so the links end up exactly as they started.",
+     "test": "from collections import deque\nimport random\n\nclass TreeNode:\n    def __init__(self, val, left=None, right=None):\n        self.val = val\n        self.left = left\n        self.right = right\n\ndef build(values):\n    if not values or values[0] is None:\n        return None\n    root = TreeNode(values[0])\n    queue = deque([root])\n    i = 1\n    while queue and i < len(values):\n        node = queue.popleft()\n        if values[i] is not None:\n            node.left = TreeNode(values[i])\n            queue.append(node.left)\n        i += 1\n        if i < len(values) and values[i] is not None:\n            node.right = TreeNode(values[i])\n            queue.append(node.right)\n        i += 1\n    return root\n\ndef insert_all(values):\n    root = None\n    for v in values:\n        if root is None:\n            root = TreeNode(v)\n            continue\n        node = root\n        while node.val != v:\n            if v < node.val:\n                if node.left is None:\n                    node.left = TreeNode(v)\n                node = node.left\n            else:\n                if node.right is None:\n                    node.right = TreeNode(v)\n                node = node.right\n    return root\n\ndef _inorder(node):\n    out, stack = [], []\n    while stack or node:\n        while node:\n            stack.append(node)\n            node = node.left\n        node = stack.pop()\n        out.append(node.val)\n        node = node.right\n    return out\n\ndef _preorder(node):\n    out, stack = [], [node] if node else []\n    while stack:\n        n = stack.pop()\n        out.append(n.val)\n        for c in (n.right, n.left):\n            if c:\n                stack.append(c)\n    return out\n\ndef _shape(node):\n    if node is None:\n        return None\n    return (node.val, _shape(node.left), _shape(node.right))\n\ndef _valid(node):\n    vals = _inorder(node)\n    return all(a < b for a, b in zip(vals, vals[1:]))\n\ndef _rand_bst(rng, n, lo=-50, hi=50):\n    vals = rng.sample(range(lo, hi + 1), n)\n    return insert_all(vals), sorted(vals)\n\ndef _rand_tree(rng, n, lo=-9, hi=9):\n    vals = [rng.randint(lo, hi) if rng.random() < 0.8 else None\n            for _ in range(n)]\n    return build(vals)\n\nMAIN = [8, 3, 10, 1, 6, None, 14, None, None, 4, 7, 13]\n_rng = random.Random(30)\n\ndef broken(vals, a, b):\n    t = insert_all(vals)\n    nodes, stack, node = [], [], t\n    while stack or node:\n        while node:\n            stack.append(node)\n            node = node.left\n        node = stack.pop()\n        nodes.append(node)\n        node = node.right\n    x, y = nodes[a], nodes[b]\n    x.val, y.val = y.val, x.val\n    return t\n\nfor vals, a, b in [([2, 1, 3], 0, 2), ([2, 1, 3], 0, 1),\n                   ([2, 1], 0, 1), ([1, 2], 0, 1),\n                   ([8, 3, 10, 1, 6, 14, 4, 7, 13], 2, 3),\n                   ([8, 3, 10, 1, 6, 14, 4, 7, 13], 0, 8),\n                   ([8, 3, 10, 1, 6, 14, 4, 7, 13], 1, 5)]:\n    t = broken(vals, a, b)\n    assert recover_bst(t) is None\n    assert _shape(t) == _shape(insert_all(vals))\nt = build([3, 1, 4, None, None, 2])\nrecover_bst(t)\nassert _shape(t) == _shape(build([2, 1, 4, None, None, 3]))\nsk = broken(list(range(1, 300)), 10, 250)\nrecover_bst(sk)\nassert _inorder(sk) == list(range(1, 300))\nfor _ in range(150):\n    n = _rng.randint(2, 30)\n    vals = _rng.sample(range(-50, 50), n)\n    a, b = _rng.sample(range(n), 2)\n    t = broken(vals, a, b)\n    recover_bst(t)\n    assert _shape(t) == _shape(insert_all(vals))"
+    }
+   ],
+   "takeaway": "Swapping two values in a sorted order leaves one or two drops; the first drop's left value and the last drop's right value are the culprits."
+  },
+  {
+   "t": "drill",
+   "lvl": "hard",
+   "title": "Largest BST inside a binary tree",
+   "tag": "bottom-up",
+   "stmt": "Given the root of a binary tree (not necessarily a BST), write `largest_bst(root)` that returns the number of nodes in the largest subtree that is a valid BST. A subtree means a node together with everything below it. Values may repeat; a BST here needs strictly smaller values on the left and strictly larger on the right. An empty tree gives 0.",
+   "ex": "[10, 5, 15, 1, 8, None, 7]  ->  3   (the subtree 5, 1, 8)\n[2, 1, 3]  ->  3\n[2, 2, 2]  ->  1",
+   "hint": "What does a parent need to hear from each child to decide whether it is a BST too?",
+   "approaches": [
+    {
+     "name": "Validate every subtree",
+     "idea": "Start at the root. If its whole subtree is a valid BST, that is the biggest possible answer inside it, so return its size. Otherwise the answer lies entirely in the left or the right subtree: try both and take the bigger.",
+     "code": "# TreeNode and build() are from the start of the section.\ndef largest_bst(root):\n    def ok(node, low, high):\n        if node is None:\n            return True\n        if not low < node.val < high:\n            return False\n        return (ok(node.left, low, node.val)\n                and ok(node.right, node.val, high))\n\n    def size(node):\n        if node is None:\n            return 0\n        return 1 + size(node.left) + size(node.right)\n\n    if root is None:\n        return 0\n    if ok(root, float(\"-inf\"), float(\"inf\")):\n        return size(root)\n    return max(largest_bst(root.left),\n               largest_bst(root.right))",
+     "time": "O(n²)",
+     "space": "O(h)",
+     "why": "Every node may run a range check over its own subtree. A node at depth `d` is inside `d` of those checks, so the total is `O(n·h)`, which is `O(n²)` for a skewed tree that only fails near the bottom. All recursions go at most `h` deep.",
+     "test": "from collections import deque\nimport random\n\nclass TreeNode:\n    def __init__(self, val, left=None, right=None):\n        self.val = val\n        self.left = left\n        self.right = right\n\ndef build(values):\n    if not values or values[0] is None:\n        return None\n    root = TreeNode(values[0])\n    queue = deque([root])\n    i = 1\n    while queue and i < len(values):\n        node = queue.popleft()\n        if values[i] is not None:\n            node.left = TreeNode(values[i])\n            queue.append(node.left)\n        i += 1\n        if i < len(values) and values[i] is not None:\n            node.right = TreeNode(values[i])\n            queue.append(node.right)\n        i += 1\n    return root\n\ndef insert_all(values):\n    root = None\n    for v in values:\n        if root is None:\n            root = TreeNode(v)\n            continue\n        node = root\n        while node.val != v:\n            if v < node.val:\n                if node.left is None:\n                    node.left = TreeNode(v)\n                node = node.left\n            else:\n                if node.right is None:\n                    node.right = TreeNode(v)\n                node = node.right\n    return root\n\ndef _inorder(node):\n    out, stack = [], []\n    while stack or node:\n        while node:\n            stack.append(node)\n            node = node.left\n        node = stack.pop()\n        out.append(node.val)\n        node = node.right\n    return out\n\ndef _preorder(node):\n    out, stack = [], [node] if node else []\n    while stack:\n        n = stack.pop()\n        out.append(n.val)\n        for c in (n.right, n.left):\n            if c:\n                stack.append(c)\n    return out\n\ndef _shape(node):\n    if node is None:\n        return None\n    return (node.val, _shape(node.left), _shape(node.right))\n\ndef _valid(node):\n    vals = _inorder(node)\n    return all(a < b for a, b in zip(vals, vals[1:]))\n\ndef _rand_bst(rng, n, lo=-50, hi=50):\n    vals = rng.sample(range(lo, hi + 1), n)\n    return insert_all(vals), sorted(vals)\n\ndef _rand_tree(rng, n, lo=-9, hi=9):\n    vals = [rng.randint(lo, hi) if rng.random() < 0.8 else None\n            for _ in range(n)]\n    return build(vals)\n\nMAIN = [8, 3, 10, 1, 6, None, 14, None, None, 4, 7, 13]\n_rng = random.Random(30)\n\ndef _ref(node):\n    def size(n):\n        return 0 if n is None else 1 + size(n.left) + size(n.right)\n    def best(n):\n        if n is None:\n            return 0\n        if _valid(n):\n            return size(n)\n        return max(best(n.left), best(n.right))\n    return best(node)\n\nassert largest_bst(build([10, 5, 15, 1, 8, None, 7])) == 3\nassert largest_bst(build(MAIN)) == 9\nassert largest_bst(None) == 0\nassert largest_bst(TreeNode(4)) == 1\nassert largest_bst(build([5, 2, 4, 1, 3])) == 3\nassert largest_bst(build([2, 2, 2])) == 1\nassert largest_bst(build([5, 3, 8, 1, 6])) == 3\nassert largest_bst(insert_all(range(250))) == 250\nassert largest_bst(build([-1, -2, 0, None, None, -5])) == 2\nfor _ in range(300):\n    t = _rand_tree(_rng, _rng.randint(0, 15), 0, 8)\n    assert largest_bst(t) == _ref(t)"
+    },
+    {
+     "name": "Bottom-up summaries",
+     "idea": "Walk in postorder. Each subtree returns `(is_bst, size, lo, hi)`. A node is a BST when both children are and `left_hi < val < right_lo`. Track the largest BST size seen. An empty subtree returns `(True, 0, inf, -inf)` so that the comparison passes.",
+     "code": "# TreeNode and build() are from the start of the section.\ndef largest_bst(root):\n    inf = float(\"inf\")\n    best = 0\n\n    def info(node):\n        nonlocal best\n        if node is None:\n            return True, 0, inf, -inf\n        lb, ls, llo, lhi = info(node.left)\n        rb, rs, rlo, rhi = info(node.right)\n        if lb and rb and lhi < node.val < rlo:\n            size = ls + 1 + rs\n            best = max(best, size)\n            return (True, size, min(llo, node.val),\n                    max(rhi, node.val))\n        return False, 0, 0, 0\n\n    info(root)\n    return best",
+     "time": "O(n)",
+     "space": "O(h)",
+     "why": "Each node is visited once and combines its two children's summaries with a fixed number of comparisons, so `O(n)`. No subtree is ever checked twice: the parent reuses what the children already worked out. The recursion stack is `O(h)`.",
+     "test": "from collections import deque\nimport random\n\nclass TreeNode:\n    def __init__(self, val, left=None, right=None):\n        self.val = val\n        self.left = left\n        self.right = right\n\ndef build(values):\n    if not values or values[0] is None:\n        return None\n    root = TreeNode(values[0])\n    queue = deque([root])\n    i = 1\n    while queue and i < len(values):\n        node = queue.popleft()\n        if values[i] is not None:\n            node.left = TreeNode(values[i])\n            queue.append(node.left)\n        i += 1\n        if i < len(values) and values[i] is not None:\n            node.right = TreeNode(values[i])\n            queue.append(node.right)\n        i += 1\n    return root\n\ndef insert_all(values):\n    root = None\n    for v in values:\n        if root is None:\n            root = TreeNode(v)\n            continue\n        node = root\n        while node.val != v:\n            if v < node.val:\n                if node.left is None:\n                    node.left = TreeNode(v)\n                node = node.left\n            else:\n                if node.right is None:\n                    node.right = TreeNode(v)\n                node = node.right\n    return root\n\ndef _inorder(node):\n    out, stack = [], []\n    while stack or node:\n        while node:\n            stack.append(node)\n            node = node.left\n        node = stack.pop()\n        out.append(node.val)\n        node = node.right\n    return out\n\ndef _preorder(node):\n    out, stack = [], [node] if node else []\n    while stack:\n        n = stack.pop()\n        out.append(n.val)\n        for c in (n.right, n.left):\n            if c:\n                stack.append(c)\n    return out\n\ndef _shape(node):\n    if node is None:\n        return None\n    return (node.val, _shape(node.left), _shape(node.right))\n\ndef _valid(node):\n    vals = _inorder(node)\n    return all(a < b for a, b in zip(vals, vals[1:]))\n\ndef _rand_bst(rng, n, lo=-50, hi=50):\n    vals = rng.sample(range(lo, hi + 1), n)\n    return insert_all(vals), sorted(vals)\n\ndef _rand_tree(rng, n, lo=-9, hi=9):\n    vals = [rng.randint(lo, hi) if rng.random() < 0.8 else None\n            for _ in range(n)]\n    return build(vals)\n\nMAIN = [8, 3, 10, 1, 6, None, 14, None, None, 4, 7, 13]\n_rng = random.Random(30)\n\ndef _ref(node):\n    def size(n):\n        return 0 if n is None else 1 + size(n.left) + size(n.right)\n    def best(n):\n        if n is None:\n            return 0\n        if _valid(n):\n            return size(n)\n        return max(best(n.left), best(n.right))\n    return best(node)\n\nassert largest_bst(build([10, 5, 15, 1, 8, None, 7])) == 3\nassert largest_bst(build(MAIN)) == 9\nassert largest_bst(None) == 0\nassert largest_bst(TreeNode(4)) == 1\nassert largest_bst(build([5, 2, 4, 1, 3])) == 3\nassert largest_bst(build([2, 2, 2])) == 1\nassert largest_bst(build([5, 3, 8, 1, 6])) == 3\nassert largest_bst(insert_all(range(250))) == 250\nassert largest_bst(build([-1, -2, 0, None, None, -5])) == 2\nfor _ in range(300):\n    t = _rand_tree(_rng, _rng.randint(0, 15), 0, 8)\n    assert largest_bst(t) == _ref(t)"
+    }
+   ],
+   "takeaway": "When a parent's answer depends on its children, return a summary from each child instead of re-checking it."
+  }
+ ]
+}

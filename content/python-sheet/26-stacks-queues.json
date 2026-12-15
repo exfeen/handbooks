@@ -1,0 +1,1290 @@
+{
+  "id": "sheet-stacks-queues",
+  "title": "Stacks and queues",
+  "blurb": "Last in first out, first in first out: build both on arrays and linked lists, then use a stack to evaluate and convert expressions.",
+  "blocks": [
+    {
+      "t": "p",
+      "x": "A **stack** and a **queue** are two of the simplest ways to hold a collection of items, and two of the most useful. Both let you add and remove items only at fixed ends, and that restriction is exactly what makes them fast and easy to reason about. Stacks sit behind undo buttons, the call stack that runs recursion, bracket matching and the evaluation of arithmetic. Queues sit behind breadth-first search, task schedulers and anything that should be served in the order it arrived. This section builds both from scratch, on arrays and on linked lists, then uses a stack to evaluate and convert arithmetic expressions."
+    },
+    {
+      "t": "h",
+      "x": "LIFO and FIFO"
+    },
+    {
+      "t": "p",
+      "x": "A **stack** is like a pile of plates. You put a plate on the top and you take a plate off the top. The last plate in is the first one out, which is called **LIFO** (last in, first out). The end you work at is called the **top**."
+    },
+    {
+      "t": "p",
+      "x": "A **queue** is like the line at a ticket desk. People join at the back, called the **rear**, and are served at the **front**. The first person in is the first one out: **FIFO** (first in, first out)."
+    },
+    {
+      "t": "table",
+      "head": [
+        "Job",
+        "Stack",
+        "Queue",
+        "Cost"
+      ],
+      "rows": [
+        [
+          "Add an item",
+          "`push(x)`: put `x` on the top",
+          "`enqueue(x)`: put `x` at the rear",
+          "O(1)"
+        ],
+        [
+          "Remove an item",
+          "`pop()`: take the top item off and return it",
+          "`dequeue()`: take the front item off and return it",
+          "O(1)"
+        ],
+        [
+          "Look without removing",
+          "`peek()` or `top()`: the top item",
+          "`front()`: the front item",
+          "O(1)"
+        ],
+        [
+          "Count the items",
+          "`size()`",
+          "`size()`",
+          "O(1)"
+        ],
+        [
+          "Check for no items",
+          "`is_empty()`",
+          "`is_empty()`",
+          "O(1)"
+        ]
+      ]
+    },
+    {
+      "t": "p",
+      "x": "Every job costs **O(1)**, constant time: the same few steps however many items are stored. That is the whole promise of these structures, so an implementation that makes one of them slower is a weak implementation. Removing or looking when there is nothing there is an error. In this section it raises `IndexError`, the same error Python's own `list.pop()` raises on an empty list."
+    },
+    {
+      "t": "p",
+      "x": "Here is a hand trace. Add 1, 2 and 3 to each structure, then remove twice."
+    },
+    {
+      "t": "table",
+      "head": [
+        "Step",
+        "Stack, top on the right",
+        "Queue, front on the left"
+      ],
+      "rows": [
+        [
+          "start",
+          "`[]`",
+          "`[]`"
+        ],
+        [
+          "add 1",
+          "`[1]`",
+          "`[1]`"
+        ],
+        [
+          "add 2",
+          "`[1, 2]`",
+          "`[1, 2]`"
+        ],
+        [
+          "add 3",
+          "`[1, 2, 3]`",
+          "`[1, 2, 3]`"
+        ],
+        [
+          "remove",
+          "`[1, 2]`, gives 3",
+          "`[2, 3]`, gives 1"
+        ],
+        [
+          "remove",
+          "`[1]`, gives 2",
+          "`[3]`, gives 2"
+        ]
+      ]
+    },
+    {
+      "t": "code",
+      "x": "from collections import deque\n\nstack = []\nqueue = deque()\nfor x in [1, 2, 3]:\n    stack.append(x)   # push\n    queue.append(x)   # enqueue\nprint(stack.pop(), stack.pop())\nprint(queue.popleft(), queue.popleft())\nprint(stack, list(queue))",
+      "out": "3 2\n1 2\n[1] [3]",
+      "cap": "The same three items come out in opposite orders."
+    },
+    {
+      "t": "note",
+      "k": "why",
+      "x": "A stack answers the question **what did I start most recently that is not finished yet?** That is the question behind matching brackets, undoing actions and returning from function calls. A queue answers **who has waited longest?**, the question behind fair scheduling and exploring a graph level by level."
+    },
+    {
+      "t": "h",
+      "x": "Stacks and queues in Python"
+    },
+    {
+      "t": "p",
+      "x": "A Python **list** is already a good stack. `append(x)` pushes onto the end, `pop()` removes from the end, `stack[-1]` peeks and `not stack` tests for empty. All of these are O(1), because they only touch the end of the list."
+    },
+    {
+      "t": "code",
+      "x": "stack = []\nstack.append(\"a\")\nstack.append(\"b\")\nprint(stack[-1])      # peek\nprint(stack.pop())    # pop\nprint(len(stack), not stack)",
+      "out": "b\nb\n1 False"
+    },
+    {
+      "t": "p",
+      "x": "A list is a **poor** queue. A list keeps its items side by side in memory, starting at index 0. `list.pop(0)` removes the first item, so every other item must slide one place left to close the gap. With `n` items that is `n - 1` moves, so each dequeue costs O(n), and emptying a queue of `n` items this way costs O(n²)."
+    },
+    {
+      "t": "table",
+      "head": [
+        "Before",
+        "After pop(0)",
+        "Items that slid left"
+      ],
+      "rows": [
+        [
+          "`[10, 20, 30, 40]`",
+          "`[20, 30, 40]`",
+          "3"
+        ],
+        [
+          "`[20, 30, 40]`",
+          "`[30, 40]`",
+          "2"
+        ],
+        [
+          "`[30, 40]`",
+          "`[40]`",
+          "1"
+        ]
+      ]
+    },
+    {
+      "t": "p",
+      "x": "`collections.deque` (said like \"deck\", short for **double-ended queue**) is built from a chain of small blocks, so it can add and remove at **both** ends in O(1) without sliding anything. Use `append` to enqueue, `popleft` to dequeue and `q[0]` to look at the front. It also has `appendleft` and `pop`, so it works as a stack too."
+    },
+    {
+      "t": "code",
+      "x": "from collections import deque\n\nq = deque()\nq.append(\"a\")         # enqueue at the rear\nq.append(\"b\")\nq.append(\"c\")\nprint(q[0])           # front\nprint(q.popleft())    # dequeue\nprint(q, len(q))",
+      "out": "a\na\ndeque(['b', 'c']) 2"
+    },
+    {
+      "t": "p",
+      "x": "`queue.Queue` is something different. It is a queue that is safe to share between **threads**, parts of one program that run at the same time. Every call takes a lock (a guard that lets only one thread in at a time), which makes it much slower than a deque. Use it only to pass work between threads. For algorithms, use `deque`."
+    },
+    {
+      "t": "code",
+      "x": "import queue\n\nq = queue.Queue()\nq.put(1)\nq.put(2)\nprint(q.get(), q.qsize(), q.empty())",
+      "out": "1 1 False"
+    },
+    {
+      "t": "note",
+      "k": "gotcha",
+      "x": "Calling `get()` on an empty `queue.Queue` does not raise an error. It **waits** for another thread to put something in. In a program with only one thread, nothing ever arrives, so the program freezes."
+    },
+    {
+      "t": "guess",
+      "code": "from collections import deque\nd = deque([1, 2, 3])\nd.appendleft(0)\nd.pop()\nprint(list(d))",
+      "out": "[0, 1, 2]",
+      "why": "`appendleft(0)` adds 0 at the left end, giving `[0, 1, 2, 3]`. `pop()` removes from the **right** end, just like a list, so 3 goes. A deque works at both ends, so always check which end each method touches."
+    },
+    {
+      "t": "note",
+      "k": "perf",
+      "x": "Emptying a queue of 100,000 items with `list.pop(0)` slides items about 5 billion times in total. With `deque.popleft()` it is 100,000 small steps."
+    },
+    {
+      "t": "h",
+      "x": "Stack and circular queue on a fixed array"
+    },
+    {
+      "t": "p",
+      "x": "Interviewers often ask you to build these without Python's helpers, on a **fixed array**: a block of `capacity` slots made once and never resized. In Python we imitate one with `[None] * capacity` and promise never to call `append`, `pop` or `insert` on it."
+    },
+    {
+      "t": "p",
+      "x": "A stack on an array needs one extra number, `top`. It counts the items stored, and it is also the index of the next free slot. Push writes at `data[top]` and adds 1. Pop subtracts 1 and reads `data[top]`. No item ever moves, so both are O(1). When `top` equals the capacity the stack is full, and when it is 0 the stack is empty."
+    },
+    {
+      "t": "code",
+      "x": "cap = 3\ndata = [None] * cap\ntop = 0\nfor x in [5, 6]:\n    data[top] = x     # push\n    top += 1\ntop -= 1              # pop\nprint(data[top], top)\nprint(data[top - 1])  # peek at the new top",
+      "out": "6 1\n5",
+      "cap": "After the pop, 6 is still in slot 1, but only slots 0 to top - 1 count."
+    },
+    {
+      "t": "p",
+      "x": "A queue is harder. If the front is always index 0, every dequeue must slide the items left, which is O(n). If the front instead just moves right, the freed slots at the start are never reused, and the array soon looks full while it is mostly empty. The fix is a **circular queue**, also called a **ring buffer**: treat the array as a ring, so after the last slot comes slot 0 again. The `%` operator does the wrapping, because `(i + 1) % capacity` is the slot after `i`, and it is 0 when `i` is the last slot."
+    },
+    {
+      "t": "p",
+      "x": "Keep three numbers. `front` is the index of the first item. `rear` is the index where the next item will go. `count` is how many items are stored. Enqueue writes at `rear` and moves `rear` on one slot. Dequeue reads at `front` and moves `front` on one slot. You need `count` because `front == rear` happens both when the queue is empty and when it is full; `count` tells them apart."
+    },
+    {
+      "t": "p",
+      "x": "Trace with capacity 4. A dash marks an unused slot."
+    },
+    {
+      "t": "table",
+      "head": [
+        "Step",
+        "Slots",
+        "front",
+        "rear",
+        "count"
+      ],
+      "rows": [
+        [
+          "start",
+          "`- - - -`",
+          "0",
+          "0",
+          "0"
+        ],
+        [
+          "enqueue A",
+          "`A - - -`",
+          "0",
+          "1",
+          "1"
+        ],
+        [
+          "enqueue B",
+          "`A B - -`",
+          "0",
+          "2",
+          "2"
+        ],
+        [
+          "enqueue C",
+          "`A B C -`",
+          "0",
+          "3",
+          "3"
+        ],
+        [
+          "dequeue, gives A",
+          "`- B C -`",
+          "1",
+          "3",
+          "2"
+        ],
+        [
+          "dequeue, gives B",
+          "`- - C -`",
+          "2",
+          "3",
+          "1"
+        ],
+        [
+          "enqueue D",
+          "`- - C D`",
+          "2",
+          "0",
+          "2"
+        ],
+        [
+          "enqueue E",
+          "`E - C D`",
+          "2",
+          "1",
+          "3"
+        ],
+        [
+          "enqueue F",
+          "`E F C D`",
+          "2",
+          "2",
+          "4"
+        ],
+        [
+          "dequeue, gives C",
+          "`E F - D`",
+          "3",
+          "2",
+          "3"
+        ]
+      ]
+    },
+    {
+      "t": "p",
+      "x": "After D is written in the last slot, `rear` becomes `(3 + 1) % 4`, which is 0, so E goes into slot 0, the space A left behind. The queue is full after F because `count` is 4. The order of items is still C, D, E, F, reading from `front` round the ring."
+    },
+    {
+      "t": "code",
+      "x": "class Ring:\n    def __init__(self, cap):\n        self.data = [None] * cap\n        self.front = self.rear = self.count = 0\n\n    def enqueue(self, x):\n        self.data[self.rear] = x\n        self.rear = (self.rear + 1) % len(self.data)\n        self.count += 1\n\n    def dequeue(self):\n        x = self.data[self.front]\n        self.data[self.front] = None\n        self.front = (self.front + 1) % len(self.data)\n        self.count -= 1\n        return x\n\nq = Ring(4)\nfor x in \"ABC\":\n    q.enqueue(x)\nprint(q.dequeue(), q.dequeue())\nfor x in \"DEF\":\n    q.enqueue(x)\nprint(q.data, q.front, q.rear, q.count)\nprint(q.dequeue())",
+      "out": "A B\n['E', 'F', 'C', 'D'] 2 2 4\nC",
+      "cap": "The trace above in code. The drill adds the full and empty checks."
+    },
+    {
+      "t": "note",
+      "k": "tip",
+      "x": "You can drop `rear` and work it out when needed as `(front + count) % capacity`. Keeping all three numbers makes the code easier to trace, which is why it is shown here."
+    },
+    {
+      "t": "h",
+      "x": "Linked list nodes for stacks and queues"
+    },
+    {
+      "t": "p",
+      "x": "A **linked list** stores each item in its own small object called a **node**. A node holds a `value` and `next`, a reference to the following node, or `None` at the end. The list is reached through a reference to its first node, called the **head**. Nodes can live anywhere in memory, so a linked list never runs out of room and never needs items to slide."
+    },
+    {
+      "t": "code",
+      "x": "class Node:\n    def __init__(self, value, next=None):\n        self.value = value\n        self.next = next\n\nhead = Node(1, Node(2, Node(3)))\nvalues = []\ncur = head\nwhile cur:\n    values.append(cur.value)\n    cur = cur.next\nprint(values)",
+      "out": "[1, 2, 3]",
+      "cap": "Walking a list from the head until next is None."
+    },
+    {
+      "t": "p",
+      "x": "**A stack on a linked list.** Make the head the top. Push creates a new node whose `next` is the old head, then makes it the new head. Pop takes the head's value and moves `head` to `head.next`. Both only touch the head, so both are O(1)."
+    },
+    {
+      "t": "table",
+      "head": [
+        "Step",
+        "List from the head"
+      ],
+      "rows": [
+        [
+          "push 1",
+          "`1 -> None`"
+        ],
+        [
+          "push 2",
+          "`2 -> 1 -> None`"
+        ],
+        [
+          "push 3",
+          "`3 -> 2 -> 1 -> None`"
+        ],
+        [
+          "pop, gives 3",
+          "`2 -> 1 -> None`"
+        ]
+      ]
+    },
+    {
+      "t": "code",
+      "x": "class Node:\n    def __init__(self, value, next=None):\n        self.value = value\n        self.next = next\n\nhead = None\nfor x in [1, 2, 3]:\n    head = Node(x, head)   # push\nprint(head.value)          # peek\nhead = head.next           # pop\nprint(head.value, head.next.value)",
+      "out": "3\n2 1"
+    },
+    {
+      "t": "p",
+      "x": "**A queue on a linked list.** Dequeue happens at the head, as before. Enqueue happens at the other end, so keep a second reference, `tail`, to the last node. Enqueue links the new node after `tail` and then moves `tail` to it. Both are O(1). There are two edge cases. Enqueueing into an empty queue must set **both** `head` and `tail` to the new node. Dequeueing the last node must set `tail` back to `None`."
+    },
+    {
+      "t": "code",
+      "x": "class Node:\n    def __init__(self, value, next=None):\n        self.value = value\n        self.next = next\n\nhead = tail = None\nfor x in \"ABC\":\n    node = Node(x)\n    if tail is None:\n        head = tail = node   # the first node\n    else:\n        tail.next = node     # link after tail\n        tail = node\nprint(head.value, tail.value)\nhead = head.next             # dequeue A\nprint(head.value, tail.value)",
+      "out": "A C\nB C"
+    },
+    {
+      "t": "note",
+      "k": "gotcha",
+      "x": "If you forget to reset `tail` when the queue becomes empty, it still points at a removed node. The next enqueue sees `tail` is not `None`, links the new node onto that removed node, and leaves `head` as `None`, so the new item is lost."
+    },
+    {
+      "t": "note",
+      "k": "why",
+      "x": "Why not put the stack's top at the tail? Pop would have to remove the last node, and to do that you need the node **before** it so you can set its `next` to `None`. Finding it means walking from the head, which is O(n). In a list where each node only knows the next one, removing is cheap only at the head."
+    },
+    {
+      "t": "h",
+      "x": "One structure built from another"
+    },
+    {
+      "t": "p",
+      "x": "Two classic puzzles ask you to build a stack using only queue operations, and a queue using only stack operations. They check that you really understand both orders."
+    },
+    {
+      "t": "p",
+      "x": "**A stack from a queue.** A queue gives out its oldest item, but a stack must give out its newest. Fix the order on the way in: after enqueueing a new item, take every older item from the front and put it back at the rear. This is called **rotating** the queue. Afterwards the newest item is at the front, so a plain dequeue returns it. Push costs O(n) because it moves `n - 1` items. Pop and top are O(1)."
+    },
+    {
+      "t": "table",
+      "head": [
+        "Step",
+        "Queue after the step, front on the left"
+      ],
+      "rows": [
+        [
+          "push 1",
+          "`[1]`, nothing to rotate"
+        ],
+        [
+          "push 2",
+          "`[1, 2]`, move 1 to the rear: `[2, 1]`"
+        ],
+        [
+          "push 3",
+          "`[2, 1, 3]`, move 2 then 1: `[3, 2, 1]`"
+        ],
+        [
+          "pop",
+          "dequeue gives 3, leaving `[2, 1]`"
+        ]
+      ]
+    },
+    {
+      "t": "code",
+      "x": "from collections import deque\n\nq = deque()\nfor x in [1, 2, 3]:\n    q.append(x)\n    for _ in range(len(q) - 1):\n        q.append(q.popleft())   # rotate\n    print(list(q))\nprint(q.popleft())              # pop gives the newest",
+      "out": "[1]\n[2, 1]\n[3, 2, 1]\n3"
+    },
+    {
+      "t": "p",
+      "x": "**A queue from two stacks.** Use an `inbox` stack for enqueues and an `outbox` stack for dequeues. Pouring one stack into another, by popping each item and pushing it onto the other, reverses the order. That turns newest-on-top into oldest-on-top, which is exactly what a queue needs. So enqueue pushes onto `inbox`. Dequeue pops from `outbox`, and only when `outbox` is empty does it first pour all of `inbox` into it."
+    },
+    {
+      "t": "table",
+      "head": [
+        "Step",
+        "inbox",
+        "outbox",
+        "Result"
+      ],
+      "rows": [
+        [
+          "enqueue 1",
+          "`[1]`",
+          "`[]`",
+          ""
+        ],
+        [
+          "enqueue 2",
+          "`[1, 2]`",
+          "`[]`",
+          ""
+        ],
+        [
+          "dequeue: pour, then pop",
+          "`[]`",
+          "`[2]`",
+          "1"
+        ],
+        [
+          "enqueue 3",
+          "`[3]`",
+          "`[2]`",
+          ""
+        ],
+        [
+          "dequeue: outbox not empty, just pop",
+          "`[3]`",
+          "`[]`",
+          "2"
+        ],
+        [
+          "dequeue: pour, then pop",
+          "`[]`",
+          "`[]`",
+          "3"
+        ]
+      ]
+    },
+    {
+      "t": "code",
+      "x": "inbox, outbox = [], []\n\ndef enqueue(x):\n    inbox.append(x)\n\ndef dequeue():\n    if not outbox:\n        while inbox:\n            outbox.append(inbox.pop())  # pour\n    return outbox.pop()\n\nenqueue(1)\nenqueue(2)\nprint(dequeue(), inbox, outbox)\nenqueue(3)\nprint(dequeue(), dequeue())",
+      "out": "1 [] [2]\n2 3"
+    },
+    {
+      "t": "p",
+      "x": "One dequeue can be slow: if `inbox` holds `n` items, pouring them costs O(n). But follow one item through its whole life. It is pushed onto `inbox` once, popped from `inbox` and pushed onto `outbox` once, and popped from `outbox` once. That is four steps per item, ever. So any run of `n` operations does at most about `4n` steps in total, an average of O(1) each. A cost averaged over a whole run of operations like this is called **amortised** O(1). It is a guarantee, not luck: no order of operations can make the average worse."
+    },
+    {
+      "t": "note",
+      "k": "ask",
+      "x": "Common follow-ups: which operation is the expensive one (stack from a queue: push; queue from stacks: the occasional dequeue that pours), why not pour back after every dequeue (that makes every dequeue O(n)), and what the worst single operation costs (O(n), even though the amortised cost is O(1))."
+    },
+    {
+      "t": "h",
+      "x": "Infix, prefix and postfix notation"
+    },
+    {
+      "t": "p",
+      "x": "The usual way to write maths, `a+b`, is **infix**: the operator sits between its two **operands**, the values it works on. Infix needs extra rules to be clear. Does `a+b*c` mean `(a+b)*c` or `a+(b*c)`? Two other ways of writing need no such rules and no brackets at all. In **prefix** (also called Polish notation) the operator comes before its operands. In **postfix** (reverse Polish notation) it comes after them."
+    },
+    {
+      "t": "table",
+      "head": [
+        "Notation",
+        "Operator goes",
+        "a + b",
+        "(a + b) times c",
+        "a + b times c"
+      ],
+      "rows": [
+        [
+          "Infix",
+          "between",
+          "`a+b`",
+          "`(a+b)*c`",
+          "`a+b*c`"
+        ],
+        [
+          "Prefix",
+          "before its operands",
+          "`+ab`",
+          "`*+abc`",
+          "`+a*bc`"
+        ],
+        [
+          "Postfix",
+          "after its operands",
+          "`ab+`",
+          "`ab+c*`",
+          "`abc*+`"
+        ]
+      ]
+    },
+    {
+      "t": "p",
+      "x": "Read `*+abc` like this: `*` needs two operands. The first is `+ab`, a complete expression meaning `a+b`, and the second is `c`. In postfix `ab+c*`, the `+` acts on the two values just before it, then `*` acts on that result and `c`."
+    },
+    {
+      "t": "p",
+      "x": "Infix relies on **precedence**, which operator binds tighter, and **associativity**, which way to group a row of operators with the same precedence. Brackets override both."
+    },
+    {
+      "t": "table",
+      "head": [
+        "Operator",
+        "Precedence",
+        "Associativity",
+        "Example"
+      ],
+      "rows": [
+        [
+          "`^` power",
+          "3, highest",
+          "right",
+          "`a^b^c` means `a^(b^c)`"
+        ],
+        [
+          "`*` and `/`",
+          "2",
+          "left",
+          "`a/b/c` means `(a/b)/c`"
+        ],
+        [
+          "`+` and `-`",
+          "1, lowest",
+          "left",
+          "`a-b-c` means `(a-b)-c`"
+        ]
+      ]
+    },
+    {
+      "t": "p",
+      "x": "Associativity matters because `(8-4)-2` is 2 but `8-(4-2)` is 6. Power groups the other way by maths convention: `2^3^2` is `2^9`, which is 512, not `8^2`, which is 64. Python's power operator follows the same rule."
+    },
+    {
+      "t": "code",
+      "x": "print(8 - 4 - 2, 2 ** 3 ** 2)",
+      "out": "2 512"
+    },
+    {
+      "t": "h",
+      "x": "Evaluating postfix with a stack"
+    },
+    {
+      "t": "p",
+      "x": "Postfix is easy for a computer to work out. Read the tokens (single symbols) from left to right. Push each operand onto a stack. For each operator, pop two values, apply the operator and push the result. At the end, the one value left is the answer. Order matters: the **first** value popped is the **right** operand, because it was pushed last."
+    },
+    {
+      "t": "p",
+      "x": "Trace `231*+9-`, which is `2+3*1-9`:"
+    },
+    {
+      "t": "table",
+      "head": [
+        "Token",
+        "Action",
+        "Stack"
+      ],
+      "rows": [
+        [
+          "2",
+          "push",
+          "`[2]`"
+        ],
+        [
+          "3",
+          "push",
+          "`[2, 3]`"
+        ],
+        [
+          "1",
+          "push",
+          "`[2, 3, 1]`"
+        ],
+        [
+          "`*`",
+          "pop 1 then 3, push 3 times 1",
+          "`[2, 3]`"
+        ],
+        [
+          "`+`",
+          "pop 3 then 2, push 2 + 3",
+          "`[5]`"
+        ],
+        [
+          "9",
+          "push",
+          "`[5, 9]`"
+        ],
+        [
+          "`-`",
+          "pop 9 then 5, push 5 - 9",
+          "`[-4]`"
+        ]
+      ]
+    },
+    {
+      "t": "code",
+      "x": "OPS = {\"+\": lambda a, b: a + b,\n       \"-\": lambda a, b: a - b,\n       \"*\": lambda a, b: a * b,\n       \"/\": lambda a, b: a / b,\n       \"^\": lambda a, b: a ** b}\n\ndef eval_postfix(expr):\n    stack = []\n    for ch in expr:\n        if ch in OPS:\n            b = stack.pop()     # right operand first\n            a = stack.pop()\n            stack.append(OPS[ch](a, b))\n        else:\n            stack.append(int(ch))\n    return stack.pop()\n\nprint(eval_postfix(\"231*+9-\"))\nprint(eval_postfix(\"23^\"))\nprint(eval_postfix(\"82/\"))",
+      "out": "-4\n8\n4.0"
+    },
+    {
+      "t": "p",
+      "x": "Prefix works the same way read from **right to left**: push operands, and an operator pops two values. This time the first value popped is the **left** operand."
+    },
+    {
+      "t": "code",
+      "x": "OPS = {\"+\": lambda a, b: a + b,\n       \"-\": lambda a, b: a - b,\n       \"*\": lambda a, b: a * b}\n\ndef eval_prefix(expr):\n    stack = []\n    for ch in reversed(expr):\n        if ch in OPS:\n            a = stack.pop()     # left operand first\n            b = stack.pop()\n            stack.append(OPS[ch](a, b))\n        else:\n            stack.append(int(ch))\n    return stack.pop()\n\nprint(eval_prefix(\"-+2*319\"))",
+      "out": "-4",
+      "cap": "The same sum as the postfix trace, written in prefix."
+    },
+    {
+      "t": "note",
+      "k": "why",
+      "x": "Why does this work? In postfix, by the time you reach an operator, both of its operands have already been worked out completely, and they are the top two values on the stack. Precedence and brackets were settled when the expression was written down, which is why postfix needs neither."
+    },
+    {
+      "t": "note",
+      "k": "gotcha",
+      "x": "Swapping the two pops is the most common bug. With `-` and `/` it gives a wrong answer that still looks believable, so always test with an operator where order matters."
+    },
+    {
+      "t": "h",
+      "x": "Infix to postfix with an operator stack"
+    },
+    {
+      "t": "p",
+      "x": "To turn infix into postfix, read left to right. Operands go **straight to the output**, because postfix keeps the operands in the same order as infix. Operators wait on a stack until it is certain that nothing coming later binds tighter. This method is called the **shunting-yard** algorithm, after a railway yard where carriages wait on a side track and leave in a new order."
+    },
+    {
+      "t": "ul",
+      "x": [
+        "**Operand**: append it to the output.",
+        "**Opening bracket**: push it. It marks where a bracketed group starts.",
+        "**Closing bracket**: pop operators to the output until the matching opening bracket, then throw both brackets away.",
+        "**Operator**: while the operator on top of the stack must be done first, pop it to the output. Then push the new operator. The top must be done first if its precedence is **higher**, or **equal** and the new operator is left-associative. An opening bracket on top stops the popping.",
+        "**End of input**: pop every remaining operator to the output."
+      ],
+      "ord": true
+    },
+    {
+      "t": "p",
+      "x": "Equal precedence pops for `-` but not for `^`. In `a-b-c` the first `-` must happen first, so it leaves the stack when the second `-` arrives. In `a^b^c` the second `^` must happen first, so the first one stays and waits underneath it."
+    },
+    {
+      "t": "p",
+      "x": "Trace `a+b*(c-d)`:"
+    },
+    {
+      "t": "table",
+      "head": [
+        "Token",
+        "Output",
+        "Stack"
+      ],
+      "rows": [
+        [
+          "a",
+          "`a`",
+          "`[]`"
+        ],
+        [
+          "`+`",
+          "`a`",
+          "`[+]`"
+        ],
+        [
+          "b",
+          "`ab`",
+          "`[+]`"
+        ],
+        [
+          "`*`",
+          "`ab`",
+          "`[+, *]`"
+        ],
+        [
+          "`(`",
+          "`ab`",
+          "`[+, *, (]`"
+        ],
+        [
+          "c",
+          "`abc`",
+          "`[+, *, (]`"
+        ],
+        [
+          "`-`",
+          "`abc`",
+          "`[+, *, (, -]`"
+        ],
+        [
+          "d",
+          "`abcd`",
+          "`[+, *, (, -]`"
+        ],
+        [
+          "`)`",
+          "`abcd-`",
+          "`[+, *]`"
+        ],
+        [
+          "end",
+          "`abcd-*+`",
+          "`[]`"
+        ]
+      ]
+    },
+    {
+      "t": "p",
+      "x": "When `*` arrived, the `+` on top had lower precedence, so it stayed. When `-` arrived, the opening bracket on top stopped any popping, which is how brackets protect the group inside them."
+    },
+    {
+      "t": "code",
+      "x": "PREC = {\"+\": 1, \"-\": 1, \"*\": 2, \"/\": 2, \"^\": 3}\n\ndef must_pop(top, op):\n    if top == \"(\":\n        return False\n    if PREC[top] != PREC[op]:\n        return PREC[top] > PREC[op]\n    return op != \"^\"   # equal: pop if left-assoc\n\ndef to_postfix(expr):\n    out, stack = [], []\n    for ch in expr:\n        if ch.isalnum():\n            out.append(ch)\n        elif ch == \"(\":\n            stack.append(ch)\n        elif ch == \")\":\n            while stack[-1] != \"(\":\n                out.append(stack.pop())\n            stack.pop()          # drop the \"(\"\n        else:\n            while stack and must_pop(stack[-1], ch):\n                out.append(stack.pop())\n            stack.append(ch)\n    while stack:\n        out.append(stack.pop())\n    return \"\".join(out)\n\nprint(to_postfix(\"a+b*(c-d)\"))\nprint(to_postfix(\"a-b-c\"))\nprint(to_postfix(\"a^b^c\"))",
+      "out": "abcd-*+\nab-c-\nabc^^"
+    },
+    {
+      "t": "note",
+      "k": "perf",
+      "x": "Each token is added to the output at most once, and each operator or bracket is pushed once and popped once. So the conversion is O(n) time, with O(n) space for the stack and the output."
+    },
+    {
+      "t": "h",
+      "x": "Infix to prefix by reversing"
+    },
+    {
+      "t": "p",
+      "x": "Prefix is close to postfix seen in a mirror. The recipe has four steps:"
+    },
+    {
+      "t": "ul",
+      "x": [
+        "Reverse the infix string.",
+        "Swap every opening bracket with a closing one and the other way round, so the brackets still pair up correctly.",
+        "Convert the result to postfix with the operator stack.",
+        "Reverse that postfix string. The result is the prefix form."
+      ],
+      "ord": true
+    },
+    {
+      "t": "p",
+      "x": "Example: `(a+b)*c` reversed is `c*)b+a(`. Swapping brackets gives `c*(b+a)`. Its postfix is `cba+*`. Reversed, that is `*+abc`, the prefix form."
+    },
+    {
+      "t": "p",
+      "x": "One rule flips. Reversing the string also reverses the way equal operators group. So in the mirrored pass, the left-associative operators must be treated as right-associative, which means **not** popping on equal precedence, and `^` must be treated as left-associative, which means popping on equal precedence. Check with `a-b-c`: it means `(a-b)-c`, whose prefix is `--abc`."
+    },
+    {
+      "t": "code",
+      "x": "PREC = {\"+\": 1, \"-\": 1, \"*\": 2, \"/\": 2, \"^\": 3}\n\ndef must_pop(top, op):\n    if top == \"(\":\n        return False\n    if PREC[top] != PREC[op]:\n        return PREC[top] > PREC[op]\n    return op == \"^\"    # flipped for the mirror\n\ndef to_prefix(expr):\n    swap = {\"(\": \")\", \")\": \"(\"}\n    out, stack = [], []\n    for ch in reversed(expr):\n        ch = swap.get(ch, ch)\n        if ch.isalnum():\n            out.append(ch)\n        elif ch == \"(\":\n            stack.append(ch)\n        elif ch == \")\":\n            while stack[-1] != \"(\":\n                out.append(stack.pop())\n            stack.pop()\n        else:\n            while stack and must_pop(stack[-1], ch):\n                out.append(stack.pop())\n            stack.append(ch)\n    while stack:\n        out.append(stack.pop())\n    return \"\".join(reversed(out))\n\nprint(to_prefix(\"(a+b)*c\"))\nprint(to_prefix(\"a-b-c\"))\nprint(to_prefix(\"a^b^c\"))",
+      "out": "*+abc\n--abc\n^a^bc"
+    },
+    {
+      "t": "note",
+      "k": "gotcha",
+      "x": "If you forget to flip the equal-precedence rule, `a-b-c` comes out as `-a-bc`, which means `a-(b-c)`. That is a different number, so always test a row of minus signs."
+    },
+    {
+      "t": "h",
+      "x": "Converting between prefix, postfix and infix"
+    },
+    {
+      "t": "p",
+      "x": "Converting **from** prefix or postfix needs no precedence rules at all, because those notations are already unambiguous. Use the same scan as evaluation, but instead of working out numbers, build **strings**. Each entry on the stack is a finished piece of expression."
+    },
+    {
+      "t": "table",
+      "head": [
+        "Conversion",
+        "Scan",
+        "On an operator, pop",
+        "Then push"
+      ],
+      "rows": [
+        [
+          "Postfix to infix",
+          "left to right",
+          "`b`, then `a`",
+          "`\"(\" + a + op + b + \")\"`"
+        ],
+        [
+          "Postfix to prefix",
+          "left to right",
+          "`b`, then `a`",
+          "`op + a + b`"
+        ],
+        [
+          "Prefix to infix",
+          "right to left",
+          "`a`, then `b`",
+          "`\"(\" + a + op + b + \")\"`"
+        ],
+        [
+          "Prefix to postfix",
+          "right to left",
+          "`a`, then `b`",
+          "`a + b + op`"
+        ]
+      ]
+    },
+    {
+      "t": "p",
+      "x": "Here `a` is the left operand and `b` the right one. Trace postfix `ab+c*` to infix:"
+    },
+    {
+      "t": "table",
+      "head": [
+        "Token",
+        "Stack"
+      ],
+      "rows": [
+        [
+          "a",
+          "`[a]`"
+        ],
+        [
+          "b",
+          "`[a, b]`"
+        ],
+        [
+          "`+`",
+          "`[(a+b)]`"
+        ],
+        [
+          "c",
+          "`[(a+b), c]`"
+        ],
+        [
+          "`*`",
+          "`[((a+b)*c)]`"
+        ]
+      ]
+    },
+    {
+      "t": "code",
+      "x": "OPS = set(\"+-*/^\")\n\ndef postfix_to_infix(s):\n    stack = []\n    for ch in s:\n        if ch in OPS:\n            b = stack.pop()\n            a = stack.pop()\n            stack.append(\"(\" + a + ch + b + \")\")\n        else:\n            stack.append(ch)\n    return stack[0]\n\ndef prefix_to_postfix(s):\n    stack = []\n    for ch in reversed(s):\n        if ch in OPS:\n            a = stack.pop()\n            b = stack.pop()\n            stack.append(a + b + ch)\n        else:\n            stack.append(ch)\n    return stack[0]\n\nprint(postfix_to_infix(\"ab+c*\"))\nprint(prefix_to_postfix(\"*+abc\"))",
+      "out": "((a+b)*c)\nab+c*"
+    },
+    {
+      "t": "p",
+      "x": "**Fully parenthesised** output puts brackets round every single operation. It is longer than needed but always correct. Removing only the brackets that are not needed is a separate and harder problem, so the drills ask for the fully parenthesised form."
+    },
+    {
+      "t": "note",
+      "k": "perf",
+      "x": "Each token is pushed once and popped at most once, so there are O(n) stack steps. Joining strings copies their characters, so in a long lopsided expression, where each new string contains the previous one, the total copying can grow to O(n²). Interviewers usually quote O(n), counting each join as one step. It is worth knowing the more careful answer too."
+    },
+    {
+      "t": "p",
+      "x": "Time to practise. The first six drills build the structures yourself, each as a class with clear method names. Removing or peeking on an empty structure must raise `IndexError`, and adding to a full fixed-size structure must raise `OverflowError`. The rest use a stack to check brackets and convert expressions. In every conversion drill, operands are single letters or digits, the operators are `+ - * / ^`, and the input is valid with no spaces."
+    },
+    {
+      "t": "drill",
+      "lvl": "easy",
+      "title": "Implement a stack with an array",
+      "tag": "stack",
+      "stmt": "Write a class `ArrayStack` whose constructor takes a `capacity`. Store the items in one fixed list made as `[None] * capacity`, and never call `append`, `pop` or `insert` on it. Methods: `push(x)` puts `x` on top and raises `OverflowError` if the stack already holds `capacity` items; `pop()` removes and returns the top item; `peek()` returns the top item without removing it; `pop()` and `peek()` raise `IndexError` when the stack is empty; `size()` returns the number of items; `is_empty()` returns `True` when there are none. A capacity of 0 is allowed.",
+      "ex": "s = ArrayStack(2); s.push(1); s.push(2)\ns.pop()  ->  2\ns.peek()  ->  1\ns.push(5); s.push(6)  ->  OverflowError\nArrayStack(3).pop()  ->  IndexError",
+      "hint": "Which end of the array should be the top so that a push never has to move the items already there?",
+      "approaches": [
+        {
+          "name": "Top at index 0, shifting",
+          "idea": "Keep the top item at index 0. To push, slide every item one place right to free slot 0, then write the new item there. To pop, read slot 0 and slide every item one place left. A counter `n` tracks how many slots are in use.",
+          "code": "class ArrayStack:\n    def __init__(self, capacity):\n        self.data = [None] * capacity\n        self.n = 0\n\n    def push(self, x):\n        if self.n == len(self.data):\n            raise OverflowError(\"stack is full\")\n        # slide right to free index 0\n        for i in range(self.n, 0, -1):\n            self.data[i] = self.data[i - 1]\n        self.data[0] = x\n        self.n += 1\n\n    def pop(self):\n        x = self.peek()\n        # slide left over index 0\n        for i in range(self.n - 1):\n            self.data[i] = self.data[i + 1]\n        self.n -= 1\n        self.data[self.n] = None\n        return x\n\n    def peek(self):\n        if self.n == 0:\n            raise IndexError(\"stack is empty\")\n        return self.data[0]\n\n    def size(self):\n        return self.n\n\n    def is_empty(self):\n        return self.n == 0",
+          "time": "O(n) push and pop, O(1) the rest",
+          "space": "O(capacity)",
+          "why": "With `n` items stored, a push slides all `n` of them right and a pop slides `n - 1` of them left, so each costs O(n). `peek`, `size` and `is_empty` read one slot or one number, so they are O(1). The only memory is the fixed list of `capacity` slots plus one counter.",
+          "test": "def raises(fn, err):\n    try:\n        fn()\n    except err:\n        return True\n    return False\n\ns = ArrayStack(3)\nassert s.is_empty() and s.size() == 0\nassert raises(s.pop, IndexError)\nassert raises(s.peek, IndexError)\nfor x in [1, 2, 3]:\n    s.push(x)\nassert s.size() == 3 and s.peek() == 3\nassert raises(lambda: s.push(4), OverflowError)\nassert s.size() == 3 and s.peek() == 3\nassert s.pop() == 3 and s.pop() == 2\ns.push(9)\nassert s.peek() == 9 and s.size() == 2\nassert s.pop() == 9 and s.pop() == 1\nassert s.is_empty()\nassert raises(s.pop, IndexError)\nz = ArrayStack(0)\nassert raises(lambda: z.push(1), OverflowError)\none = ArrayStack(1)\none.push(\"x\")\nassert one.peek() == \"x\" and one.pop() == \"x\"\nfor i in range(5):\n    one.push(i)\n    assert one.pop() == i"
+        },
+        {
+          "name": "Top index at the end",
+          "idea": "Let the stack grow from index 0 upwards and keep `top`, the number of items, which is also the next free slot. Push writes at `data[top]` and adds 1. Pop subtracts 1 and reads `data[top]`. No item ever moves.",
+          "code": "class ArrayStack:\n    def __init__(self, capacity):\n        self.data = [None] * capacity\n        self.top = 0   # count and next free slot\n\n    def push(self, x):\n        if self.top == len(self.data):\n            raise OverflowError(\"stack is full\")\n        self.data[self.top] = x\n        self.top += 1\n\n    def pop(self):\n        if self.top == 0:\n            raise IndexError(\"stack is empty\")\n        self.top -= 1\n        x = self.data[self.top]\n        self.data[self.top] = None  # drop the old ref\n        return x\n\n    def peek(self):\n        if self.top == 0:\n            raise IndexError(\"stack is empty\")\n        return self.data[self.top - 1]\n\n    def size(self):\n        return self.top\n\n    def is_empty(self):\n        return self.top == 0",
+          "time": "O(1) every operation",
+          "space": "O(capacity)",
+          "why": "Each method does a fixed number of steps: one comparison, one read or write and one change to `top`, however many items are stored. Putting the top at the end where the free space is removes all the sliding of the first version. Memory is the fixed list plus one integer. Setting the popped slot to `None` is not needed for correctness, but it lets Python free the old item.",
+          "test": "def raises(fn, err):\n    try:\n        fn()\n    except err:\n        return True\n    return False\n\ns = ArrayStack(3)\nassert s.is_empty() and s.size() == 0\nassert raises(s.pop, IndexError)\nassert raises(s.peek, IndexError)\nfor x in [1, 2, 3]:\n    s.push(x)\nassert s.size() == 3 and s.peek() == 3\nassert raises(lambda: s.push(4), OverflowError)\nassert s.size() == 3 and s.peek() == 3\nassert s.pop() == 3 and s.pop() == 2\ns.push(9)\nassert s.peek() == 9 and s.size() == 2\nassert s.pop() == 9 and s.pop() == 1\nassert s.is_empty()\nassert raises(s.pop, IndexError)\nz = ArrayStack(0)\nassert raises(lambda: z.push(1), OverflowError)\none = ArrayStack(1)\none.push(\"x\")\nassert one.peek() == \"x\" and one.pop() == \"x\"\nfor i in range(5):\n    one.push(i)\n    assert one.pop() == i"
+        }
+      ],
+      "takeaway": "Put the top of an array stack where the free space is, and a single index does all the work."
+    },
+    {
+      "t": "drill",
+      "lvl": "medium",
+      "title": "Implement a queue with an array",
+      "tag": "queue",
+      "stmt": "Write a class `ArrayQueue` whose constructor takes a `capacity`. Store the items in one fixed list made as `[None] * capacity`, and never call `append`, `pop` or `insert` on it. Methods: `enqueue(x)` adds `x` at the rear and raises `OverflowError` if the queue already holds `capacity` items; `dequeue()` removes and returns the front item; `front()` returns the front item without removing it; `dequeue()` and `front()` raise `IndexError` when the queue is empty; `size()`, `is_empty()` and `is_full()` do what their names say. Space freed by a dequeue must be reusable, so a queue of capacity 3 can take any number of items over its life as long as no more than 3 are inside at once.",
+      "ex": "q = ArrayQueue(2); q.enqueue(1); q.enqueue(2)\nq.enqueue(3)  ->  OverflowError\nq.dequeue()  ->  1\nq.enqueue(3); q.front()  ->  2\nArrayQueue(2).dequeue()  ->  IndexError",
+      "hint": "If the front index just moves forward, what should happen when an index runs off the end of the array?",
+      "approaches": [
+        {
+          "name": "Front fixed at index 0, shifting",
+          "idea": "Always keep the front item at index 0 and the items in order after it. Enqueue writes at index `n`, the first free slot. Dequeue reads index 0, then slides every other item one place left so the next item becomes the front.",
+          "code": "class ArrayQueue:\n    def __init__(self, capacity):\n        self.data = [None] * capacity\n        self.n = 0\n\n    def enqueue(self, x):\n        if self.is_full():\n            raise OverflowError(\"queue is full\")\n        self.data[self.n] = x\n        self.n += 1\n\n    def dequeue(self):\n        x = self.front()\n        for i in range(self.n - 1):\n            self.data[i] = self.data[i + 1]\n        self.n -= 1\n        self.data[self.n] = None\n        return x\n\n    def front(self):\n        if self.n == 0:\n            raise IndexError(\"queue is empty\")\n        return self.data[0]\n\n    def size(self):\n        return self.n\n\n    def is_empty(self):\n        return self.n == 0\n\n    def is_full(self):\n        return self.n == len(self.data)",
+          "time": "O(n) dequeue, O(1) the rest",
+          "space": "O(capacity)",
+          "why": "Enqueue writes one slot, so it is O(1). Dequeue slides the remaining `n - 1` items left, so it is O(n), and emptying a full queue costs about `n²/2` moves. The memory is the fixed list and one counter.",
+          "test": "def raises(fn, err):\n    try:\n        fn()\n    except err:\n        return True\n    return False\n\nfrom collections import deque\nq = ArrayQueue(3)\nassert q.is_empty() and not q.is_full() and q.size() == 0\nassert raises(q.dequeue, IndexError)\nassert raises(q.front, IndexError)\nfor x in \"abc\":\n    q.enqueue(x)\nassert q.is_full() and q.size() == 3 and q.front() == \"a\"\nassert raises(lambda: q.enqueue(\"d\"), OverflowError)\nassert q.dequeue() == \"a\" and q.dequeue() == \"b\"\nq.enqueue(\"d\")\nq.enqueue(\"e\")       # wraps round to the start\nassert q.is_full()\nassert [q.dequeue() for _ in range(3)] == [\"c\", \"d\", \"e\"]\nassert q.is_empty()\nassert raises(q.dequeue, IndexError)\n# long run against a deque, wrapping many times\nq, model = ArrayQueue(4), deque()\nfor step in range(60):\n    if step % 3 == 2 or len(model) == 4:\n        assert q.dequeue() == model.popleft()\n    else:\n        q.enqueue(step)\n        model.append(step)\n    assert q.size() == len(model)\n    if model:\n        assert q.front() == model[0]\nz = ArrayQueue(0)\nassert z.is_empty() and z.is_full()\nassert raises(lambda: z.enqueue(1), OverflowError)"
+        },
+        {
+          "name": "Circular buffer with front, rear and count",
+          "idea": "Let the front move instead of the items. Keep `front` (index of the first item), `rear` (index for the next item) and `count`. Both indexes move forward with `(i + 1) % capacity`, so after the last slot they wrap round to slot 0 and reuse the space dequeues left behind. `count` tells an empty queue from a full one, since `front == rear` in both cases.",
+          "code": "class ArrayQueue:\n    def __init__(self, capacity):\n        self.data = [None] * capacity\n        self.front_i = 0   # first item\n        self.rear = 0      # next free slot\n        self.count = 0\n\n    def enqueue(self, x):\n        if self.is_full():\n            raise OverflowError(\"queue is full\")\n        self.data[self.rear] = x\n        self.rear = (self.rear + 1) % len(self.data)\n        self.count += 1\n\n    def dequeue(self):\n        x = self.front()\n        self.data[self.front_i] = None\n        cap = len(self.data)\n        self.front_i = (self.front_i + 1) % cap\n        self.count -= 1\n        return x\n\n    def front(self):\n        if self.count == 0:\n            raise IndexError(\"queue is empty\")\n        return self.data[self.front_i]\n\n    def size(self):\n        return self.count\n\n    def is_empty(self):\n        return self.count == 0\n\n    def is_full(self):\n        return self.count == len(self.data)",
+          "time": "O(1) every operation",
+          "space": "O(capacity)",
+          "why": "Every method does a fixed handful of steps: a check, one read or write, and one or two index updates with `%`. Nothing slides, because a dequeue just moves `front_i` on, and the freed slot is reused when `rear` wraps round to it. The memory is the fixed list plus three integers. The front index is called `front_i` only because `front` is already the name of a method.",
+          "test": "def raises(fn, err):\n    try:\n        fn()\n    except err:\n        return True\n    return False\n\nfrom collections import deque\nq = ArrayQueue(3)\nassert q.is_empty() and not q.is_full() and q.size() == 0\nassert raises(q.dequeue, IndexError)\nassert raises(q.front, IndexError)\nfor x in \"abc\":\n    q.enqueue(x)\nassert q.is_full() and q.size() == 3 and q.front() == \"a\"\nassert raises(lambda: q.enqueue(\"d\"), OverflowError)\nassert q.dequeue() == \"a\" and q.dequeue() == \"b\"\nq.enqueue(\"d\")\nq.enqueue(\"e\")       # wraps round to the start\nassert q.is_full()\nassert [q.dequeue() for _ in range(3)] == [\"c\", \"d\", \"e\"]\nassert q.is_empty()\nassert raises(q.dequeue, IndexError)\n# long run against a deque, wrapping many times\nq, model = ArrayQueue(4), deque()\nfor step in range(60):\n    if step % 3 == 2 or len(model) == 4:\n        assert q.dequeue() == model.popleft()\n    else:\n        q.enqueue(step)\n        model.append(step)\n    assert q.size() == len(model)\n    if model:\n        assert q.front() == model[0]\nz = ArrayQueue(0)\nassert z.is_empty() and z.is_full()\nassert raises(lambda: z.enqueue(1), OverflowError)"
+        }
+      ],
+      "takeaway": "Move the indexes, not the items, and let `%` wrap them round the array."
+    },
+    {
+      "t": "drill",
+      "lvl": "easy",
+      "title": "Implement a stack with queues",
+      "tag": "stack",
+      "stmt": "Write a class `QueueStack` with `push(x)`, `pop()`, `top()`, `size()` and `is_empty()`. `pop()` removes and returns the newest item and `top()` returns it without removing it; both raise `IndexError` when the stack is empty. Store items only in `collections.deque` objects used as queues: you may call `append` (enqueue at the rear), `popleft` (dequeue from the front), read `q[0]` (the front) and call `len`, but nothing else.",
+      "ex": "push 1, push 2, push 3, pop  ->  3\ntop  ->  2\npush 4, pop  ->  4\npop on an empty stack  ->  IndexError",
+      "hint": "A queue hands out the oldest item. Can you rearrange the queue so the newest item ends up at the front?",
+      "approaches": [
+        {
+          "name": "Two queues, costly pop",
+          "idea": "Push simply enqueues. The newest item is then at the rear, where a queue cannot reach it directly. So pop moves every item except the last one into a second queue, dequeues the last one (the newest) and keeps the second queue as the main one. `top` pops the item and pushes it straight back.",
+          "code": "from collections import deque\n\nclass QueueStack:\n    def __init__(self):\n        self.q = deque()\n\n    def push(self, x):\n        self.q.append(x)\n\n    def pop(self):\n        if not self.q:\n            raise IndexError(\"stack is empty\")\n        other = deque()\n        while len(self.q) > 1:\n            other.append(self.q.popleft())\n        x = self.q.popleft()   # the newest item\n        self.q = other\n        return x\n\n    def top(self):\n        x = self.pop()\n        self.q.append(x)       # back on top\n        return x\n\n    def size(self):\n        return len(self.q)\n\n    def is_empty(self):\n        return len(self.q) == 0",
+          "time": "O(1) push, O(n) pop and top",
+          "space": "O(n)",
+          "why": "Push is one enqueue. Pop moves `n - 1` items into the other queue and dequeues one more, so it does about `n` steps; `top` is a pop plus a push, also O(n). At any moment the items live in one of the two queues, so the memory is O(n) for `n` items.",
+          "test": "def raises(fn, err):\n    try:\n        fn()\n    except err:\n        return True\n    return False\n\ns = QueueStack()\nassert s.is_empty() and s.size() == 0\nassert raises(s.pop, IndexError)\nassert raises(s.top, IndexError)\ns.push(1)\nassert s.top() == 1 and s.size() == 1\ns.push(2)\ns.push(3)\nassert s.top() == 3 and s.size() == 3\nassert s.pop() == 3\ns.push(4)\nassert s.pop() == 4 and s.pop() == 2\nassert s.top() == 1 and s.pop() == 1\nassert s.is_empty()\nassert raises(s.pop, IndexError)\nfor x in [7, 7, 7]:\n    s.push(x)\nassert [s.pop() for _ in range(3)] == [7, 7, 7]\nfor x in range(50):\n    s.push(x)\nassert [s.pop() for _ in range(50)] == list(range(49, -1, -1))"
+        },
+        {
+          "name": "One queue, rotate after push",
+          "idea": "Keep the queue in stack order, newest at the front. After enqueueing a new item, rotate: dequeue each of the older items and enqueue it again behind the new one. The new item is now at the front, so pop is a plain dequeue and top reads the front.",
+          "code": "from collections import deque\n\nclass QueueStack:\n    def __init__(self):\n        self.q = deque()\n\n    def push(self, x):\n        self.q.append(x)\n        for _ in range(len(self.q) - 1):\n            self.q.append(self.q.popleft())\n\n    def pop(self):\n        if not self.q:\n            raise IndexError(\"stack is empty\")\n        return self.q.popleft()\n\n    def top(self):\n        if not self.q:\n            raise IndexError(\"stack is empty\")\n        return self.q[0]\n\n    def size(self):\n        return len(self.q)\n\n    def is_empty(self):\n        return len(self.q) == 0",
+          "time": "O(n) push, O(1) pop and top",
+          "space": "O(n)",
+          "why": "Push enqueues once and then moves each of the `n - 1` older items once, so it is O(n). Pop and top touch only the front, so they are O(1). Only one queue of `n` items is stored. Compared with the first version the cost has moved from pop to push, and `top` became cheap too. That is the better trade when pops and peeks are more common than pushes, and the code is simpler.",
+          "test": "def raises(fn, err):\n    try:\n        fn()\n    except err:\n        return True\n    return False\n\ns = QueueStack()\nassert s.is_empty() and s.size() == 0\nassert raises(s.pop, IndexError)\nassert raises(s.top, IndexError)\ns.push(1)\nassert s.top() == 1 and s.size() == 1\ns.push(2)\ns.push(3)\nassert s.top() == 3 and s.size() == 3\nassert s.pop() == 3\ns.push(4)\nassert s.pop() == 4 and s.pop() == 2\nassert s.top() == 1 and s.pop() == 1\nassert s.is_empty()\nassert raises(s.pop, IndexError)\nfor x in [7, 7, 7]:\n    s.push(x)\nassert [s.pop() for _ in range(3)] == [7, 7, 7]\nfor x in range(50):\n    s.push(x)\nassert [s.pop() for _ in range(50)] == list(range(49, -1, -1))"
+        }
+      ],
+      "takeaway": "When a structure hands items out in the wrong order, reorder them once on the way in."
+    },
+    {
+      "t": "drill",
+      "lvl": "medium",
+      "title": "Implement a queue with stacks",
+      "tag": "queue",
+      "stmt": "Write a class `StackQueue` with `enqueue(x)`, `dequeue()`, `front()`, `size()` and `is_empty()`. `dequeue()` removes and returns the oldest item and `front()` returns it without removing it; both raise `IndexError` when the queue is empty. Store items only in Python lists used as stacks: you may call `append`, `pop()` with no argument, read `s[-1]` and call `len`, but nothing else. Aim for O(1) amortised time per operation.",
+      "ex": "enqueue 1, enqueue 2, dequeue  ->  1\nenqueue 3, front  ->  2\ndequeue, dequeue  ->  2, 3\ndequeue on an empty queue  ->  IndexError",
+      "hint": "Pouring one stack into another reverses the order. Does it need to be poured back?",
+      "approaches": [
+        {
+          "name": "Pour over and back every time",
+          "idea": "Keep every item in one stack, oldest at the bottom. To dequeue, pour all items into a temporary stack so the oldest is on top, pop it, then pour everything back. `front` does the same but pushes the item back before pouring.",
+          "code": "class StackQueue:\n    def __init__(self):\n        self.main = []   # oldest at the bottom\n\n    def enqueue(self, x):\n        self.main.append(x)\n\n    def _flip(self, src, dst):\n        while src:\n            dst.append(src.pop())\n\n    def dequeue(self):\n        if not self.main:\n            raise IndexError(\"queue is empty\")\n        temp = []\n        self._flip(self.main, temp)\n        x = temp.pop()   # oldest is on top now\n        self._flip(temp, self.main)\n        return x\n\n    def front(self):\n        if not self.main:\n            raise IndexError(\"queue is empty\")\n        temp = []\n        self._flip(self.main, temp)\n        x = temp[-1]\n        self._flip(temp, self.main)\n        return x\n\n    def size(self):\n        return len(self.main)\n\n    def is_empty(self):\n        return len(self.main) == 0",
+          "time": "O(1) enqueue, O(n) dequeue and front",
+          "space": "O(n)",
+          "why": "Each dequeue or front pours all `n` items across and all of them back, about `2n` moves, so O(n). Enqueue is a single push. The temporary stack holds up to `n` items, so the memory is O(n).",
+          "test": "def raises(fn, err):\n    try:\n        fn()\n    except err:\n        return True\n    return False\n\nq = StackQueue()\nassert q.is_empty() and q.size() == 0\nassert raises(q.dequeue, IndexError)\nassert raises(q.front, IndexError)\nq.enqueue(1)\nq.enqueue(2)\nassert q.front() == 1 and q.size() == 2\nassert q.dequeue() == 1\nq.enqueue(3)\nq.enqueue(4)\nassert q.dequeue() == 2 and q.front() == 3\nassert q.dequeue() == 3 and q.dequeue() == 4\nassert q.is_empty()\nassert raises(q.dequeue, IndexError)\nq.enqueue(\"only\")\nassert q.front() == \"only\" and q.dequeue() == \"only\"\nfor x in range(30):\n    q.enqueue(x)\n    if x % 2:\n        q.dequeue()\nassert q.size() == 15\nassert [q.dequeue() for _ in range(15)] == list(range(15, 30))"
+        },
+        {
+          "name": "Inbox and outbox, amortised",
+          "idea": "Enqueue pushes onto `inbox`. Dequeue and front use `outbox`, whose top is always the oldest item. Only when `outbox` is empty, pour all of `inbox` into it. Never pour back: items in `outbox` are already in the right order, and anything newer waits in `inbox` behind them.",
+          "code": "class StackQueue:\n    def __init__(self):\n        self.inbox = []\n        self.outbox = []   # oldest on top\n\n    def enqueue(self, x):\n        self.inbox.append(x)\n\n    def _fill(self):\n        if not self.outbox:\n            while self.inbox:\n                self.outbox.append(self.inbox.pop())\n        if not self.outbox:\n            raise IndexError(\"queue is empty\")\n\n    def dequeue(self):\n        self._fill()\n        return self.outbox.pop()\n\n    def front(self):\n        self._fill()\n        return self.outbox[-1]\n\n    def size(self):\n        return len(self.inbox) + len(self.outbox)\n\n    def is_empty(self):\n        return self.size() == 0",
+          "time": "O(1) amortised, O(n) worst single call",
+          "space": "O(n)",
+          "why": "A single dequeue may pour `n` items, so the worst one call is O(n). But each item is pushed onto `inbox` once, moved to `outbox` once and popped once, at most four steps in its whole life. So `m` operations cost at most about `4m` steps, which is O(1) each on average: amortised O(1). Not pouring back is what removes the repeated work of the first version, where every item was moved twice on every dequeue. The two stacks together hold the `n` items.",
+          "test": "def raises(fn, err):\n    try:\n        fn()\n    except err:\n        return True\n    return False\n\nq = StackQueue()\nassert q.is_empty() and q.size() == 0\nassert raises(q.dequeue, IndexError)\nassert raises(q.front, IndexError)\nq.enqueue(1)\nq.enqueue(2)\nassert q.front() == 1 and q.size() == 2\nassert q.dequeue() == 1\nq.enqueue(3)\nq.enqueue(4)\nassert q.dequeue() == 2 and q.front() == 3\nassert q.dequeue() == 3 and q.dequeue() == 4\nassert q.is_empty()\nassert raises(q.dequeue, IndexError)\nq.enqueue(\"only\")\nassert q.front() == \"only\" and q.dequeue() == \"only\"\nfor x in range(30):\n    q.enqueue(x)\n    if x % 2:\n        q.dequeue()\nassert q.size() == 15\nassert [q.dequeue() for _ in range(15)] == list(range(15, 30))"
+        }
+      ],
+      "takeaway": "Two stacks make a queue when each item is reversed exactly once, which gives amortised O(1)."
+    },
+    {
+      "t": "drill",
+      "lvl": "easy",
+      "title": "Implement a stack with a linked list",
+      "tag": "stack",
+      "stmt": "Define a `Node` class with `value` and `next`, then write a class `LinkedStack` that stores its items in a chain of nodes (no Python list inside). Methods: `push(x)`, `pop()` which removes and returns the top item, `peek()` which returns it without removing it, `size()` and `is_empty()`. `pop()` and `peek()` raise `IndexError` when the stack is empty. `size()` must be O(1).",
+      "ex": "push 1, push 2, push 3, pop  ->  3\npeek  ->  2\nsize  ->  2\npop on an empty stack  ->  IndexError",
+      "hint": "Which end of a singly linked list can you add to and remove from without walking?",
+      "approaches": [
+        {
+          "name": "Top at the tail",
+          "idea": "Keep the items from the head in the order they were pushed, so the top is the last node. Push walks to the last node and links the new one after it. Pop walks to the node before the last one, cuts the last one off and returns its value. A counter keeps `size` O(1).",
+          "code": "class Node:\n    def __init__(self, value, next=None):\n        self.value = value\n        self.next = next\n\nclass LinkedStack:\n    def __init__(self):\n        self.head = None\n        self.n = 0\n\n    def push(self, x):\n        node = Node(x)\n        if self.head is None:\n            self.head = node\n        else:\n            cur = self.head\n            while cur.next:          # walk to the end\n                cur = cur.next\n            cur.next = node\n        self.n += 1\n\n    def pop(self):\n        if self.head is None:\n            raise IndexError(\"stack is empty\")\n        if self.head.next is None:   # only one node\n            x = self.head.value\n            self.head = None\n        else:\n            cur = self.head\n            while cur.next.next:     # stop before last\n                cur = cur.next\n            x = cur.next.value\n            cur.next = None\n        self.n -= 1\n        return x\n\n    def peek(self):\n        if self.head is None:\n            raise IndexError(\"stack is empty\")\n        cur = self.head\n        while cur.next:\n            cur = cur.next\n        return cur.value\n\n    def size(self):\n        return self.n\n\n    def is_empty(self):\n        return self.n == 0",
+          "time": "O(n) push, pop and peek",
+          "space": "O(n)",
+          "why": "Push, pop and peek each walk along all `n` nodes to reach the end, so each is O(n). `size` and `is_empty` read the counter, O(1). There is one node per item, so the memory is O(n).",
+          "test": "def raises(fn, err):\n    try:\n        fn()\n    except err:\n        return True\n    return False\n\ns = LinkedStack()\nassert s.is_empty() and s.size() == 0\nassert raises(s.pop, IndexError)\nassert raises(s.peek, IndexError)\ns.push(1)\nassert s.peek() == 1 and s.size() == 1\ns.push(2)\ns.push(3)\nassert s.pop() == 3 and s.peek() == 2\ns.push(-5)\nassert s.size() == 3\nassert [s.pop() for _ in range(3)] == [-5, 2, 1]\nassert s.is_empty()\nassert raises(s.pop, IndexError)\nfor x in range(40):\n    s.push(x)\nassert [s.pop() for _ in range(40)] == list(range(39, -1, -1))"
+        },
+        {
+          "name": "Top at the head",
+          "idea": "Make the head the top. Push creates a node whose `next` is the old head and makes it the new head. Pop reads the head's value and moves `head` to `head.next`. Peek reads the head. Nothing ever walks.",
+          "code": "class Node:\n    def __init__(self, value, next=None):\n        self.value = value\n        self.next = next\n\nclass LinkedStack:\n    def __init__(self):\n        self.head = None   # the top\n        self.n = 0\n\n    def push(self, x):\n        self.head = Node(x, self.head)\n        self.n += 1\n\n    def pop(self):\n        if self.head is None:\n            raise IndexError(\"stack is empty\")\n        x = self.head.value\n        self.head = self.head.next\n        self.n -= 1\n        return x\n\n    def peek(self):\n        if self.head is None:\n            raise IndexError(\"stack is empty\")\n        return self.head.value\n\n    def size(self):\n        return self.n\n\n    def is_empty(self):\n        return self.n == 0",
+          "time": "O(1) every operation",
+          "space": "O(n)",
+          "why": "Every method changes or reads only the head and the counter, a fixed number of steps. The first version walked because a node only knows the node after it, so reaching the end or the node before the end takes a walk. At the head no walk is needed. Memory is one node per item.",
+          "test": "def raises(fn, err):\n    try:\n        fn()\n    except err:\n        return True\n    return False\n\ns = LinkedStack()\nassert s.is_empty() and s.size() == 0\nassert raises(s.pop, IndexError)\nassert raises(s.peek, IndexError)\ns.push(1)\nassert s.peek() == 1 and s.size() == 1\ns.push(2)\ns.push(3)\nassert s.pop() == 3 and s.peek() == 2\ns.push(-5)\nassert s.size() == 3\nassert [s.pop() for _ in range(3)] == [-5, 2, 1]\nassert s.is_empty()\nassert raises(s.pop, IndexError)\nfor x in range(40):\n    s.push(x)\nassert [s.pop() for _ in range(40)] == list(range(39, -1, -1))"
+        }
+      ],
+      "takeaway": "In a singly linked list the head is the cheap end, so make it the top of the stack."
+    },
+    {
+      "t": "drill",
+      "lvl": "easy",
+      "title": "Implement a queue with a linked list",
+      "tag": "queue",
+      "stmt": "Define a `Node` class with `value` and `next`, then write a class `LinkedQueue` that stores its items in a chain of nodes (no Python list inside). Methods: `enqueue(x)` adds at the rear, `dequeue()` removes and returns the front item, `front()` returns it without removing it, `size()` and `is_empty()`. `dequeue()` and `front()` raise `IndexError` when the queue is empty. The queue must keep working after it has been emptied and refilled.",
+      "ex": "enqueue a, enqueue b, dequeue  ->  a\nfront  ->  b\ndequeue, then enqueue c, front  ->  c\ndequeue on an empty queue  ->  IndexError",
+      "hint": "Removing at the head is cheap. What extra reference would make adding at the other end cheap too?",
+      "approaches": [
+        {
+          "name": "Head reference only",
+          "idea": "Dequeue at the head, which is O(1). For enqueue, walk from the head to the last node and link the new node after it.",
+          "code": "class Node:\n    def __init__(self, value, next=None):\n        self.value = value\n        self.next = next\n\nclass LinkedQueue:\n    def __init__(self):\n        self.head = None   # the front\n        self.n = 0\n\n    def enqueue(self, x):\n        node = Node(x)\n        if self.head is None:\n            self.head = node\n        else:\n            cur = self.head\n            while cur.next:     # walk to the rear\n                cur = cur.next\n            cur.next = node\n        self.n += 1\n\n    def dequeue(self):\n        x = self.front()\n        self.head = self.head.next\n        self.n -= 1\n        return x\n\n    def front(self):\n        if self.head is None:\n            raise IndexError(\"queue is empty\")\n        return self.head.value\n\n    def size(self):\n        return self.n\n\n    def is_empty(self):\n        return self.n == 0",
+          "time": "O(n) enqueue, O(1) the rest",
+          "space": "O(n)",
+          "why": "Enqueue walks past all `n` nodes to find the rear, so it is O(n), and building a queue of `n` items costs O(n²) in total. Dequeue, front, size and is_empty touch only the head or the counter. Memory is one node per item.",
+          "test": "def raises(fn, err):\n    try:\n        fn()\n    except err:\n        return True\n    return False\n\nq = LinkedQueue()\nassert q.is_empty() and q.size() == 0\nassert raises(q.dequeue, IndexError)\nassert raises(q.front, IndexError)\nq.enqueue(\"a\")\nassert q.front() == \"a\" and q.size() == 1\nassert q.dequeue() == \"a\" and q.is_empty()\nq.enqueue(\"b\")   # must work after becoming empty\nq.enqueue(\"c\")\nassert q.front() == \"b\" and q.size() == 2\nassert q.dequeue() == \"b\"\nq.enqueue(\"d\")\nassert [q.dequeue() for _ in range(2)] == [\"c\", \"d\"]\nassert raises(q.dequeue, IndexError)\nfor x in range(25):\n    q.enqueue(x)\n    if x % 5 == 4:\n        q.dequeue()\n        q.dequeue()\nassert q.size() == 15\nassert [q.dequeue() for _ in range(15)] == list(range(10, 25))"
+        },
+        {
+          "name": "Head and tail references",
+          "idea": "Keep `tail`, a reference to the last node, as well as `head`. Enqueue links the new node after `tail` and moves `tail` on. Dequeue moves `head` on. Handle both edge cases: enqueueing into an empty queue sets both references, and dequeueing the last node sets `tail` back to `None`.",
+          "code": "class Node:\n    def __init__(self, value, next=None):\n        self.value = value\n        self.next = next\n\nclass LinkedQueue:\n    def __init__(self):\n        self.head = None   # the front\n        self.tail = None   # the rear\n        self.n = 0\n\n    def enqueue(self, x):\n        node = Node(x)\n        if self.tail is None:\n            self.head = self.tail = node\n        else:\n            self.tail.next = node\n            self.tail = node\n        self.n += 1\n\n    def dequeue(self):\n        x = self.front()\n        self.head = self.head.next\n        if self.head is None:   # now empty\n            self.tail = None\n        self.n -= 1\n        return x\n\n    def front(self):\n        if self.head is None:\n            raise IndexError(\"queue is empty\")\n        return self.head.value\n\n    def size(self):\n        return self.n\n\n    def is_empty(self):\n        return self.n == 0",
+          "time": "O(1) every operation",
+          "space": "O(n)",
+          "why": "Every method reads or changes a fixed number of references and the counter. The `tail` reference replaces the walk of the first version: the place to add is always known. Memory is one node per item plus two references.",
+          "test": "def raises(fn, err):\n    try:\n        fn()\n    except err:\n        return True\n    return False\n\nq = LinkedQueue()\nassert q.is_empty() and q.size() == 0\nassert raises(q.dequeue, IndexError)\nassert raises(q.front, IndexError)\nq.enqueue(\"a\")\nassert q.front() == \"a\" and q.size() == 1\nassert q.dequeue() == \"a\" and q.is_empty()\nq.enqueue(\"b\")   # must work after becoming empty\nq.enqueue(\"c\")\nassert q.front() == \"b\" and q.size() == 2\nassert q.dequeue() == \"b\"\nq.enqueue(\"d\")\nassert [q.dequeue() for _ in range(2)] == [\"c\", \"d\"]\nassert raises(q.dequeue, IndexError)\nfor x in range(25):\n    q.enqueue(x)\n    if x % 5 == 4:\n        q.dequeue()\n        q.dequeue()\nassert q.size() == 15\nassert [q.dequeue() for _ in range(15)] == list(range(10, 25))"
+        }
+      ],
+      "takeaway": "Remove at the head, add at the tail, and keep both references correct when the queue becomes empty."
+    },
+    {
+      "t": "drill",
+      "lvl": "easy",
+      "title": "Balanced brackets",
+      "tag": "stack",
+      "stmt": "Given a string `s`, return `True` if its brackets are balanced, otherwise `False`. There are three kinds: `()`, `[]` and `{}`. Balanced means every opening bracket is closed by a bracket of the same kind, and the pairs nest properly, so `([)]` is not balanced. Ignore every other character. A string with no brackets, including the empty string, is balanced.",
+      "ex": "\"{[()()]}\"  ->  True\n\"([)]\"  ->  False\n\"a(b[c]d)e\"  ->  True\n\"((\"  ->  False\n\"\"  ->  True",
+      "hint": "When a closing bracket arrives, which opening bracket must it match: the first one seen, or the most recent one still open?",
+      "approaches": [
+        {
+          "name": "Remove matched pairs until nothing changes",
+          "idea": "Throw away every character that is not a bracket. Any balanced, non-empty bracket string has an innermost pair sitting side by side, like `()`, `[]` or `{}`. Removing such a pair does not change whether the rest is balanced. So keep deleting adjacent pairs until a pass deletes nothing. The string was balanced exactly when nothing is left.",
+          "code": "def is_balanced(s):\n    t = \"\".join(ch for ch in s if ch in \"()[]{}\")\n    while True:\n        shorter = (t.replace(\"()\", \"\")\n                    .replace(\"[]\", \"\")\n                    .replace(\"{}\", \"\"))\n        if shorter == t:\n            return t == \"\"\n        t = shorter",
+          "time": "O(n²)",
+          "space": "O(n)",
+          "why": "Each pass scans the whole string, O(n). A deeply nested string such as `((((...))))` loses only one pair per pass, so there can be about `n/2` passes, giving O(n²). Each pass builds a new string of up to `n` characters, so the space is O(n).",
+          "test": "assert is_balanced(\"\") is True\nassert is_balanced(\"()[]{}\") is True\nassert is_balanced(\"{[()()]}\") is True\nassert is_balanced(\"([)]\") is False\nassert is_balanced(\"(\") is False\nassert is_balanced(\")\") is False\nassert is_balanced(\"}{\") is False\nassert is_balanced(\"((\") is False\nassert is_balanced(\"(()\") is False\nassert is_balanced(\"a(b[c]{d}e)f\") is True\nassert is_balanced(\"x = [1, (2]\") is False\nassert is_balanced(\"abc\") is True\nassert is_balanced(\"[\" * 50 + \"]\" * 50) is True"
+        },
+        {
+          "name": "Stack of open brackets",
+          "idea": "Scan left to right. Push each opening bracket. On a closing bracket, the most recent open bracket must be its partner: if the stack is empty or the top is a different kind, fail; otherwise pop it. At the end, the stack must be empty, or some bracket was never closed.",
+          "code": "def is_balanced(s):\n    partner = {\")\": \"(\", \"]\": \"[\", \"}\": \"{\"}\n    stack = []\n    for ch in s:\n        if ch in \"([{\":\n            stack.append(ch)\n        elif ch in partner:\n            if not stack or stack[-1] != partner[ch]:\n                return False\n            stack.pop()\n    return not stack",
+          "time": "O(n)",
+          "space": "O(n)",
+          "why": "Each character is looked at once, and each opening bracket is pushed once and popped at most once, so the time is O(n). In the worst case, a string of only opening brackets, all `n` sit on the stack, so the space is O(n). A single depth counter is not enough with three kinds, because it cannot tell that `([)]` closes the round bracket while the square one is still the most recent. The stack remembers which kind is innermost, and that removes the repeated rescanning of the first version.",
+          "test": "assert is_balanced(\"\") is True\nassert is_balanced(\"()[]{}\") is True\nassert is_balanced(\"{[()()]}\") is True\nassert is_balanced(\"([)]\") is False\nassert is_balanced(\"(\") is False\nassert is_balanced(\")\") is False\nassert is_balanced(\"}{\") is False\nassert is_balanced(\"((\") is False\nassert is_balanced(\"(()\") is False\nassert is_balanced(\"a(b[c]{d}e)f\") is True\nassert is_balanced(\"x = [1, (2]\") is False\nassert is_balanced(\"abc\") is True\nassert is_balanced(\"[\" * 50 + \"]\" * 50) is True"
+        }
+      ],
+      "takeaway": "A closing bracket always matches the most recent unclosed opening bracket, and the most recent item is what a stack gives you."
+    },
+    {
+      "t": "drill",
+      "lvl": "medium",
+      "title": "Infix to postfix",
+      "tag": "stack",
+      "stmt": "Given a valid infix expression with no spaces, return its postfix form as a string with no spaces. Operands are single letters or digits. Operators are `+ - * / ^` with the usual precedence: `^` highest, then `*` and `/`, then `+` and `-`. `^` is right-associative and the others are left-associative. Brackets `(` and `)` may appear and do not appear in the output. A lone operand converts to itself.",
+      "ex": "\"a+b*c\"  ->  \"abc*+\"\n\"(a+b)*c\"  ->  \"ab+c*\"\n\"a-b-c\"  ->  \"ab-c-\"\n\"a^b^c\"  ->  \"abc^^\"",
+      "hint": "Operands keep their order. The only question is when each operator is allowed to leave: keep waiting operators on a stack.",
+      "approaches": [
+        {
+          "name": "Split at the operator done last",
+          "idea": "The operator that is applied last splits the expression into a left part and a right part. It is the top-level operator (outside all brackets) with the lowest precedence; among equals it is the rightmost one for left-associative operators and the leftmost one for `^`. Convert both parts the same way, recursively, and write `left + right + operator`. First strip any brackets that wrap the whole expression. With no top-level operator, the expression is a single operand.",
+          "code": "PREC = {\"+\": 1, \"-\": 1, \"*\": 2, \"/\": 2, \"^\": 3}\n\ndef strip_outer(e):\n    # remove brackets that wrap the whole of e\n    while e.startswith(\"(\"):\n        depth = 0\n        for i, ch in enumerate(e):\n            if ch == \"(\":\n                depth += 1\n            elif ch == \")\":\n                depth -= 1\n            if depth == 0:\n                break\n        if i != len(e) - 1:\n            break   # the first \"(\" closes early\n        e = e[1:-1]\n    return e\n\ndef split_at(e):\n    # index of the operator done last, or -1\n    best, depth = -1, 0\n    for i, ch in enumerate(e):\n        if ch == \"(\":\n            depth += 1\n        elif ch == \")\":\n            depth -= 1\n        elif ch in PREC and depth == 0:\n            if best == -1 or PREC[ch] < PREC[e[best]]:\n                best = i\n            elif PREC[ch] == PREC[e[best]] and ch != \"^\":\n                best = i   # left-assoc: rightmost wins\n    return best\n\ndef to_postfix(expr):\n    e = strip_outer(expr)\n    i = split_at(e)\n    if i == -1:\n        return e      # a single operand\n    left = to_postfix(e[:i])\n    right = to_postfix(e[i + 1:])\n    return left + right + e[i]",
+          "time": "O(n²)",
+          "space": "O(n²)",
+          "why": "Each call scans its own part of the string to find the split, O(n) work. A lopsided expression like `a-b-c-d-...` splits off only one operand each time, so there are about `n/2` levels of calls, each scanning almost the whole string: O(n²) in total. Each level also holds its own sliced copy of almost the whole string, so the memory along that chain of calls is O(n²) too.",
+          "test": "assert to_postfix(\"a\") == \"a\"\nassert to_postfix(\"a+b\") == \"ab+\"\nassert to_postfix(\"a+b*c\") == \"abc*+\"\nassert to_postfix(\"(a+b)*c\") == \"ab+c*\"\nassert to_postfix(\"a-b-c\") == \"ab-c-\"\nassert to_postfix(\"a/b*c\") == \"ab/c*\"\nassert to_postfix(\"a^b^c\") == \"abc^^\"\nassert to_postfix(\"((a))\") == \"a\"\nassert to_postfix(\"(a+b)*(c-d)\") == \"ab+cd-*\"\nassert to_postfix(\"1+2*3^4\") == \"1234^*+\"\nbig = \"a+b*(c^d-e)^(f+g*h)-i\"\nassert to_postfix(big) == \"abcd^e-fgh*+^*+i-\""
+        },
+        {
+          "name": "Shunting-yard with an operator stack",
+          "idea": "Scan once. Operands go straight to the output. An opening bracket is pushed. A closing bracket pops operators to the output down to its opening bracket. A new operator first pops every operator that must be done before it: higher precedence, or equal precedence when the new one is left-associative, stopping at an opening bracket. Then it is pushed. At the end, pop everything left.",
+          "code": "PREC = {\"+\": 1, \"-\": 1, \"*\": 2, \"/\": 2, \"^\": 3}\n\ndef must_pop(top, op):\n    if top == \"(\":\n        return False\n    if PREC[top] != PREC[op]:\n        return PREC[top] > PREC[op]\n    return op != \"^\"   # equal: pop if left-assoc\n\ndef to_postfix(expr):\n    out, stack = [], []\n    for ch in expr:\n        if ch.isalnum():\n            out.append(ch)\n        elif ch == \"(\":\n            stack.append(ch)\n        elif ch == \")\":\n            while stack[-1] != \"(\":\n                out.append(stack.pop())\n            stack.pop()      # drop the \"(\"\n        else:\n            while stack and must_pop(stack[-1], ch):\n                out.append(stack.pop())\n            stack.append(ch)\n    while stack:\n        out.append(stack.pop())\n    return \"\".join(out)",
+          "time": "O(n)",
+          "space": "O(n)",
+          "why": "Each character is read once. Each operator and bracket is pushed once and popped at most once, so all the inner `while` loops together do at most `n` pops: O(n) in total. The stack and the output list each hold at most `n` characters. Instead of rescanning parts of the string to find the operator done last, the stack keeps exactly the operators still waiting, so no character is looked at twice.",
+          "test": "assert to_postfix(\"a\") == \"a\"\nassert to_postfix(\"a+b\") == \"ab+\"\nassert to_postfix(\"a+b*c\") == \"abc*+\"\nassert to_postfix(\"(a+b)*c\") == \"ab+c*\"\nassert to_postfix(\"a-b-c\") == \"ab-c-\"\nassert to_postfix(\"a/b*c\") == \"ab/c*\"\nassert to_postfix(\"a^b^c\") == \"abc^^\"\nassert to_postfix(\"((a))\") == \"a\"\nassert to_postfix(\"(a+b)*(c-d)\") == \"ab+cd-*\"\nassert to_postfix(\"1+2*3^4\") == \"1234^*+\"\nbig = \"a+b*(c^d-e)^(f+g*h)-i\"\nassert to_postfix(big) == \"abcd^e-fgh*+^*+i-\""
+        }
+      ],
+      "takeaway": "Operands go straight out; operators wait on a stack until nothing that binds tighter can still arrive."
+    },
+    {
+      "t": "drill",
+      "lvl": "medium",
+      "title": "Infix to prefix",
+      "tag": "stack",
+      "stmt": "Given a valid infix expression with no spaces, return its prefix form as a string with no spaces. The rules are the same as in the infix to postfix drill: single-character operands, operators `+ - * / ^` with `^` highest and right-associative, the others left-associative, and brackets that do not appear in the output.",
+      "ex": "\"a+b*c\"  ->  \"+a*bc\"\n\"(a+b)*c\"  ->  \"*+abc\"\n\"a-b-c\"  ->  \"--abc\"\n\"a^b^c\"  ->  \"^a^bc\"",
+      "hint": "Read the expression backwards. Which rule of the postfix method has to change when the order is mirrored?",
+      "approaches": [
+        {
+          "name": "Split at the operator done last",
+          "idea": "Find the operator applied last exactly as in the postfix drill: the lowest-precedence top-level operator, the rightmost among equals for left-associative operators and the leftmost for `^`. Convert both sides recursively, and this time write `operator + left + right`.",
+          "code": "PREC = {\"+\": 1, \"-\": 1, \"*\": 2, \"/\": 2, \"^\": 3}\n\ndef strip_outer(e):\n    # remove brackets that wrap the whole of e\n    while e.startswith(\"(\"):\n        depth = 0\n        for i, ch in enumerate(e):\n            if ch == \"(\":\n                depth += 1\n            elif ch == \")\":\n                depth -= 1\n            if depth == 0:\n                break\n        if i != len(e) - 1:\n            break   # the first \"(\" closes early\n        e = e[1:-1]\n    return e\n\ndef split_at(e):\n    # index of the operator done last, or -1\n    best, depth = -1, 0\n    for i, ch in enumerate(e):\n        if ch == \"(\":\n            depth += 1\n        elif ch == \")\":\n            depth -= 1\n        elif ch in PREC and depth == 0:\n            if best == -1 or PREC[ch] < PREC[e[best]]:\n                best = i\n            elif PREC[ch] == PREC[e[best]] and ch != \"^\":\n                best = i   # left-assoc: rightmost wins\n    return best\n\ndef to_prefix(expr):\n    e = strip_outer(expr)\n    i = split_at(e)\n    if i == -1:\n        return e      # a single operand\n    left = to_prefix(e[:i])\n    right = to_prefix(e[i + 1:])\n    return e[i] + left + right",
+          "time": "O(n²)",
+          "space": "O(n²)",
+          "why": "Each call scans its part to find the split, O(n). For a lopsided expression there are about `n/2` nested calls, each scanning nearly the whole string, so O(n²) time. Each of those calls keeps its own sliced copy of nearly the whole string, so O(n²) memory.",
+          "test": "assert to_prefix(\"a\") == \"a\"\nassert to_prefix(\"a+b\") == \"+ab\"\nassert to_prefix(\"a+b*c\") == \"+a*bc\"\nassert to_prefix(\"(a+b)*c\") == \"*+abc\"\nassert to_prefix(\"a-b-c\") == \"--abc\"\nassert to_prefix(\"a/b*c\") == \"*/abc\"\nassert to_prefix(\"a^b^c\") == \"^a^bc\"\nassert to_prefix(\"((a))\") == \"a\"\nassert to_prefix(\"(a-b)/(c+d)\") == \"/-ab+cd\"\nassert to_prefix(\"x^y/(5*z)+2\") == \"+/^xy*5z2\"\nbig = \"a+b*(c^d-e)^(f+g*h)-i\"\nassert to_prefix(big) == \"-+a*b^-^cde+f*ghi\""
+        },
+        {
+          "name": "Reverse, convert, reverse",
+          "idea": "Reverse the expression and swap each bracket for its partner. Run the shunting-yard method on it, with the tie rule flipped: on equal precedence, pop only when the new operator is `^`. Reverse the output. Mirroring the string mirrors how equal operators group, which is why the tie rule flips.",
+          "code": "PREC = {\"+\": 1, \"-\": 1, \"*\": 2, \"/\": 2, \"^\": 3}\n\ndef must_pop(top, op):\n    if top == \"(\":\n        return False\n    if PREC[top] != PREC[op]:\n        return PREC[top] > PREC[op]\n    return op == \"^\"   # flipped for the mirror\n\ndef to_prefix(expr):\n    swap = {\"(\": \")\", \")\": \"(\"}\n    out, stack = [], []\n    for ch in reversed(expr):\n        ch = swap.get(ch, ch)\n        if ch.isalnum():\n            out.append(ch)\n        elif ch == \"(\":\n            stack.append(ch)\n        elif ch == \")\":\n            while stack[-1] != \"(\":\n                out.append(stack.pop())\n            stack.pop()\n        else:\n            while stack and must_pop(stack[-1], ch):\n                out.append(stack.pop())\n            stack.append(ch)\n    while stack:\n        out.append(stack.pop())\n    return \"\".join(reversed(out))",
+          "time": "O(n)",
+          "space": "O(n)",
+          "why": "Reading the string backwards is one pass of `n` characters, and reversing the output at the end is another. In between, each operator and bracket is pushed and popped at most once. So the total is O(n), and the stack and output hold at most `n` characters. As with postfix, the stack replaces the repeated rescanning of the recursive version.",
+          "test": "assert to_prefix(\"a\") == \"a\"\nassert to_prefix(\"a+b\") == \"+ab\"\nassert to_prefix(\"a+b*c\") == \"+a*bc\"\nassert to_prefix(\"(a+b)*c\") == \"*+abc\"\nassert to_prefix(\"a-b-c\") == \"--abc\"\nassert to_prefix(\"a/b*c\") == \"*/abc\"\nassert to_prefix(\"a^b^c\") == \"^a^bc\"\nassert to_prefix(\"((a))\") == \"a\"\nassert to_prefix(\"(a-b)/(c+d)\") == \"/-ab+cd\"\nassert to_prefix(\"x^y/(5*z)+2\") == \"+/^xy*5z2\"\nbig = \"a+b*(c^d-e)^(f+g*h)-i\"\nassert to_prefix(big) == \"-+a*b^-^cde+f*ghi\""
+        }
+      ],
+      "takeaway": "Prefix is mirrored postfix: reverse, swap the brackets, flip the tie rule, convert, and reverse back."
+    },
+    {
+      "t": "drill",
+      "lvl": "medium",
+      "title": "Prefix to infix",
+      "tag": "stack",
+      "stmt": "Given a valid prefix expression with no spaces, return the same expression in infix form with **every** operation wrapped in its own pair of round brackets, and no spaces. Operands are single letters or digits and operators are `+ - * / ^`. A lone operand converts to itself, with no brackets.",
+      "ex": "\"*+abc\"  ->  \"((a+b)*c)\"\n\"+a*bc\"  ->  \"(a+(b*c))\"\n\"^a^bc\"  ->  \"(a^(b^c))\"\n\"a\"  ->  \"a\"",
+      "hint": "In prefix an operator's operands come after it. So scan from the end, and an operator's two operands will already be finished.",
+      "approaches": [
+        {
+          "name": "Merge ready groups, rescanning",
+          "idea": "Turn the string into a list of items. An operator immediately followed by two finished items (an operand, or a piece already merged) is a complete group: its operands are exactly those two. Replace the three items with one bracketed string and start scanning again. Repeat until one item is left. Merged pieces are longer than one character, so they are never mistaken for an operator.",
+          "code": "OPS = set(\"+-*/^\")\n\ndef prefix_to_infix(s):\n    items = list(s)\n    while len(items) > 1:\n        for i in range(len(items) - 2):\n            op, a, b = items[i:i + 3]\n            if (op in OPS and a not in OPS\n                    and b not in OPS):\n                items[i:i + 3] = [\"(\" + a + op + b + \")\"]\n                break\n    return items[0]",
+          "time": "O(n²)",
+          "space": "O(n)",
+          "why": "Each merge scans the list from the start until it finds a ready group, O(n), and replacing three items with one shifts the rest of the list, another O(n). There are about `n/2` operators and each needs one merge, so O(n²) in total, before even counting the string joins. The list holds at most `n` items whose combined length stays O(n).",
+          "test": "assert prefix_to_infix(\"a\") == \"a\"\nassert prefix_to_infix(\"+ab\") == \"(a+b)\"\nassert prefix_to_infix(\"*+abc\") == \"((a+b)*c)\"\nassert prefix_to_infix(\"+a*bc\") == \"(a+(b*c))\"\nassert prefix_to_infix(\"-+a*bcd\") == \"((a+(b*c))-d)\"\nassert prefix_to_infix(\"^a^bc\") == \"(a^(b^c))\"\nassert prefix_to_infix(\"*-ab/cd\") == \"((a-b)*(c/d))\"\nassert prefix_to_infix(\"+12\") == \"(1+2)\""
+        },
+        {
+          "name": "One scan with a stack",
+          "idea": "Scan from right to left. Push each operand. At an operator, its two operands are the top two pieces: pop the left one `a` first, then the right one `b`, and push `\"(\" + a + op + b + \")\"`. The last piece left is the answer.",
+          "code": "OPS = set(\"+-*/^\")\n\ndef prefix_to_infix(s):\n    stack = []\n    for ch in reversed(s):\n        if ch in OPS:\n            a = stack.pop()\n            b = stack.pop()\n            stack.append(\"(\" + a + ch + b + \")\")\n        else:\n            stack.append(ch)\n    return stack[0]",
+          "time": "O(n)",
+          "space": "O(n)",
+          "why": "Each of the `n` characters is read once, scanning right to left, and each is pushed once and popped at most once, so there are O(n) stack steps. The stack holds at most about `n/2 + 1` pieces whose total length is O(n). Joining strings copies characters, so for a long lopsided expression the copying alone can reach O(n²); the usual quoted answer, which counts each join as one step, is O(n). Compared with rescanning, the stack always has the two finished operands sitting on top exactly when an operator needs them, so nothing is searched for twice.",
+          "test": "assert prefix_to_infix(\"a\") == \"a\"\nassert prefix_to_infix(\"+ab\") == \"(a+b)\"\nassert prefix_to_infix(\"*+abc\") == \"((a+b)*c)\"\nassert prefix_to_infix(\"+a*bc\") == \"(a+(b*c))\"\nassert prefix_to_infix(\"-+a*bcd\") == \"((a+(b*c))-d)\"\nassert prefix_to_infix(\"^a^bc\") == \"(a^(b^c))\"\nassert prefix_to_infix(\"*-ab/cd\") == \"((a-b)*(c/d))\"\nassert prefix_to_infix(\"+12\") == \"(1+2)\""
+        }
+      ],
+      "takeaway": "Scan prefix from the right, so each operator finds its two operands already built on the stack."
+    },
+    {
+      "t": "drill",
+      "lvl": "medium",
+      "title": "Prefix to postfix",
+      "tag": "stack",
+      "stmt": "Given a valid prefix expression with no spaces, return the same expression in postfix form, with no spaces. Operands are single letters or digits and operators are `+ - * / ^`. A lone operand converts to itself.",
+      "ex": "\"*+abc\"  ->  \"ab+c*\"\n\"+a*bc\"  ->  \"abc*+\"\n\"*-ab/cd\"  ->  \"ab-cd/*\"\n\"a\"  ->  \"a\"",
+      "hint": "You do not need to go through infix. When the stack hands you both operands of an operator, where does the operator go in postfix?",
+      "approaches": [
+        {
+          "name": "Merge ready groups, rescanning",
+          "idea": "Turn the string into a list of items. An operator immediately followed by two finished items forms a complete group. Replace the three items with the postfix piece `a + b + op` and rescan from the start, until one item is left. A merged piece has at least three characters, so it is never mistaken for an operator.",
+          "code": "OPS = set(\"+-*/^\")\n\ndef prefix_to_postfix(s):\n    items = list(s)\n    while len(items) > 1:\n        for i in range(len(items) - 2):\n            op, a, b = items[i:i + 3]\n            if (op in OPS and a not in OPS\n                    and b not in OPS):\n                items[i:i + 3] = [a + b + op]\n                break\n    return items[0]",
+          "time": "O(n²)",
+          "space": "O(n)",
+          "why": "Each merge scans the list from the start until it finds a ready group, O(n), and replacing three items with one shifts the rest of the list, another O(n). There are about `n/2` operators and each needs one merge, so O(n²) in total, before even counting the string joins. The list holds at most `n` items whose combined length stays O(n).",
+          "test": "assert prefix_to_postfix(\"a\") == \"a\"\nassert prefix_to_postfix(\"+ab\") == \"ab+\"\nassert prefix_to_postfix(\"*+abc\") == \"ab+c*\"\nassert prefix_to_postfix(\"+a*bc\") == \"abc*+\"\nassert prefix_to_postfix(\"-+a*bcd\") == \"abc*+d-\"\nassert prefix_to_postfix(\"^a^bc\") == \"abc^^\"\nassert prefix_to_postfix(\"*-ab/cd\") == \"ab-cd/*\"\nassert prefix_to_postfix(\"+12\") == \"12+\""
+        },
+        {
+          "name": "One scan with a stack",
+          "idea": "Scan from right to left. Push each operand. At an operator, pop the left operand `a`, then the right operand `b`, and push `a + b + op`. The last piece left is the answer.",
+          "code": "OPS = set(\"+-*/^\")\n\ndef prefix_to_postfix(s):\n    stack = []\n    for ch in reversed(s):\n        if ch in OPS:\n            a = stack.pop()\n            b = stack.pop()\n            stack.append(a + b + ch)\n        else:\n            stack.append(ch)\n    return stack[0]",
+          "time": "O(n)",
+          "space": "O(n)",
+          "why": "Each of the `n` characters is read once, scanning right to left, and each is pushed once and popped at most once, so there are O(n) stack steps. The stack holds at most about `n/2 + 1` pieces whose total length is O(n). Joining strings copies characters, so for a long lopsided expression the copying alone can reach O(n²); the usual quoted answer, which counts each join as one step, is O(n). Compared with rescanning, the stack always has the two finished operands sitting on top exactly when an operator needs them, so nothing is searched for twice.",
+          "test": "assert prefix_to_postfix(\"a\") == \"a\"\nassert prefix_to_postfix(\"+ab\") == \"ab+\"\nassert prefix_to_postfix(\"*+abc\") == \"ab+c*\"\nassert prefix_to_postfix(\"+a*bc\") == \"abc*+\"\nassert prefix_to_postfix(\"-+a*bcd\") == \"abc*+d-\"\nassert prefix_to_postfix(\"^a^bc\") == \"abc^^\"\nassert prefix_to_postfix(\"*-ab/cd\") == \"ab-cd/*\"\nassert prefix_to_postfix(\"+12\") == \"12+\""
+        }
+      ],
+      "takeaway": "Converting between prefix and postfix only moves each operator from before its operands to after them; the operands keep their order."
+    },
+    {
+      "t": "drill",
+      "lvl": "medium",
+      "title": "Postfix to infix",
+      "tag": "stack",
+      "stmt": "Given a valid postfix expression with no spaces, return the same expression in infix form with **every** operation wrapped in its own pair of round brackets, and no spaces. Operands are single letters or digits and operators are `+ - * / ^`. A lone operand converts to itself, with no brackets.",
+      "ex": "\"ab+c*\"  ->  \"((a+b)*c)\"\n\"abc*+\"  ->  \"(a+(b*c))\"\n\"ab^c^\"  ->  \"((a^b)^c)\"\n\"a\"  ->  \"a\"",
+      "hint": "This is the evaluation scan from left to right, building strings instead of numbers. Watch which operand comes off the stack first.",
+      "approaches": [
+        {
+          "name": "Merge ready groups, rescanning",
+          "idea": "Turn the string into a list of items. Two finished items immediately followed by an operator form a complete group, because in postfix an operator's operands come just before it. Replace the three items with one bracketed string and rescan from the start, until one item is left.",
+          "code": "OPS = set(\"+-*/^\")\n\ndef postfix_to_infix(s):\n    items = list(s)\n    while len(items) > 1:\n        for i in range(len(items) - 2):\n            a, b, op = items[i:i + 3]\n            if (op in OPS and a not in OPS\n                    and b not in OPS):\n                items[i:i + 3] = [\"(\" + a + op + b + \")\"]\n                break\n    return items[0]",
+          "time": "O(n²)",
+          "space": "O(n)",
+          "why": "Each merge scans the list from the start until it finds a ready group, O(n), and replacing three items with one shifts the rest of the list, another O(n). There are about `n/2` operators and each needs one merge, so O(n²) in total, before even counting the string joins. The list holds at most `n` items whose combined length stays O(n).",
+          "test": "assert postfix_to_infix(\"a\") == \"a\"\nassert postfix_to_infix(\"ab+\") == \"(a+b)\"\nassert postfix_to_infix(\"ab+c*\") == \"((a+b)*c)\"\nassert postfix_to_infix(\"abc*+\") == \"(a+(b*c))\"\nassert postfix_to_infix(\"abc*+d-\") == \"((a+(b*c))-d)\"\nassert postfix_to_infix(\"abc^^\") == \"(a^(b^c))\"\nassert postfix_to_infix(\"ab^c^\") == \"((a^b)^c)\"\nassert postfix_to_infix(\"ab-cd/*\") == \"((a-b)*(c/d))\"\nassert postfix_to_infix(\"12-\") == \"(1-2)\""
+        },
+        {
+          "name": "One scan with a stack",
+          "idea": "Scan from left to right. Push each operand. At an operator, pop the right operand `b` first, then the left operand `a`, and push `\"(\" + a + op + b + \")\"`. The last piece left is the answer.",
+          "code": "OPS = set(\"+-*/^\")\n\ndef postfix_to_infix(s):\n    stack = []\n    for ch in s:\n        if ch in OPS:\n            b = stack.pop()\n            a = stack.pop()\n            stack.append(\"(\" + a + ch + b + \")\")\n        else:\n            stack.append(ch)\n    return stack[0]",
+          "time": "O(n)",
+          "space": "O(n)",
+          "why": "Each of the `n` characters is read once, scanning left to right, and each is pushed once and popped at most once, so there are O(n) stack steps. The stack holds at most about `n/2 + 1` pieces whose total length is O(n). Joining strings copies characters, so for a long lopsided expression the copying alone can reach O(n²); the usual quoted answer, which counts each join as one step, is O(n). Compared with rescanning, the stack always has the two finished operands sitting on top exactly when an operator needs them, so nothing is searched for twice.",
+          "test": "assert postfix_to_infix(\"a\") == \"a\"\nassert postfix_to_infix(\"ab+\") == \"(a+b)\"\nassert postfix_to_infix(\"ab+c*\") == \"((a+b)*c)\"\nassert postfix_to_infix(\"abc*+\") == \"(a+(b*c))\"\nassert postfix_to_infix(\"abc*+d-\") == \"((a+(b*c))-d)\"\nassert postfix_to_infix(\"abc^^\") == \"(a^(b^c))\"\nassert postfix_to_infix(\"ab^c^\") == \"((a^b)^c)\"\nassert postfix_to_infix(\"ab-cd/*\") == \"((a-b)*(c/d))\"\nassert postfix_to_infix(\"12-\") == \"(1-2)\""
+        }
+      ],
+      "takeaway": "In a left-to-right postfix scan the first value popped is the right operand; get that order right and the brackets take care of themselves."
+    },
+    {
+      "t": "drill",
+      "lvl": "medium",
+      "title": "Postfix to prefix",
+      "tag": "stack",
+      "stmt": "Given a valid postfix expression with no spaces, return the same expression in prefix form, with no spaces. Operands are single letters or digits and operators are `+ - * / ^`. A lone operand converts to itself.",
+      "ex": "\"ab+c*\"  ->  \"*+abc\"\n\"abc*+\"  ->  \"+a*bc\"\n\"ab-cd/*\"  ->  \"*-ab/cd\"\n\"a\"  ->  \"a\"",
+      "hint": "Scan as for evaluation. When both operands of an operator are ready, where does the operator go in prefix?",
+      "approaches": [
+        {
+          "name": "Merge ready groups, rescanning",
+          "idea": "Turn the string into a list of items. Two finished items immediately followed by an operator form a complete group. Replace the three items with the prefix piece `op + a + b` and rescan from the start, until one item is left. A merged piece has at least three characters, so it is never mistaken for an operator.",
+          "code": "OPS = set(\"+-*/^\")\n\ndef postfix_to_prefix(s):\n    items = list(s)\n    while len(items) > 1:\n        for i in range(len(items) - 2):\n            a, b, op = items[i:i + 3]\n            if (op in OPS and a not in OPS\n                    and b not in OPS):\n                items[i:i + 3] = [op + a + b]\n                break\n    return items[0]",
+          "time": "O(n²)",
+          "space": "O(n)",
+          "why": "Each merge scans the list from the start until it finds a ready group, O(n), and replacing three items with one shifts the rest of the list, another O(n). There are about `n/2` operators and each needs one merge, so O(n²) in total, before even counting the string joins. The list holds at most `n` items whose combined length stays O(n).",
+          "test": "assert postfix_to_prefix(\"a\") == \"a\"\nassert postfix_to_prefix(\"ab+\") == \"+ab\"\nassert postfix_to_prefix(\"ab+c*\") == \"*+abc\"\nassert postfix_to_prefix(\"abc*+\") == \"+a*bc\"\nassert postfix_to_prefix(\"abc*+d-\") == \"-+a*bcd\"\nassert postfix_to_prefix(\"abc^^\") == \"^a^bc\"\nassert postfix_to_prefix(\"ab-cd/*\") == \"*-ab/cd\"\nassert postfix_to_prefix(\"12/\") == \"/12\""
+        },
+        {
+          "name": "One scan with a stack",
+          "idea": "Scan from left to right. Push each operand. At an operator, pop the right operand `b` first, then the left operand `a`, and push `op + a + b`. The last piece left is the answer.",
+          "code": "OPS = set(\"+-*/^\")\n\ndef postfix_to_prefix(s):\n    stack = []\n    for ch in s:\n        if ch in OPS:\n            b = stack.pop()\n            a = stack.pop()\n            stack.append(ch + a + b)\n        else:\n            stack.append(ch)\n    return stack[0]",
+          "time": "O(n)",
+          "space": "O(n)",
+          "why": "Each of the `n` characters is read once, scanning left to right, and each is pushed once and popped at most once, so there are O(n) stack steps. The stack holds at most about `n/2 + 1` pieces whose total length is O(n). Joining strings copies characters, so for a long lopsided expression the copying alone can reach O(n²); the usual quoted answer, which counts each join as one step, is O(n). Compared with rescanning, the stack always has the two finished operands sitting on top exactly when an operator needs them, so nothing is searched for twice.",
+          "test": "assert postfix_to_prefix(\"a\") == \"a\"\nassert postfix_to_prefix(\"ab+\") == \"+ab\"\nassert postfix_to_prefix(\"ab+c*\") == \"*+abc\"\nassert postfix_to_prefix(\"abc*+\") == \"+a*bc\"\nassert postfix_to_prefix(\"abc*+d-\") == \"-+a*bcd\"\nassert postfix_to_prefix(\"abc^^\") == \"^a^bc\"\nassert postfix_to_prefix(\"ab-cd/*\") == \"*-ab/cd\"\nassert postfix_to_prefix(\"12/\") == \"/12\""
+        }
+      ],
+      "takeaway": "Every conversion out of prefix or postfix is the same stack scan; only the scan direction, the pop order and the way the pieces are joined change."
+    }
+  ]
+}

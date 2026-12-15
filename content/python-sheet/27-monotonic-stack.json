@@ -1,0 +1,1442 @@
+{
+  "id": "sheet-monotonic-stack",
+  "title": "Monotonic stack and stack problems",
+  "blurb": "Stacks kept in sorted order for next greater, spans, window maximums and rectangles, plus min stack, LRU and LFU designs.",
+  "blocks": [
+    {
+      "t": "p",
+      "x": "A **monotonic stack** is an ordinary stack with one extra rule: its values always stay in sorted order from bottom to top. That one rule answers a whole family of questions that look slow at first, such as \"what is the first bigger number to my right?\" or \"how far can this bar stretch?\", in a single pass over the data. This section builds the idea from scratch, then uses it for next greater and smaller elements, circular arrays, counting subarrays, window maximums and histogram areas. It ends with three classic design problems (min stack, LRU cache and LFU cache) where the trick is choosing the right mix of simple structures. You should already know how to push and pop on a Python list and how a `deque` works."
+    },
+    {
+      "t": "h",
+      "x": "What a monotonic stack is and why it is O(n)"
+    },
+    {
+      "t": "p",
+      "x": "**Monotonic** means \"only ever going one way\". A **monotonic increasing stack** keeps its values increasing from the bottom to the top. A **monotonic decreasing stack** keeps them decreasing. The stack does not sort anything. It keeps its order by **popping**: before you push a new value `x`, you pop every value on top that would break the order, then push `x`."
+    },
+    {
+      "t": "p",
+      "x": "Here is an increasing stack fed the values `4, 2, 5, 3, 1, 6`. Before each push, it pops every top value that is greater than or equal to the new one."
+    },
+    {
+      "t": "code",
+      "x": "a = [4, 2, 5, 3, 1, 6]\nstack = []\nfor x in a:\n    while stack and stack[-1] >= x:\n        stack.pop()\n    stack.append(x)\n    print(x, stack)",
+      "out": "4 [4]\n2 [2]\n5 [2, 5]\n3 [2, 3]\n1 [1]\n6 [1, 6]",
+      "cap": "An increasing stack: bigger values on top."
+    },
+    {
+      "t": "table",
+      "head": [
+        "New value",
+        "Popped",
+        "Stack after, bottom to top"
+      ],
+      "rows": [
+        [
+          "4",
+          "nothing",
+          "[4]"
+        ],
+        [
+          "2",
+          "4",
+          "[2]"
+        ],
+        [
+          "5",
+          "nothing",
+          "[2, 5]"
+        ],
+        [
+          "3",
+          "5",
+          "[2, 3]"
+        ],
+        [
+          "1",
+          "3, 2",
+          "[1]"
+        ],
+        [
+          "6",
+          "nothing",
+          "[1, 6]"
+        ]
+      ]
+    },
+    {
+      "t": "p",
+      "x": "Look at the moment `1` arrives. The stack holds `[2, 3]`, both bigger than `1`, so both are popped. Those pops are the useful part: when a value is popped, the value that pushed it out is the **first smaller value to its right**. The stack is a list of values that are still waiting for that answer."
+    },
+    {
+      "t": "p",
+      "x": "Flip the comparison and you get a decreasing stack, where every new value pops the smaller ones below it."
+    },
+    {
+      "t": "code",
+      "x": "a = [4, 2, 5, 3, 1, 6]\nstack = []\nfor x in a:\n    while stack and stack[-1] <= x:\n        stack.pop()\n    stack.append(x)\n    print(x, stack)",
+      "out": "4 [4]\n2 [4, 2]\n5 [5]\n3 [5, 3]\n1 [5, 3, 1]\n6 [6]",
+      "cap": "A decreasing stack: smaller values on top."
+    },
+    {
+      "t": "p",
+      "x": "The `while` loop inside the `for` loop looks like it could cost `O(n²)`. It does not. Count the work instead of the loops: every value is **pushed exactly once** and can be **popped at most once**, because once it leaves the stack it never comes back. So across the whole run there are at most `n` pushes and at most `n` pops, which is `O(n)` in total. Some steps pop a lot and some pop nothing, but the total is capped. This way of counting total work over the whole run, rather than the worst single step, is called **amortised analysis**."
+    },
+    {
+      "t": "code",
+      "x": "def count_ops(a):\n    stack, pushes, pops = [], 0, 0\n    for x in a:\n        while stack and stack[-1] >= x:\n            stack.pop()\n            pops += 1\n        stack.append(x)\n        pushes += 1\n    return pushes, pops\n\nprint(count_ops([1, 2, 3, 4, 5, 6, 7, 8]))\nprint(count_ops([8, 7, 6, 5, 4, 3, 2, 1]))\nprint(count_ops([5, 1, 6, 2, 7, 3, 8, 4]))",
+      "out": "(8, 0)\n(8, 7)\n(8, 4)",
+      "cap": "Pushes are always n, and pops never go above n."
+    },
+    {
+      "t": "note",
+      "k": "why",
+      "x": "The bound comes from the values, not the loops. Each value can only be removed once, so the inner `while` loop runs at most `n` times **in total**, not `n` times per outer step.",
+      "title": "Why the nested loop is still linear"
+    },
+    {
+      "t": "note",
+      "k": "tip",
+      "x": "Ask yourself which values are still useful. A value that is smaller than a newer value to its right (for a \"greater\" question) can never be the answer for anything further right, because the newer value is both closer and bigger. Popping simply throws away values that can no longer win."
+    },
+    {
+      "t": "guess",
+      "code": "stack = []\nfor x in [3, 3, 3]:\n    while stack and stack[-1] > x:\n        stack.pop()\n    stack.append(x)\nprint(stack)",
+      "out": "[3, 3, 3]",
+      "why": "The pop condition is strictly greater, `>`. Equal values do not pop each other, so all three 3s stay. With `>=` the stack would end as `[3]`. Whether equal values pop is a choice you make on purpose for each problem."
+    },
+    {
+      "t": "h",
+      "x": "Next greater, next smaller, previous greater and previous smaller"
+    },
+    {
+      "t": "p",
+      "x": "These four questions are the core uses of a monotonic stack. For each position `i` in a list `a`:"
+    },
+    {
+      "t": "ul",
+      "x": [
+        "**Next greater**: the first value to the right of `i` that is bigger than `a[i]`.",
+        "**Next smaller**: the first value to the right that is smaller.",
+        "**Previous greater**: the first value to the left (the nearest one) that is bigger.",
+        "**Previous smaller**: the nearest value to the left that is smaller."
+      ]
+    },
+    {
+      "t": "p",
+      "x": "If there is no such value, the answer is usually `-1`. There are two ways to scan, and both are worth knowing."
+    },
+    {
+      "t": "p",
+      "x": "**Way 1: scan left to right, keep the waiting positions.** The stack holds indices whose next greater value has not been seen yet. Their values are decreasing from bottom to top (a bigger value would already have answered the smaller ones). When a new value `x` arrives, it answers every waiting index whose value is smaller than `x`."
+    },
+    {
+      "t": "code",
+      "x": "def next_greater(a):\n    ans = [-1] * len(a)\n    stack = []  # indices still waiting\n    for i, x in enumerate(a):\n        while stack and a[stack[-1]] < x:\n            ans[stack.pop()] = x\n        stack.append(i)\n    return ans\n\nprint(next_greater([2, 7, 3, 5, 4, 6, 8]))",
+      "out": "[7, 8, 5, 6, 6, 8, -1]"
+    },
+    {
+      "t": "table",
+      "head": [
+        "i",
+        "a[i]",
+        "Answered now",
+        "Stack of indices",
+        "Their values"
+      ],
+      "rows": [
+        [
+          "0",
+          "2",
+          "nothing",
+          "[0]",
+          "[2]"
+        ],
+        [
+          "1",
+          "7",
+          "a[0]=2 gets 7",
+          "[1]",
+          "[7]"
+        ],
+        [
+          "2",
+          "3",
+          "nothing",
+          "[1, 2]",
+          "[7, 3]"
+        ],
+        [
+          "3",
+          "5",
+          "a[2]=3 gets 5",
+          "[1, 3]",
+          "[7, 5]"
+        ],
+        [
+          "4",
+          "4",
+          "nothing",
+          "[1, 3, 4]",
+          "[7, 5, 4]"
+        ],
+        [
+          "5",
+          "6",
+          "a[4]=4 gets 6; a[3]=5 gets 6",
+          "[1, 5]",
+          "[7, 6]"
+        ],
+        [
+          "6",
+          "8",
+          "a[5]=6 gets 8; a[1]=7 gets 8",
+          "[6]",
+          "[8]"
+        ]
+      ]
+    },
+    {
+      "t": "p",
+      "x": "At the end, index 6 (value 8) is still waiting, so it keeps `-1`. Everything left on the stack when the loop finishes has no next greater value."
+    },
+    {
+      "t": "p",
+      "x": "**Way 2: scan right to left, keep the candidates.** Walk from the end. The stack holds values to the right of `i` that could still be someone's answer. Pop every candidate that is not bigger than `a[i]` (it is blocked by `a[i]` for everyone further left), then the top, if any, is the answer. Finally push `a[i]` as a candidate for the positions to its left."
+    },
+    {
+      "t": "code",
+      "x": "def next_greater(a):\n    ans = [-1] * len(a)\n    stack = []  # candidates to the right\n    for i in range(len(a) - 1, -1, -1):\n        while stack and stack[-1] <= a[i]:\n            stack.pop()\n        if stack:\n            ans[i] = stack[-1]\n        stack.append(a[i])\n    return ans\n\nprint(next_greater([2, 7, 3, 5, 4, 6, 8]))",
+      "out": "[7, 8, 5, 6, 6, 8, -1]",
+      "cap": "Same answer, read straight off the top of the stack."
+    },
+    {
+      "t": "p",
+      "x": "Way 2 is the easiest to adapt, because all four questions have the same shape: pick a direction, pop what cannot be the answer, read the top, push the current value."
+    },
+    {
+      "t": "table",
+      "head": [
+        "Question",
+        "Scan",
+        "Pop while top is",
+        "Answer"
+      ],
+      "rows": [
+        [
+          "Next greater",
+          "right to left",
+          "<= a[i]",
+          "top after popping"
+        ],
+        [
+          "Next smaller",
+          "right to left",
+          ">= a[i]",
+          "top after popping"
+        ],
+        [
+          "Previous greater",
+          "left to right",
+          "<= a[i]",
+          "top after popping"
+        ],
+        [
+          "Previous smaller",
+          "left to right",
+          ">= a[i]",
+          "top after popping"
+        ]
+      ]
+    },
+    {
+      "t": "p",
+      "x": "\"Next\" means look right, so scan from the right end and the stack holds what you have already seen to the right. \"Previous\" means look left, so scan from the left. For \"greater\" you throw away values that are not greater, and for \"smaller\" you throw away values that are not smaller. One helper covers all four if you pass in the direction and the test that the top must pass."
+    },
+    {
+      "t": "code",
+      "x": "def nearest(a, from_right, ok):\n    # ok(top, x) is True if top can answer x\n    n = len(a)\n    ans = [-1] * n\n    stack = []  # indices\n    order = range(n - 1, -1, -1) if from_right else range(n)\n    for i in order:\n        while stack and not ok(a[stack[-1]], a[i]):\n            stack.pop()\n        ans[i] = stack[-1] if stack else -1\n        stack.append(i)\n    return ans\n\ndef bigger(t, x):\n    return t > x\n\ndef smaller(t, x):\n    return t < x\n\na = [3, 7, 1, 7, 4]\nprint(\"next greater  \", nearest(a, True, bigger))\nprint(\"next smaller  \", nearest(a, True, smaller))\nprint(\"prev greater  \", nearest(a, False, bigger))\nprint(\"prev smaller  \", nearest(a, False, smaller))",
+      "out": "next greater   [1, -1, 3, -1, -1]\nnext smaller   [2, 2, -1, 4, -1]\nprev greater   [-1, -1, 1, -1, 3]\nprev smaller   [-1, 0, -1, 2, 2]",
+      "cap": "These answers are indices, with -1 for none."
+    },
+    {
+      "t": "p",
+      "x": "This helper stores **indices** rather than values. An index is strictly more useful: you can always get the value back with `a[j]`, and you can also work out a distance such as `j - i` (\"how many days until a warmer day\") or a width (\"how far can this bar stretch\"). Store plain values only when the question asks for values and nothing else."
+    },
+    {
+      "t": "note",
+      "k": "gotcha",
+      "x": "Equal values need a decision. In the helper above, `t > x` means an equal value is **not** a next greater value. If the problem says \"greater or equal\", change the test to `t >= x`. Read the statement and pick on purpose; off-by-one-equal bugs are the most common mistake with these stacks."
+    },
+    {
+      "t": "note",
+      "k": "tip",
+      "x": "A quick check on any of these: the list of popped-then-pushed indices should touch every index once. If you find yourself pushing an index twice or reading `ans` before it is set, the direction is wrong."
+    },
+    {
+      "t": "h",
+      "x": "Circular arrays: scan twice with i % n"
+    },
+    {
+      "t": "p",
+      "x": "In a **circular array** the end wraps round to the start: after the last element comes the first one again. So the next greater value of the last element may be near the front. The trick is to pretend the list is written out twice, `a + a`, without actually copying it. Loop `i` from `0` to `2n - 1` and read `a[i % n]`, where `%` is the remainder, so `i % n` wraps back to `0` after `n - 1`."
+    },
+    {
+      "t": "code",
+      "x": "def next_greater_circular(a):\n    n = len(a)\n    ans = [-1] * n\n    stack = []  # indices still waiting\n    for i in range(2 * n):\n        x = a[i % n]\n        while stack and a[stack[-1]] < x:\n            ans[stack.pop()] = x\n        if i < n:\n            stack.append(i)\n    return ans\n\nprint(next_greater_circular([3, 8, 4, 1]))",
+      "out": "[8, -1, 8, 3]"
+    },
+    {
+      "t": "table",
+      "head": [
+        "i",
+        "i % n",
+        "Value",
+        "Answered",
+        "Pushed?",
+        "Stack of indices"
+      ],
+      "rows": [
+        [
+          "0",
+          "0",
+          "3",
+          "nothing",
+          "yes",
+          "[0]"
+        ],
+        [
+          "1",
+          "1",
+          "8",
+          "index 0",
+          "yes",
+          "[1]"
+        ],
+        [
+          "2",
+          "2",
+          "4",
+          "nothing",
+          "yes",
+          "[1, 2]"
+        ],
+        [
+          "3",
+          "3",
+          "1",
+          "nothing",
+          "yes",
+          "[1, 2, 3]"
+        ],
+        [
+          "4",
+          "0",
+          "3",
+          "index 3",
+          "no",
+          "[1, 2]"
+        ],
+        [
+          "5",
+          "1",
+          "8",
+          "index 2",
+          "no",
+          "[1]"
+        ],
+        [
+          "6",
+          "2",
+          "4",
+          "nothing",
+          "no",
+          "[1]"
+        ],
+        [
+          "7",
+          "3",
+          "1",
+          "nothing",
+          "no",
+          "[1]"
+        ]
+      ]
+    },
+    {
+      "t": "p",
+      "x": "The first pass (i from 0 to 3) is the ordinary scan. It leaves indices 1, 2 and 3 waiting. The second pass walks the list again as if it continued after the end: value 3 at `i = 4` answers index 3, and value 8 at `i = 5` answers index 2. Index 1 holds the biggest value, 8, so nothing ever answers it."
+    },
+    {
+      "t": "note",
+      "k": "why",
+      "x": "Every element's next greater value, if it exists, lies within the next `n - 1` positions going round the circle. One extra lap covers all of them, so two laps are always enough. Only push during the first lap, so each index is pushed once and the total work stays `O(n)`."
+    },
+    {
+      "t": "note",
+      "k": "gotcha",
+      "x": "Pushing during the second lap too still gives the right answers, but it doubles the stack and can overwrite answers if you are careless. The `if i < n` guard keeps it clean."
+    },
+    {
+      "t": "h",
+      "x": "Contribution technique: counting subarrays where a value is the minimum"
+    },
+    {
+      "t": "p",
+      "x": "A **subarray** is a run of neighbouring elements, like `a[2:5]`. A list of length `n` has `n(n + 1) / 2` of them, so summing something over every subarray directly costs at least `O(n²)`. The **contribution technique** turns the question around. Instead of asking \"what is the minimum of each subarray?\", ask \"for each element, in how many subarrays is it the minimum?\" Then the total is the sum over `i` of `a[i]` times that count."
+    },
+    {
+      "t": "p",
+      "x": "Element `a[i]` is the minimum of a subarray when the subarray contains `i` and does not reach any smaller value. So the subarray may start anywhere after the previous smaller element and end anywhere before the next smaller element:"
+    },
+    {
+      "t": "ul",
+      "x": [
+        "**left span**: `i - p`, where `p` is the index of the previous smaller element (or `-1` if none). This is how many start positions are allowed.",
+        "**right span**: `q - i`, where `q` is the index of the next smaller element (or `n` if none). This is how many end positions are allowed.",
+        "**count**: left span times right span, because every allowed start pairs with every allowed end."
+      ],
+      "ord": true
+    },
+    {
+      "t": "table",
+      "head": [
+        "i",
+        "a[i]",
+        "prev smaller p",
+        "next smaller or equal q",
+        "left span",
+        "right span",
+        "count",
+        "contribution"
+      ],
+      "rows": [
+        [
+          "0",
+          "3",
+          "-1",
+          "1",
+          "1",
+          "1",
+          "1",
+          "3"
+        ],
+        [
+          "1",
+          "1",
+          "-1",
+          "4",
+          "2",
+          "3",
+          "6",
+          "6"
+        ],
+        [
+          "2",
+          "2",
+          "1",
+          "4",
+          "1",
+          "2",
+          "2",
+          "4"
+        ],
+        [
+          "3",
+          "4",
+          "2",
+          "4",
+          "1",
+          "1",
+          "1",
+          "4"
+        ]
+      ]
+    },
+    {
+      "t": "p",
+      "x": "For `[3, 1, 2, 4]` the contributions add up to 17. Check with `1` at index 1: there is nothing smaller on either side, so it can start at index 0 or 1 (2 ways) and end at index 1, 2 or 3 (3 ways). That is 6 subarrays with minimum 1, and indeed every subarray that contains index 1 has minimum 1."
+    },
+    {
+      "t": "code",
+      "x": "def sum_mins_brute(a):\n    total = 0\n    for i in range(len(a)):\n        for j in range(i, len(a)):\n            total += min(a[i:j + 1])\n    return total\n\ndef sum_mins(a):\n    n = len(a)\n    left, right = [0] * n, [0] * n\n    stack = []\n    for i in range(n):  # previous strictly smaller\n        while stack and a[stack[-1]] >= a[i]:\n            stack.pop()\n        left[i] = i - (stack[-1] if stack else -1)\n        stack.append(i)\n    stack = []\n    for i in range(n - 1, -1, -1):  # next smaller or equal\n        while stack and a[stack[-1]] > a[i]:\n            stack.pop()\n        right[i] = (stack[-1] if stack else n) - i\n        stack.append(i)\n    return sum(a[i] * left[i] * right[i] for i in range(n))\n\nprint(sum_mins_brute([3, 1, 2, 4]), sum_mins([3, 1, 2, 4]))",
+      "out": "17 17",
+      "cap": "Two monotonic stack passes give every span in O(n)."
+    },
+    {
+      "t": "p",
+      "x": "**Equal values** are the trap. Take `[2, 2, 2]`. The subarray `[2, 2]` has two elements tied for the minimum. If both of them count it, the total is too big. If neither counts it, the total is too small. The fix is to make the two sides **different**: be **strict** on one side (stop only at a strictly smaller value, so the span runs over equals) and **non-strict** on the other (stop at a smaller **or equal** value). Then each subarray is credited to exactly one of its tied minimums: with the choice above, the rightmost one."
+    },
+    {
+      "t": "code",
+      "x": "def total(a, stop_left, stop_right):\n    n = len(a)\n    s = 0\n    for i in range(n):\n        p = i - 1\n        while p >= 0 and not stop_left(a[p], a[i]):\n            p -= 1\n        q = i + 1\n        while q < n and not stop_right(a[q], a[i]):\n            q += 1\n        s += a[i] * (i - p) * (q - i)\n    return s\n\ndef lt(v, x):\n    return v < x\n\ndef le(v, x):\n    return v <= x\n\na = [2, 2, 2]\nprint(\"both strict    \", total(a, lt, lt))\nprint(\"both non-strict\", total(a, le, le))\nprint(\"mixed          \", total(a, lt, le))",
+      "out": "both strict     20\nboth non-strict 6\nmixed           12",
+      "cap": "The true answer is 6 subarrays times 2, which is 12."
+    },
+    {
+      "t": "note",
+      "k": "tip",
+      "x": "The pop condition decides strictness. Popping while `a[top] >= a[i]` leaves the previous **strictly** smaller value on top. Popping while `a[top] > a[i]` leaves the previous smaller **or equal** value. Use one of each."
+    },
+    {
+      "t": "note",
+      "k": "ask",
+      "x": "Interviewers like to follow up with \"now do the sum of subarray maximums\" or \"sum of max minus min over all subarrays\". Both use the same spans with the comparisons flipped."
+    },
+    {
+      "t": "h",
+      "x": "Monotonic deque for the window maximum"
+    },
+    {
+      "t": "p",
+      "x": "A **sliding window** of size `k` is the run `a[i - k + 1 .. i]` that moves one step right at a time. To report the maximum of every window in `O(n)`, keep a `deque` of **indices** whose values are **decreasing** from front to back. Two kinds of removal keep it correct:"
+    },
+    {
+      "t": "ul",
+      "x": [
+        "**From the back, by value.** Before adding index `i`, pop every index at the back whose value is `<= a[i]`. Those values are older and not bigger, so they can never be a window maximum again while `a[i]` is in the window.",
+        "**From the front, by index.** If the front index is `<= i - k`, it has slid out of the window, so drop it.",
+        "After both, the **front** holds the index of the current window's maximum."
+      ],
+      "ord": true
+    },
+    {
+      "t": "code",
+      "x": "from collections import deque\n\ndef window_max(a, k):\n    dq = deque()  # indices, values decreasing\n    out = []\n    for i, x in enumerate(a):\n        while dq and a[dq[-1]] <= x:\n            dq.pop()\n        dq.append(i)\n        if dq[0] <= i - k:\n            dq.popleft()\n        if i >= k - 1:\n            out.append(a[dq[0]])\n    return out\n\nprint(window_max([1, 3, -1, -3, 5, 3, 6, 7], 3))",
+      "out": "[3, 3, 5, 5, 6, 7]"
+    },
+    {
+      "t": "table",
+      "head": [
+        "i",
+        "a[i]",
+        "Popped from back",
+        "Dropped from front",
+        "Deque values",
+        "Window max"
+      ],
+      "rows": [
+        [
+          "0",
+          "1",
+          "none",
+          "none",
+          "[1]",
+          "window not full"
+        ],
+        [
+          "1",
+          "3",
+          "[1]",
+          "none",
+          "[3]",
+          "window not full"
+        ],
+        [
+          "2",
+          "-1",
+          "none",
+          "none",
+          "[3, -1]",
+          "3"
+        ],
+        [
+          "3",
+          "-3",
+          "none",
+          "none",
+          "[3, -1, -3]",
+          "3"
+        ],
+        [
+          "4",
+          "5",
+          "[-3, -1, 3]",
+          "none",
+          "[5]",
+          "5"
+        ],
+        [
+          "5",
+          "3",
+          "none",
+          "none",
+          "[5, 3]",
+          "5"
+        ],
+        [
+          "6",
+          "6",
+          "[3, 5]",
+          "none",
+          "[6]",
+          "6"
+        ],
+        [
+          "7",
+          "7",
+          "[6]",
+          "none",
+          "[7]",
+          "7"
+        ]
+      ]
+    },
+    {
+      "t": "p",
+      "x": "At `i = 4`, the value 5 arrives and pops -3, -1 and 3 from the back: all smaller and older, so useless from now on. At `i = 5` the deque is `[5, 3]`, and 3 stays because it might become the maximum once 5 slides out."
+    },
+    {
+      "t": "p",
+      "x": "In that example nothing ever expires from the front, because a bigger value always arrives first. Here is a case where the front must go: with `[9, 1, 2, 3]` and `k = 2`, the 9 is the maximum of the first window, and at `i = 2` its index 0 is `<= 2 - 2`, so it is dropped even though it is the biggest value seen."
+    },
+    {
+      "t": "code",
+      "x": "from collections import deque\n\ndef window_max(a, k):\n    dq, out = deque(), []\n    for i, x in enumerate(a):\n        while dq and a[dq[-1]] <= x:\n            dq.pop()\n        dq.append(i)\n        if dq[0] <= i - k:\n            print(\"i =\", i, \"drops index\", dq.popleft())\n        if i >= k - 1:\n            out.append(a[dq[0]])\n    return out\n\nprint(window_max([9, 1, 2, 3], 2))",
+      "out": "i = 2 drops index 0\n[9, 2, 3]"
+    },
+    {
+      "t": "note",
+      "k": "why",
+      "x": "Each index enters the deque once and leaves once (from the back or the front), so the total work is `O(n)`, no matter what `k` is. A heap gives `O(n log n)`, and rescanning every window costs `O(n·k)`."
+    },
+    {
+      "t": "note",
+      "k": "gotcha",
+      "x": "Store indices, not values. With only values you cannot tell when the front has left the window, especially when the list has duplicates."
+    },
+    {
+      "t": "h",
+      "x": "Area problems: largest rectangle and histograms from a matrix"
+    },
+    {
+      "t": "p",
+      "x": "A **histogram** is a row of bars of width 1 with heights `h[0..n-1]`. The largest rectangle inside it must have some bar as its **shortest** bar. If bar `i` is the shortest, the rectangle can stretch left and right until it meets a strictly shorter bar on each side. So with `p` = previous smaller index and `q` = next smaller index:"
+    },
+    {
+      "t": "ul",
+      "x": [
+        "width = `q - p - 1` (the bars strictly between the two shorter ones)",
+        "area = `h[i]` times width",
+        "answer = the biggest area over all `i`"
+      ]
+    },
+    {
+      "t": "table",
+      "head": [
+        "i",
+        "h[i]",
+        "prev smaller p",
+        "next smaller q",
+        "width",
+        "area"
+      ],
+      "rows": [
+        [
+          "0",
+          "2",
+          "-1",
+          "1",
+          "1",
+          "2"
+        ],
+        [
+          "1",
+          "1",
+          "-1",
+          "6",
+          "6",
+          "6"
+        ],
+        [
+          "2",
+          "5",
+          "1",
+          "4",
+          "2",
+          "10"
+        ],
+        [
+          "3",
+          "6",
+          "2",
+          "4",
+          "1",
+          "6"
+        ],
+        [
+          "4",
+          "2",
+          "1",
+          "6",
+          "4",
+          "8"
+        ],
+        [
+          "5",
+          "3",
+          "4",
+          "6",
+          "1",
+          "3"
+        ]
+      ]
+    },
+    {
+      "t": "p",
+      "x": "The best is bar 2 (height 5): it stretches over bars 2 and 3, giving area 10. Both helper lists come from the stack patterns above, but there is a neater single pass. Keep an increasing stack of indices. When a shorter bar arrives at `i`, each popped bar has just found its **next smaller** (`i`), and the bar now below it on the stack is its **previous smaller**. So its area can be worked out at the moment it is popped."
+    },
+    {
+      "t": "code",
+      "x": "def largest_rectangle(h):\n    stack = []  # indices, heights increasing\n    best = 0\n    for i in range(len(h) + 1):\n        cur = h[i] if i < len(h) else 0  # sentinel\n        while stack and h[stack[-1]] >= cur:\n            top = stack.pop()\n            left = stack[-1] if stack else -1\n            best = max(best, h[top] * (i - left - 1))\n        stack.append(i)\n    return best\n\nprint(largest_rectangle([2, 1, 5, 6, 2, 3]))",
+      "out": "10",
+      "cap": "The extra height 0 at the end flushes every bar off the stack."
+    },
+    {
+      "t": "p",
+      "x": "The trailing **sentinel** is an imaginary bar of height 0. It is shorter than everything, so it pops every bar still on the stack and makes sure each one gets measured. Popping on `>=` (not just `>`) is fine here: a bar popped by an equal bar gets a width that is too short, but the equal bar that stays measures the full width later, so the maximum is still right."
+    },
+    {
+      "t": "p",
+      "x": "**From a 0/1 matrix to histograms.** To find the largest rectangle of 1s in a grid, treat each row as the floor of a histogram. The height in column `c` is how many 1s stand in an unbroken column ending at this row. Moving down one row, a 1 adds one to the height above it and a 0 resets it to 0. Then run the histogram routine on each row."
+    },
+    {
+      "t": "code",
+      "x": "def largest_rectangle(h):\n    stack, best = [], 0\n    for i in range(len(h) + 1):\n        cur = h[i] if i < len(h) else 0\n        while stack and h[stack[-1]] >= cur:\n            top = stack.pop()\n            left = stack[-1] if stack else -1\n            best = max(best, h[top] * (i - left - 1))\n        stack.append(i)\n    return best\n\ngrid = [[1, 0, 1, 0, 0],\n        [1, 0, 1, 1, 1],\n        [1, 1, 1, 1, 1],\n        [1, 0, 0, 1, 0]]\nheights = [0] * len(grid[0])\nfor row in grid:\n    for c, cell in enumerate(row):\n        heights[c] = heights[c] + 1 if cell else 0\n    print(heights, largest_rectangle(heights))",
+      "out": "[1, 0, 1, 0, 0] 1\n[2, 0, 2, 1, 1] 3\n[3, 1, 3, 2, 2] 6\n[4, 0, 0, 3, 0] 4",
+      "cap": "The third row gives the best: height 2 across columns 2 to 4, area 6."
+    },
+    {
+      "t": "note",
+      "k": "perf",
+      "x": "Building each row's heights takes `O(C)` for `C` columns and the histogram pass is also `O(C)`, so a grid with `R` rows costs `O(R·C)` in total: one look at each cell, plus stack work bounded by the cells."
+    },
+    {
+      "t": "h",
+      "x": "Designing data structures: min stack, LRU cache and LFU cache"
+    },
+    {
+      "t": "p",
+      "x": "Some problems ask you to build a class whose operations are all `O(1)`. No single built-in type does the job, so you combine two or three simple ones, each covering what the others are slow at."
+    },
+    {
+      "t": "p",
+      "x": "**Min stack.** A stack that can also report its smallest value instantly. Scanning for the minimum is `O(n)`. The trick: the minimum of a stack only changes when you push or pop, so remember it **at each level**. Push pairs `(value, minimum so far)`, and the top pair always knows the current minimum."
+    },
+    {
+      "t": "code",
+      "x": "class MinStack:\n    def __init__(self):\n        self.items = []  # (value, min so far)\n\n    def push(self, x):\n        low = min(x, self.items[-1][1]) if self.items else x\n        self.items.append((x, low))\n\n    def pop(self):\n        return self.items.pop()[0]\n\n    def get_min(self):\n        return self.items[-1][1]\n\ns = MinStack()\nfor x in [5, 3, 7, 3, 1]:\n    s.push(x)\n    print(\"push\", x, \"min\", s.get_min())\nwhile s.items:\n    x = s.pop()\n    low = s.get_min() if s.items else \"empty\"\n    print(\"pop\", x, \"min\", low)",
+      "out": "push 5 min 5\npush 3 min 3\npush 7 min 3\npush 3 min 3\npush 1 min 1\npop 1 min 3\npop 3 min 3\npop 7 min 3\npop 3 min 5\npop 5 min empty",
+      "cap": "Popping the 1 brings back the old minimum, 3, for free."
+    },
+    {
+      "t": "p",
+      "x": "A second version keeps a separate stack of minimums and pushes onto it only when the new value is `<=` the current minimum. It saves space when the minimum rarely changes. The `<=` matters: with duplicates like `3, 3`, popping one 3 must leave the other as the minimum."
+    },
+    {
+      "t": "p",
+      "x": "**LRU cache.** A **cache** stores a limited number of key and value pairs. When it is full and a new key arrives, something must be **evicted** (thrown out). **LRU** means least recently used: evict the key that has gone longest without being read or written. You need two things fast: find a key (a `dict` does that) and know the usage order (a list is slow at moving things from the middle). Python's `OrderedDict` is a dict that remembers order and can move a key to the end or remove the first key in `O(1)`."
+    },
+    {
+      "t": "code",
+      "x": "from collections import OrderedDict\n\ncache = OrderedDict()\ncache[\"a\"] = 1\ncache[\"b\"] = 2\ncache[\"c\"] = 3\ncache.move_to_end(\"a\")       # \"a\" was just used\nprint(list(cache))\nprint(cache.popitem(last=False))  # evict the oldest\nprint(list(cache))",
+      "out": "['b', 'c', 'a']\n('b', 2)\n['c', 'a']",
+      "cap": "Front = least recently used, end = most recently used."
+    },
+    {
+      "t": "p",
+      "x": "Without `OrderedDict`, build the same thing by hand from a `dict` plus a **doubly linked list**: a chain of nodes where each node points to both the one before it and the one after it. The dict maps each key to its node. The list keeps nodes in usage order. Because a node knows both neighbours, you can unlink it from the middle in `O(1)` by joining those neighbours to each other."
+    },
+    {
+      "t": "ul",
+      "x": [
+        "Two dummy nodes, `head` and `tail`, sit at the ends so you never have to handle an empty list or a missing neighbour.",
+        "**get(key)**: look up the node in the dict, unlink it and relink it just after `head` (most recent).",
+        "**put(key, value)**: if the key exists, unlink its old node. Otherwise, if the cache is full, the node just before `tail` is the least recently used: unlink it and delete its key from the dict. Then add the new node after `head`.",
+        "The node must store its **key** as well as its value, so that when you evict it from the list you know which dict entry to delete."
+      ]
+    },
+    {
+      "t": "p",
+      "x": "**LFU cache.** LFU means least frequently used: evict the key with the smallest use count, and if several keys tie, evict the least recently used of them. Keep:"
+    },
+    {
+      "t": "ul",
+      "x": [
+        "`vals`: key to value, and `freq`: key to its use count.",
+        "`buckets`: count to an `OrderedDict` of the keys with that count, in usage order, so the oldest is first.",
+        "`min_freq`: the smallest count that currently has keys."
+      ]
+    },
+    {
+      "t": "p",
+      "x": "Using a key moves it from bucket `f` to bucket `f + 1` (at the end, as most recent). If bucket `f` becomes empty and `f` was `min_freq`, then `min_freq` becomes `f + 1`. Evicting pops the first key from `buckets[min_freq]`. Adding a brand-new key puts it in bucket 1 and sets `min_freq` to 1. Every step is a dict or `OrderedDict` operation, so all are `O(1)`."
+    },
+    {
+      "t": "table",
+      "head": [
+        "Operation, capacity 2",
+        "Buckets after",
+        "min_freq",
+        "Result"
+      ],
+      "rows": [
+        [
+          "put(1, 1)",
+          "1: [1]",
+          "1",
+          ""
+        ],
+        [
+          "put(2, 2)",
+          "1: [1, 2]",
+          "1",
+          ""
+        ],
+        [
+          "get(1)",
+          "1: [2], 2: [1]",
+          "1",
+          "1"
+        ],
+        [
+          "put(3, 3)",
+          "1: [3], 2: [1]",
+          "1",
+          "evicts 2"
+        ],
+        [
+          "get(3)",
+          "2: [1, 3]",
+          "2",
+          "3"
+        ],
+        [
+          "put(4, 4)",
+          "1: [4], 2: [3]",
+          "1",
+          "evicts 1, the older of the tie"
+        ]
+      ]
+    },
+    {
+      "t": "note",
+      "k": "ask",
+      "x": "In interviews for LRU, first say \"dict for lookup plus a doubly linked list for order\". If they let you use `OrderedDict`, mention that it is exactly that structure built in. Many interviewers then ask you to write the linked list version anyway."
+    },
+    {
+      "t": "p",
+      "x": "Now practise. The first drills are the four basic stack scans. Then come the counting problems that use spans, the window and area problems, and finally the design problems that combine simple structures. For each one, try the brute force first, then ask which values can never matter again: that question usually leads straight to the stack."
+    },
+    {
+      "t": "drill",
+      "lvl": "easy",
+      "title": "Next greater element",
+      "tag": "monotonic stack",
+      "stmt": "Given a list `a`, return a list `ans` of the same length where `ans[i]` is the first value to the right of index `i` that is **strictly greater** than `a[i]`. If there is none, `ans[i]` is `-1`. An empty list gives an empty list.",
+      "ex": "[1, 3, 2, 4]  ->  [3, 4, 4, -1]\n[6, 8, 0, 1, 3]  ->  [8, -1, 1, 3, -1]\n[2, 2, 2]  ->  [-1, -1, -1]",
+      "hint": "Walk from the right end. Which values to the right can never be the answer for anything further left once you have seen `a[i]`?",
+      "approaches": [
+        {
+          "name": "Brute force",
+          "idea": "For each index, look at every later value in order and stop at the first one that is bigger.",
+          "code": "def next_greater(a):\n    n = len(a)\n    ans = [-1] * n\n    for i in range(n):\n        for j in range(i + 1, n):\n            if a[j] > a[i]:\n                ans[i] = a[j]\n                break\n    return ans",
+          "time": "O(n²)",
+          "space": "O(1) extra",
+          "why": "For each of the `n` indices the inner loop may scan up to `n` later values, for example when the list is decreasing and no answer exists. That gives about `n²/2` comparisons. Apart from the output list, only two loop counters are used.",
+          "test": "assert next_greater([1, 3, 2, 4]) == [3, 4, 4, -1]\nassert next_greater([]) == []\nassert next_greater([5]) == [-1]\nassert next_greater([4, 3, 2, 1]) == [-1, -1, -1, -1]\nassert next_greater([1, 2, 3]) == [2, 3, -1]\nassert next_greater([2, 2, 2]) == [-1, -1, -1]\nassert next_greater([-5, -2, -7, 0]) == [-2, 0, 0, -1]\nassert next_greater([6, 8, 0, 1, 3]) == [8, -1, 1, 3, -1]"
+        },
+        {
+          "name": "Monotonic stack",
+          "idea": "Scan from right to left with a stack of candidate values. Pop every candidate that is less than or equal to `a[i]`: `a[i]` is closer and at least as big, so those values can never answer anything further left. The top that remains is the answer. Then push `a[i]`.",
+          "code": "def next_greater(a):\n    ans = [-1] * len(a)\n    stack = []  # candidates, decreasing\n    for i in range(len(a) - 1, -1, -1):\n        while stack and stack[-1] <= a[i]:\n            stack.pop()\n        if stack:\n            ans[i] = stack[-1]\n        stack.append(a[i])\n    return ans",
+          "time": "O(n)",
+          "space": "O(n)",
+          "why": "Each value is pushed once and popped at most once, so the `while` loop runs at most `n` times across the whole scan, not per index. Everything else is constant work per index. The stack can hold all `n` values, for example on a decreasing list read from the right. Throwing away blocked candidates is what removes the repeated rescanning of the brute force.",
+          "test": "assert next_greater([1, 3, 2, 4]) == [3, 4, 4, -1]\nassert next_greater([]) == []\nassert next_greater([5]) == [-1]\nassert next_greater([4, 3, 2, 1]) == [-1, -1, -1, -1]\nassert next_greater([1, 2, 3]) == [2, 3, -1]\nassert next_greater([2, 2, 2]) == [-1, -1, -1]\nassert next_greater([-5, -2, -7, 0]) == [-2, 0, 0, -1]\nassert next_greater([6, 8, 0, 1, 3]) == [8, -1, 1, 3, -1]"
+        }
+      ],
+      "takeaway": "When you need the nearest bigger or smaller value, keep a stack of the candidates that are still able to win."
+    },
+    {
+      "t": "drill",
+      "lvl": "medium",
+      "title": "Next greater element II",
+      "tag": "circular",
+      "stmt": "The list `a` is **circular**: after the last element you continue from the first. For each index `i`, return the first value met when walking forward from `i` (wrapping round, and stopping before you get back to `i`) that is **strictly greater** than `a[i]`, or `-1` if there is none.",
+      "ex": "[1, 2, 1]  ->  [2, -1, 2]\n[5, 4, 3, 2, 1]  ->  [-1, 5, 5, 5, 5]\n[3, 3, 3]  ->  [-1, -1, -1]",
+      "hint": "Imagine the list written out twice in a row. You do not need to build that copy.",
+      "approaches": [
+        {
+          "name": "Brute force",
+          "idea": "For each index, step forward up to `n - 1` times using `(i + step) % n` to wrap, and take the first bigger value.",
+          "code": "def next_greater_circular(a):\n    n = len(a)\n    ans = [-1] * n\n    for i in range(n):\n        for step in range(1, n):\n            v = a[(i + step) % n]\n            if v > a[i]:\n                ans[i] = v\n                break\n    return ans",
+          "time": "O(n²)",
+          "space": "O(1) extra",
+          "why": "Each of the `n` indices looks at up to `n - 1` other positions round the circle, so about `n²` steps in the worst case (all equal, or one large maximum). Only counters are used besides the output.",
+          "test": "assert next_greater_circular([1, 2, 1]) == [2, -1, 2]\nassert next_greater_circular([]) == []\nassert next_greater_circular([7]) == [-1]\nassert next_greater_circular([3, 3, 3]) == [-1, -1, -1]\nassert next_greater_circular([5, 4, 3, 2, 1]) == [-1, 5, 5, 5, 5]\nassert next_greater_circular([1, 2, 3, 4, 3]) == [2, 3, 4, -1, 4]\nassert next_greater_circular([-2, -5, -3]) == [-1, -3, -2]"
+        },
+        {
+          "name": "Monotonic stack, two laps",
+          "idea": "Run the left-to-right waiting-stack scan for `i` from `0` to `2n - 1`, reading `a[i % n]`. Indices are pushed only in the first lap. In the second lap the values act as the wrapped-around continuation and answer whoever is still waiting.",
+          "code": "def next_greater_circular(a):\n    n = len(a)\n    ans = [-1] * n\n    stack = []  # indices still waiting\n    for i in range(2 * n):\n        x = a[i % n]\n        while stack and a[stack[-1]] < x:\n            ans[stack.pop()] = x\n        if i < n:\n            stack.append(i)\n    return ans",
+          "time": "O(n)",
+          "space": "O(n)",
+          "why": "The loop runs `2n` times. Each index is pushed once (first lap only) and popped at most once, so the pops add up to at most `n` over both laps. That is `O(n)` in total. The stack holds at most `n` indices. Two laps are enough because any answer lies within the next `n - 1` positions round the circle.",
+          "test": "assert next_greater_circular([1, 2, 1]) == [2, -1, 2]\nassert next_greater_circular([]) == []\nassert next_greater_circular([7]) == [-1]\nassert next_greater_circular([3, 3, 3]) == [-1, -1, -1]\nassert next_greater_circular([5, 4, 3, 2, 1]) == [-1, 5, 5, 5, 5]\nassert next_greater_circular([1, 2, 3, 4, 3]) == [2, 3, 4, -1, 4]\nassert next_greater_circular([-2, -5, -3]) == [-1, -3, -2]"
+        }
+      ],
+      "takeaway": "For a circular list, loop to `2n` and index with `i % n`; push only on the first lap."
+    },
+    {
+      "t": "drill",
+      "lvl": "easy",
+      "title": "Next smaller element",
+      "tag": "monotonic stack",
+      "stmt": "Given a list `a`, return `ans` where `ans[i]` is the first value to the right of index `i` that is **strictly smaller** than `a[i]`, or `-1` if there is none.",
+      "ex": "[4, 8, 5, 2, 25]  ->  [2, 5, 2, -1, -1]\n[3, 2, 1]  ->  [2, 1, -1]\n[2, 2]  ->  [-1, -1]",
+      "hint": "It is the next greater pattern with one comparison flipped.",
+      "approaches": [
+        {
+          "name": "Brute force",
+          "idea": "For each index, scan right until you find a smaller value.",
+          "code": "def next_smaller(a):\n    n = len(a)\n    ans = [-1] * n\n    for i in range(n):\n        for j in range(i + 1, n):\n            if a[j] < a[i]:\n                ans[i] = a[j]\n                break\n    return ans",
+          "time": "O(n²)",
+          "space": "O(1) extra",
+          "why": "Up to `n` indices each scan up to `n` values; an increasing list never finds an answer, so every scan runs to the end. No extra structures are used.",
+          "test": "assert next_smaller([4, 8, 5, 2, 25]) == [2, 5, 2, -1, -1]\nassert next_smaller([]) == []\nassert next_smaller([1]) == [-1]\nassert next_smaller([2, 2]) == [-1, -1]\nassert next_smaller([1, 2, 3]) == [-1, -1, -1]\nassert next_smaller([3, 2, 1]) == [2, 1, -1]\nassert next_smaller([0, -1, 5, -3]) == [-1, -3, -3, -1]"
+        },
+        {
+          "name": "Monotonic stack",
+          "idea": "Scan from the right. Keep a stack whose values increase from bottom to top. Pop every value `>= a[i]`, since `a[i]` blocks them for every position further left. The top left over is the next smaller value. Push `a[i]`.",
+          "code": "def next_smaller(a):\n    ans = [-1] * len(a)\n    stack = []  # candidates, increasing\n    for i in range(len(a) - 1, -1, -1):\n        while stack and stack[-1] >= a[i]:\n            stack.pop()\n        if stack:\n            ans[i] = stack[-1]\n        stack.append(a[i])\n    return ans",
+          "time": "O(n)",
+          "space": "O(n)",
+          "why": "Every value is pushed once and popped at most once, so all the `while` loops together run at most `n` times. The stack may hold all `n` values when the list is increasing read from the right.",
+          "test": "assert next_smaller([4, 8, 5, 2, 25]) == [2, 5, 2, -1, -1]\nassert next_smaller([]) == []\nassert next_smaller([1]) == [-1]\nassert next_smaller([2, 2]) == [-1, -1]\nassert next_smaller([1, 2, 3]) == [-1, -1, -1]\nassert next_smaller([3, 2, 1]) == [2, 1, -1]\nassert next_smaller([0, -1, 5, -3]) == [-1, -3, -3, -1]"
+        }
+      ],
+      "takeaway": "Next smaller is next greater with the comparison flipped; the stack keeps only values that can still be an answer."
+    },
+    {
+      "t": "drill",
+      "lvl": "medium",
+      "title": "Asteroid collision",
+      "tag": "stack simulation",
+      "stmt": "Each number in `rocks` is an asteroid in a row. Its size is the absolute value; a positive sign means it moves right and a negative sign means it moves left. All move at the same speed. Two asteroids meet only when a right-mover is directly to the left of a left-mover. When they meet, the smaller one explodes; if they are the same size, both explode. Return the asteroids left at the end, in order. Asteroids moving apart, or in the same direction, never meet.",
+      "ex": "[5, 10, -5]  ->  [5, 10]\n[8, -8]  ->  []\n[10, 2, -5]  ->  [10]\n[-2, -1, 1, 2]  ->  [-2, -1, 1, 2]",
+      "hint": "Read left to right. A left-mover can only hit right-movers that are already to its left. Which one does it hit first?",
+      "approaches": [
+        {
+          "name": "Brute force: repeat until stable",
+          "idea": "Look for any neighbouring pair `(positive, negative)`, resolve that one collision, and start the scan again. Stop when a full scan finds no such pair.",
+          "code": "def asteroid_collision(rocks):\n    rocks = list(rocks)\n    changed = True\n    while changed:\n        changed = False\n        for i in range(len(rocks) - 1):\n            a, b = rocks[i], rocks[i + 1]\n            if a > 0 and b < 0:\n                if a > -b:\n                    del rocks[i + 1]\n                elif a < -b:\n                    del rocks[i]\n                else:\n                    del rocks[i:i + 2]\n                changed = True\n                break\n    return rocks",
+          "time": "O(n²)",
+          "space": "O(n)",
+          "why": "Every collision removes at least one asteroid, so there are at most `n` collisions. Finding each one may rescan up to `n` positions, and `del` in the middle of a list also shifts up to `n` items. So `n` rounds of `O(n)` work. The copy of the list takes `O(n)` space.",
+          "test": "assert asteroid_collision([5, 10, -5]) == [5, 10]\nassert asteroid_collision([8, -8]) == []\nassert asteroid_collision([10, 2, -5]) == [10]\nassert asteroid_collision([-2, -1, 1, 2]) == [-2, -1, 1, 2]\nassert asteroid_collision([]) == []\nassert asteroid_collision([3]) == [3]\nassert asteroid_collision([1, -2, -2, -2]) == [-2, -2, -2]\nassert asteroid_collision([1, 1, -1]) == [1]"
+        },
+        {
+          "name": "Stack",
+          "idea": "Keep a stack of survivors. A right-mover or a left-mover with nothing to hit is simply pushed. A left-mover fights the right-movers on top of the stack one by one: it destroys smaller ones and keeps going, dies with an equal one, or dies against a bigger one.",
+          "code": "def asteroid_collision(rocks):\n    stack = []\n    for r in rocks:\n        alive = True\n        while alive and r < 0 and stack and stack[-1] > 0:\n            if stack[-1] < -r:\n                stack.pop()      # top explodes\n            elif stack[-1] == -r:\n                stack.pop()      # both explode\n                alive = False\n            else:\n                alive = False    # r explodes\n        if alive:\n            stack.append(r)\n    return stack",
+          "time": "O(n)",
+          "space": "O(n)",
+          "why": "Each asteroid is pushed at most once and popped at most once, so the inner loop runs at most `n` times in total. The stack never holds more than `n` asteroids. The stack works because the top is always the nearest survivor to the left, which is exactly the one the new left-mover meets first. That avoids the rescans of the brute force.",
+          "test": "assert asteroid_collision([5, 10, -5]) == [5, 10]\nassert asteroid_collision([8, -8]) == []\nassert asteroid_collision([10, 2, -5]) == [10]\nassert asteroid_collision([-2, -1, 1, 2]) == [-2, -1, 1, 2]\nassert asteroid_collision([]) == []\nassert asteroid_collision([3]) == [3]\nassert asteroid_collision([1, -2, -2, -2]) == [-2, -2, -2]\nassert asteroid_collision([1, 1, -1]) == [1]"
+        }
+      ],
+      "takeaway": "When a new item interacts only with the most recent survivors, a stack is the natural simulation."
+    },
+    {
+      "t": "drill",
+      "lvl": "medium",
+      "title": "Sum of subarray minimums",
+      "tag": "contribution",
+      "stmt": "Given a list of positive integers `a`, find the minimum of every subarray (every run of neighbouring elements) and return the sum of all those minimums, modulo `10^9 + 7`. An empty list gives `0`.",
+      "ex": "[3, 1, 2, 4]  ->  17\n[2, 2, 2]  ->  12\n[5]  ->  5",
+      "hint": "Ask each element how many subarrays it is the minimum of. Watch out for ties.",
+      "approaches": [
+        {
+          "name": "Brute force",
+          "idea": "Try every start `i` and end `j`, take `min(a[i:j + 1])`, and add it up.",
+          "code": "def sum_subarray_mins(a):\n    MOD = 10 ** 9 + 7\n    total = 0\n    for i in range(len(a)):\n        for j in range(i, len(a)):\n            total += min(a[i:j + 1])\n    return total % MOD",
+          "time": "O(n³)",
+          "space": "O(n)",
+          "why": "There are about `n²/2` pairs `(i, j)`, and slicing plus `min` costs up to `n` for each, so `n³` overall. The slice is a temporary list of up to `n` items.",
+          "test": "assert sum_subarray_mins([3, 1, 2, 4]) == 17\nassert sum_subarray_mins([11, 81, 94, 43, 3]) == 444\nassert sum_subarray_mins([]) == 0\nassert sum_subarray_mins([5]) == 5\nassert sum_subarray_mins([2, 2, 2]) == 12\nassert sum_subarray_mins([1, 2, 3]) == 10\nassert sum_subarray_mins([3, 2, 1]) == 10\nbig = 10 ** 9\nassert sum_subarray_mins([big, big]) == 3 * big % (big + 7)"
+        },
+        {
+          "name": "Running minimum",
+          "idea": "Fix the start `i` and extend the end `j` one step at a time. The minimum of `a[i..j]` is the minimum of `a[i..j-1]` and `a[j]`, so keep it in a variable instead of recomputing it.",
+          "code": "def sum_subarray_mins(a):\n    MOD = 10 ** 9 + 7\n    total = 0\n    for i in range(len(a)):\n        low = a[i]\n        for j in range(i, len(a)):\n            low = min(low, a[j])\n            total += low\n    return total % MOD",
+          "time": "O(n²)",
+          "space": "O(1)",
+          "why": "Still `n²/2` subarrays, but each now costs `O(1)` because the minimum is updated, not rebuilt. That removes one factor of `n`. Only a few variables are kept.",
+          "test": "assert sum_subarray_mins([3, 1, 2, 4]) == 17\nassert sum_subarray_mins([11, 81, 94, 43, 3]) == 444\nassert sum_subarray_mins([]) == 0\nassert sum_subarray_mins([5]) == 5\nassert sum_subarray_mins([2, 2, 2]) == 12\nassert sum_subarray_mins([1, 2, 3]) == 10\nassert sum_subarray_mins([3, 2, 1]) == 10\nbig = 10 ** 9\nassert sum_subarray_mins([big, big]) == 3 * big % (big + 7)"
+        },
+        {
+          "name": "Contribution with monotonic stacks",
+          "idea": "Element `a[i]` is the minimum of `left × right` subarrays, where `left` is the distance back to the previous **strictly** smaller element and `right` is the distance forward to the next smaller **or equal** element. The mix of strict and non-strict makes each subarray with tied minimums count once. Find both distances with one stack pass each.",
+          "code": "def sum_subarray_mins(a):\n    MOD = 10 ** 9 + 7\n    n = len(a)\n    left, right = [0] * n, [0] * n\n    stack = []\n    for i in range(n):\n        while stack and a[stack[-1]] >= a[i]:\n            stack.pop()\n        left[i] = i - (stack[-1] if stack else -1)\n        stack.append(i)\n    stack = []\n    for i in range(n - 1, -1, -1):\n        while stack and a[stack[-1]] > a[i]:\n            stack.pop()\n        right[i] = (stack[-1] if stack else n) - i\n        stack.append(i)\n    total = 0\n    for i in range(n):\n        total += a[i] * left[i] * right[i]\n    return total % MOD",
+          "time": "O(n)",
+          "space": "O(n)",
+          "why": "Each of the two stack passes pushes and pops every index at most once, so each is `O(n)`. The final sum is one more `O(n)` loop. The `left`, `right` and stack lists each hold up to `n` numbers. The idea that removes work: instead of visiting all `n²` subarrays, each element works out in `O(1)` how many subarrays it is the minimum of.",
+          "test": "assert sum_subarray_mins([3, 1, 2, 4]) == 17\nassert sum_subarray_mins([11, 81, 94, 43, 3]) == 444\nassert sum_subarray_mins([]) == 0\nassert sum_subarray_mins([5]) == 5\nassert sum_subarray_mins([2, 2, 2]) == 12\nassert sum_subarray_mins([1, 2, 3]) == 10\nassert sum_subarray_mins([3, 2, 1]) == 10\nbig = 10 ** 9\nassert sum_subarray_mins([big, big]) == 3 * big % (big + 7)"
+        }
+      ],
+      "takeaway": "To sum something over all subarrays, count how many subarrays each element wins, and break ties with strict on one side only."
+    },
+    {
+      "t": "drill",
+      "lvl": "medium",
+      "title": "Sum of subarray ranges",
+      "tag": "contribution",
+      "stmt": "The **range** of a subarray is its largest value minus its smallest value. Given a list of integers `a` (negatives allowed), return the sum of the ranges of all subarrays. An empty list gives `0`.",
+      "ex": "[1, 2, 3]  ->  4\n[1, 3, 3]  ->  4\n[4, -2, -3, 4, 1]  ->  59",
+      "hint": "The sum of (max minus min) equals the sum of all maxes minus the sum of all mins.",
+      "approaches": [
+        {
+          "name": "Brute force",
+          "idea": "For every subarray, compute `max` and `min` from the slice and add the difference.",
+          "code": "def subarray_ranges(a):\n    total = 0\n    for i in range(len(a)):\n        for j in range(i, len(a)):\n            part = a[i:j + 1]\n            total += max(part) - min(part)\n    return total",
+          "time": "O(n³)",
+          "space": "O(n)",
+          "why": "About `n²/2` subarrays, each sliced and scanned in up to `n` steps. The slice is a temporary list of up to `n` values.",
+          "test": "assert subarray_ranges([1, 2, 3]) == 4\nassert subarray_ranges([1, 3, 3]) == 4\nassert subarray_ranges([4, -2, -3, 4, 1]) == 59\nassert subarray_ranges([]) == 0\nassert subarray_ranges([7]) == 0\nassert subarray_ranges([2, 2, 2]) == 0\nassert subarray_ranges([3, 2, 1]) == 4"
+        },
+        {
+          "name": "Running max and min",
+          "idea": "Fix the start and extend the end, updating the running largest and smallest value as you go.",
+          "code": "def subarray_ranges(a):\n    total = 0\n    for i in range(len(a)):\n        hi = lo = a[i]\n        for j in range(i, len(a)):\n            hi = max(hi, a[j])\n            lo = min(lo, a[j])\n            total += hi - lo\n    return total",
+          "time": "O(n²)",
+          "space": "O(1)",
+          "why": "Each of the `n²/2` subarrays now costs `O(1)`, since the max and min are carried forward rather than recomputed. Only four variables are used.",
+          "test": "assert subarray_ranges([1, 2, 3]) == 4\nassert subarray_ranges([1, 3, 3]) == 4\nassert subarray_ranges([4, -2, -3, 4, 1]) == 59\nassert subarray_ranges([]) == 0\nassert subarray_ranges([7]) == 0\nassert subarray_ranges([2, 2, 2]) == 0\nassert subarray_ranges([3, 2, 1]) == 4"
+        },
+        {
+          "name": "Contribution, maxes minus mins",
+          "idea": "Split the sum: total of all subarray maximums minus total of all subarray minimums. Each total uses the span counting from the previous drill. One helper handles both: for maximums, compare with `<` instead of `>`, which is the same as running the minimum code on the negated list.",
+          "code": "def span_total(a):\n    # sum over subarrays of their minimum\n    n = len(a)\n    left, right = [0] * n, [0] * n\n    stack = []\n    for i in range(n):\n        while stack and a[stack[-1]] >= a[i]:\n            stack.pop()\n        left[i] = i - (stack[-1] if stack else -1)\n        stack.append(i)\n    stack = []\n    for i in range(n - 1, -1, -1):\n        while stack and a[stack[-1]] > a[i]:\n            stack.pop()\n        right[i] = (stack[-1] if stack else n) - i\n        stack.append(i)\n    return sum(a[i] * left[i] * right[i]\n               for i in range(n))\n\ndef subarray_ranges(a):\n    sum_max = -span_total([-x for x in a])\n    sum_min = span_total(a)\n    return sum_max - sum_min",
+          "time": "O(n)",
+          "space": "O(n)",
+          "why": "Two calls to `span_total`, each made of two stack passes that push and pop each index once, so `O(n)` overall. The negated copy, the span lists and the stack each take `O(n)` space. Negating works because the maximum of a subarray is minus the minimum of the negated subarray. Counting each element's share replaces visiting every subarray.",
+          "test": "assert subarray_ranges([1, 2, 3]) == 4\nassert subarray_ranges([1, 3, 3]) == 4\nassert subarray_ranges([4, -2, -3, 4, 1]) == 59\nassert subarray_ranges([]) == 0\nassert subarray_ranges([7]) == 0\nassert subarray_ranges([2, 2, 2]) == 0\nassert subarray_ranges([3, 2, 1]) == 4"
+        }
+      ],
+      "takeaway": "A sum of differences can be split into two sums, and each one solved with the contribution trick."
+    },
+    {
+      "t": "drill",
+      "lvl": "medium",
+      "title": "Remove k digits",
+      "tag": "monotonic stack",
+      "stmt": "`num` is a string of digits for a non-negative integer and `0 <= k <= len(num)`. Remove exactly `k` digits so that the number left is as small as possible, keeping the remaining digits in their original order. Return it as a string with no leading zeros, and return `\"0\"` if nothing (or only zeros) is left.",
+      "ex": "\"1432219\", 3  ->  \"1219\"\n\"10200\", 1  ->  \"200\"\n\"10\", 2  ->  \"0\"",
+      "hint": "The leftmost digits matter most. When is it worth deleting a digit early on?",
+      "approaches": [
+        {
+          "name": "Brute force: every choice",
+          "idea": "Try every way to keep `n - k` digits in order (that is what `combinations` of positions gives), strip leading zeros and keep the smallest. Comparing `(length, text)` compares numbers correctly once leading zeros are gone.",
+          "code": "from itertools import combinations\n\ndef remove_k_digits(num, k):\n    best = None\n    for keep in combinations(range(len(num)),\n                             len(num) - k):\n        s = \"\".join(num[i] for i in keep)\n        s = s.lstrip(\"0\") or \"0\"\n        if best is None or (len(s), s) < (len(best), best):\n            best = s\n    return best",
+          "time": "O(C(n, k) · n)",
+          "space": "O(n)",
+          "why": "There are `C(n, k)` ways to choose which `k` digits go (the binomial coefficient, which grows exponentially when `k` is near `n/2`), and building and comparing each candidate costs `O(n)`. Each candidate string holds up to `n` characters.",
+          "test": "assert remove_k_digits(\"1432219\", 3) == \"1219\"\nassert remove_k_digits(\"10200\", 1) == \"200\"\nassert remove_k_digits(\"10\", 2) == \"0\"\nassert remove_k_digits(\"12345\", 2) == \"123\"\nassert remove_k_digits(\"54321\", 2) == \"321\"\nassert remove_k_digits(\"1111\", 2) == \"11\"\nassert remove_k_digits(\"9\", 1) == \"0\"\nassert remove_k_digits(\"123\", 0) == \"123\"\nassert remove_k_digits(\"100200\", 1) == \"200\""
+        },
+        {
+          "name": "Delete one digit at a time",
+          "idea": "To make the number smaller with one deletion, remove the first digit that is bigger than the digit after it (a \"peak\"). If the digits never go down, remove the last digit. Repeat `k` times.",
+          "code": "def remove_k_digits(num, k):\n    for _ in range(k):\n        i = 0\n        while i + 1 < len(num) and num[i] <= num[i + 1]:\n            i += 1\n        num = num[:i] + num[i + 1:]\n    return num.lstrip(\"0\") or \"0\"",
+          "time": "O(k · n)",
+          "space": "O(n)",
+          "why": "Each of the `k` rounds scans up to `n` digits to find the peak and builds a new string of up to `n` characters. The new string takes `O(n)` space. It is correct because removing the first peak makes the earliest possible position smaller, and an earlier smaller digit beats anything that happens later.",
+          "test": "assert remove_k_digits(\"1432219\", 3) == \"1219\"\nassert remove_k_digits(\"10200\", 1) == \"200\"\nassert remove_k_digits(\"10\", 2) == \"0\"\nassert remove_k_digits(\"12345\", 2) == \"123\"\nassert remove_k_digits(\"54321\", 2) == \"321\"\nassert remove_k_digits(\"1111\", 2) == \"11\"\nassert remove_k_digits(\"9\", 1) == \"0\"\nassert remove_k_digits(\"123\", 0) == \"123\"\nassert remove_k_digits(\"100200\", 1) == \"200\""
+        },
+        {
+          "name": "Monotonic stack",
+          "idea": "Do all the peak removals in one pass. Keep an increasing stack of digits. While deletions remain and the top is bigger than the new digit, pop it (that top was a peak). Push the new digit. If deletions remain at the end, the digits are increasing, so cut them off the end.",
+          "code": "def remove_k_digits(num, k):\n    stack = []\n    for d in num:\n        while k and stack and stack[-1] > d:\n            stack.pop()\n            k -= 1\n        stack.append(d)\n    if k:\n        stack = stack[:-k]\n    return \"\".join(stack).lstrip(\"0\") or \"0\"",
+          "time": "O(n)",
+          "space": "O(n)",
+          "why": "Each digit is pushed once and popped at most once, so the loop does `O(n)` work in total, and the final join and strip are `O(n)`. The stack holds up to `n` digits. Compared with the previous approach, the stack remembers where the last peak search stopped, so no digit is rescanned.",
+          "test": "assert remove_k_digits(\"1432219\", 3) == \"1219\"\nassert remove_k_digits(\"10200\", 1) == \"200\"\nassert remove_k_digits(\"10\", 2) == \"0\"\nassert remove_k_digits(\"12345\", 2) == \"123\"\nassert remove_k_digits(\"54321\", 2) == \"321\"\nassert remove_k_digits(\"1111\", 2) == \"11\"\nassert remove_k_digits(\"9\", 1) == \"0\"\nassert remove_k_digits(\"123\", 0) == \"123\"\nassert remove_k_digits(\"100200\", 1) == \"200\""
+        }
+      ],
+      "takeaway": "Greedy deletion of the first peak, done with a monotonic stack, builds the smallest number from left to right."
+    },
+    {
+      "t": "drill",
+      "lvl": "medium",
+      "title": "Min stack",
+      "tag": "design",
+      "stmt": "Write a class `MinStack` with `push(x)`, `pop()` (removes and returns the top value), `top()` (returns the top value without removing it) and `get_min()` (returns the smallest value currently in the stack). All four should run in `O(1)` time. `pop`, `top` and `get_min` are only called on a non-empty stack. Values may repeat and may be negative.",
+      "ex": "push(-2), push(0), push(-3), get_min()  ->  -3\npop()  ->  -3, top()  ->  0, get_min()  ->  -2",
+      "hint": "The minimum only changes when the stack changes. Could each level remember the minimum of everything below it?",
+      "approaches": [
+        {
+          "name": "Brute force: scan for the minimum",
+          "idea": "Use a plain list. `get_min` calls `min` on the whole list.",
+          "code": "class MinStack:\n    def __init__(self):\n        self.items = []\n\n    def push(self, x):\n        self.items.append(x)\n\n    def pop(self):\n        return self.items.pop()\n\n    def top(self):\n        return self.items[-1]\n\n    def get_min(self):\n        return min(self.items)",
+          "time": "O(1) push, pop, top; O(n) get_min",
+          "space": "O(n)",
+          "why": "Push, pop and top touch only the end of the list. `get_min` looks at all `n` stored values every time. The list holds the `n` values.",
+          "test": "s = MinStack()\ns.push(-2)\ns.push(0)\ns.push(-3)\nassert s.get_min() == -3\nassert s.pop() == -3\nassert s.top() == 0\nassert s.get_min() == -2\ns = MinStack()\nfor x in [3, 3, 1, 1]:\n    s.push(x)\nassert s.get_min() == 1\ns.pop()\nassert s.get_min() == 1\ns.pop()\nassert s.get_min() == 3\ns.pop()\nassert s.get_min() == 3 and s.top() == 3\ns = MinStack()\ns.push(7)\nassert s.top() == 7 and s.get_min() == 7"
+        },
+        {
+          "name": "Pairs of value and minimum",
+          "idea": "Store `(value, minimum so far)` at each level. The new minimum is the smaller of `x` and the minimum stored in the pair below.",
+          "code": "class MinStack:\n    def __init__(self):\n        self.items = []  # (value, min so far)\n\n    def push(self, x):\n        if self.items:\n            x_min = min(x, self.items[-1][1])\n        else:\n            x_min = x\n        self.items.append((x, x_min))\n\n    def pop(self):\n        return self.items.pop()[0]\n\n    def top(self):\n        return self.items[-1][0]\n\n    def get_min(self):\n        return self.items[-1][1]",
+          "time": "O(1) for every operation",
+          "space": "O(n)",
+          "why": "Each operation reads or changes only the last pair. The minimum is worked out once, when a value is pushed, and remembered, so `get_min` never scans. The cost is a second number stored with each value, still `O(n)` space.",
+          "test": "s = MinStack()\ns.push(-2)\ns.push(0)\ns.push(-3)\nassert s.get_min() == -3\nassert s.pop() == -3\nassert s.top() == 0\nassert s.get_min() == -2\ns = MinStack()\nfor x in [3, 3, 1, 1]:\n    s.push(x)\nassert s.get_min() == 1\ns.pop()\nassert s.get_min() == 1\ns.pop()\nassert s.get_min() == 3\ns.pop()\nassert s.get_min() == 3 and s.top() == 3\ns = MinStack()\ns.push(7)\nassert s.top() == 7 and s.get_min() == 7"
+        },
+        {
+          "name": "Second stack of minimums",
+          "idea": "Keep the values in one list and the minimums in another. Push onto `mins` only when `x <= mins[-1]`. When popping, if the value equals `mins[-1]`, pop `mins` too. The `<=` makes duplicates of the minimum each get their own entry.",
+          "code": "class MinStack:\n    def __init__(self):\n        self.items = []\n        self.mins = []\n\n    def push(self, x):\n        self.items.append(x)\n        if not self.mins or x <= self.mins[-1]:\n            self.mins.append(x)\n\n    def pop(self):\n        x = self.items.pop()\n        if x == self.mins[-1]:\n            self.mins.pop()\n        return x\n\n    def top(self):\n        return self.items[-1]\n\n    def get_min(self):\n        return self.mins[-1]",
+          "time": "O(1) for every operation",
+          "space": "O(n)",
+          "why": "Every operation does a constant number of list end operations. In the worst case (values pushed in decreasing order) `mins` is as long as `items`, so space is still `O(n)`, but when the minimum rarely changes `mins` stays short.",
+          "test": "s = MinStack()\ns.push(-2)\ns.push(0)\ns.push(-3)\nassert s.get_min() == -3\nassert s.pop() == -3\nassert s.top() == 0\nassert s.get_min() == -2\ns = MinStack()\nfor x in [3, 3, 1, 1]:\n    s.push(x)\nassert s.get_min() == 1\ns.pop()\nassert s.get_min() == 1\ns.pop()\nassert s.get_min() == 3\ns.pop()\nassert s.get_min() == 3 and s.top() == 3\ns = MinStack()\ns.push(7)\nassert s.top() == 7 and s.get_min() == 7"
+        }
+      ],
+      "takeaway": "Store the answer to the hard question at the moment it is cheap to compute, then just read it back."
+    },
+    {
+      "t": "drill",
+      "lvl": "hard",
+      "title": "Sliding window maximum",
+      "tag": "monotonic deque",
+      "stmt": "Given a list `a` and a window size `k`, slide a window of `k` neighbouring elements from the left end to the right end one step at a time. Return the maximum of each window, in order. If `a` is empty, return `[]`; otherwise `1 <= k <= len(a)`, so there are `len(a) - k + 1` windows.",
+      "ex": "[1, 3, -1, -3, 5, 3, 6, 7], k = 3  ->  [3, 3, 5, 5, 6, 7]\n[9, 8, 7, 6], k = 4  ->  [9]\n[4, 2, 12, 3], k = 1  ->  [4, 2, 12, 3]",
+      "hint": "Once a bigger value enters the window, the smaller values before it can never be a maximum again.",
+      "approaches": [
+        {
+          "name": "Brute force",
+          "idea": "For every window, call `max` on the slice.",
+          "code": "def window_max(a, k):\n    if not a:\n        return []\n    return [max(a[i:i + k])\n            for i in range(len(a) - k + 1)]",
+          "time": "O(n · k)",
+          "space": "O(k)",
+          "why": "There are `n - k + 1` windows and `max` reads all `k` values of each one, so up to `n·k` steps (worst when `k` is about `n/2`). Each slice is a temporary list of `k` values, on top of the output.",
+          "test": "assert window_max([1, 3, -1, -3, 5, 3, 6, 7], 3) == [3, 3, 5, 5, 6, 7]\nassert window_max([1], 1) == [1]\nassert window_max([], 2) == []\nassert window_max([4, 2, 12, 3], 1) == [4, 2, 12, 3]\nassert window_max([9, 8, 7, 6], 4) == [9]\nassert window_max([2, 2, 2, 2], 2) == [2, 2, 2]\nassert window_max([1, 2, 3, 4], 2) == [2, 3, 4]\nassert window_max([-1, -5, -3], 2) == [-1, -3]"
+        },
+        {
+          "name": "Max heap with lazy removal",
+          "idea": "Push `(-value, index)` pairs onto a heap, so the smallest pair is the biggest value. Before reading the top, pop it while its index has already left the window. Old pairs are only thrown away when they reach the top; this is called **lazy removal**.",
+          "code": "import heapq\n\ndef window_max(a, k):\n    heap, out = [], []\n    for i, x in enumerate(a):\n        heapq.heappush(heap, (-x, i))\n        if i >= k - 1:\n            while heap[0][1] <= i - k:\n                heapq.heappop(heap)\n            out.append(-heap[0][0])\n    return out",
+          "time": "O(n log n)",
+          "space": "O(n)",
+          "why": "Each of the `n` pairs is pushed once and popped at most once, and each heap operation costs `O(log n)` because the heap can grow to `n` pairs when stale pairs are not at the top. So `O(n log n)`. The heap holds up to `n` pairs. Compared with the brute force, the heap remembers order between windows instead of rescanning.",
+          "test": "assert window_max([1, 3, -1, -3, 5, 3, 6, 7], 3) == [3, 3, 5, 5, 6, 7]\nassert window_max([1], 1) == [1]\nassert window_max([], 2) == []\nassert window_max([4, 2, 12, 3], 1) == [4, 2, 12, 3]\nassert window_max([9, 8, 7, 6], 4) == [9]\nassert window_max([2, 2, 2, 2], 2) == [2, 2, 2]\nassert window_max([1, 2, 3, 4], 2) == [2, 3, 4]\nassert window_max([-1, -5, -3], 2) == [-1, -3]"
+        },
+        {
+          "name": "Monotonic deque",
+          "idea": "Keep a `deque` of indices with values decreasing from front to back. Pop from the back while the back value is `<= x`, push `i`, drop the front if it is out of the window, and once the first window is full, the front is the maximum.",
+          "code": "from collections import deque\n\ndef window_max(a, k):\n    dq = deque()  # indices, values decreasing\n    out = []\n    for i, x in enumerate(a):\n        while dq and a[dq[-1]] <= x:\n            dq.pop()\n        dq.append(i)\n        if dq[0] <= i - k:\n            dq.popleft()\n        if i >= k - 1:\n            out.append(a[dq[0]])\n    return out",
+          "time": "O(n)",
+          "space": "O(k)",
+          "why": "Every index is added to the deque once and removed at most once (from the back or the front), and each `deque` operation is `O(1)`, so the total is `O(n)`. The deque only ever holds indices from the current window, so at most `k` of them. Removing dominated values for good is what beats the heap: no stale entries are kept around.",
+          "test": "assert window_max([1, 3, -1, -3, 5, 3, 6, 7], 3) == [3, 3, 5, 5, 6, 7]\nassert window_max([1], 1) == [1]\nassert window_max([], 2) == []\nassert window_max([4, 2, 12, 3], 1) == [4, 2, 12, 3]\nassert window_max([9, 8, 7, 6], 4) == [9]\nassert window_max([2, 2, 2, 2], 2) == [2, 2, 2]\nassert window_max([1, 2, 3, 4], 2) == [2, 3, 4]\nassert window_max([-1, -5, -3], 2) == [-1, -3]"
+        }
+      ],
+      "takeaway": "A deque that is kept decreasing gives every window maximum in one pass: drop from the back by value and from the front by index."
+    },
+    {
+      "t": "drill",
+      "lvl": "hard",
+      "title": "Trapping rain water",
+      "tag": "stack, two pointers",
+      "stmt": "`h` lists the heights of bars of width 1 standing side by side. After rain, water collects in the dips between bars. Return the total amount of water held. Water above the edges runs off, so the first and last bars never hold any. An empty list holds `0`.",
+      "ex": "[0, 1, 0, 2, 1, 0, 1, 3, 2, 1, 2, 1]  ->  6\n[4, 2, 0, 3, 2, 5]  ->  9\n[3, 2, 1]  ->  0",
+      "hint": "The water above bar `i` is decided by the tallest bar on its left and the tallest bar on its right.",
+      "approaches": [
+        {
+          "name": "Brute force",
+          "idea": "For each bar, find the tallest bar on its left (including itself) and on its right (including itself). The water level there is the lower of the two, and the water above the bar is that level minus its height.",
+          "code": "def trap(h):\n    water = 0\n    for i in range(len(h)):\n        left = max(h[:i + 1])\n        right = max(h[i:])\n        water += min(left, right) - h[i]\n    return water",
+          "time": "O(n²)",
+          "space": "O(n)",
+          "why": "For each of the `n` bars, the two `max` calls together read all `n` heights. The slices are temporary lists of up to `n` values.",
+          "test": "assert trap([0, 1, 0, 2, 1, 0, 1, 3, 2, 1, 2, 1]) == 6\nassert trap([4, 2, 0, 3, 2, 5]) == 9\nassert trap([]) == 0\nassert trap([5]) == 0\nassert trap([3, 3, 3]) == 0\nassert trap([1, 2, 3]) == 0\nassert trap([3, 2, 1]) == 0\nassert trap([5, 0, 5]) == 5\nassert trap([2, 0, 2, 0, 2]) == 4"
+        },
+        {
+          "name": "Monotonic stack, layer by layer",
+          "idea": "Keep a stack of indices with heights decreasing. When a taller bar `i` arrives, pop the top: it is the **bottom** of a dip. The new top is the left wall, `i` is the right wall. Fill the dip up to the lower wall, over the width between the walls. This fills water in horizontal layers.",
+          "code": "def trap(h):\n    stack = []  # indices, heights decreasing\n    water = 0\n    for i, x in enumerate(h):\n        while stack and h[stack[-1]] < x:\n            bottom = stack.pop()\n            if not stack:\n                break  # no left wall\n            left = stack[-1]\n            width = i - left - 1\n            depth = min(h[left], x) - h[bottom]\n            water += width * depth\n        stack.append(i)\n    return water",
+          "time": "O(n)",
+          "space": "O(n)",
+          "why": "Each index is pushed once and popped at most once, so the `while` loop runs at most `n` times overall. The stack can hold all `n` indices when heights keep falling. Each pop adds one horizontal layer of water exactly once, so nothing is counted twice and no rescanning is needed.",
+          "test": "assert trap([0, 1, 0, 2, 1, 0, 1, 3, 2, 1, 2, 1]) == 6\nassert trap([4, 2, 0, 3, 2, 5]) == 9\nassert trap([]) == 0\nassert trap([5]) == 0\nassert trap([3, 3, 3]) == 0\nassert trap([1, 2, 3]) == 0\nassert trap([3, 2, 1]) == 0\nassert trap([5, 0, 5]) == 5\nassert trap([2, 0, 2, 0, 2]) == 4"
+        },
+        {
+          "name": "Two pointers",
+          "idea": "Move inwards from both ends, keeping the tallest seen from the left and from the right. Whichever side has the lower current bar is settled: its water level is its own side's maximum, because the other side already has a bar at least that tall. Add the water and move that pointer in.",
+          "code": "def trap(h):\n    lo, hi = 0, len(h) - 1\n    left_max = right_max = water = 0\n    while lo < hi:\n        if h[lo] < h[hi]:\n            left_max = max(left_max, h[lo])\n            water += left_max - h[lo]\n            lo += 1\n        else:\n            right_max = max(right_max, h[hi])\n            water += right_max - h[hi]\n            hi -= 1\n    return water",
+          "time": "O(n)",
+          "space": "O(1)",
+          "why": "Each step moves one pointer one place, so there are fewer than `n` steps, each `O(1)`. Only four numbers are stored. It works because the level at a bar is `min(left max, right max)`: when `h[lo] < h[hi]`, the right side is already known to have something at least `h[hi]` tall, so the left maximum is the smaller one and decides the level. This drops the stack (or the two prefix-maximum lists) entirely.",
+          "test": "assert trap([0, 1, 0, 2, 1, 0, 1, 3, 2, 1, 2, 1]) == 6\nassert trap([4, 2, 0, 3, 2, 5]) == 9\nassert trap([]) == 0\nassert trap([5]) == 0\nassert trap([3, 3, 3]) == 0\nassert trap([1, 2, 3]) == 0\nassert trap([3, 2, 1]) == 0\nassert trap([5, 0, 5]) == 5\nassert trap([2, 0, 2, 0, 2]) == 4"
+        }
+      ],
+      "takeaway": "Water at a bar is the lower of the tallest walls on each side, minus the bar; two pointers find that without extra space."
+    },
+    {
+      "t": "drill",
+      "lvl": "hard",
+      "title": "Largest rectangle in a histogram",
+      "tag": "monotonic stack",
+      "stmt": "`h` lists the heights of bars of width 1 in a histogram. Return the area of the largest rectangle that fits entirely inside the bars. Heights are non-negative; an empty list gives `0`.",
+      "ex": "[2, 1, 5, 6, 2, 3]  ->  10\n[2, 4]  ->  4\n[3, 3, 3]  ->  9",
+      "hint": "Every rectangle has a shortest bar. For each bar, how far can a rectangle of exactly that height stretch?",
+      "approaches": [
+        {
+          "name": "Brute force",
+          "idea": "Try every start bar `i`. Extend the end `j` to the right, keeping the shortest height seen so far. The rectangle from `i` to `j` has that height and width `j - i + 1`.",
+          "code": "def largest_rectangle(h):\n    best = 0\n    for i in range(len(h)):\n        low = h[i]\n        for j in range(i, len(h)):\n            low = min(low, h[j])\n            best = max(best, low * (j - i + 1))\n    return best",
+          "time": "O(n²)",
+          "space": "O(1)",
+          "why": "There are about `n²/2` pairs `(i, j)`, each handled in `O(1)` thanks to the running minimum. Only a few variables are kept.",
+          "test": "assert largest_rectangle([2, 1, 5, 6, 2, 3]) == 10\nassert largest_rectangle([2, 4]) == 4\nassert largest_rectangle([]) == 0\nassert largest_rectangle([5]) == 5\nassert largest_rectangle([3, 3, 3]) == 9\nassert largest_rectangle([1, 2, 3, 4, 5]) == 9\nassert largest_rectangle([5, 4, 3, 2, 1]) == 9\nassert largest_rectangle([0, 0]) == 0\nassert largest_rectangle([6, 2, 5, 4, 5, 1, 6]) == 12"
+        },
+        {
+          "name": "Previous and next smaller lists",
+          "idea": "For each bar, find the index `p` of the previous strictly smaller bar and `q` of the next strictly smaller bar with two stack passes. The widest rectangle with bar `i` as its shortest spans `q - p - 1` bars.",
+          "code": "def largest_rectangle(h):\n    n = len(h)\n    prev, nxt = [-1] * n, [n] * n\n    stack = []\n    for i in range(n):\n        while stack and h[stack[-1]] >= h[i]:\n            stack.pop()\n        prev[i] = stack[-1] if stack else -1\n        stack.append(i)\n    stack = []\n    for i in range(n - 1, -1, -1):\n        while stack and h[stack[-1]] >= h[i]:\n            stack.pop()\n        nxt[i] = stack[-1] if stack else n\n        stack.append(i)\n    best = 0\n    for i in range(n):\n        best = max(best, h[i] * (nxt[i] - prev[i] - 1))\n    return best",
+          "time": "O(n)",
+          "space": "O(n)",
+          "why": "Two stack passes, each pushing and popping every index at most once, plus one final loop: `O(n)` in total. The two lists and the stack take `O(n)` space. Each bar's best rectangle is found directly instead of trying every end point.",
+          "test": "assert largest_rectangle([2, 1, 5, 6, 2, 3]) == 10\nassert largest_rectangle([2, 4]) == 4\nassert largest_rectangle([]) == 0\nassert largest_rectangle([5]) == 5\nassert largest_rectangle([3, 3, 3]) == 9\nassert largest_rectangle([1, 2, 3, 4, 5]) == 9\nassert largest_rectangle([5, 4, 3, 2, 1]) == 9\nassert largest_rectangle([0, 0]) == 0\nassert largest_rectangle([6, 2, 5, 4, 5, 1, 6]) == 12"
+        },
+        {
+          "name": "One pass with a sentinel",
+          "idea": "Keep an increasing stack of indices. When bar `i` is not taller than the top, the top has found its next smaller bar (`i`), and the bar below it on the stack is its previous smaller bar. Measure its area as it is popped. A pretend bar of height 0 at the end pops everything that is left.",
+          "code": "def largest_rectangle(h):\n    stack = []  # indices, heights increasing\n    best = 0\n    for i in range(len(h) + 1):\n        cur = h[i] if i < len(h) else 0\n        while stack and h[stack[-1]] >= cur:\n            top = stack.pop()\n            left = stack[-1] if stack else -1\n            best = max(best, h[top] * (i - left - 1))\n        stack.append(i)\n    return best",
+          "time": "O(n)",
+          "space": "O(n)",
+          "why": "Each index, plus the sentinel, is pushed once and popped at most once, so `O(n)` work. Only the stack is stored, up to `n` indices, so it saves the two helper lists of the previous approach. When equal bars pop each other, the first one gets a short width, but the last equal bar measures the full width, so the maximum is unaffected.",
+          "test": "assert largest_rectangle([2, 1, 5, 6, 2, 3]) == 10\nassert largest_rectangle([2, 4]) == 4\nassert largest_rectangle([]) == 0\nassert largest_rectangle([5]) == 5\nassert largest_rectangle([3, 3, 3]) == 9\nassert largest_rectangle([1, 2, 3, 4, 5]) == 9\nassert largest_rectangle([5, 4, 3, 2, 1]) == 9\nassert largest_rectangle([0, 0]) == 0\nassert largest_rectangle([6, 2, 5, 4, 5, 1, 6]) == 12"
+        }
+      ],
+      "takeaway": "For each bar as the shortest, the best rectangle spans from its previous smaller bar to its next smaller bar."
+    },
+    {
+      "t": "drill",
+      "lvl": "hard",
+      "title": "Maximal rectangle",
+      "tag": "histogram per row",
+      "stmt": "`grid` is a list of rows, each a list of 0s and 1s, all the same length. Return the area of the largest rectangle (with sides along the rows and columns) that contains only 1s. An empty grid gives `0`.",
+      "ex": "[[1,0,1,0,0], [1,0,1,1,1], [1,1,1,1,1], [1,0,0,1,0]]  ->  6\n[[0, 1], [1, 0]]  ->  1\n[[1, 1], [1, 1]]  ->  4",
+      "hint": "If you fix the bottom row of the rectangle, each column contributes a bar of 1s standing on that row.",
+      "approaches": [
+        {
+          "name": "Brute force with prefix sums",
+          "idea": "Build a 2D prefix sum `ps`, where `ps[r][c]` counts the 1s above and to the left of `(r, c)`. Then try every top-left and bottom-right corner; a rectangle is all 1s when its count of 1s equals its area.",
+          "code": "def maximal_rectangle(grid):\n    if not grid:\n        return 0\n    R, C = len(grid), len(grid[0])\n    ps = [[0] * (C + 1) for _ in range(R + 1)]\n    for r in range(R):\n        for c in range(C):\n            ps[r + 1][c + 1] = (grid[r][c] + ps[r][c + 1]\n                                + ps[r + 1][c] - ps[r][c])\n\n    def ones(r1, c1, r2, c2):  # 1s in the box\n        return (ps[r2 + 1][c2 + 1] - ps[r1][c2 + 1]\n                - ps[r2 + 1][c1] + ps[r1][c1])\n\n    best = 0\n    for r1 in range(R):\n        for c1 in range(C):\n            for r2 in range(r1, R):\n                for c2 in range(c1, C):\n                    h, w = r2 - r1 + 1, c2 - c1 + 1\n                    if ones(r1, c1, r2, c2) == h * w:\n                        best = max(best, h * w)\n    return best",
+          "time": "O(R² · C²)",
+          "space": "O(R · C)",
+          "why": "There are about `R²/2` choices of top and bottom row and `C²/2` choices of left and right column, and the prefix sums make each check `O(1)`. The prefix table has `(R + 1)(C + 1)` cells.",
+          "test": "grid = [[1, 0, 1, 0, 0],\n        [1, 0, 1, 1, 1],\n        [1, 1, 1, 1, 1],\n        [1, 0, 0, 1, 0]]\nassert maximal_rectangle(grid) == 6\nassert maximal_rectangle([]) == 0\nassert maximal_rectangle([[0]]) == 0\nassert maximal_rectangle([[1]]) == 1\nassert maximal_rectangle([[1, 1], [1, 1]]) == 4\nassert maximal_rectangle([[0, 1], [1, 0]]) == 1\nassert maximal_rectangle([[1, 1, 1]]) == 3\nassert maximal_rectangle([[1], [1], [0], [1]]) == 2"
+        },
+        {
+          "name": "Row pairs",
+          "idea": "Fix a top row. Move the bottom row down one at a time and keep `ok[c]`, which is 1 while column `c` has been all 1s from top to bottom. The best rectangle between these two rows is the longest run of 1s in `ok`, times the height.",
+          "code": "def maximal_rectangle(grid):\n    if not grid:\n        return 0\n    R, C = len(grid), len(grid[0])\n    best = 0\n    for top in range(R):\n        ok = [1] * C\n        for bottom in range(top, R):\n            run = 0\n            for c in range(C):\n                ok[c] &= grid[bottom][c]\n                run = run + 1 if ok[c] else 0\n                best = max(best, run * (bottom - top + 1))\n    return best",
+          "time": "O(R² · C)",
+          "space": "O(C)",
+          "why": "About `R²/2` pairs of rows, and each pair costs one pass over the `C` columns, because `ok` is updated from the previous bottom row instead of being rebuilt. That removes the `C²` of choosing left and right columns. Only the `ok` list of length `C` is stored.",
+          "test": "grid = [[1, 0, 1, 0, 0],\n        [1, 0, 1, 1, 1],\n        [1, 1, 1, 1, 1],\n        [1, 0, 0, 1, 0]]\nassert maximal_rectangle(grid) == 6\nassert maximal_rectangle([]) == 0\nassert maximal_rectangle([[0]]) == 0\nassert maximal_rectangle([[1]]) == 1\nassert maximal_rectangle([[1, 1], [1, 1]]) == 4\nassert maximal_rectangle([[0, 1], [1, 0]]) == 1\nassert maximal_rectangle([[1, 1, 1]]) == 3\nassert maximal_rectangle([[1], [1], [0], [1]]) == 2"
+        },
+        {
+          "name": "Histogram per row",
+          "idea": "Keep `heights[c]`: the number of 1s in an unbroken column ending at the current row (a 0 resets it). Each row then is a histogram, and the largest rectangle with its bottom on that row is the largest rectangle in that histogram.",
+          "code": "def largest_in_histogram(h):\n    stack, best = [], 0\n    for i in range(len(h) + 1):\n        cur = h[i] if i < len(h) else 0\n        while stack and h[stack[-1]] >= cur:\n            top = stack.pop()\n            left = stack[-1] if stack else -1\n            best = max(best, h[top] * (i - left - 1))\n        stack.append(i)\n    return best\n\ndef maximal_rectangle(grid):\n    if not grid:\n        return 0\n    heights = [0] * len(grid[0])\n    best = 0\n    for row in grid:\n        for c, cell in enumerate(row):\n            heights[c] = heights[c] + 1 if cell else 0\n        best = max(best, largest_in_histogram(heights))\n    return best",
+          "time": "O(R · C)",
+          "space": "O(C)",
+          "why": "For each of the `R` rows, updating heights is `O(C)` and the stack pass is `O(C)` (each column pushed and popped once). So `O(R·C)`, the same as reading the grid once. The heights list and the stack hold at most `C + 1` items. Fixing only the bottom row and letting the histogram decide the top replaces the loop over every top row.",
+          "test": "grid = [[1, 0, 1, 0, 0],\n        [1, 0, 1, 1, 1],\n        [1, 1, 1, 1, 1],\n        [1, 0, 0, 1, 0]]\nassert maximal_rectangle(grid) == 6\nassert maximal_rectangle([]) == 0\nassert maximal_rectangle([[0]]) == 0\nassert maximal_rectangle([[1]]) == 1\nassert maximal_rectangle([[1, 1], [1, 1]]) == 4\nassert maximal_rectangle([[0, 1], [1, 0]]) == 1\nassert maximal_rectangle([[1, 1, 1]]) == 3\nassert maximal_rectangle([[1], [1], [0], [1]]) == 2"
+        }
+      ],
+      "takeaway": "A 2D rectangle-of-ones problem becomes one histogram problem per row."
+    },
+    {
+      "t": "drill",
+      "lvl": "medium",
+      "title": "Stock span",
+      "tag": "monotonic stack, design",
+      "stmt": "Write a class `StockSpanner` whose method `next(price)` is called once per day with that day's price. It returns today's **span**: the number of consecutive days, ending today and counting backwards, on which the price was less than or equal to today's price. Today always counts, so the span is at least 1.",
+      "ex": "next(100), next(80), next(60), next(70), next(60), next(75), next(85)\n  ->  1, 1, 1, 2, 1, 4, 6",
+      "hint": "When today's price is high, the days it covers can be merged into one record for the future.",
+      "approaches": [
+        {
+          "name": "Brute force: walk back",
+          "idea": "Keep every price. For each new price, walk backwards while the earlier prices are `<=` today's, counting days.",
+          "code": "class StockSpanner:\n    def __init__(self):\n        self.prices = []\n\n    def next(self, price):\n        self.prices.append(price)\n        span = 0\n        i = len(self.prices) - 1\n        while i >= 0 and self.prices[i] <= price:\n            span += 1\n            i -= 1\n        return span",
+          "time": "O(n) per call, O(n²) in total",
+          "space": "O(n)",
+          "why": "A call may walk back over every earlier day, for example when prices keep rising. Over `n` calls that is up to `n²/2` steps. All `n` prices are stored.",
+          "test": "s = StockSpanner()\ngot = [s.next(p) for p in [100, 80, 60, 70, 60, 75, 85]]\nassert got == [1, 1, 1, 2, 1, 4, 6]\ns = StockSpanner()\nassert [s.next(p) for p in [5, 5, 5]] == [1, 2, 3]\ns = StockSpanner()\nassert [s.next(p) for p in [1, 2, 3]] == [1, 2, 3]\ns = StockSpanner()\nassert [s.next(p) for p in [3, 2, 1]] == [1, 1, 1]\ns = StockSpanner()\nassert s.next(10) == 1"
+        },
+        {
+          "name": "Stack of price and span pairs",
+          "idea": "Keep a stack of `(price, span)`. For a new price, pop every pair with price `<=` today's and add its span to today's span: those days are covered by today, and any future day that reaches today also reaches all of them. Push `(price, span)`. The prices on the stack are strictly decreasing.",
+          "code": "class StockSpanner:\n    def __init__(self):\n        self.stack = []  # (price, span)\n\n    def next(self, price):\n        span = 1\n        while self.stack and self.stack[-1][0] <= price:\n            span += self.stack.pop()[1]\n        self.stack.append((price, span))\n        return span",
+          "time": "O(1) amortised per call",
+          "space": "O(n)",
+          "why": "Each day's pair is pushed once and popped at most once, so `n` calls do at most `n` pops in total: `O(1)` per call on average, which is what **amortised** means. In the worst case (falling prices) the stack keeps all `n` pairs. Merging covered days into one pair is what removes the repeated walking.",
+          "test": "s = StockSpanner()\ngot = [s.next(p) for p in [100, 80, 60, 70, 60, 75, 85]]\nassert got == [1, 1, 1, 2, 1, 4, 6]\ns = StockSpanner()\nassert [s.next(p) for p in [5, 5, 5]] == [1, 2, 3]\ns = StockSpanner()\nassert [s.next(p) for p in [1, 2, 3]] == [1, 2, 3]\ns = StockSpanner()\nassert [s.next(p) for p in [3, 2, 1]] == [1, 1, 1]\ns = StockSpanner()\nassert s.next(10) == 1"
+        }
+      ],
+      "takeaway": "Merging a run of dominated items into one stack entry turns repeated backward scans into amortised O(1) work."
+    },
+    {
+      "t": "drill",
+      "lvl": "medium",
+      "title": "Celebrity problem",
+      "tag": "elimination",
+      "stmt": "There are `n` people numbered `0` to `n - 1`. `M[a][b] == 1` means person `a` knows person `b` (it need not be mutual); ignore the diagonal `M[i][i]`. A **celebrity** is known by everyone else and knows nobody. There is at most one. Return the celebrity's number, or `-1` if there is none. With one person, that person is the celebrity; with nobody, return `-1`.",
+      "ex": "[[0, 1, 0], [0, 0, 0], [0, 1, 0]]  ->  1\n[[0, 1], [1, 0]]  ->  -1\n[[0]]  ->  0",
+      "hint": "Ask one question, \"does `a` know `b`?\". Whatever the answer, one of the two cannot be the celebrity.",
+      "approaches": [
+        {
+          "name": "Brute force: count both ways",
+          "idea": "For each person, count how many others know them and how many they know. The celebrity is known by `n - 1` people and knows `0`.",
+          "code": "def celebrity(M):\n    n = len(M)\n    for c in range(n):\n        known_by = sum(M[o][c] for o in range(n) if o != c)\n        knows = sum(M[c][o] for o in range(n) if o != c)\n        if known_by == n - 1 and knows == 0:\n            return c\n    return -1",
+          "time": "O(n²)",
+          "space": "O(1)",
+          "why": "For each of the `n` people, both sums read `n - 1` cells, so about `2n²` cell reads. Only counters are kept.",
+          "test": "assert celebrity([[0, 1, 0], [0, 0, 0], [0, 1, 0]]) == 1\nassert celebrity([[0, 1], [1, 0]]) == -1\nassert celebrity([[0]]) == 0\nassert celebrity([]) == -1\nassert celebrity([[0, 0], [0, 0]]) == -1\nassert celebrity([[0, 1, 0], [0, 0, 1], [0, 1, 0]]) == -1\nassert celebrity([[0, 0, 1], [0, 0, 1], [0, 0, 0]]) == 2\nassert celebrity([[0, 1, 1], [0, 0, 0], [1, 1, 0]]) == 1"
+        },
+        {
+          "name": "Stack elimination",
+          "idea": "Push everyone. Pop two people `a` and `b`. If `a` knows `b`, `a` is not a celebrity (a celebrity knows nobody), so push `b`. Otherwise `b` is not a celebrity (someone does not know them), so push `a`. When one person is left, they are the only candidate; check them fully.",
+          "code": "def celebrity(M):\n    n = len(M)\n    if n == 0:\n        return -1\n    stack = list(range(n))\n    while len(stack) > 1:\n        a, b = stack.pop(), stack.pop()\n        stack.append(b if M[a][b] else a)\n    c = stack[0]\n    for o in range(n):\n        if o != c and (M[c][o] or not M[o][c]):\n            return -1\n    return c",
+          "time": "O(n)",
+          "space": "O(n)",
+          "why": "Each question removes one person, so `n - 1` questions find the candidate, and checking them takes `2(n - 1)` more reads. The stack starts with all `n` people. Ruling out one person per question replaces checking every person in full.",
+          "test": "assert celebrity([[0, 1, 0], [0, 0, 0], [0, 1, 0]]) == 1\nassert celebrity([[0, 1], [1, 0]]) == -1\nassert celebrity([[0]]) == 0\nassert celebrity([]) == -1\nassert celebrity([[0, 0], [0, 0]]) == -1\nassert celebrity([[0, 1, 0], [0, 0, 1], [0, 1, 0]]) == -1\nassert celebrity([[0, 0, 1], [0, 0, 1], [0, 0, 0]]) == 2\nassert celebrity([[0, 1, 1], [0, 0, 0], [1, 1, 0]]) == 1"
+        },
+        {
+          "name": "Two pointers",
+          "idea": "Do the same elimination without a stack: `i` starts at the front and `j` at the back. If `i` knows `j`, move `i` forward; otherwise move `j` back. When they meet, that person is the candidate; verify them.",
+          "code": "def celebrity(M):\n    n = len(M)\n    if n == 0:\n        return -1\n    i, j = 0, n - 1\n    while i < j:\n        if M[i][j]:\n            i += 1  # i knows someone\n        else:\n            j -= 1  # j is not known by i\n    c = i\n    for o in range(n):\n        if o != c and (M[c][o] or not M[o][c]):\n            return -1\n    return c",
+          "time": "O(n)",
+          "space": "O(1)",
+          "why": "The gap between `i` and `j` shrinks by one per question, so `n - 1` questions, then `O(n)` to verify. Only two indices are stored, which saves the `O(n)` stack of the previous approach.",
+          "test": "assert celebrity([[0, 1, 0], [0, 0, 0], [0, 1, 0]]) == 1\nassert celebrity([[0, 1], [1, 0]]) == -1\nassert celebrity([[0]]) == 0\nassert celebrity([]) == -1\nassert celebrity([[0, 0], [0, 0]]) == -1\nassert celebrity([[0, 1, 0], [0, 0, 1], [0, 1, 0]]) == -1\nassert celebrity([[0, 0, 1], [0, 0, 1], [0, 0, 0]]) == 2\nassert celebrity([[0, 1, 1], [0, 0, 0], [1, 1, 0]]) == 1"
+        }
+      ],
+      "takeaway": "Each comparison can rule someone out, so `n - 1` questions narrow the field to one candidate, which you must still verify."
+    },
+    {
+      "t": "drill",
+      "lvl": "hard",
+      "title": "LRU cache",
+      "tag": "design",
+      "stmt": "Write a class `LRUCache(capacity)` with `capacity >= 1`. `get(key)` returns the stored value, or `-1` if the key is not present. `put(key, value)` stores or updates the value. Both `get` and a successful `put` count as **using** the key. If a `put` adds a new key when the cache is already full, first remove the **least recently used** key. Aim for `O(1)` per operation.",
+      "ex": "LRUCache(2): put(1,1), put(2,2), get(1) -> 1, put(3,3), get(2) -> -1\nput(4,4), get(1) -> -1, get(3) -> 3, get(4) -> 4",
+      "hint": "You need fast lookup by key and fast moving of any key to the \"most recent\" end. One structure for each.",
+      "approaches": [
+        {
+          "name": "Brute force: dict plus an order list",
+          "idea": "Store values in a dict and keep a list of keys from least to most recent. On every use, remove the key from wherever it is in the list and append it. To evict, pop the first key.",
+          "code": "class LRUCache:\n    def __init__(self, capacity):\n        self.cap = capacity\n        self.vals = {}\n        self.order = []  # least recent first\n\n    def _use(self, key):\n        if key in self.vals:\n            self.order.remove(key)\n        self.order.append(key)\n\n    def get(self, key):\n        if key not in self.vals:\n            return -1\n        self._use(key)\n        return self.vals[key]\n\n    def put(self, key, value):\n        full = len(self.vals) == self.cap\n        if key not in self.vals and full:\n            old = self.order.pop(0)\n            del self.vals[old]\n        self._use(key)\n        self.vals[key] = value",
+          "time": "O(capacity) per operation",
+          "space": "O(capacity)",
+          "why": "`list.remove` searches the list and shifts the items after the key, and `pop(0)` shifts every item: both cost up to `capacity` steps. The dict and the list each hold at most `capacity` entries.",
+          "test": "c = LRUCache(2)\nc.put(1, 1)\nc.put(2, 2)\nassert c.get(1) == 1\nc.put(3, 3)          # evicts 2\nassert c.get(2) == -1\nc.put(4, 4)          # evicts 1\nassert c.get(1) == -1\nassert c.get(3) == 3\nassert c.get(4) == 4\nc = LRUCache(2)\nc.put(1, 1)\nc.put(2, 2)\nc.put(1, 10)         # update, 1 is now recent\nc.put(3, 3)          # evicts 2\nassert c.get(2) == -1 and c.get(1) == 10\nc = LRUCache(1)\nc.put(5, 5)\nc.put(6, 6)\nassert c.get(5) == -1 and c.get(6) == 6\nassert LRUCache(3).get(9) == -1"
+        },
+        {
+          "name": "OrderedDict",
+          "idea": "An `OrderedDict` is a dict that remembers order. `move_to_end(key)` marks a key as most recent and `popitem(last=False)` removes the least recent. Both are `O(1)`.",
+          "code": "from collections import OrderedDict\n\nclass LRUCache:\n    def __init__(self, capacity):\n        self.cap = capacity\n        self.data = OrderedDict()\n\n    def get(self, key):\n        if key not in self.data:\n            return -1\n        self.data.move_to_end(key)\n        return self.data[key]\n\n    def put(self, key, value):\n        if key in self.data:\n            self.data.move_to_end(key)\n        elif len(self.data) == self.cap:\n            self.data.popitem(last=False)\n        self.data[key] = value",
+          "time": "O(1) per operation",
+          "space": "O(capacity)",
+          "why": "Lookup, `move_to_end` and `popitem` are all constant time, because inside, an `OrderedDict` is a hash table plus a doubly linked list. It stores at most `capacity` keys. Compared with the plain list, nothing has to be searched for or shifted.",
+          "test": "c = LRUCache(2)\nc.put(1, 1)\nc.put(2, 2)\nassert c.get(1) == 1\nc.put(3, 3)          # evicts 2\nassert c.get(2) == -1\nc.put(4, 4)          # evicts 1\nassert c.get(1) == -1\nassert c.get(3) == 3\nassert c.get(4) == 4\nc = LRUCache(2)\nc.put(1, 1)\nc.put(2, 2)\nc.put(1, 10)         # update, 1 is now recent\nc.put(3, 3)          # evicts 2\nassert c.get(2) == -1 and c.get(1) == 10\nc = LRUCache(1)\nc.put(5, 5)\nc.put(6, 6)\nassert c.get(5) == -1 and c.get(6) == 6\nassert LRUCache(3).get(9) == -1"
+        },
+        {
+          "name": "Dict plus doubly linked list",
+          "idea": "Build the same structure by hand. Nodes hold key, value and links to both neighbours, between two dummy nodes `head` (most recent side) and `tail` (least recent side). The dict maps each key to its node. Using a key unlinks its node and relinks it after `head`. Evicting removes the node before `tail` and deletes its key from the dict, which is why each node stores its key.",
+          "code": "class Node:\n    def __init__(self, key=0, val=0):\n        self.key, self.val = key, val\n        self.prev = self.next = None\n\nclass LRUCache:\n    def __init__(self, capacity):\n        self.cap = capacity\n        self.map = {}\n        self.head, self.tail = Node(), Node()\n        self.head.next = self.tail\n        self.tail.prev = self.head\n\n    def _unlink(self, node):\n        node.prev.next = node.next\n        node.next.prev = node.prev\n\n    def _add_front(self, node):\n        node.prev, node.next = self.head, self.head.next\n        self.head.next.prev = node\n        self.head.next = node\n\n    def get(self, key):\n        if key not in self.map:\n            return -1\n        node = self.map[key]\n        self._unlink(node)\n        self._add_front(node)\n        return node.val\n\n    def put(self, key, value):\n        if key in self.map:\n            self._unlink(self.map[key])\n        elif len(self.map) == self.cap:\n            lru = self.tail.prev\n            self._unlink(lru)\n            del self.map[lru.key]\n        node = Node(key, value)\n        self.map[key] = node\n        self._add_front(node)",
+          "time": "O(1) per operation",
+          "space": "O(capacity)",
+          "why": "Every method does a dict lookup plus a fixed number of pointer changes: no loops at all. Unlinking is `O(1)` because a node knows both neighbours, which a singly linked list could not do. There are at most `capacity` nodes plus the two dummies, and one dict entry per node.",
+          "test": "c = LRUCache(2)\nc.put(1, 1)\nc.put(2, 2)\nassert c.get(1) == 1\nc.put(3, 3)          # evicts 2\nassert c.get(2) == -1\nc.put(4, 4)          # evicts 1\nassert c.get(1) == -1\nassert c.get(3) == 3\nassert c.get(4) == 4\nc = LRUCache(2)\nc.put(1, 1)\nc.put(2, 2)\nc.put(1, 10)         # update, 1 is now recent\nc.put(3, 3)          # evicts 2\nassert c.get(2) == -1 and c.get(1) == 10\nc = LRUCache(1)\nc.put(5, 5)\nc.put(6, 6)\nassert c.get(5) == -1 and c.get(6) == 6\nassert LRUCache(3).get(9) == -1"
+        }
+      ],
+      "takeaway": "LRU is a hash map for finding keys plus a doubly linked list for keeping usage order."
+    },
+    {
+      "t": "drill",
+      "lvl": "hard",
+      "title": "LFU cache",
+      "tag": "design",
+      "stmt": "Write a class `LFUCache(capacity)`. `get(key)` returns the value or `-1`. `put(key, value)` stores or updates it. Every successful `get` and every `put` counts as one **use** of that key, and each key has a use count. When a new key is added to a full cache, first remove the key with the **smallest use count**; if several keys share that count, remove the one used **least recently**. A brand-new key starts with a count of 1. With `capacity` 0, `put` stores nothing.",
+      "ex": "LFUCache(2): put(1,1), put(2,2), get(1) -> 1, put(3,3) evicts 2\nget(3) -> 3, put(4,4) evicts 1 (count tie, older), get(4) -> 4",
+      "hint": "Group keys by their use count, and inside each group keep them in usage order.",
+      "approaches": [
+        {
+          "name": "Brute force: scan to evict",
+          "idea": "For each key store its value, its count and the time it was last used (a counter that goes up on every operation). To evict, scan all keys for the smallest `(count, last used)`.",
+          "code": "class LFUCache:\n    def __init__(self, capacity):\n        self.cap = capacity\n        self.info = {}   # key -> [value, count, last]\n        self.clock = 0\n\n    def _use(self, key):\n        self.clock += 1\n        self.info[key][1] += 1\n        self.info[key][2] = self.clock\n\n    def get(self, key):\n        if key not in self.info:\n            return -1\n        self._use(key)\n        return self.info[key][0]\n\n    def put(self, key, value):\n        if self.cap <= 0:\n            return\n        if key in self.info:\n            self.info[key][0] = value\n            self._use(key)\n            return\n        if len(self.info) == self.cap:\n            old = min(self.info,\n                      key=lambda k: self.info[k][1:])\n            del self.info[old]\n        self.clock += 1\n        self.info[key] = [value, 1, self.clock]",
+          "time": "O(1) get, O(capacity) put",
+          "space": "O(capacity)",
+          "why": "`get` and updates are dict operations. Evicting scans every stored key to find the smallest `(count, last used)`, so a `put` into a full cache costs up to `capacity` steps. The dict holds at most `capacity` keys.",
+          "test": "c = LFUCache(2)\nc.put(1, 1)\nc.put(2, 2)\nassert c.get(1) == 1\nc.put(3, 3)          # 2 has the lowest count\nassert c.get(2) == -1\nassert c.get(3) == 3\nc.put(4, 4)          # 1 and 3 tie, 1 is older\nassert c.get(1) == -1\nassert c.get(3) == 3\nassert c.get(4) == 4\nc = LFUCache(0)\nc.put(1, 1)\nassert c.get(1) == -1\nc = LFUCache(2)\nc.put(1, 1)\nc.put(2, 2)\nc.put(3, 3)          # tie at count 1, evict 1\nassert c.get(1) == -1 and c.get(2) == 2\nc = LFUCache(2)\nc.put(1, 1)\nc.put(1, 5)          # update counts as a use\nc.put(2, 2)\nc.put(3, 3)          # evicts 2\nassert c.get(2) == -1 and c.get(1) == 5"
+        },
+        {
+          "name": "Count buckets with OrderedDict",
+          "idea": "Keep `vals` (key to value), `freq` (key to count), `buckets` (count to an `OrderedDict` of keys in usage order) and `min_freq`. Using a key moves it from bucket `f` to the end of bucket `f + 1`, and if bucket `f` empties and was the minimum, `min_freq` goes up by one. Evict by popping the first key of `buckets[min_freq]`. A new key goes into bucket 1 and resets `min_freq` to 1.",
+          "code": "from collections import OrderedDict, defaultdict\n\nclass LFUCache:\n    def __init__(self, capacity):\n        self.cap = capacity\n        self.vals = {}\n        self.freq = {}\n        self.buckets = defaultdict(OrderedDict)\n        self.min_freq = 0\n\n    def _use(self, key):\n        f = self.freq[key]\n        del self.buckets[f][key]\n        if not self.buckets[f]:\n            del self.buckets[f]\n            if self.min_freq == f:\n                self.min_freq = f + 1\n        self.freq[key] = f + 1\n        self.buckets[f + 1][key] = None\n\n    def get(self, key):\n        if key not in self.vals:\n            return -1\n        self._use(key)\n        return self.vals[key]\n\n    def put(self, key, value):\n        if self.cap <= 0:\n            return\n        if key in self.vals:\n            self.vals[key] = value\n            self._use(key)\n            return\n        if len(self.vals) == self.cap:\n            bucket = self.buckets[self.min_freq]\n            old, _ = bucket.popitem(last=False)\n            if not bucket:\n                del self.buckets[self.min_freq]\n            del self.vals[old]\n            del self.freq[old]\n        self.vals[key] = value\n        self.freq[key] = 1\n        self.buckets[1][key] = None\n        self.min_freq = 1",
+          "time": "O(1) per operation",
+          "space": "O(capacity)",
+          "why": "Every step is a dict or `OrderedDict` insert, delete or pop at the front, each `O(1)`, and no loop ever runs. `min_freq` can only rise by one when a key moves up, or reset to 1 when a new key arrives, so it never has to be searched for. Each key appears once in `vals`, `freq` and one bucket, so space is `O(capacity)`. The buckets remove the scan of the brute force: the key to evict is always first in the lowest bucket.",
+          "test": "c = LFUCache(2)\nc.put(1, 1)\nc.put(2, 2)\nassert c.get(1) == 1\nc.put(3, 3)          # 2 has the lowest count\nassert c.get(2) == -1\nassert c.get(3) == 3\nc.put(4, 4)          # 1 and 3 tie, 1 is older\nassert c.get(1) == -1\nassert c.get(3) == 3\nassert c.get(4) == 4\nc = LFUCache(0)\nc.put(1, 1)\nassert c.get(1) == -1\nc = LFUCache(2)\nc.put(1, 1)\nc.put(2, 2)\nc.put(3, 3)          # tie at count 1, evict 1\nassert c.get(1) == -1 and c.get(2) == 2\nc = LFUCache(2)\nc.put(1, 1)\nc.put(1, 5)          # update counts as a use\nc.put(2, 2)\nc.put(3, 3)          # evicts 2\nassert c.get(2) == -1 and c.get(1) == 5"
+        }
+      ],
+      "takeaway": "LFU is LRU inside each use count: buckets of ordered keys plus a pointer to the lowest non-empty count."
+    },
+    {
+      "t": "drill",
+      "lvl": "medium",
+      "title": "Count greater elements to the right",
+      "tag": "sorted structure",
+      "stmt": "Given a list `a` and a list of query indices `queries`, return a list with one answer per query: for index `i`, how many elements **after** position `i` are **strictly greater** than `a[i]`. Queries may repeat. With no queries, return `[]`.",
+      "ex": "a = [3, 4, 2, 7, 5, 8, 10, 6], queries = [0, 5]  ->  [6, 1]\na = [1, 2, 3, 4], queries = [0, 1, 2, 3]  ->  [3, 2, 1, 0]",
+      "hint": "If you walk from the right end, everything you have already passed is \"to the right\". Keep it in a form you can count in quickly.",
+      "approaches": [
+        {
+          "name": "Brute force per query",
+          "idea": "For each query, scan every later element and count the bigger ones.",
+          "code": "def count_greater(a, queries):\n    out = []\n    for i in queries:\n        out.append(sum(1 for x in a[i + 1:] if x > a[i]))\n    return out",
+          "time": "O(q · n)",
+          "space": "O(n)",
+          "why": "Each of the `q` queries scans up to `n` later elements. The slice is a temporary list of up to `n` values. This is fine for a handful of queries but slow when there are many, or when every index is asked about.",
+          "test": "a = [3, 4, 2, 7, 5, 8, 10, 6]\nassert count_greater(a, [0, 5]) == [6, 1]\nassert count_greater(a, []) == []\nassert count_greater([5], [0]) == [0]\nassert count_greater([2, 2, 2], [0, 1, 2]) == [0, 0, 0]\nassert count_greater([1, 2, 3, 4], [0, 1, 2, 3]) == [3, 2, 1, 0]\nassert count_greater([4, 3, 2, 1], [0, 3]) == [0, 0]\nassert count_greater([-1, -3, 0, -2], [0, 1, 1]) == [1, 2, 2]"
+        },
+        {
+          "name": "Sorted list with bisect",
+          "idea": "Walk from the right, keeping the values seen so far in a sorted list. For index `i`, `bisect_right(seen, a[i])` is how many seen values are `<= a[i]`, so the rest are greater. Then insert `a[i]` in order with `insort`. This answers every index once; queries just read the table.",
+          "code": "from bisect import bisect_right, insort\n\ndef count_greater(a, queries):\n    seen = []  # values to the right, sorted\n    cnt = [0] * len(a)\n    for i in range(len(a) - 1, -1, -1):\n        cnt[i] = len(seen) - bisect_right(seen, a[i])\n        insort(seen, a[i])\n    return [cnt[i] for i in queries]",
+          "time": "O(n² + q) worst case, fast in practice",
+          "space": "O(n)",
+          "why": "`bisect_right` is a binary search, `O(log n)`. `insort` finds the spot in `O(log n)` but then shifts the larger values along to make room, up to `n` moves, so `n` inserts cost `O(n²)` in the worst case. That shifting is a fast memory copy, so for lists of tens of thousands it is quick. Answering `q` queries from the table is `O(q)`. The sorted list and the table each hold `n` numbers.",
+          "test": "a = [3, 4, 2, 7, 5, 8, 10, 6]\nassert count_greater(a, [0, 5]) == [6, 1]\nassert count_greater(a, []) == []\nassert count_greater([5], [0]) == [0]\nassert count_greater([2, 2, 2], [0, 1, 2]) == [0, 0, 0]\nassert count_greater([1, 2, 3, 4], [0, 1, 2, 3]) == [3, 2, 1, 0]\nassert count_greater([4, 3, 2, 1], [0, 3]) == [0, 0]\nassert count_greater([-1, -3, 0, -2], [0, 1, 1]) == [1, 2, 2]"
+        },
+        {
+          "name": "Merge sort counting",
+          "idea": "Merge sort the indices by value. When merging a left half and a right half (both sorted ascending), every right-half element comes from later in the list. As each left element `i` is placed, the right-half elements not yet placed are exactly those greater than `a[i]`, so add that number to `cnt[i]`. Equal values are placed from the right half first, so they are not counted.",
+          "code": "def count_greater(a, queries):\n    cnt = [0] * len(a)\n\n    def sort(idx):  # idx sorted by value\n        if len(idx) <= 1:\n            return idx\n        mid = len(idx) // 2\n        left = sort(idx[:mid])\n        right = sort(idx[mid:])\n        merged, j = [], 0\n        for i in left:\n            while j < len(right) and a[right[j]] <= a[i]:\n                merged.append(right[j])\n                j += 1\n            cnt[i] += len(right) - j  # bigger, later\n            merged.append(i)\n        merged.extend(right[j:])\n        return merged\n\n    sort(list(range(len(a))))\n    return [cnt[i] for i in queries]",
+          "time": "O(n log n + q)",
+          "space": "O(n)",
+          "why": "Merge sort has `log n` levels, and each level does `O(n)` merging work in total, so `O(n log n)` to count for every index. Each element's count is built from the halves it is merged against, and every later element meets it in exactly one merge. Queries are then `O(q)`. The index lists and counts use `O(n)` space at any time, and the recursion is `log n` deep. This guarantees `n log n` where the bisect version could degrade to `n²`.",
+          "test": "a = [3, 4, 2, 7, 5, 8, 10, 6]\nassert count_greater(a, [0, 5]) == [6, 1]\nassert count_greater(a, []) == []\nassert count_greater([5], [0]) == [0]\nassert count_greater([2, 2, 2], [0, 1, 2]) == [0, 0, 0]\nassert count_greater([1, 2, 3, 4], [0, 1, 2, 3]) == [3, 2, 1, 0]\nassert count_greater([4, 3, 2, 1], [0, 3]) == [0, 0]\nassert count_greater([-1, -3, 0, -2], [0, 1, 1]) == [1, 2, 2]"
+        }
+      ],
+      "takeaway": "Counting \"later and bigger\" pairs is an inversion count in disguise: merge sort, or a sorted structure built from the right."
+    }
+  ]
+}
