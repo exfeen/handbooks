@@ -54,7 +54,8 @@ APPROACH_FIELDS = {"name", "idea", "code", "time", "space", "why"}
 BUILD_ONLY = {"test", "norun"}  # used by the checker, never shipped
 
 HOME_PATCHES = [
-    ("useState)({chapter:0,section:-1})", "useState)({chapter:0,section:-1,home:!0})"),
+    # Open on chapter 00 (the DSA Sheet); the header title still leads to the start page.
+    ("useState)({chapter:0,section:-1})", "useState)({chapter:0,section:-1,home:!1})"),
     ("g=(e,n)=>{t({chapter:e,section:n})", "g=(e,n,h)=>{t({chapter:e,section:n,home:!!h})"),
     ("onClick:()=>g(0,-1)", "onClick:()=>g(0,-1,1)"),
     ("e.chapter===0?(0,b.jsxs)(`div`,{className:`max-w-[880px]`", "e.home?(0,b.jsxs)(`div`,{className:`max-w-[880px]`"),

@@ -39,8 +39,12 @@
   const aside = $("aside");
   const drawerOpen = () => !aside.classList.contains("hidden");
 
-  // --- start page
+  // --- opens on the DSA Sheet; the header title leads to the start page
   check("app rendered", main && aside && search && toggle);
+  check("opens on chapter 00 DSA Sheet", heading() === "DSA Sheet", heading());
+  const brand = $$("header button").find((b) => b.textContent.includes("DSA & Python Handbook"));
+  check("header title button present", !!brand);
+  brand?.click(); await tick();
   check("start page title", /tokenizer/i.test(heading()), heading());
   const stages = $$("main button").filter((b) => ["Source", "Tokens", "AST", "Bytecode", "PVM"].includes(b.textContent.trim()));
   check("pipeline has 5 stages", stages.length === 5, stages.length);

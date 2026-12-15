@@ -62,6 +62,7 @@ A beginner-to-intermediate sheet: time & space complexity, dry runs, pattern pri
 - **Build:** `python3 .github/scripts/build_python_sheet.py` checks the content, then writes the chapter into the app's chapter list in `docs/dsa-and-python.html` (between `/*sheet:start*/` and `/*sheet:end*/`). Running it again replaces the chapter. `--check` only checks.
 - **Mark as done:** `content/python-sheet/progress.js`, inlined by the build. It adds a pencil tick box to each topic heading and problem title, plus counts in the sidebar and on the chapter page. Progress is saved in the browser (`localStorage` key `dsa-python-handbook:sheet-done`), keyed by section id and title. When you rename a topic or problem that is already live, add the old and new key to `RENAMED` in `progress.js` so saved ticks carry over.
 - **Start page:** the app used to show its start page for "chapter 0, no section". The build adds a `home` flag so chapter 00 has its own overview page; the start page opens on first load and from the header title.
+- **First page:** the handbook opens on chapter 00 (the DSA Sheet overview). The header title "DSA & Python Handbook" leads to the original start page.
 - **Titles:** no bracketed labels in section, topic or problem titles (write "Recursive factorial", not "Factorial (recursive)"). The check rejects them; code such as `print()` is fine.
 - **Adding a topic:** add the next numbered file, e.g. `31-<name>.json`, with an id starting `sheet-`, run the build, then run the smoke test.
 
