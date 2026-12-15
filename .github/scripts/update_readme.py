@@ -282,7 +282,7 @@ def generate_index_html(handbooks):
           <div class="card-top">
             <span class="card-badge">{html.escape(h['badge'])}</span>
           </div>
-          <h2 class="card-title">{html.escape(h['name'])}</h2>
+          <h2 class="card-title"><a href="{html.escape(h['pages_url'])}">{html.escape(h['name'])}</a></h2>
           {book_name_block}
           <p class="card-description">{html.escape(h['description'])}</p>
           <div class="card-footer">
@@ -325,7 +325,7 @@ def generate_index_html(handbooks):
   <!-- Hero Section -->
   <section class="hero-section">
     <div class="container">
-      <p class="hero-meta"><span class="meta-count">{total_count} volumes</span> <span class="meta-dot">&middot;</span> <span class="meta-format">standalone HTML</span> <span class="meta-dot">&middot;</span> <span class="meta-license">MIT licensed</span></p>
+      <p class="hero-meta"><span class="meta-count">{total_count} volumes</span> <span class="meta-dot">&middot;</span> <span class="meta-license">MIT licensed</span></p>
       <p class="hero-description">A curated collection of deep, standalone technical manuals, architecture walkthroughs, and problem banks spanning systems, backend, frontend, and DevOps.</p>
     </div>
   </section>

@@ -75,6 +75,10 @@
   check("every card has a Read link", reads.every(Boolean));
   check("every card has a Source link opening in a new tab", sources.every((a) => a && a.target === "_blank"));
   check("Read link is clickable", notCovered(reads[0]));
+  const titles = cards.map((c) => c.querySelector(".card-title a"));
+  check("every card title links to its handbook", titles.every((a, i) => a && reads[i] && a.href === reads[i].href));
+  check("card title link is clickable", notCovered(titles[0]));
+  check("no 'standalone HTML' in the header", !/standalone HTML/i.test($(".hero-meta").textContent));
   check("search input is clickable", notCovered(input));
   check("GitHub link in header", !!$('header a[href*="github.com/"]'));
   check("footer links", ["LICENSE", "CODE_OF_CONDUCT.md"].every((s) => $$("footer a").some((a) => a.href.includes(s))));

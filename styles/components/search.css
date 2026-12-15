@@ -44,15 +44,29 @@
   margin-top: var(--line);
 }
 
+/* Each filter writes in its own ink; the active one gets a pencil underline in that ink. */
 .filter-btn {
-  color: var(--color-ink-muted);
+  position: relative;
+  font-weight: 600;
+  color: var(--filter-ink, var(--color-ink));
   white-space: nowrap;
 }
 
-.filter-btn.active {
-  color: var(--color-ink);
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 8' preserveAspectRatio='none'%3E%3Cpath d='M2 4.5 C 50 1.5, 120 7, 198 3' fill='none' stroke='%23B23A26' stroke-width='2.2' stroke-linecap='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E")
-    0 calc(var(--rule-y) + 1px) / 100% 7px no-repeat;
+.filter-btn[data-filter="systems"]   { --filter-ink: var(--color-filter-systems); }
+.filter-btn[data-filter="backend"]   { --filter-ink: var(--color-filter-backend); }
+.filter-btn[data-filter="frontend"]  { --filter-ink: var(--color-filter-frontend); }
+.filter-btn[data-filter="languages"] { --filter-ink: var(--color-filter-languages); }
+
+.filter-btn.active::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(var(--rule-y) + 1px);
+  height: 7px;
+  background: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 8' preserveAspectRatio='none'%3E%3Cpath d='M2 4.5 C 50 1.5, 120 7, 198 3' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat;
+          mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 8' preserveAspectRatio='none'%3E%3Cpath d='M2 4.5 C 50 1.5, 120 7, 198 3' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat;
 }
 
 .filter-count {

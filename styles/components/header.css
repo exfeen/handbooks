@@ -51,17 +51,12 @@
 }
 
 .meta-count,
-.meta-format,
 .meta-license {
   white-space: nowrap;   /* wrap between facts, never inside one */
 }
 
 .meta-count {
   color: var(--color-accent);
-}
-
-.meta-format {
-  color: var(--color-topic);
 }
 
 .meta-license {

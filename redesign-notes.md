@@ -38,7 +38,7 @@ The page is a sheet of ruled notebook paper with handwritten text.
 - Grid values are in `styles/tokens.css`: `--line` (32px), `--rule-y` (where the rule sits in each line), `--margin-lines` and `--margin`. If the font or font size changes, `--rule-y` and `--title-nudge` must be measured again so text stays on the lines; the smoke test checks this.
 - The handbooks in `docs/` are compiled single-file apps with no source in the repo. Each redesigned handbook gets one `<style id="notebook-theme">` block at the end of its `<head>` that overrides the app's styles; its markup and scripts are not touched. The build only copies `docs/*.html`, so edits there are safe.
 
-- **Emphasis (style D, same as the handbooks):** handbook names are blue ink `#1F4E8C` with an orange pencil stroke, book names are green `#2E6B3F`, categories get a yellow highlighter swipe, and the volume line gives each fact its own ink (count red, format blue, licence green, kept unbroken on phones). The site title has no stroke. Colours live in `styles/theme.css`, the strokes in `header.css` and `cards.css`.
+- **Emphasis (style D, same as the handbooks):** handbook names are blue ink `#1F4E8C` with an orange pencil stroke, book names are green `#2E6B3F`, categories get a yellow highlighter swipe, and the volume line gives each fact its own ink (count red, licence green, kept unbroken on phones). Handbook names link to the handbook, like "Read handbook". The category filters are semibold, each in its own ink (Systems brown `#9A4A12`, Backend green `#2E6B3F`, Frontend blue `#1F4E8C`, Languages plum `#8A2D5C`, All black), and the active one gets a pencil underline in that ink. The site title has no stroke. Colours live in `styles/theme.css`, the strokes in `header.css`, `cards.css` and `search.css`.
 
 ## Handbooks
 
@@ -52,6 +52,10 @@ The DSA & Python Handbook (`docs/dsa-and-python.html`) follows the same look, wi
 - **Content blocks:** no cards, borders or badges. Callout titles, "Why that complexity" and similar labels are red words. Difficulty and topic are a grey line. Hint, solutions and reveal answer are blue text links. Solution tabs and the start-page pipeline stages use the red pencil underline. Tables use pencil lines. Previous and next are arrow links.
 - **Sizes:** body 17px, page titles 28px, start-page title 30px, subsection headings 22px, small labels 15px, code 14px. All line heights are 32px.
 - **Emphasis (style D, chosen from a preview):** page titles get a red double pencil stroke, topic headings (h3) are blue ink `#1F4E8C` with an orange stroke `#E0662F`, problem titles are green `#2E6B3F` with a dashed green stroke, bold key words get a yellow highlighter swipe, and list dashes are orange pencils. Strokes are drawn once per 32px line, so wrapped headings are underlined on every line. Rules are at the end of `<style id="notebook-theme">` under "Emphasis (style D)".
+
+### SQL & Systems Question Book
+
+`docs/db-sql.html` has the same look. Its `<style id="notebook-theme">` is a copy of the DSA & Python Handbook's, followed by an "SQL & Systems: its own blocks" section: problem cards (`.card`) get the problem title style and a blank line after them, "solution" is a blue text link, "copy" on SQL code is always visible, the question bank's search field and topic menus sit on the lines, and on phones the long book title shrinks to stay on one line. It also has the same sidebar fold buttons, loading page, late app script and non-blocking fonts. When the shared part of the theme changes in one handbook, copy it to the other.
 
 ### DSA Sheet (chapter 00)
 
@@ -82,6 +86,8 @@ python3 -m http.server 8000
 ```
 
 Then open http://localhost:8000/index.html and paste `test/smoke-test.js` into the browser console. Every line should say PASS, including "text sits on the ruled lines".
+
+For the SQL handbook, open http://localhost:8000/docs/db-sql.html and paste `test/sql-smoke-test.js`, at desktop and phone width.
 
 For the Python handbook, open http://localhost:8000/docs/dsa-and-python.html and paste `test/python-smoke-test.js`. Run it at desktop and phone width. The Copy button needs a real click (the clipboard ignores scripted clicks), so check by hand that "copy" changes to "copied". The test ticks and unticks one problem and puts any saved progress back afterwards. It opens and closes the practice runner but does not run code; to check that, open a problem's "practice", press Run, then Submit a correct answer and see "Accepted". Use the local server rather than opening the file directly, because browsers turn off saved progress for pages opened from disk in some viewers.
 

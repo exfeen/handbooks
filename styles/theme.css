@@ -25,4 +25,10 @@
   --color-book: #2E6B3F;           /* book names, 6.4:1 */
   --color-pencil: #E0662F;         /* orange pencil stroke */
   --color-marker: rgba(255, 214, 64, 0.55);  /* yellow highlighter */
+
+  /* Category filter inks */
+  --color-filter-systems: #9A4A12;    /* 5.6:1 */
+  --color-filter-backend: #2E6B3F;    /* 5.7:1 */
+  --color-filter-frontend: #1F4E8C;   /* 7.4:1 */
+  --color-filter-languages: #8A2D5C;  /* 7.2:1 */
 }

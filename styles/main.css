@@ -62,6 +62,12 @@
   --color-book: #2E6B3F;           /* book names, 6.4:1 */
   --color-pencil: #E0662F;         /* orange pencil stroke */
   --color-marker: rgba(255, 214, 64, 0.55);  /* yellow highlighter */
+
+  /* Category filter inks */
+  --color-filter-systems: #9A4A12;    /* 5.6:1 */
+  --color-filter-backend: #2E6B3F;    /* 5.7:1 */
+  --color-filter-frontend: #1F4E8C;   /* 7.4:1 */
+  --color-filter-languages: #8A2D5C;  /* 7.2:1 */
 }
 
 
@@ -269,17 +275,12 @@ svg {
 }
 
 .meta-count,
-.meta-format,
 .meta-license {
   white-space: nowrap;   /* wrap between facts, never inside one */
 }
 
 .meta-count {
   color: var(--color-accent);
-}
-
-.meta-format {
-  color: var(--color-topic);
 }
 
 .meta-license {
@@ -346,15 +347,29 @@ svg {
   margin-top: var(--line);
 }
 
+/* Each filter writes in its own ink; the active one gets a pencil underline in that ink. */
 .filter-btn {
-  color: var(--color-ink-muted);
+  position: relative;
+  font-weight: 600;
+  color: var(--filter-ink, var(--color-ink));
   white-space: nowrap;
 }
 
-.filter-btn.active {
-  color: var(--color-ink);
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 8' preserveAspectRatio='none'%3E%3Cpath d='M2 4.5 C 50 1.5, 120 7, 198 3' fill='none' stroke='%23B23A26' stroke-width='2.2' stroke-linecap='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E")
-    0 calc(var(--rule-y) + 1px) / 100% 7px no-repeat;
+.filter-btn[data-filter="systems"]   { --filter-ink: var(--color-filter-systems); }
+.filter-btn[data-filter="backend"]   { --filter-ink: var(--color-filter-backend); }
+.filter-btn[data-filter="frontend"]  { --filter-ink: var(--color-filter-frontend); }
+.filter-btn[data-filter="languages"] { --filter-ink: var(--color-filter-languages); }
+
+.filter-btn.active::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(var(--rule-y) + 1px);
+  height: 7px;
+  background: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 8' preserveAspectRatio='none'%3E%3Cpath d='M2 4.5 C 50 1.5, 120 7, 198 3' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat;
+          mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 8' preserveAspectRatio='none'%3E%3Cpath d='M2 4.5 C 50 1.5, 120 7, 198 3' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat;
 }
 
 .filter-count {
@@ -421,6 +436,12 @@ svg {
   color: var(--color-topic);
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 32' preserveAspectRatio='none'%3E%3Cpath d='M1 25.5 C 20 23, 45 27.5, 70 25 S 95 25.5, 99 24' fill='none' stroke='%23E0662F' stroke-width='2.4' stroke-linecap='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E")
     0 0 / 100% var(--line) repeat-y;
+}
+
+/* The name is the link to the handbook */
+.card-title a {
+  color: inherit;
+  text-decoration: none;
 }
 
 /* Book name: green ink */
