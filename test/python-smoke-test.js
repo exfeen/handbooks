@@ -162,6 +162,25 @@
   if (isPhone && !drawerOpen()) { toggle.click(); await tick(); }
   mathsNav.click(); await tick(); await tick();
   check("sheet section opens", heading() === "Basic maths", heading());
+  // Every line of text sits on a ruled line: same spot inside each 32px line, give or
+  // take 3px for smaller fonts. Tip boxes are on this page; they once pushed text 8px off.
+  const ruleOffsets = (() => {
+    const col = $("#root main"), origin = col.getBoundingClientRect().top - col.scrollTop;
+    const sel = "main :is(p, li, td, th, h2, h3, h4, figcaption, .p-body, .qa-body)";
+    return $$(sel).filter((el) => el.offsetParent && el.textContent.trim() && !el.closest("pre, .slab")
+      && ![...el.children].some((k) => k.matches(sel))).map((el) => {
+      const host = getComputedStyle(el).display.includes("flex") && el.lastElementChild ? el.lastElementChild : el;
+      const m = document.createElement("span");
+      m.style.cssText = "display:inline-block;width:0;height:0;vertical-align:baseline";
+      host.insertBefore(m, host.firstChild);
+      const y = (((m.getBoundingClientRect().top - origin) % 32) + 32) % 32;
+      m.remove();
+      return y;
+    });
+  })();
+  const ruleY = ruleOffsets.slice().sort((x, y) => x - y)[Math.floor(ruleOffsets.length / 2)];
+  const offLine = ruleOffsets.filter((y) => { const d = Math.abs(y - ruleY) % 32; return Math.min(d, 32 - d) > 3; });
+  check("text sits on the ruled lines", ruleOffsets.length > 20 && offLine.length === 0, `${offLine.length} of ${ruleOffsets.length} off`);
   const topicTicks = $$("main h3 > .sheet-tick");
   const drillTicks = $$("main .drill h4 > .sheet-tick");
   check("topics have tick boxes", topicTicks.length >= 3, topicTicks.length);

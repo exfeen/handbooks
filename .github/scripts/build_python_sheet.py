@@ -35,7 +35,7 @@ CHAPTER = {
     "id": "sheet",
     "num": "00",
     "title": "DSA Sheet",
-    "kicker": "Step-by-step practice: each topic in plain English, then problems with worked solutions",
+    "kicker": "Step-by-step practice: each topic, then problems with worked solutions",
 }
 
 BLOCK_FIELDS = {
