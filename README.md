@@ -64,7 +64,6 @@ Then navigate to `http://localhost:8080` in your browser.
 handbooks/
 ├── .github/
 │   ├── scripts/
-│   │   └── __pycache__
 │   │   └── build_python_sheet.py
 │   │   └── judge_core.py
 │   │   └── make_judge_data.py
