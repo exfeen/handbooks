@@ -45,8 +45,27 @@
   padding: var(--line) 0;
 }
 
+/* Each fact in its own ink: count red, format blue, licence green */
 .hero-meta {
   color: var(--color-ink-muted);
+}
+
+.meta-count,
+.meta-format,
+.meta-license {
+  white-space: nowrap;   /* wrap between facts, never inside one */
+}
+
+.meta-count {
+  color: var(--color-accent);
+}
+
+.meta-format {
+  color: var(--color-topic);
+}
+
+.meta-license {
+  color: var(--color-book);
 }
 
 .hero-description {

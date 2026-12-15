@@ -56,6 +56,12 @@
   /* Accents */
   --color-link: #24468A;           /*  8.1:1 */
   --color-accent: #B23A26;         /* red pencil, used for the active filter underline */
+
+  /* Emphasis inks and highlighter (style D, shared with the handbooks) */
+  --color-topic: #1F4E8C;          /* handbook names, 8.2:1 */
+  --color-book: #2E6B3F;           /* book names, 6.4:1 */
+  --color-pencil: #E0662F;         /* orange pencil stroke */
+  --color-marker: rgba(255, 214, 64, 0.55);  /* yellow highlighter */
 }
 
 
@@ -257,8 +263,27 @@ svg {
   padding: var(--line) 0;
 }
 
+/* Each fact in its own ink: count red, format blue, licence green */
 .hero-meta {
   color: var(--color-ink-muted);
+}
+
+.meta-count,
+.meta-format,
+.meta-license {
+  white-space: nowrap;   /* wrap between facts, never inside one */
+}
+
+.meta-count {
+  color: var(--color-accent);
+}
+
+.meta-format {
+  color: var(--color-topic);
+}
+
+.meta-license {
+  color: var(--color-book);
 }
 
 .hero-description {
@@ -375,19 +400,32 @@ svg {
   grid-row: 1 / span 4;
 }
 
+/* Category: yellow highlighter swipe */
 .card-badge {
-  color: var(--color-ink-muted);
+  color: var(--color-ink);
+  padding: 0 3px;
+  margin-left: -3px;
+  background: linear-gradient(100deg, transparent 0 2%, var(--color-marker) 3% 96%, transparent 98%)
+    0 calc(var(--rule-y) - 12px) / 100% 12px no-repeat;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
 }
 
+/* Handbook name: blue ink with an orange pencil stroke under every line it wraps to */
 .card-title {
   position: relative;
   top: var(--title-nudge);
+  width: fit-content;
+  max-width: 100%;
   font-size: var(--font-size-title);
-  color: var(--color-ink);
+  color: var(--color-topic);
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 32' preserveAspectRatio='none'%3E%3Cpath d='M1 25.5 C 20 23, 45 27.5, 70 25 S 95 25.5, 99 24' fill='none' stroke='%23E0662F' stroke-width='2.4' stroke-linecap='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E")
+    0 0 / 100% var(--line) repeat-y;
 }
 
+/* Book name: green ink */
 .card-subtitle {
-  color: var(--color-ink-muted);
+  color: var(--color-book);
 }
 
 .card-description {

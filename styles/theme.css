@@ -19,4 +19,10 @@
   /* Accents */
   --color-link: #24468A;           /*  8.1:1 */
   --color-accent: #B23A26;         /* red pencil, used for the active filter underline */
+
+  /* Emphasis inks and highlighter (style D, shared with the handbooks) */
+  --color-topic: #1F4E8C;          /* handbook names, 8.2:1 */
+  --color-book: #2E6B3F;           /* book names, 6.4:1 */
+  --color-pencil: #E0662F;         /* orange pencil stroke */
+  --color-marker: rgba(255, 214, 64, 0.55);  /* yellow highlighter */
 }

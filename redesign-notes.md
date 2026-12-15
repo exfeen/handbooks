@@ -38,6 +38,8 @@ The page is a sheet of ruled notebook paper with handwritten text.
 - Grid values are in `styles/tokens.css`: `--line` (32px), `--rule-y` (where the rule sits in each line), `--margin-lines` and `--margin`. If the font or font size changes, `--rule-y` and `--title-nudge` must be measured again so text stays on the lines; the smoke test checks this.
 - The handbooks in `docs/` are compiled single-file apps with no source in the repo. Each redesigned handbook gets one `<style id="notebook-theme">` block at the end of its `<head>` that overrides the app's styles; its markup and scripts are not touched. The build only copies `docs/*.html`, so edits there are safe.
 
+- **Emphasis (style D, same as the handbooks):** handbook names are blue ink `#1F4E8C` with an orange pencil stroke, book names are green `#2E6B3F`, categories get a yellow highlighter swipe, and the volume line gives each fact its own ink (count red, format blue, licence green, kept unbroken on phones). The site title has no stroke. Colours live in `styles/theme.css`, the strokes in `header.css` and `cards.css`.
+
 ## Handbooks
 
 The DSA & Python Handbook (`docs/python.html`) follows the same look, with these additions:

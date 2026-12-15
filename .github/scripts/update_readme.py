@@ -303,7 +303,7 @@ def generate_index_html(handbooks):
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Architects+Daughter&display=swap" />
-  <link rel="stylesheet" href="styles/main.css?v=10" />
+  <link rel="stylesheet" href="styles/main.css?v=11" />
 </head>
 <body>
   <!-- Header: title in the top margin of the page -->
@@ -324,7 +324,7 @@ def generate_index_html(handbooks):
   <!-- Hero Section -->
   <section class="hero-section">
     <div class="container">
-      <p class="hero-meta">{total_count} volumes &middot; standalone HTML &middot; MIT licensed</p>
+      <p class="hero-meta"><span class="meta-count">{total_count} volumes</span> <span class="meta-dot">&middot;</span> <span class="meta-format">standalone HTML</span> <span class="meta-dot">&middot;</span> <span class="meta-license">MIT licensed</span></p>
       <p class="hero-description">A curated collection of deep, standalone technical manuals, architecture walkthroughs, and problem banks spanning systems, backend, frontend, and DevOps.</p>
     </div>
   </section>
