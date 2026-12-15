@@ -42,7 +42,7 @@ The page is a sheet of ruled notebook paper with handwritten text.
 
 ## Handbooks
 
-The DSA & Python Handbook (`docs/python.html`) follows the same look, with these additions:
+The DSA & Python Handbook (`docs/dsa-and-python.html`) follows the same look, with these additions:
 
 - **Layout:** the contents list sits left of the red margin line (300px wide on desktop and tablet), on plain paper without rules. The reading column is ruled paper. Each column scrolls on its own, so the rules scroll with the text.
 - **Header:** the handbook's name is centred in the band above the top red line. The ">>>" mark and the section and problem counts are hidden.
@@ -59,7 +59,7 @@ A beginner-to-intermediate sheet: time & space complexity, dry runs, pattern pri
 
 - **Source:** one JSON file per topic in `content/python-sheet/` (`00-complexity.json`, `01-dry-runs.json` …). Files are added in name order. Blocks use the same types as the rest of the book (`p`, `h`, `code`, `ul`, `table`, `note`, `guess`, `drill`). Every `h` is a topic and every `drill` is a practice problem; both get a tick box.
 - **Checks:** every `code` block with `out`, every `guess` and every solution's hidden `test` (asserts) is run, and the printed output must match. Em dashes in prose are rejected.
-- **Build:** `python3 .github/scripts/build_python_sheet.py` checks the content, then writes the chapter into the app's chapter list in `docs/python.html` (between `/*sheet:start*/` and `/*sheet:end*/`). Running it again replaces the chapter. `--check` only checks.
+- **Build:** `python3 .github/scripts/build_python_sheet.py` checks the content, then writes the chapter into the app's chapter list in `docs/dsa-and-python.html` (between `/*sheet:start*/` and `/*sheet:end*/`). Running it again replaces the chapter. `--check` only checks.
 - **Mark as done:** `content/python-sheet/progress.js`, inlined by the build. It adds a pencil tick box to each topic heading and problem title, plus counts in the sidebar and on the chapter page. Progress is saved in the browser (`localStorage` key `dsa-python-handbook:sheet-done`), keyed by section id and title. When you rename a topic or problem that is already live, add the old and new key to `RENAMED` in `progress.js` so saved ticks carry over.
 - **Start page:** the app used to show its start page for "chapter 0, no section". The build adds a `home` flag so chapter 00 has its own overview page; the start page opens on first load and from the header title.
 - **Titles:** no bracketed labels in section, topic or problem titles (write "Recursive factorial", not "Factorial (recursive)"). The check rejects them; code such as `print()` is fine.
@@ -81,10 +81,10 @@ python3 -m http.server 8000
 
 Then open http://localhost:8000/index.html and paste `test/smoke-test.js` into the browser console. Every line should say PASS, including "text sits on the ruled lines".
 
-For the Python handbook, open http://localhost:8000/docs/python.html and paste `test/python-smoke-test.js`. Run it at desktop and phone width. The Copy button needs a real click (the clipboard ignores scripted clicks), so check by hand that "copy" changes to "copied". The test ticks and unticks one problem and puts any saved progress back afterwards. Use the local server rather than opening the file directly, because browsers turn off saved progress for pages opened from disk in some viewers.
+For the Python handbook, open http://localhost:8000/docs/dsa-and-python.html and paste `test/python-smoke-test.js`. Run it at desktop and phone width. The Copy button needs a real click (the clipboard ignores scripted clicks), so check by hand that "copy" changes to "copied". The test ticks and unticks one problem and puts any saved progress back afterwards. Use the local server rather than opening the file directly, because browsers turn off saved progress for pages opened from disk in some viewers.
 
 ## Status
 
 - Landing page: done.
-- DSA & Python Handbook (`docs/python.html`): done, including the DSA Sheet (25 sections, 169 concept topics, 226 problems).
+- DSA & Python Handbook (`docs/dsa-and-python.html`): done, including the DSA Sheet (25 sections, 169 concept topics, 226 problems).
 - Other handbooks in `docs/`: not redesigned.

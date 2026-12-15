@@ -1,8 +1,8 @@
-// Smoke test for the Python handbook (docs/python.html).
+// Smoke test for the Python handbook (docs/dsa-and-python.html).
 //
 // How to run:
 //   1. python3 -m http.server 8000      (from the repo root)
-//   2. open http://localhost:8000/docs/python.html
+//   2. open http://localhost:8000/docs/dsa-and-python.html
 //   3. paste this whole file into the browser console
 //
 // Covers navigation (sidebar, previous/next), search, code copy, puzzles,

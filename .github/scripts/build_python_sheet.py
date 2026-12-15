@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the "DSA Sheet" chapter of docs/python.html from content/python-sheet/.
+"""Build the "DSA Sheet" chapter of docs/dsa-and-python.html from content/python-sheet/.
 
 The handbook is a compiled single-file app. Its chapters live in one array
 literal (``d=[...]``) inside the bundled script. This script turns the JSON
@@ -9,7 +9,7 @@ running it again replaces the previous copy.
 
 Usage:
     python3 .github/scripts/build_python_sheet.py --check   # validate and run every example
-    python3 .github/scripts/build_python_sheet.py           # check, then write docs/python.html
+    python3 .github/scripts/build_python_sheet.py           # check, then write docs/dsa-and-python.html
 """
 
 import json
@@ -23,7 +23,7 @@ BRACKET_WORDS = re.compile(r"\s\([A-Za-z0-9 ,/.']+\)")
 
 ROOT = Path(__file__).resolve().parents[2]
 CONTENT = ROOT / "content" / "python-sheet"
-HANDBOOK = ROOT / "docs" / "python.html"
+HANDBOOK = ROOT / "docs" / "dsa-and-python.html"
 
 CHAPTER = {
     "id": "sheet",
@@ -240,7 +240,7 @@ def build(sections):
     else:
         anchor = "d=[{id:`runtime`"
         if html.count(anchor) != 1:
-            sys.exit("could not find the chapter list in docs/python.html")
+            sys.exit("could not find the chapter list in docs/dsa-and-python.html")
         html = html.replace(anchor, "d=[" + block + "{id:`runtime`", 1)
 
     # The app shows its start page for "chapter 0, no section". With the sheet

@@ -57,11 +57,11 @@ CURATED_METADATA = {
         "badge": "Language Internals",
         "description": "ECMAScript specifications, V8 engine internals, Memory management, Prototypes & inheritance, Scope & Closures, Async/Await & Promises, Microtasks vs Macrotasks, Node.js libuv event loop, and 2000+ drill questions."
     },
-    "python.html": {
+    "dsa-and-python.html": {
         "name": "Python",
         "category": "languages algorithms",
         "badge": "Core & Algorithms",
-        "description": "Beginner DSA sheet with pattern printing, maths, arrays, hashing, strings and recursion, Python 3 data structures & algorithms, CPython internals, Bytecode execution, Memory & GIL, Generators & Iterators, Decorators, Concurrency (asyncio, threading, multiprocessing), and Contest-level drills."
+        "description": "Beginner DSA sheet with pattern printing, maths, arrays, hashing, sorting, binary search, strings, recursion and backtracking, bit manipulation and greedy, Python 3 data structures & algorithms, CPython internals, Bytecode execution, Memory & GIL, Generators & Iterators, Decorators, Concurrency (asyncio, threading, multiprocessing), and Contest-level drills."
     },
     "react-nextjs.html": {
         "name": "React & Next.js",
@@ -76,6 +76,12 @@ CURATED_METADATA = {
         "description": "Large-scale distributed architectures, Horizontal scalability, Data partitioning & consistent hashing, High availability & failover, Caching tiers (Redis/Memcached), Message queues & streaming (Kafka/RabbitMQ), and 15 complete end-to-end system designs."
     }
 }
+
+def is_redirect(path):
+    """A page that only forwards an old URL to a renamed handbook."""
+    with open(path, encoding="utf-8") as f:
+        return 'http-equiv="refresh"' in f.read(2000)
+
 
 def extract_metadata(file_path):
     basename = os.path.basename(file_path)
@@ -181,7 +187,7 @@ def generate_tree():
     # 2. docs directory
     tree_lines.append("├── docs/")
     doc_files = sorted(os.listdir(HANDBOOKS_DIR)) if os.path.exists(HANDBOOKS_DIR) else []
-    doc_htmls = [f for f in doc_files if f.endswith(".html")]
+    doc_htmls = [f for f in doc_files if f.endswith(".html") and not is_redirect(os.path.join(HANDBOOKS_DIR, f))]
     for dh in doc_htmls:
         tree_lines.append(f"│   ├── {dh}")
 
@@ -495,7 +501,7 @@ def main():
     # Bundle modular CSS into main.css
     bundle_styles()
 
-    html_files = sorted(glob.glob(os.path.join(HANDBOOKS_DIR, "*.html")))
+    html_files = [f for f in sorted(glob.glob(os.path.join(HANDBOOKS_DIR, "*.html"))) if not is_redirect(f)]
     print(f"Found {len(html_files)} handbook(s) in {HANDBOOKS_DIR}/")
 
     handbooks = [extract_metadata(hf) for hf in html_files]
