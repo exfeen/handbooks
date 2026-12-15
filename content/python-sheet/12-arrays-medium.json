@@ -1,6 +1,6 @@
 {
   "id": "sheet-arrays-medium",
-  "title": "Arrays: practice (medium)",
+  "title": "Arrays: medium practice",
   "blurb": "Voting, matrices, Pascal's triangle, pair sums, three-way partitioning, Kadane and next permutation.",
   "blocks": [
     {
@@ -754,7 +754,7 @@
     {
       "t": "drill",
       "lvl": "easy",
-      "title": "Majority element (more than n/2)",
+      "title": "Majority element over n/2",
       "tag": "voting",
       "stmt": "Given a non-empty list `nums` of length `n`, return the value that appears **more than** `n // 2` times. You may assume such a value always exists.",
       "ex": "[3, 2, 3]  ->  3\n[2, 2, 1, 1, 1, 2, 2]  ->  2\n[7]  ->  7",

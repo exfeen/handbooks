@@ -14,6 +14,27 @@
   try { done = JSON.parse(localStorage.getItem(STORE)) || {}; } catch { done = {}; }
   const save = () => { try { localStorage.setItem(STORE, JSON.stringify(done)); } catch {} };
 
+  // Titles renamed after release: keep ticks saved under the old name.
+  const RENAMED = [
+    ["sheet-maths|h|Big numbers in Python (no overflow)", "sheet-maths|h|Big numbers in Python never overflow"],
+    ["sheet-recursion|drill|Sum of first N numbers (recursive)", "sheet-recursion|drill|Recursive sum of first N numbers"],
+    ["sheet-recursion|drill|Factorial (recursive)", "sheet-recursion|drill|Recursive factorial"],
+    ["sheet-recursion|drill|Sum of array elements (recursive)", "sheet-recursion|drill|Recursive sum of array elements"],
+    ["sheet-recursion|drill|Reverse a string (recursive)", "sheet-recursion|drill|Recursive string reversal"],
+    ["sheet-recursion|drill|Palindrome string (recursive)", "sheet-recursion|drill|Recursive palindrome check"],
+    ["sheet-recursion|drill|Prime check (recursive)", "sheet-recursion|drill|Recursive prime check"],
+    ["sheet-recursion|drill|Reverse an array (recursive)", "sheet-recursion|drill|Recursive array reversal"],
+    ["sheet-recursion|drill|Sorted array check (recursive)", "sheet-recursion|drill|Recursive sorted array check"],
+    ["sheet-recursion|drill|Sum of digits (recursive)", "sheet-recursion|drill|Recursive sum of digits"],
+    ["sheet-arrays-medium|drill|Majority element (more than n/2)", "sheet-arrays-medium|drill|Majority element over n/2"],
+    ["sheet-arrays-hard|drill|Majority element (more than n/3)", "sheet-arrays-hard|drill|Majority elements over n/3"],
+  ];
+  let moved = false;
+  for (const [from, to] of RENAMED) {
+    if (done[from]) { done[to] = true; delete done[from]; moved = true; }
+  }
+  if (moved) save();
+
   const keyOf = (sectionId, item) => `${sectionId}|${item.k}|${item.x}`;
   const byTitle = new Map(sections.map((s) => [s.title, s]));
   const plain = (s) => s.replace(/\*\*|\*|`/g, "").trim();

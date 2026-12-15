@@ -175,7 +175,7 @@
     },
     {
       "t": "h",
-      "x": "Big numbers in Python (no overflow)"
+      "x": "Big numbers in Python never overflow"
     },
     {
       "t": "p",

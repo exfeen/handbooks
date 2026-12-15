@@ -1,0 +1,1140 @@
+{
+  "id": "sheet-bits",
+  "title": "Bit manipulation",
+  "blurb": "Binary, bitwise operators and the XOR and mask tricks behind a whole family of short, fast solutions.",
+  "blocks": [
+    {
+      "t": "p",
+      "x": "Every whole number inside a computer is stored as a row of **bits**: tiny switches that are either `0` or `1`. **Bit manipulation** means working on those bits directly, with special operators, instead of with ordinary maths. It sounds low level, but it gives very short and very fast answers to a family of interview problems: checking a flag, finding the one number without a partner, or listing every subset of a list. This section builds the idea from the ground up, so you can work every trick out by hand rather than memorising it."
+    },
+    {
+      "t": "h",
+      "x": "Binary numbers and place values"
+    },
+    {
+      "t": "p",
+      "x": "We normally write numbers in **base 10** (decimal). Each place is worth ten times the place to its right: ones, tens, hundreds. **Binary** is **base 2**. It only has the digits `0` and `1`, and each place is worth **two** times the place to its right: 1, 2, 4, 8, 16 and so on. One binary digit is called a **bit**."
+    },
+    {
+      "t": "p",
+      "x": "We number the bits from the right, starting at 0. **Bit 0** is the rightmost bit and is worth 1. **Bit i** is worth `2 ** i`. Bit 0 is also called the **least significant bit**, because it adds the least. To read a binary number, add the place values of every bit that is 1. Here is `1101` worked out:"
+    },
+    {
+      "t": "table",
+      "head": [
+        "Bit position",
+        "3",
+        "2",
+        "1",
+        "0"
+      ],
+      "rows": [
+        [
+          "Place value",
+          "8",
+          "4",
+          "2",
+          "1"
+        ],
+        [
+          "Bit of 1101",
+          "1",
+          "1",
+          "0",
+          "1"
+        ],
+        [
+          "Adds",
+          "8",
+          "4",
+          "0",
+          "1"
+        ]
+      ]
+    },
+    {
+      "t": "p",
+      "x": "So `1101` in binary is `8 + 4 + 0 + 1 = 13`."
+    },
+    {
+      "t": "p",
+      "x": "To go the other way, from decimal to binary by hand, **divide by 2 again and again** and write down each remainder. The remainder is always 0 or 1, and it is exactly the next bit, starting from bit 0. Stop when the number reaches 0, then read the remainders from the last one back to the first. For 13:"
+    },
+    {
+      "t": "ul",
+      "x": [
+        "`13 // 2 = 6`, remainder **1** (bit 0)",
+        "`6 // 2 = 3`, remainder **0** (bit 1)",
+        "`3 // 2 = 1`, remainder **1** (bit 2)",
+        "`1 // 2 = 0`, remainder **1** (bit 3)",
+        "Read the remainders from the bottom up: `1101`."
+      ],
+      "ord": true
+    },
+    {
+      "t": "code",
+      "x": "n = 13\nbits = \"\"\nwhile n > 0:\n    print(n, \"// 2 =\", n // 2, \"rem\", n % 2)\n    bits = str(n % 2) + bits  # new bit goes in front\n    n //= 2\nprint(bits)",
+      "out": "13 // 2 = 6 rem 1\n6 // 2 = 3 rem 0\n3 // 2 = 1 rem 1\n1 // 2 = 0 rem 1\n1101",
+      "cap": "Each remainder is put in front, so the string ends up in the right order."
+    },
+    {
+      "t": "p",
+      "x": "Python does both conversions for you. `bin(x)` returns a string that starts with `0b` (a marker meaning \"binary\"). `int(s, 2)` reads a string of 0s and 1s as a base 2 number. `format(x, \"08b\")` gives exactly 8 bits, padded with zeros on the left, which is handy for lining numbers up. You can also type a binary number straight into code with the `0b` prefix."
+    },
+    {
+      "t": "code",
+      "x": "print(bin(13))\nprint(bin(13)[2:])   # drop the 0b\nprint(int(\"1101\", 2))\nprint(format(13, \"08b\"))\nprint(0b1101)",
+      "out": "0b1101\n1101\n13\n00001101\n13"
+    },
+    {
+      "t": "note",
+      "k": "tip",
+      "x": "A number `n` needs about `log2(n)` bits, because each extra bit doubles the biggest value you can write. `x.bit_length()` tells you exactly how many: `(13).bit_length()` is 4. This is why loops that walk over the bits of `n` take `O(log n)` steps."
+    },
+    {
+      "t": "guess",
+      "code": "print(int(\"1010\", 2) + 0b11)",
+      "out": "13",
+      "why": "`1010` is `8 + 2 = 10` and `0b11` is `2 + 1 = 3`. Both are ordinary ints once Python has read them, so the sum is 13."
+    },
+    {
+      "t": "h",
+      "x": "The bitwise operators"
+    },
+    {
+      "t": "p",
+      "x": "A **bitwise operator** works on each bit position on its own, lining the two numbers up like a column sum but with **no carrying**. There are three that combine two bits:"
+    },
+    {
+      "t": "ul",
+      "x": [
+        "**AND** `a & b`: the result bit is 1 only if **both** bits are 1.",
+        "**OR** `a | b`: the result bit is 1 if **at least one** bit is 1.",
+        "**XOR** `a ^ b` (exclusive or): the result bit is 1 if the bits are **different**."
+      ]
+    },
+    {
+      "t": "p",
+      "x": "A **truth table** lists the answer for every possible pair of bits:"
+    },
+    {
+      "t": "table",
+      "head": [
+        "a",
+        "b",
+        "a & b",
+        "a | b",
+        "a ^ b"
+      ],
+      "rows": [
+        [
+          "0",
+          "0",
+          "0",
+          "0",
+          "0"
+        ],
+        [
+          "0",
+          "1",
+          "0",
+          "1",
+          "1"
+        ],
+        [
+          "1",
+          "0",
+          "0",
+          "1",
+          "1"
+        ],
+        [
+          "1",
+          "1",
+          "1",
+          "1",
+          "0"
+        ]
+      ]
+    },
+    {
+      "t": "p",
+      "x": "Now a worked 8-bit example with `a = 12` and `b = 10`. Write both in binary, one above the other, and apply the rule to each column:"
+    },
+    {
+      "t": "table",
+      "head": [
+        "",
+        "Bits",
+        "Value"
+      ],
+      "rows": [
+        [
+          "a",
+          "`00001100`",
+          "12"
+        ],
+        [
+          "b",
+          "`00001010`",
+          "10"
+        ],
+        [
+          "a & b",
+          "`00001000`",
+          "8"
+        ],
+        [
+          "a | b",
+          "`00001110`",
+          "14"
+        ],
+        [
+          "a ^ b",
+          "`00000110`",
+          "6"
+        ]
+      ]
+    },
+    {
+      "t": "p",
+      "x": "Only bit 3 is 1 in both, so AND keeps just that bit (8). OR keeps every bit that is 1 anywhere (8 + 4 + 2 = 14). XOR keeps the bits where they differ, which are bits 2 and 1 (4 + 2 = 6)."
+    },
+    {
+      "t": "code",
+      "x": "a, b = 12, 10\nfor name, v in [(\"a\", a), (\"b\", b),\n                (\"a & b\", a & b), (\"a | b\", a | b),\n                (\"a ^ b\", a ^ b)]:\n    print(f\"{name:6}{v:08b} {v}\")",
+      "out": "a     00001100 12\nb     00001010 10\na & b 00001000 8\na | b 00001110 14\na ^ b 00000110 6"
+    },
+    {
+      "t": "p",
+      "x": "The **shift** operators slide all the bits sideways. `x << k` (left shift) moves every bit `k` places to the left and fills the gap on the right with zeros. Each place to the left doubles a bit's value, so `x << k` equals `x * 2 ** k`. `x >> k` (right shift) moves every bit `k` places to the right, and the `k` lowest bits fall off the end. That equals `x // 2 ** k`."
+    },
+    {
+      "t": "table",
+      "head": [
+        "Expression",
+        "Bits before",
+        "Bits after",
+        "Value"
+      ],
+      "rows": [
+        [
+          "`5 << 2`",
+          "`00000101`",
+          "`00010100`",
+          "20"
+        ],
+        [
+          "`22 >> 2`",
+          "`00010110`",
+          "`00000101`",
+          "5"
+        ],
+        [
+          "`1 << 4`",
+          "`00000001`",
+          "`00010000`",
+          "16"
+        ]
+      ]
+    },
+    {
+      "t": "code",
+      "x": "print(5 << 2, 5 * 2 ** 2)\nprint(22 >> 2, 22 // 2 ** 2)\nprint(1 << 4)",
+      "out": "20 20\n5 5\n16"
+    },
+    {
+      "t": "p",
+      "x": "The last operator, **NOT** `~x`, flips every bit: 0 becomes 1 and 1 becomes 0. In 8 bits, `5` is `00000101`, so `~5` is `11111010`. In Python the answer comes out as a **negative** number: `~x` is always `-(x + 1)`."
+    },
+    {
+      "t": "code",
+      "x": "print(~5)\nprint(~0)\nprint(~-1)\nprint(~5 == -(5 + 1))",
+      "out": "-6\n-1\n0\nTrue"
+    },
+    {
+      "t": "p",
+      "x": "Why negative? Python ints are **unbounded**: they can grow as large as needed, so you can picture a positive number as having endlessly many 0s on its left. Flipping every bit turns those into endlessly many 1s. Python reads a number with endless leading 1s as negative, using the **two's complement** rule explained in the next topic, and under that rule `11111010` is -6."
+    },
+    {
+      "t": "note",
+      "k": "gotcha",
+      "x": "Mind the order Python applies operators in. Arithmetic (`+`, `-`) happens before shifts, shifts before `&`, `&` before `^`, and `^` before `|`. So `1 << i - 1` means `1 << (i - 1)`. Unary `~` binds tightest of all, so `~1 << i` is `(~1) << i`, not `~(1 << i)`. When in doubt, add brackets.",
+      "title": "Precedence"
+    },
+    {
+      "t": "guess",
+      "code": "print(~7, ~1 << 2, ~(1 << 2))",
+      "out": "-8 -8 -5",
+      "why": "`~7` is `-(7 + 1) = -8`. `~1 << 2` flips first: `~1` is -2, and shifting -2 left twice gives -8. `~(1 << 2)` shifts first to get 4, then flips to -5. Same symbols, different brackets, different answers."
+    },
+    {
+      "t": "h",
+      "x": "Two's complement and negative numbers"
+    },
+    {
+      "t": "p",
+      "x": "Hardware stores numbers in a **fixed width**, such as 8, 32 or 64 bits. **Two's complement** is the standard way to fit negative numbers into that width. In `w` bits, the top bit (bit `w - 1`) is given a **negative** place value, and every other bit keeps its usual positive value. In 8 bits the place values are:"
+    },
+    {
+      "t": "table",
+      "head": [
+        "Bit",
+        "7",
+        "6",
+        "5",
+        "4",
+        "3",
+        "2",
+        "1",
+        "0"
+      ],
+      "rows": [
+        [
+          "Place value",
+          "-128",
+          "64",
+          "32",
+          "16",
+          "8",
+          "4",
+          "2",
+          "1"
+        ],
+        [
+          "Bits of -6",
+          "1",
+          "1",
+          "1",
+          "1",
+          "1",
+          "0",
+          "1",
+          "0"
+        ]
+      ]
+    },
+    {
+      "t": "p",
+      "x": "Check it: `-128 + 64 + 32 + 16 + 8 + 2 = -6`. Because the top bit is the only negative one, a number is negative exactly when its top bit is 1. That is why the top bit is called the **sign bit**."
+    },
+    {
+      "t": "p",
+      "x": "To negate a number by hand: **flip every bit, then add 1**. For 6:"
+    },
+    {
+      "t": "ul",
+      "x": [
+        "Start with 6: `00000110`",
+        "Flip every bit: `11111001` (this is `~6`, which is -7)",
+        "Add 1: `11111010`, which is -6"
+      ],
+      "ord": true
+    },
+    {
+      "t": "p",
+      "x": "That recipe is the formula `-x == ~x + 1`. Move the 1 across and you get `~x == -x - 1`, which is exactly the `-(x + 1)` rule from the last topic."
+    },
+    {
+      "t": "code",
+      "x": "x = 6\nprint(-x == ~x + 1)\nprint(~x == -x - 1)",
+      "out": "True\nTrue"
+    },
+    {
+      "t": "p",
+      "x": "Python does not show you this pattern directly. Its ints have no fixed width, so `bin(-6)` prints a minus sign followed by the bits of 6. To see the bits a 32-bit machine would store, **mask** the number: AND it with `0xFFFFFFFF`, which is 32 ones in a row (`0x` means hexadecimal, and each `F` is four 1 bits). The AND keeps the lowest 32 bits and drops the endless 1s above them, leaving a positive number with the same 32-bit pattern."
+    },
+    {
+      "t": "code",
+      "x": "print(bin(-6))\nprint(format(-6 & 0xFF, \"08b\"))   # 8-bit view\nm = -6 & 0xFFFFFFFF                # 32-bit view\nprint(m)\nprint(format(m, \"032b\"))",
+      "out": "-0b110\n11111010\n4294967290\n11111111111111111111111111111010",
+      "cap": "-6 seen as 8 bits and as 32 bits."
+    },
+    {
+      "t": "p",
+      "x": "Going back is the reverse: if bit 31 of a 32-bit value is 1, the value is meant to be negative, so subtract `2 ** 32` (that is, `1 << 32`)."
+    },
+    {
+      "t": "code",
+      "x": "def to_signed32(u):\n    if u >> 31 & 1:      # sign bit set\n        return u - (1 << 32)\n    return u\n\nprint(to_signed32(4294967290))\nprint(to_signed32(7))",
+      "out": "-6\n7"
+    },
+    {
+      "t": "note",
+      "k": "why",
+      "x": "You need masking when a solution from C or Java relies on numbers wrapping round at 32 bits. Python never wraps, so you add the `& 0xFFFFFFFF` yourself wherever the other language would have quietly overflowed."
+    },
+    {
+      "t": "guess",
+      "code": "print(-1 & 0xFF)",
+      "out": "255",
+      "why": "-1 is all 1s in two's complement. Keeping the lowest 8 of them gives `11111111`, which as a positive number is 255."
+    },
+    {
+      "t": "h",
+      "x": "The core tricks: check, set, clear, toggle"
+    },
+    {
+      "t": "p",
+      "x": "Almost every bit problem is built from four moves on a single bit. Each uses a **mask**, a number with 1s only where you want to act. `1 << i` is the mask with just bit `i` set. Take `x = 13`, which is `1101`:"
+    },
+    {
+      "t": "table",
+      "head": [
+        "Move",
+        "Expression",
+        "Worked on 1101",
+        "Result"
+      ],
+      "rows": [
+        [
+          "Check bit 2",
+          "`(x >> i) & 1`",
+          "`1101 >> 2` is `11`, and `11 & 1` is `1`",
+          "1 (set)"
+        ],
+        [
+          "Set bit 1",
+          "`x | 1 << i`",
+          "`1101 | 0010`",
+          "`1111` = 15"
+        ],
+        [
+          "Clear bit 2",
+          "`x & ~(1 << i)`",
+          "`1101 & ...11011`",
+          "`1001` = 9"
+        ],
+        [
+          "Toggle bit 0",
+          "`x ^ 1 << i`",
+          "`1101 ^ 0001`",
+          "`1100` = 12"
+        ]
+      ]
+    },
+    {
+      "t": "ul",
+      "x": [
+        "**Check**: shift bit `i` down to position 0, then AND with 1 to throw away every other bit.",
+        "**Set**: OR with the mask. OR with 1 always gives 1, and OR with 0 leaves a bit alone.",
+        "**Clear**: `~(1 << i)` is all 1s except a 0 at bit `i`. AND with 0 always gives 0, and AND with 1 leaves a bit alone.",
+        "**Toggle** (flip): XOR with the mask. XOR with 1 flips a bit, and XOR with 0 leaves it alone."
+      ]
+    },
+    {
+      "t": "code",
+      "x": "x = 13\nprint((x >> 2) & 1)\nprint(x | 1 << 1)\nprint(x & ~(1 << 2))\nprint(x ^ 1 << 0)",
+      "out": "1\n15\n9\n12"
+    },
+    {
+      "t": "p",
+      "x": "Two more tricks look like magic until you trace them. The first is `x & (x - 1)`, which **removes the lowest set bit** (a **set bit** is a bit that is 1). Subtracting 1 turns the lowest 1 into 0 and every 0 to its right into 1, while the bits above stay the same. AND then keeps only the untouched upper part. With `x = 12`:"
+    },
+    {
+      "t": "table",
+      "head": [
+        "",
+        "Bits",
+        "Value"
+      ],
+      "rows": [
+        [
+          "x",
+          "`1100`",
+          "12"
+        ],
+        [
+          "x - 1",
+          "`1011`",
+          "11"
+        ],
+        [
+          "x & (x - 1)",
+          "`1000`",
+          "8"
+        ]
+      ]
+    },
+    {
+      "t": "p",
+      "x": "The second is `x & -x`, which **isolates the lowest set bit**: it keeps that bit and clears all the others. Remember `-x` is `~x + 1`. Flipping makes every bit the opposite of `x`, and adding 1 carries through the trailing 1s (which were the trailing 0s of `x`) until it lands exactly on the position of the lowest 1 of `x`. That is the only position where `x` and `-x` agree on a 1. With `x = 12`: `~x` ends in `0011`, adding 1 gives `0100`, and `1100 & 0100` is `0100`, which is 4."
+    },
+    {
+      "t": "code",
+      "x": "for x in [12, 10, 7, 8]:\n    removed = x & (x - 1)\n    lowest = x & -x\n    print(f\"{x:04b} {removed:04b} {lowest:04b}\")",
+      "out": "1100 1000 0100\n1010 1000 0010\n0111 0110 0001\n1000 0000 1000",
+      "cap": "Each row: x, x with its lowest set bit removed, and that bit alone."
+    },
+    {
+      "t": "note",
+      "k": "gotcha",
+      "x": "Write `x & ~(1 << i)` with the brackets. Without them, `x & ~1 << i` flips 1 first and then shifts, which builds the wrong mask."
+    },
+    {
+      "t": "h",
+      "x": "XOR properties"
+    },
+    {
+      "t": "p",
+      "x": "XOR has three properties that make it the most useful bitwise operator in interviews. Each one follows straight from the truth table, one bit position at a time:"
+    },
+    {
+      "t": "ul",
+      "x": [
+        "`a ^ a == 0`: equal bits are never different, so every bit is 0.",
+        "`a ^ 0 == a`: XOR with 0 leaves each bit unchanged.",
+        "**Order does not matter**: `a ^ b == b ^ a`, and `(a ^ b) ^ c == a ^ (b ^ c)`. You can rearrange and regroup a long XOR however you like."
+      ]
+    },
+    {
+      "t": "p",
+      "x": "Put together, these mean that **a value XORed in twice disappears**. Take `4 ^ 7 ^ 4`. Rearrange it to `(4 ^ 4) ^ 7`, which is `0 ^ 7`, which is 7. Doing it in the written order gives the same answer: `100 ^ 111` is `011`, then `011 ^ 100` is `111`, which is 7."
+    },
+    {
+      "t": "p",
+      "x": "This is how XOR finds the **odd one out**. If every number in a list appears twice except one, XOR them all together. In your head, regroup so each pair sits side by side: every pair becomes 0, and only the lonely number is left. A trace for `[4, 1, 2, 1, 2]`:"
+    },
+    {
+      "t": "table",
+      "head": [
+        "Step",
+        "Number",
+        "Running XOR (bits)",
+        "Running XOR"
+      ],
+      "rows": [
+        [
+          "start",
+          "",
+          "`000`",
+          "0"
+        ],
+        [
+          "1",
+          "4",
+          "`100`",
+          "4"
+        ],
+        [
+          "2",
+          "1",
+          "`101`",
+          "5"
+        ],
+        [
+          "3",
+          "2",
+          "`111`",
+          "7"
+        ],
+        [
+          "4",
+          "1",
+          "`110`",
+          "6"
+        ],
+        [
+          "5",
+          "2",
+          "`100`",
+          "4"
+        ]
+      ]
+    },
+    {
+      "t": "code",
+      "x": "acc = 0\nfor v in [4, 1, 2, 1, 2]:\n    acc ^= v\nprint(acc)",
+      "out": "4"
+    },
+    {
+      "t": "note",
+      "k": "why",
+      "x": "Another way to see it: bit `j` of a long XOR is 1 exactly when an **odd** number of the values have bit `j` set. Pairs add 2 to each count, which never changes odd into even, so only the single value decides the result."
+    },
+    {
+      "t": "guess",
+      "code": "print(5 ^ 3 ^ 5, 9 ^ 9 ^ 9)",
+      "out": "3 9",
+      "why": "In `5 ^ 3 ^ 5` the two 5s cancel and 3 is left. In `9 ^ 9 ^ 9` one pair cancels to 0 and `0 ^ 9` is 9: a value that appears an odd number of times survives."
+    },
+    {
+      "t": "h",
+      "x": "Counting set bits"
+    },
+    {
+      "t": "p",
+      "x": "How many bits of a number are 1? This count has a few names: the **popcount** or the **Hamming weight**. There are three common ways to get it."
+    },
+    {
+      "t": "p",
+      "x": "**1. Look at every bit.** Check the last bit with `x & 1`, add it to a count, then shift right to bring the next bit down. For 13 (`1101`) the last bits seen are 1, 0, 1, 1, so the count is 3. The loop runs once per bit, about `log2(x)` times."
+    },
+    {
+      "t": "p",
+      "x": "**2. Brian Kernighan's trick.** Use `x &= x - 1` to delete the lowest set bit each time round. The loop runs once per **set** bit and skips the zeros completely. For 44:"
+    },
+    {
+      "t": "table",
+      "head": [
+        "Round",
+        "x before",
+        "x & (x - 1)"
+      ],
+      "rows": [
+        [
+          "1",
+          "`101100`",
+          "`101000`"
+        ],
+        [
+          "2",
+          "`101000`",
+          "`100000`"
+        ],
+        [
+          "3",
+          "`100000`",
+          "`000000`"
+        ]
+      ]
+    },
+    {
+      "t": "p",
+      "x": "Three rounds, so 44 has three set bits."
+    },
+    {
+      "t": "p",
+      "x": "**3. Built in.** Python 3.10 added `int.bit_count()`. The older trick `bin(x).count(\"1\")` counts the `1` characters in the binary string."
+    },
+    {
+      "t": "code",
+      "x": "def count_loop(x):\n    c = 0\n    while x:\n        c += x & 1\n        x >>= 1\n    return c\n\ndef count_kernighan(x):\n    c = 0\n    while x:\n        x &= x - 1\n        c += 1\n    return c\n\nx = 44\nprint(count_loop(x), count_kernighan(x))\nprint(x.bit_count(), bin(x).count(\"1\"))",
+      "out": "3 3\n3 3"
+    },
+    {
+      "t": "note",
+      "k": "gotcha",
+      "x": "Do not feed a negative number to the shifting loop. In Python `-1 >> 1` is still -1 (the endless 1s never run out), so `while x` loops forever. Mask first, for example `x & 0xFFFFFFFF` for a 32-bit count. Note also that `(-5).bit_count()` counts the bits of 5 and ignores the sign."
+    },
+    {
+      "t": "code",
+      "x": "x = -5\nprint((x & 0xFFFFFFFF).bit_count())\nprint(x.bit_count())",
+      "out": "31\n2",
+      "cap": "-5 has 31 set bits in 32-bit two's complement."
+    },
+    {
+      "t": "h",
+      "x": "Subsets as bitmasks"
+    },
+    {
+      "t": "p",
+      "x": "A **subset** of a list is any selection of its items, from none of them to all of them. With `n` items, each item is either in or out, so there are `2 ** n` subsets. Here is the key idea: a number from `0` to `2 ** n - 1` has exactly `n` bits, so it can **stand for** a subset. Bit `j` says whether item `j` is in. A number used like this is called a **bitmask**."
+    },
+    {
+      "t": "p",
+      "x": "For the items `[\"a\", \"b\", \"c\"]`, bit 0 is `a`, bit 1 is `b` and bit 2 is `c`. The bits are written with bit 0 on the right, so read the subset from right to left:"
+    },
+    {
+      "t": "table",
+      "head": [
+        "Mask",
+        "Bits",
+        "Subset"
+      ],
+      "rows": [
+        [
+          "0",
+          "`000`",
+          "[]"
+        ],
+        [
+          "1",
+          "`001`",
+          "[a]"
+        ],
+        [
+          "2",
+          "`010`",
+          "[b]"
+        ],
+        [
+          "3",
+          "`011`",
+          "[a, b]"
+        ],
+        [
+          "4",
+          "`100`",
+          "[c]"
+        ],
+        [
+          "5",
+          "`101`",
+          "[a, c]"
+        ],
+        [
+          "6",
+          "`110`",
+          "[b, c]"
+        ],
+        [
+          "7",
+          "`111`",
+          "[a, b, c]"
+        ]
+      ]
+    },
+    {
+      "t": "code",
+      "x": "items = [\"a\", \"b\", \"c\"]\nn = len(items)\nfor mask in range(1 << n):   # 0 to 2**n - 1\n    pick = [items[j] for j in range(n)\n            if mask >> j & 1]\n    print(f\"{mask:03b}\", pick)",
+      "out": "000 []\n001 ['a']\n010 ['b']\n011 ['a', 'b']\n100 ['c']\n101 ['a', 'c']\n110 ['b', 'c']\n111 ['a', 'b', 'c']"
+    },
+    {
+      "t": "note",
+      "k": "perf",
+      "x": "There are `2 ** n` masks and each one checks `n` bits, so listing every subset takes `O(n * 2 ** n)` time. That is fine for `n` up to about 20 (about a million masks) and hopeless much beyond it."
+    },
+    {
+      "t": "note",
+      "k": "tip",
+      "x": "`1 << n` is the same as `2 ** n`, so `range(1 << n)` visits every mask. Bitmasks also make handy sets of small numbers: `mask | 1 << j` adds item `j` and `mask >> j & 1` asks whether it is there."
+    },
+    {
+      "t": "p",
+      "x": "Time to practise. The first drills each use one of the tricks above directly. The later ones combine them. Try each problem on paper with the bits written out before you open the solutions."
+    },
+    {
+      "t": "drill",
+      "lvl": "beginner",
+      "title": "Check if the i-th bit is set",
+      "tag": "single bit",
+      "stmt": "Given whole numbers `n >= 0` and `i >= 0`, return `True` if bit `i` of `n` is 1 and `False` if it is 0. Bit 0 is the rightmost bit. If `i` is past the highest bit of `n`, that bit is 0.",
+      "ex": "13, 2  ->  True\n13, 1  ->  False\n0, 0  ->  False\n8, 10  ->  False",
+      "hint": "Bring bit `i` down to position 0, then look at only that bit.",
+      "approaches": [
+        {
+          "name": "Binary string",
+          "idea": "Write `n` in binary with `bin(n)[2:]`. Bit `i` is the `i`-th character counting from the right end. If the string is too short, the bit is 0.",
+          "code": "def is_bit_set(n, i):\n    s = bin(n)[2:]\n    if i >= len(s):\n        return False\n    return s[-1 - i] == \"1\"",
+          "time": "O(log n)",
+          "space": "O(log n)",
+          "why": "Building the string visits all of `n`'s bits, and `n` has about `log2(n)` of them. The string stores each bit as a character, so the space is the same.",
+          "test": "assert is_bit_set(13, 2) is True\nassert is_bit_set(13, 1) is False\nassert is_bit_set(0, 0) is False\nassert is_bit_set(8, 10) is False\nassert is_bit_set(1, 0) is True\nassert is_bit_set(2 ** 40, 40) is True"
+        },
+        {
+          "name": "Shift and mask",
+          "idea": "`n >> i` slides bit `i` down to position 0. `& 1` then throws away every other bit, leaving 1 or 0. For 13 and `i = 2`: `1101 >> 2` is `11`, and `11 & 1` is 1. Shifting past the top just gives 0, so no special case is needed.",
+          "code": "def is_bit_set(n, i):\n    return (n >> i) & 1 == 1",
+          "time": "O(1)",
+          "space": "O(1)",
+          "why": "One shift and one AND, with nothing stored. (Python's huge ints make a shift cost a little more for enormous numbers, but for normal sized ints it counts as one step.) Compared with the string, we never look at the bits we do not care about.",
+          "test": "assert is_bit_set(13, 2) is True\nassert is_bit_set(13, 1) is False\nassert is_bit_set(0, 0) is False\nassert is_bit_set(8, 10) is False\nassert is_bit_set(1, 0) is True\nassert is_bit_set(2 ** 40, 40) is True"
+        }
+      ],
+      "takeaway": "`(n >> i) & 1` reads any single bit in one step."
+    },
+    {
+      "t": "drill",
+      "lvl": "beginner",
+      "title": "Odd or even with bits",
+      "tag": "single bit",
+      "stmt": "Given a whole number `n` (it may be negative or 0), return `\"odd\"` if it is odd and `\"even\"` if it is even.",
+      "ex": "7  ->  odd\n10  ->  even\n0  ->  even\n-3  ->  odd",
+      "hint": "Every place value except one is even. Which one?",
+      "approaches": [
+        {
+          "name": "Remainder",
+          "idea": "A number is even when dividing by 2 leaves no remainder. Python's `%` always gives 0 or 1 here, even for negatives.",
+          "code": "def odd_or_even(n):\n    return \"odd\" if n % 2 else \"even\"",
+          "time": "O(1)",
+          "space": "O(1)",
+          "why": "One division and one comparison, with nothing stored.",
+          "test": "assert odd_or_even(7) == \"odd\"\nassert odd_or_even(10) == \"even\"\nassert odd_or_even(0) == \"even\"\nassert odd_or_even(-3) == \"odd\"\nassert odd_or_even(-4) == \"even\""
+        },
+        {
+          "name": "Look at bit 0",
+          "idea": "Every place value is even (2, 4, 8, ...) except bit 0, which is worth 1. So the whole number is odd exactly when bit 0 is 1, and `n & 1` reads it. For 7 (`111`) it is 1, for 10 (`1010`) it is 0. This also works for negatives in Python, because two's complement keeps bit 0 meaning \"odd\": -3 ends in `...101`.",
+          "code": "def odd_or_even(n):\n    return \"odd\" if n & 1 else \"even\"",
+          "time": "O(1)",
+          "space": "O(1)",
+          "why": "One AND, nothing stored. It is the same complexity as `%`, but an AND is the cheapest instruction a processor has, which is why low level code prefers it.",
+          "test": "assert odd_or_even(7) == \"odd\"\nassert odd_or_even(10) == \"even\"\nassert odd_or_even(0) == \"even\"\nassert odd_or_even(-3) == \"odd\"\nassert odd_or_even(-4) == \"even\""
+        }
+      ],
+      "takeaway": "Bit 0 alone decides odd or even, so `n & 1` is the parity."
+    },
+    {
+      "t": "drill",
+      "lvl": "beginner",
+      "title": "Power of two check",
+      "tag": "x & (x - 1)",
+      "stmt": "Given a whole number `n`, return `True` if it equals `2 ** k` for some whole `k >= 0` (so 1, 2, 4, 8, ...). Zero and negative numbers are never powers of two.",
+      "ex": "1  ->  True\n16  ->  True\n12  ->  False\n0  ->  False\n-8  ->  False",
+      "hint": "Write a few powers of two in binary. How many 1s do they have?",
+      "approaches": [
+        {
+          "name": "Keep halving",
+          "idea": "Reject `n <= 0`. While `n` is even, halve it. A power of two halves all the way down to 1. Anything else gets stuck at an odd number bigger than 1. For 12: 12, 6, 3, stuck at 3.",
+          "code": "def is_power_of_two(n):\n    if n <= 0:\n        return False\n    while n % 2 == 0:\n        n //= 2\n    return n == 1",
+          "time": "O(log n)",
+          "space": "O(1)",
+          "why": "Each halving removes one bit, and `n` has about `log2(n)` bits, so there are at most that many rounds. Only `n` itself is stored.",
+          "test": "assert is_power_of_two(1) is True\nassert is_power_of_two(16) is True\nassert is_power_of_two(12) is False\nassert is_power_of_two(0) is False\nassert is_power_of_two(-8) is False\nassert is_power_of_two(2 ** 50) is True\nassert is_power_of_two(2 ** 50 + 1) is False"
+        },
+        {
+          "name": "Count the set bits",
+          "idea": "A power of two in binary is a single 1 followed by zeros: 1 is `1`, 8 is `1000`. So `n` is a power of two exactly when it is positive and has exactly one set bit.",
+          "code": "def is_power_of_two(n):\n    return n > 0 and n.bit_count() == 1",
+          "time": "O(log n)",
+          "space": "O(1)",
+          "why": "`bit_count` looks at every bit, about `log2(n)` of them, but it runs in fast built-in code. It states the idea clearly, which leads to the one-step version.",
+          "test": "assert is_power_of_two(1) is True\nassert is_power_of_two(16) is True\nassert is_power_of_two(12) is False\nassert is_power_of_two(0) is False\nassert is_power_of_two(-8) is False\nassert is_power_of_two(2 ** 50) is True"
+        },
+        {
+          "name": "Remove the lowest set bit",
+          "idea": "`n & (n - 1)` deletes the lowest set bit. If that was the **only** set bit, nothing is left. For 16: `10000 & 01111` is 0, so yes. For 12: `1100 & 1011` is `1000`, not 0, so no. The `n > 0` check rules out 0, where `0 & -1` would also be 0.",
+          "code": "def is_power_of_two(n):\n    return n > 0 and n & (n - 1) == 0",
+          "time": "O(1)",
+          "space": "O(1)",
+          "why": "One subtraction, one AND and one comparison, whatever the value of `n`. Instead of counting all the set bits, we only ask whether there is a second one.",
+          "test": "assert is_power_of_two(1) is True\nassert is_power_of_two(16) is True\nassert is_power_of_two(12) is False\nassert is_power_of_two(0) is False\nassert is_power_of_two(-8) is False\nassert is_power_of_two(2 ** 50) is True\nassert is_power_of_two(2 ** 50 + 1) is False"
+        }
+      ],
+      "takeaway": "Powers of two have exactly one set bit, and `n & (n - 1) == 0` tests that in one step."
+    },
+    {
+      "t": "drill",
+      "lvl": "beginner",
+      "title": "Count set bits",
+      "tag": "popcount",
+      "stmt": "Given a whole number `n >= 0`, return how many bits of `n` are 1.",
+      "ex": "13  ->  3\n0  ->  0\n255  ->  8\n1024  ->  1",
+      "hint": "You can visit every bit, or jump straight from one set bit to the next.",
+      "approaches": [
+        {
+          "name": "Shift through every bit",
+          "idea": "Add the last bit (`n & 1`) to a count, then shift right so the next bit becomes the last. Stop when `n` is 0. For 13 (`1101`) the count goes 1, 1, 2, 3.",
+          "code": "def count_set_bits(n):\n    count = 0\n    while n:\n        count += n & 1\n        n >>= 1\n    return count",
+          "time": "O(log n)",
+          "space": "O(1)",
+          "why": "One round per bit, and `n` has about `log2(n)` bits. Only the count and `n` are stored.",
+          "test": "assert count_set_bits(13) == 3\nassert count_set_bits(0) == 0\nassert count_set_bits(255) == 8\nassert count_set_bits(1024) == 1\nassert count_set_bits(2 ** 64 - 1) == 64"
+        },
+        {
+          "name": "Brian Kernighan's trick",
+          "idea": "`n &= n - 1` deletes the lowest set bit, so count how many times you can do it before `n` is 0. For 1024 (`10000000000`) the loop runs once, not eleven times.",
+          "code": "def count_set_bits(n):\n    count = 0\n    while n:\n        n &= n - 1\n        count += 1\n    return count",
+          "time": "O(k)",
+          "space": "O(1)",
+          "why": "`k` is the number of set bits, at most `log2(n)`. Each round removes one set bit, and the zeros between them are skipped for free. That is the work saved compared with shifting.",
+          "test": "assert count_set_bits(13) == 3\nassert count_set_bits(0) == 0\nassert count_set_bits(255) == 8\nassert count_set_bits(1024) == 1\nassert count_set_bits(2 ** 64 - 1) == 64"
+        },
+        {
+          "name": "Built-in bit_count",
+          "idea": "Python 3.10 and later have `int.bit_count()`, which does exactly this job in fast C code.",
+          "code": "def count_set_bits(n):\n    return n.bit_count()",
+          "time": "O(log n)",
+          "space": "O(1)",
+          "why": "It still looks at every machine word of `n`, but the work happens in C, many bits at a time. In real Python code this is the one to use, while interviewers usually want to see Kernighan's loop.",
+          "test": "assert count_set_bits(13) == 3\nassert count_set_bits(0) == 0\nassert count_set_bits(255) == 8\nassert count_set_bits(1024) == 1\nassert count_set_bits(2 ** 64 - 1) == 64"
+        }
+      ],
+      "takeaway": "`n &= n - 1` lets a loop jump from one set bit to the next."
+    },
+    {
+      "t": "drill",
+      "lvl": "beginner",
+      "title": "Set the rightmost unset bit",
+      "tag": "x | (x + 1)",
+      "stmt": "Given a whole number `n >= 0`, find its lowest bit that is 0 and change it to 1. Leading zeros count, so if every bit of `n` is 1, the new 1 goes just above them (7, which is `111`, becomes `1111`, which is 15).",
+      "ex": "10  ->  11\n7  ->  15\n0  ->  1\n11  ->  15",
+      "hint": "What does adding 1 do to the trailing 1s and to the first 0 above them?",
+      "approaches": [
+        {
+          "name": "Scan for the first zero",
+          "idea": "Start at bit 0 and move up while the bit is 1. The first 0 found is the one to set, using `n | 1 << i`. For 11 (`1011`): bits 0 and 1 are 1, bit 2 is 0, so set it to get `1111`.",
+          "code": "def set_rightmost_unset(n):\n    i = 0\n    while (n >> i) & 1:\n        i += 1\n    return n | 1 << i",
+          "time": "O(log n)",
+          "space": "O(1)",
+          "why": "The loop moves past at most all of `n`'s bits, about `log2(n)` of them, and stores only `i`.",
+          "test": "assert set_rightmost_unset(10) == 11\nassert set_rightmost_unset(7) == 15\nassert set_rightmost_unset(0) == 1\nassert set_rightmost_unset(11) == 15\nassert set_rightmost_unset(8) == 9\nassert set_rightmost_unset(5) == 7"
+        },
+        {
+          "name": "OR with n + 1",
+          "idea": "Adding 1 to `n` turns its trailing 1s into 0s and its lowest 0 into 1, with the bits above unchanged. OR with the original brings the trailing 1s back, so the only change is the newly set bit. For 11: `n` is `1011`, `n + 1` is `1100`, and `1011 | 1100` is `1111`.",
+          "code": "def set_rightmost_unset(n):\n    return n | (n + 1)",
+          "time": "O(1)",
+          "space": "O(1)",
+          "why": "One addition and one OR, nothing stored. The carry in `n + 1` does the searching for us, so the explicit scan disappears.",
+          "test": "assert set_rightmost_unset(10) == 11\nassert set_rightmost_unset(7) == 15\nassert set_rightmost_unset(0) == 1\nassert set_rightmost_unset(11) == 15\nassert set_rightmost_unset(8) == 9\nassert set_rightmost_unset(5) == 7"
+        }
+      ],
+      "takeaway": "`n + 1` finds the lowest 0 for you, the same way `n - 1` finds the lowest 1."
+    },
+    {
+      "t": "drill",
+      "lvl": "beginner",
+      "title": "Swap two numbers without a temporary",
+      "tag": "XOR",
+      "stmt": "Write `swap(a, b)` for whole numbers `a` and `b` that returns the pair as `(b, a)`. Inside, swap the values of the two variables without a third variable to hold one of them. The numbers may be equal, zero or negative.",
+      "ex": "3, 5  ->  (5, 3)\n7, 7  ->  (7, 7)\n-4, 9  ->  (9, -4)",
+      "hint": "XOR a value in twice and it disappears.",
+      "approaches": [
+        {
+          "name": "Temporary variable",
+          "idea": "The classic swap: park `a` in `temp`, copy `b` into `a`, then copy `temp` into `b`. It breaks the \"no third variable\" rule, but it is the baseline to compare with.",
+          "code": "def swap(a, b):\n    temp = a\n    a = b\n    b = temp\n    return a, b",
+          "time": "O(1)",
+          "space": "O(1)",
+          "why": "Three assignments and one extra variable, whatever the values.",
+          "test": "assert swap(3, 5) == (5, 3)\nassert swap(7, 7) == (7, 7)\nassert swap(-4, 9) == (9, -4)\nassert swap(0, 0) == (0, 0)\nassert swap(0, -1) == (-1, 0)"
+        },
+        {
+          "name": "XOR swap",
+          "idea": "Three XORs do the job. After `a ^= b`, `a` holds `a ^ b`. Then `b ^= a` gives `b ^ a ^ b`, the `b`s cancel and `b` is the old `a`. Finally `a ^= b` gives `a ^ b ^ a`, which is the old `b`. Trace with `a = 5` (`101`) and `b = 3` (`011`): `a` becomes `110`, `b` becomes `011 ^ 110 = 101` (5), `a` becomes `110 ^ 101 = 011` (3).",
+          "code": "def swap(a, b):\n    a ^= b\n    b ^= a\n    a ^= b\n    return a, b",
+          "time": "O(1)",
+          "space": "O(1)",
+          "why": "Three XORs and no extra variable. It only works on ints, and in languages where `a` and `b` can be the **same** memory slot, `a ^= a` wipes the value to 0. That is why it is a puzzle rather than everyday code.",
+          "test": "assert swap(3, 5) == (5, 3)\nassert swap(7, 7) == (7, 7)\nassert swap(-4, 9) == (9, -4)\nassert swap(0, 0) == (0, 0)\nassert swap(0, -1) == (-1, 0)"
+        },
+        {
+          "name": "Tuple unpacking",
+          "idea": "In Python, `a, b = b, a` swaps in one line. The right side is worked out first into a tuple `(b, a)`, and then that tuple is unpacked into `a` and `b`. Python makes the temporary for you, out of sight.",
+          "code": "def swap(a, b):\n    a, b = b, a\n    return a, b",
+          "time": "O(1)",
+          "space": "O(1)",
+          "why": "One small tuple is built and unpacked. It works for any type, not just ints, it cannot go wrong when the values are equal, and anyone reading it sees at once what it does. Use this in real code and keep the XOR swap for interviews that ask for it.",
+          "test": "assert swap(3, 5) == (5, 3)\nassert swap(7, 7) == (7, 7)\nassert swap(-4, 9) == (9, -4)\nassert swap(0, 0) == (0, 0)\nassert swap(\"x\", 2) == (2, \"x\")"
+        }
+      ],
+      "takeaway": "The XOR swap shows that XOR undoes itself, but in Python you would write `a, b = b, a`."
+    },
+    {
+      "t": "drill",
+      "lvl": "beginner",
+      "title": "Minimum bit flips to convert a number",
+      "tag": "XOR",
+      "stmt": "Given whole numbers `start >= 0` and `goal >= 0`, one move flips a single bit of `start` (0 to 1 or 1 to 0). Return the smallest number of moves that turns `start` into `goal`.",
+      "ex": "10, 7  ->  3\n3, 4  ->  3\n5, 5  ->  0\n0, 8  ->  1",
+      "hint": "A bit needs flipping exactly where the two numbers differ. Which operator marks the differences?",
+      "approaches": [
+        {
+          "name": "Compare bit by bit",
+          "idea": "Look at the last bit of each number and count a move if they differ. Then shift both right and repeat until both are 0. For 10 (`1010`) and 7 (`0111`): bit 0 differs, bit 1 matches, bit 2 differs, bit 3 differs, so 3 moves.",
+          "code": "def min_bit_flips(start, goal):\n    moves = 0\n    while start or goal:\n        if (start & 1) != (goal & 1):\n            moves += 1\n        start >>= 1\n        goal >>= 1\n    return moves",
+          "time": "O(log m)",
+          "space": "O(1)",
+          "why": "`m` is the larger of the two numbers. The loop runs once per bit of `m`, about `log2(m)` times, and stores only a counter.",
+          "test": "assert min_bit_flips(10, 7) == 3\nassert min_bit_flips(3, 4) == 3\nassert min_bit_flips(5, 5) == 0\nassert min_bit_flips(0, 8) == 1\nassert min_bit_flips(0, 0) == 0\nassert min_bit_flips(2 ** 20 - 1, 0) == 20"
+        },
+        {
+          "name": "XOR, then count",
+          "idea": "`start ^ goal` has a 1 in exactly the positions where the two differ, which are exactly the bits to flip. Count its set bits. For 10 and 7: `1010 ^ 0111` is `1101`, which has three 1s. Kernighan's loop counts them.",
+          "code": "def min_bit_flips(start, goal):\n    diff = start ^ goal\n    moves = 0\n    while diff:\n        diff &= diff - 1\n        moves += 1\n    return moves",
+          "time": "O(k)",
+          "space": "O(1)",
+          "why": "The XOR is one step. `k` is the number of differing bits, and each round of the loop removes one of them. Matching bits are never visited, which is the saving over comparing every bit. `(start ^ goal).bit_count()` gives the same answer in one line.",
+          "test": "assert min_bit_flips(10, 7) == 3\nassert min_bit_flips(3, 4) == 3\nassert min_bit_flips(5, 5) == 0\nassert min_bit_flips(0, 8) == 1\nassert min_bit_flips(0, 0) == 0\nassert min_bit_flips(2 ** 20 - 1, 0) == 20"
+        }
+      ],
+      "takeaway": "XOR marks where two numbers differ, so \"how many bits differ\" is the popcount of `a ^ b`."
+    },
+    {
+      "t": "drill",
+      "lvl": "beginner",
+      "title": "Single number I",
+      "tag": "XOR",
+      "stmt": "Given a non-empty list of whole numbers where every value appears exactly twice except one, which appears once, return that one value. Values may be negative or zero.",
+      "ex": "[4, 1, 2, 1, 2]  ->  4\n[7]  ->  7\n[-3, 5, 5]  ->  -3",
+      "hint": "What does XOR do to a value that it meets twice?",
+      "approaches": [
+        {
+          "name": "Count each value",
+          "idea": "For every value, count how often it appears with `list.count`. Return the one whose count is 1.",
+          "code": "def single_number(nums):\n    for v in nums:\n        if nums.count(v) == 1:\n            return v",
+          "time": "O(n²)",
+          "space": "O(1)",
+          "why": "For each of the `n` values, `count` walks the whole list, `n` steps. That is `n` times `n`. Nothing extra is stored.",
+          "test": "assert single_number([4, 1, 2, 1, 2]) == 4\nassert single_number([7]) == 7\nassert single_number([-3, 5, 5]) == -3\nassert single_number([1, 1, 0]) == 0\nassert single_number([2, 9, 2, 9, 6]) == 6"
+        },
+        {
+          "name": "Hash map of counts",
+          "idea": "Count every value once into a dictionary, then find the key with count 1. `collections.Counter` builds the counts in one pass.",
+          "code": "from collections import Counter\n\ndef single_number(nums):\n    counts = Counter(nums)\n    for v, c in counts.items():\n        if c == 1:\n            return v",
+          "time": "O(n)",
+          "space": "O(n)",
+          "why": "One pass builds the counts and one pass over at most `n` keys finds the answer. The dictionary holds about `n / 2` keys, which is `O(n)` extra space. Remembering counts removes the repeated scans of the first approach.",
+          "test": "assert single_number([4, 1, 2, 1, 2]) == 4\nassert single_number([7]) == 7\nassert single_number([-3, 5, 5]) == -3\nassert single_number([1, 1, 0]) == 0\nassert single_number([2, 9, 2, 9, 6]) == 6"
+        },
+        {
+          "name": "XOR everything",
+          "idea": "XOR all the values together. Order does not matter, so picture each pair side by side: `v ^ v` is 0, and XOR with 0 changes nothing. Only the single value survives. For `[4, 1, 2, 1, 2]` the running XOR is 4, 5, 7, 6, 4.",
+          "code": "def single_number(nums):\n    acc = 0\n    for v in nums:\n        acc ^= v\n    return acc",
+          "time": "O(n)",
+          "space": "O(1)",
+          "why": "One pass of `n` XORs, and a single number is stored. XOR does the cancelling that the dictionary did, without remembering anything.",
+          "test": "assert single_number([4, 1, 2, 1, 2]) == 4\nassert single_number([7]) == 7\nassert single_number([-3, 5, 5]) == -3\nassert single_number([1, 1, 0]) == 0\nassert single_number([2, 9, 2, 9, 6]) == 6"
+        }
+      ],
+      "takeaway": "When everything else comes in pairs, XOR of the whole list is the odd one out."
+    },
+    {
+      "t": "drill",
+      "lvl": "medium",
+      "title": "Single number II",
+      "tag": "bit counting",
+      "stmt": "Given a non-empty list of whole numbers where every value appears exactly three times except one, which appears once, return that value. Every value fits in a 32-bit signed int (from `-2 ** 31` to `2 ** 31 - 1`), and values may be negative.",
+      "ex": "[2, 2, 3, 2]  ->  3\n[0, 1, 0, 1, 0, 1, 99]  ->  99\n[-2, -2, 1, -2]  ->  1",
+      "hint": "XOR cancels pairs, not triples. Count how many values have each bit set, and think about the count modulo 3.",
+      "approaches": [
+        {
+          "name": "Hash map of counts",
+          "idea": "Count each value with a dictionary and return the one seen once.",
+          "code": "from collections import Counter\n\ndef single_number_ii(nums):\n    counts = Counter(nums)\n    for v, c in counts.items():\n        if c == 1:\n            return v",
+          "time": "O(n)",
+          "space": "O(n)",
+          "why": "One pass to count and one over the keys. The dictionary holds about `n / 3` keys, so the extra space grows with `n`.",
+          "test": "assert single_number_ii([2, 2, 3, 2]) == 3\nassert single_number_ii([0, 1, 0, 1, 0, 1, 99]) == 99\nassert single_number_ii([-2, -2, 1, -2]) == 1\nassert single_number_ii([5, 5, 5, -7]) == -7\nassert single_number_ii([4]) == 4"
+        },
+        {
+          "name": "Count each bit modulo 3",
+          "idea": "Look at one bit position at a time. Each value that appears three times adds 0 or 3 to the number of 1s in that position, so modulo 3 they vanish and only the single value's bit is left. For `[2, 2, 3, 2]`: bit 1 is set in all four values, `4 % 3` is 1, and bit 0 is set only in 3, `1 % 3` is 1, so the answer is `11`, which is 3. For negatives, look at all 32 bits and, if bit 31 ends up set, subtract `2 ** 32` to turn the pattern back into a negative number.",
+          "code": "def single_number_ii(nums):\n    result = 0\n    for i in range(32):\n        ones = sum((v >> i) & 1 for v in nums)\n        if ones % 3:\n            result |= 1 << i\n    if result >> 31:          # sign bit set\n        result -= 1 << 32\n    return result",
+          "time": "O(32n), which is O(n)",
+          "space": "O(1)",
+          "why": "There are 32 bit positions and each one scans all `n` values. 32 is a fixed number, so the time is still linear in `n`. Only the result and a counter are stored, which removes the dictionary.",
+          "test": "assert single_number_ii([2, 2, 3, 2]) == 3\nassert single_number_ii([0, 1, 0, 1, 0, 1, 99]) == 99\nassert single_number_ii([-2, -2, 1, -2]) == 1\nassert single_number_ii([5, 5, 5, -7]) == -7\nassert single_number_ii([4]) == 4\nassert single_number_ii([-2 ** 31] * 3 + [2 ** 31 - 1]) == 2 ** 31 - 1"
+        },
+        {
+          "name": "Ones and twos in one pass",
+          "idea": "Do all 32 counters at once. Each bit position needs a count that goes 0, 1, 2, then back to 0. Store it in two numbers: `ones` has a bit set where that position's count is 1, and `twos` where it is 2. For each value `v`, first `ones = (ones ^ v) & ~twos` adds `v`'s bits to `ones`, except in positions already at 2. Then `twos = (twos ^ v) & ~ones` moves the right bits into `twos`, and clears positions that just reached 3. After the whole list, `ones` holds the bits seen once, which is the answer. Trace for `[2, 2, 3, 2]` as `(ones, twos)` in binary: start `(00, 00)`, after 2 `(10, 00)`, after 2 `(00, 10)`, after 3 `(01, 00)`, after 2 `(11, 00)`. The answer is `11`, which is 3. Python's endless sign bits behave like any other position, so negatives need no special case.",
+          "code": "def single_number_ii(nums):\n    ones = twos = 0\n    for v in nums:\n        ones = (ones ^ v) & ~twos\n        twos = (twos ^ v) & ~ones\n    return ones",
+          "time": "O(n)",
+          "space": "O(1)",
+          "why": "One pass over the `n` values with a few bitwise steps each, so the fixed factor of 32 from the previous approach is gone. Only two numbers are stored.",
+          "test": "assert single_number_ii([2, 2, 3, 2]) == 3\nassert single_number_ii([0, 1, 0, 1, 0, 1, 99]) == 99\nassert single_number_ii([-2, -2, 1, -2]) == 1\nassert single_number_ii([5, 5, 5, -7]) == -7\nassert single_number_ii([4]) == 4\nassert single_number_ii([-2 ** 31] * 3 + [2 ** 31 - 1]) == 2 ** 31 - 1"
+        }
+      ],
+      "takeaway": "When repeats come in threes, count each bit modulo 3: the leftovers spell out the single value."
+    },
+    {
+      "t": "drill",
+      "lvl": "hard",
+      "title": "Single number III",
+      "tag": "XOR split",
+      "stmt": "Given a list of whole numbers where exactly two different values appear once and every other value appears exactly twice, return the two single values as a sorted list `[smaller, larger]`. Values may be negative or zero.",
+      "ex": "[1, 2, 1, 3, 2, 5]  ->  [3, 5]\n[-1, 0]  ->  [-1, 0]\n[4, 4, 9, -6]  ->  [-6, 9]",
+      "hint": "XOR of the whole list gives `a ^ b`. Any 1 bit in it is a position where `a` and `b` differ. Use it to split the list into two groups.",
+      "approaches": [
+        {
+          "name": "Hash map of counts",
+          "idea": "Count every value and keep the two whose count is 1, then sort them.",
+          "code": "from collections import Counter\n\ndef single_number_iii(nums):\n    counts = Counter(nums)\n    once = [v for v, c in counts.items() if c == 1]\n    return sorted(once)",
+          "time": "O(n)",
+          "space": "O(n)",
+          "why": "One pass to count and one over the keys. Sorting two values is a fixed amount of work. The dictionary holds about `n / 2` keys.",
+          "test": "assert single_number_iii([1, 2, 1, 3, 2, 5]) == [3, 5]\nassert single_number_iii([-1, 0]) == [-1, 0]\nassert single_number_iii([4, 4, 9, -6]) == [-6, 9]\nassert single_number_iii([0, 8]) == [0, 8]\nassert single_number_iii([7, 7, 3, 3, 2, 1]) == [1, 2]"
+        },
+        {
+          "name": "Sort, then walk in pairs",
+          "idea": "Sort a copy. Equal values now sit side by side. Walk with an index `i`: if `s[i]` equals `s[i + 1]` it is a pair, so jump 2. Otherwise `s[i]` is a single value, so keep it and step 1. The values come out in order already.",
+          "code": "def single_number_iii(nums):\n    s = sorted(nums)\n    out = []\n    i = 0\n    while i < len(s):\n        if i + 1 < len(s) and s[i] == s[i + 1]:\n            i += 2\n        else:\n            out.append(s[i])\n            i += 1\n    return out",
+          "time": "O(n log n)",
+          "space": "O(n)",
+          "why": "Sorting `n` values costs `n log n`, and the walk adds only `n`. The sorted copy takes `n` space. This trades the dictionary for a sort, which is slower but shows the pairing idea plainly.",
+          "test": "assert single_number_iii([1, 2, 1, 3, 2, 5]) == [3, 5]\nassert single_number_iii([-1, 0]) == [-1, 0]\nassert single_number_iii([4, 4, 9, -6]) == [-6, 9]\nassert single_number_iii([0, 8]) == [0, 8]\nassert single_number_iii([7, 7, 3, 3, 2, 1]) == [1, 2]"
+        },
+        {
+          "name": "XOR, then split by one bit",
+          "idea": "Call the answers `a` and `b`. XOR of the whole list is `a ^ b`, because the pairs cancel. Since `a != b`, this is not 0, and each of its 1 bits marks a position where `a` and `b` differ. Pick the lowest one with `x & -x`. Now split the list by that bit: `a` goes to one group and `b` to the other, and both copies of every pair land in the same group, because equal values have equal bits. XOR each group and the pairs cancel again, leaving `a` in one and `b` in the other. For `[1, 2, 1, 3, 2, 5]`: the total is `3 ^ 5`, which is `011 ^ 101 = 110`. The lowest set bit is `010`. Values with that bit are 2, 3, 2, which XOR to 3. The rest are 1, 1, 5, which XOR to 5.",
+          "code": "def single_number_iii(nums):\n    x = 0\n    for v in nums:\n        x ^= v              # x is a ^ b\n    low = x & -x            # a bit where they differ\n    a = b = 0\n    for v in nums:\n        if v & low:\n            a ^= v\n        else:\n            b ^= v\n    return sorted([a, b])",
+          "time": "O(n)",
+          "space": "O(1)",
+          "why": "Two passes over the `n` values, each doing one or two bitwise steps. Only a handful of numbers are stored. The single bit `low` does the job the dictionary did: it separates the two answers so that plain XOR can find each one.",
+          "test": "assert single_number_iii([1, 2, 1, 3, 2, 5]) == [3, 5]\nassert single_number_iii([-1, 0]) == [-1, 0]\nassert single_number_iii([4, 4, 9, -6]) == [-6, 9]\nassert single_number_iii([0, 8]) == [0, 8]\nassert single_number_iii([7, 7, 3, 3, 2, 1]) == [1, 2]\nassert single_number_iii([-5, -3]) == [-5, -3]"
+        }
+      ],
+      "takeaway": "When XOR mixes two answers together, any bit where they differ splits the problem into two easy ones."
+    },
+    {
+      "t": "drill",
+      "lvl": "medium",
+      "title": "Divide two integers without multiply or divide",
+      "tag": "shifts",
+      "stmt": "Given whole numbers `dividend` and `divisor` (the divisor is never 0, and both fit in the 32-bit signed range from `-2 ** 31` to `2 ** 31 - 1`), return the quotient without using `*`, `/`, `//` or `%`. Round toward zero, so `7 / -2` gives -3, not -4. If the answer is above `2 ** 31 - 1`, return `2 ** 31 - 1` instead (this only happens for `-2 ** 31` divided by -1).",
+      "ex": "10, 3  ->  3\n7, -2  ->  -3\n-2147483648, -1  ->  2147483647\n0, 5  ->  0",
+      "hint": "Work with the sizes and fix the sign at the end. Then subtract big shifted copies of the divisor, the way long division does.",
+      "approaches": [
+        {
+          "name": "Repeated subtraction",
+          "idea": "Note the sign of the answer: negative when exactly one input is negative. Work with the absolute values `a` and `b`. Subtract `b` from `a` while you can and count the subtractions. The count is the quotient rounded down, which for sizes is the same as rounding toward zero. Put the sign back and clamp.",
+          "code": "MAX = (1 << 31) - 1\n\ndef divide(dividend, divisor):\n    neg = (dividend < 0) != (divisor < 0)\n    a, b = abs(dividend), abs(divisor)\n    q = 0\n    while a >= b:\n        a -= b\n        q += 1\n    q = -q if neg else q\n    return min(q, MAX)",
+          "time": "O(q)",
+          "space": "O(1)",
+          "why": "`q` is the size of the answer, and every round removes just one copy of `b`. Dividing two billion by 1 would take two billion rounds, so this is far too slow for large inputs. Only a few numbers are stored.",
+          "test": "assert divide(10, 3) == 3\nassert divide(7, -2) == -3\nassert divide(-7, 2) == -3\nassert divide(0, 5) == 0\nassert divide(-9, -3) == 3\nassert divide(1, 2) == 0\nassert divide(100, 7) == 14"
+        },
+        {
+          "name": "Doubling the divisor",
+          "idea": "Instead of one copy at a time, remove the biggest doubled copy that fits. Start with `temp = b` and `count = 1`, and keep doubling both with `<< 1` while `temp << 1` still fits in `a`. Subtract `temp`, add `count` to the answer, and start again with what is left. For 22 and 3: the biggest copy is 12 (4 lots), leaving 10; then 6 (2 lots), leaving 4; then 3 (1 lot), leaving 1. Total 4 + 2 + 1 = 7.",
+          "code": "MAX = (1 << 31) - 1\n\ndef divide(dividend, divisor):\n    neg = (dividend < 0) != (divisor < 0)\n    a, b = abs(dividend), abs(divisor)\n    q = 0\n    while a >= b:\n        temp, count = b, 1\n        while a >= temp << 1:\n            temp <<= 1\n            count <<= 1\n        a -= temp\n        q += count\n    q = -q if neg else q\n    return min(q, MAX)",
+          "time": "O(log² n)",
+          "space": "O(1)",
+          "why": "`n` is the size of the dividend. Each outer round at least halves what is left of `a`, so there are about `log n` rounds, and the inner doubling loop takes up to `log n` steps each time. That is `log n` times `log n`. Taking big chunks instead of single copies is what removes the huge loop.",
+          "test": "assert divide(10, 3) == 3\nassert divide(7, -2) == -3\nassert divide(-7, 2) == -3\nassert divide(0, 5) == 0\nassert divide(-9, -3) == 3\nassert divide(1, 2) == 0\nassert divide(22, 3) == 7\nassert divide(-2 ** 31, -1) == 2 ** 31 - 1\nassert divide(-2 ** 31, 1) == -2 ** 31\nassert divide(2 ** 31 - 1, 2) == 2 ** 30 - 1"
+        },
+        {
+          "name": "Long division, one bit at a time",
+          "idea": "This is school long division in base 2. Go through the bit positions `i` from 31 down to 0. If `b << i` (that is, `b` times `2 ** i`) still fits in what is left of `a`, subtract it and set bit `i` of the quotient. Checking `(a >> i) >= b` asks the same question without building a huge number. For 22 and 3: at `i = 2`, 12 fits, so `a` becomes 10 and the quotient is `100`; at `i = 1`, 6 fits, `a` becomes 4 and the quotient is `110`; at `i = 0`, 3 fits, `a` becomes 1 and the quotient is `111`, which is 7. Each bit of the answer is decided once, from the top down.",
+          "code": "MAX = (1 << 31) - 1\n\ndef divide(dividend, divisor):\n    neg = (dividend < 0) != (divisor < 0)\n    a, b = abs(dividend), abs(divisor)\n    q = 0\n    for i in range(31, -1, -1):\n        if (a >> i) >= b:\n            a -= b << i\n            q |= 1 << i\n    q = -q if neg else q\n    return min(q, MAX)",
+          "time": "O(log n)",
+          "space": "O(1)",
+          "why": "One round per bit position: 32 for 32-bit numbers, which is `log n` for the largest `n` allowed. Each round is a shift, a comparison and maybe a subtraction. The doubling approach rebuilt its shifted divisor from scratch every round, but here each position is visited exactly once.",
+          "test": "assert divide(10, 3) == 3\nassert divide(7, -2) == -3\nassert divide(-7, 2) == -3\nassert divide(0, 5) == 0\nassert divide(-9, -3) == 3\nassert divide(1, 2) == 0\nassert divide(22, 3) == 7\nassert divide(-2 ** 31, -1) == 2 ** 31 - 1\nassert divide(-2 ** 31, 1) == -2 ** 31\nassert divide(2 ** 31 - 1, 2) == 2 ** 30 - 1\nassert divide(2 ** 31 - 1, 1) == 2 ** 31 - 1"
+        }
+      ],
+      "takeaway": "Shifting by `i` multiplies by `2 ** i`, so long division in binary needs only shifts and subtraction."
+    },
+    {
+      "t": "drill",
+      "lvl": "medium",
+      "title": "Power set with bitmasks",
+      "tag": "bitmask",
+      "stmt": "Given a list of `n` distinct items, return a list of all `2 ** n` subsets. Each subset is a list that keeps the items in their original order. The subsets themselves may come in any order. The empty list has one subset: the empty list.",
+      "ex": "[1, 2]  ->  [[], [1], [2], [1, 2]]\n[]  ->  [[]]\n[\"x\"]  ->  [[], [\"x\"]]",
+      "hint": "Count from 0 to `2 ** n - 1`. Each number's bits say which items to take.",
+      "approaches": [
+        {
+          "name": "Pick or skip with recursion",
+          "idea": "For item `i`, there are two choices: leave it out, or put it in. Make both choices and recurse on item `i + 1`. When `i` reaches `n`, the current picks form one subset, so save a copy. Undo the pick after the second choice (this is called **backtracking**).",
+          "code": "def power_set(items):\n    out, cur = [], []\n\n    def go(i):\n        if i == len(items):\n            out.append(cur[:])\n            return\n        go(i + 1)              # skip item i\n        cur.append(items[i])   # pick item i\n        go(i + 1)\n        cur.pop()\n\n    go(0)\n    return out",
+          "time": "O(n · 2^n)",
+          "space": "O(n)",
+          "why": "There are `2 ** n` subsets and copying each one costs up to `n`. The recursion is at most `n` calls deep, which is the extra space (the output itself is not counted).",
+          "test": "def norm(subs):\n    return sorted(sorted(map(repr, s)) for s in subs)\n\nassert power_set([]) == [[]]\nassert power_set([\"x\"]) in ([[], [\"x\"]], [[\"x\"], []])\nr = power_set([1, 2, 3])\nassert len(r) == 8\nassert norm(r) == norm([[], [1], [2], [3], [1, 2],\n    [1, 3], [2, 3], [1, 2, 3]])\nassert [1, 3] in r and [3, 1] not in r\nassert len(power_set(list(range(10)))) == 1024"
+        },
+        {
+          "name": "Grow the list",
+          "idea": "Start with just the empty subset. For each item, every subset found so far gets a twin that also has the new item, so the list doubles. For `[1, 2]`: `[[]]`, then `[[], [1]]`, then `[[], [1], [2], [1, 2]]`.",
+          "code": "def power_set(items):\n    out = [[]]\n    for x in items:\n        out += [s + [x] for s in out]\n    return out",
+          "time": "O(n · 2^n)",
+          "space": "O(1)",
+          "why": "The list doubles `n` times, ending at `2 ** n` subsets, and each new subset is a copy of up to `n` items. No recursion, so the only extra space beyond the output is a loop variable.",
+          "test": "def norm(subs):\n    return sorted(sorted(map(repr, s)) for s in subs)\n\nassert power_set([]) == [[]]\nassert power_set([\"x\"]) in ([[], [\"x\"]], [[\"x\"], []])\nr = power_set([1, 2, 3])\nassert len(r) == 8\nassert norm(r) == norm([[], [1], [2], [3], [1, 2],\n    [1, 3], [2, 3], [1, 2, 3]])\nassert [1, 3] in r and [3, 1] not in r\nassert len(power_set(list(range(10)))) == 1024"
+        },
+        {
+          "name": "Bitmask loop",
+          "idea": "Every number `mask` from 0 to `2 ** n - 1` stands for one subset: item `j` is in when bit `j` of `mask` is 1. Loop over all masks and read their bits. For `[1, 2]`: mask `00` gives `[]`, `01` gives `[1]`, `10` gives `[2]` and `11` gives `[1, 2]`. Each subset is built in a single pass over `j`, so items stay in their original order.",
+          "code": "def power_set(items):\n    n = len(items)\n    out = []\n    for mask in range(1 << n):\n        out.append([items[j] for j in range(n)\n                    if mask >> j & 1])\n    return out",
+          "time": "O(n · 2^n)",
+          "space": "O(1)",
+          "why": "`2 ** n` masks, and each one checks `n` bits. No approach can do better, because the answer itself holds about `n * 2 ** n / 2` items. The gain is simplicity: no recursion, no growing list being read while it changes, and any single subset can be built straight from its number.",
+          "test": "def norm(subs):\n    return sorted(sorted(map(repr, s)) for s in subs)\n\nassert power_set([]) == [[]]\nassert power_set([\"x\"]) == [[], [\"x\"]]\nr = power_set([1, 2, 3])\nassert len(r) == 8\nassert norm(r) == norm([[], [1], [2], [3], [1, 2],\n    [1, 3], [2, 3], [1, 2, 3]])\nassert [1, 3] in r and [3, 1] not in r\nassert r[5] == [1, 3]\nassert len(power_set(list(range(10)))) == 1024"
+        }
+      ],
+      "takeaway": "A number from 0 to `2 ** n - 1` is a subset in disguise: its bits are the in or out choices."
+    }
+  ]
+}

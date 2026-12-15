@@ -248,7 +248,7 @@
     {
       "t": "drill",
       "lvl": "beginner",
-      "title": "Sum of first N numbers (recursive)",
+      "title": "Recursive sum of first N numbers",
       "tag": "functional",
       "stmt": "Given a whole number `n`, return `1 + 2 + ... + n` using recursion. If `n` is 0 or negative, return 0.",
       "ex": "5  ->  15\n1  ->  1\n0  ->  0",
@@ -287,7 +287,7 @@
     {
       "t": "drill",
       "lvl": "beginner",
-      "title": "Factorial (recursive)",
+      "title": "Recursive factorial",
       "tag": "functional",
       "stmt": "The **factorial** of `n`, written `n!`, is `1 * 2 * ... * n`, and `0!` is defined as 1. Given `n >= 0`, return `n!` using recursion.",
       "ex": "5  ->  120\n0  ->  1\n1  ->  1",
@@ -317,7 +317,7 @@
     {
       "t": "drill",
       "lvl": "beginner",
-      "title": "Sum of array elements (recursive)",
+      "title": "Recursive sum of array elements",
       "tag": "index",
       "stmt": "Given a list of numbers `arr`, return the sum of all its elements using recursion. The sum of an empty list is 0.",
       "ex": "[1, 2, 3]  ->  6\n[5]  ->  5\n[]  ->  0",
@@ -347,7 +347,7 @@
     {
       "t": "drill",
       "lvl": "beginner",
-      "title": "Reverse a string (recursive)",
+      "title": "Recursive string reversal",
       "tag": "two pointers",
       "stmt": "Given a string `s`, return it reversed, using recursion.",
       "ex": "\"hello\"  ->  \"olleh\"\n\"a\"  ->  \"a\"\n\"\"  ->  \"\"",
@@ -377,7 +377,7 @@
     {
       "t": "drill",
       "lvl": "beginner",
-      "title": "Palindrome string (recursive)",
+      "title": "Recursive palindrome check",
       "tag": "two pointers",
       "stmt": "Given a string `s`, return `True` if it reads exactly the same forwards and backwards (capital letters count as different), using recursion. The empty string is a palindrome.",
       "ex": "\"madam\"  ->  True\n\"ab\"  ->  False\n\"\"  ->  True",
@@ -407,7 +407,7 @@
     {
       "t": "drill",
       "lvl": "easy",
-      "title": "Prime check (recursive)",
+      "title": "Recursive prime check",
       "tag": "divisors",
       "stmt": "A **prime** is a whole number greater than 1 whose only divisors are 1 and itself. Given a whole number `n`, return `True` if it is prime, checking possible divisors recursively.",
       "ex": "7  ->  True\n9  ->  False\n1  ->  False",
@@ -437,7 +437,7 @@
     {
       "t": "drill",
       "lvl": "easy",
-      "title": "Reverse an array (recursive)",
+      "title": "Recursive array reversal",
       "tag": "two pointers",
       "stmt": "Given a list `arr`, reverse it **in place** (change the list itself rather than making a new one) using recursion, and return it.",
       "ex": "[1, 2, 3]  ->  [3, 2, 1]\n[1, 2, 3, 4]  ->  [4, 3, 2, 1]\n[]  ->  []",
@@ -467,7 +467,7 @@
     {
       "t": "drill",
       "lvl": "beginner",
-      "title": "Sorted array check (recursive)",
+      "title": "Recursive sorted array check",
       "tag": "index",
       "stmt": "Given a list of numbers `arr`, return `True` if it is sorted in non-decreasing order (each item is less than or equal to the next), using recursion. Empty and one-item lists are sorted.",
       "ex": "[1, 2, 2, 3]  ->  True\n[3, 1]  ->  False\n[]  ->  True",
@@ -488,7 +488,7 @@
     {
       "t": "drill",
       "lvl": "beginner",
-      "title": "Sum of digits (recursive)",
+      "title": "Recursive sum of digits",
       "tag": "digits",
       "stmt": "Given a whole number `n`, return the sum of its digits using recursion. For a negative number, ignore the minus sign.",
       "ex": "1234  ->  10\n7  ->  7\n-56  ->  11",

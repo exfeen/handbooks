@@ -55,14 +55,15 @@ The DSA & Python Handbook (`docs/python.html`) follows the same look, with these
 
 ### DSA Sheet (chapter 00)
 
-A beginner-to-intermediate sheet: time & space complexity, dry runs, pattern printing, standard library, basic maths, arrays, hashing, strings, recursion, sorting algorithms, arrays (fundamentals, logic building, medium and hard practice) and hashing for subarrays, and binary search (fundamentals, logic building, on the answer, hard practice, 2D arrays). Each topic has plain-English concepts with examples, then practice problems with worked solutions.
+A beginner-to-intermediate sheet: time & space complexity, dry runs, pattern printing, standard library, basic maths, arrays, hashing, strings, recursion, sorting algorithms, arrays (fundamentals, logic building, medium and hard practice) and hashing for subarrays, binary search (fundamentals, logic building, on the answer, hard practice, 2D arrays), medium strings, recursion (implementation, subsequences, backtracking practice), bit manipulation and greedy algorithms. Each topic has plain-English concepts with examples, then practice problems with worked solutions.
 
 - **Source:** one JSON file per topic in `content/python-sheet/` (`00-complexity.json`, `01-dry-runs.json` …). Files are added in name order. Blocks use the same types as the rest of the book (`p`, `h`, `code`, `ul`, `table`, `note`, `guess`, `drill`). Every `h` is a topic and every `drill` is a practice problem; both get a tick box.
 - **Checks:** every `code` block with `out`, every `guess` and every solution's hidden `test` (asserts) is run, and the printed output must match. Em dashes in prose are rejected.
 - **Build:** `python3 .github/scripts/build_python_sheet.py` checks the content, then writes the chapter into the app's chapter list in `docs/python.html` (between `/*sheet:start*/` and `/*sheet:end*/`). Running it again replaces the chapter. `--check` only checks.
-- **Mark as done:** `content/python-sheet/progress.js`, inlined by the build. It adds a pencil tick box to each topic heading and problem title, plus counts in the sidebar and on the chapter page. Progress is saved in the browser (`localStorage` key `dsa-python-handbook:sheet-done`), keyed by section id and title, so renaming a topic or problem resets its tick.
+- **Mark as done:** `content/python-sheet/progress.js`, inlined by the build. It adds a pencil tick box to each topic heading and problem title, plus counts in the sidebar and on the chapter page. Progress is saved in the browser (`localStorage` key `dsa-python-handbook:sheet-done`), keyed by section id and title. When you rename a topic or problem that is already live, add the old and new key to `RENAMED` in `progress.js` so saved ticks carry over.
 - **Start page:** the app used to show its start page for "chapter 0, no section". The build adds a `home` flag so chapter 00 has its own overview page; the start page opens on first load and from the header title.
-- **Adding a topic:** add the next numbered file, e.g. `20-<name>.json`, with an id starting `sheet-`, run the build, then run the smoke test.
+- **Titles:** no bracketed labels in section, topic or problem titles (write "Recursive factorial", not "Factorial (recursive)"). The check rejects them; code such as `print()` is fine.
+- **Adding a topic:** add the next numbered file, e.g. `25-<name>.json`, with an id starting `sheet-`, run the build, then run the smoke test.
 
 ## Rebuild and test
 
@@ -85,5 +86,5 @@ For the Python handbook, open http://localhost:8000/docs/python.html and paste `
 ## Status
 
 - Landing page: done.
-- DSA & Python Handbook (`docs/python.html`): done, including the DSA Sheet (20 sections, 134 concept topics, 168 problems).
+- DSA & Python Handbook (`docs/python.html`): done, including the DSA Sheet (25 sections, 169 concept topics, 226 problems).
 - Other handbooks in `docs/`: not redesigned.

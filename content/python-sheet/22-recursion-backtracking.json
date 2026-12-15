@@ -1,0 +1,863 @@
+{
+  "id": "sheet-recursion-backtracking",
+  "title": "Recursion: backtracking practice",
+  "blurb": "Reuse versus once, duplicate skipping, grids, boards and expressions: the classic backtracking problems.",
+  "blocks": [
+    {
+      "t": "p",
+      "x": "The previous section built the basic tools: the pick or not pick tree, the **choose, explore, undo** rhythm, and pruning. This section uses them on the classic **backtracking** problems. **Backtracking** means building an answer one choice at a time, and stepping back (undoing the last choice) as soon as the partial answer is finished or cannot possibly work. The new ideas here are small changes to that same skeleton: whether an element may be used again, how to stop duplicate answers, how to walk a grid, how to check the rules quickly, and how to tell in advance whether a search will be fast enough."
+    },
+    {
+      "t": "h",
+      "x": "Reusing an element versus using it once"
+    },
+    {
+      "t": "p",
+      "x": "In the pick or not pick tree, each call looks at one index `i` and makes a choice about `nums[i]`. After **skipping** it, we always move on to `i + 1`. The interesting part is what happens after **picking** it:"
+    },
+    {
+      "t": "ul",
+      "x": [
+        "**Use once**: move on to `i + 1`. The element can never be picked again on this path.",
+        "**Reuse allowed**: stay at `i`. The next call may pick the same element again, as many times as it likes, until it finally decides to skip it."
+      ]
+    },
+    {
+      "t": "p",
+      "x": "That one index is the whole difference between **Combination Sum** (each number may be used any number of times) and **Combination Sum II** (each number may be used at most once). The function below has a switch for it."
+    },
+    {
+      "t": "code",
+      "x": "def combos(nums, target, reuse):\n    out, path = [], []\n\n    def go(i, left):\n        if left == 0:\n            out.append(path[:])   # copy: path keeps changing\n            return\n        if i == len(nums) or left < 0:\n            return\n        path.append(nums[i])                # choose\n        go(i if reuse else i + 1, left - nums[i])\n        path.pop()                          # undo\n        go(i + 1, left)                     # skip nums[i]\n\n    go(0, target)\n    return out\n\nprint(combos([2, 3, 5], 8, reuse=True))\nprint(combos([2, 3, 5], 8, reuse=False))",
+      "out": "[[2, 2, 2, 2], [2, 3, 3], [3, 5]]\n[[3, 5]]",
+      "cap": "Staying at i lets 2 appear four times."
+    },
+    {
+      "t": "p",
+      "x": "Here is the reuse tree for `nums = [2, 3]` and `target = 6`, written as `go(i, left)` with the path so far. Each line is one call; indentation shows depth."
+    },
+    {
+      "t": "code",
+      "x": "go(0, 6) []\n  pick 2 -> go(0, 4) [2]\n    pick 2 -> go(0, 2) [2, 2]\n      pick 2 -> go(0, 0) [2, 2, 2]     found\n      skip 2 -> go(1, 2) [2, 2]\n        pick 3 -> left is -1           dead\n        skip 3 -> i is past the end    dead\n    skip 2 -> go(1, 4) [2]\n      pick 3 -> go(1, 1) [2, 3]        nothing fits, dead\n      skip 3 -> dead\n  skip 2 -> go(1, 6) []\n    pick 3 -> go(1, 3) [3]\n      pick 3 -> go(1, 0) [3, 3]        found\n      skip 3 -> dead\n    skip 3 -> dead",
+      "cap": "Answers: [2, 2, 2] and [3, 3]."
+    },
+    {
+      "t": "p",
+      "x": "Notice that `[3, 2]` never appears next to `[2, 3]`. Once a branch skips the 2 it can never come back to it, so every answer lists its numbers in index order. That is why this tree gives each **combination** (a choice where order does not matter) exactly once."
+    },
+    {
+      "t": "note",
+      "k": "gotcha",
+      "x": "Reuse only works when every number is **positive**. If `0` were allowed, picking it would stay at the same `i` with the same `left`, and the recursion would never end. With negative numbers there could be infinitely many answers."
+    },
+    {
+      "t": "h",
+      "x": "Skipping duplicates at the same tree level"
+    },
+    {
+      "t": "p",
+      "x": "When the input itself contains repeated values, the tree can build the **same** answer more than once. Take `[1, 1, 2]` with target `3`, each element used once. The pick or not pick tree finds `[1, 2]` using the first 1, and again using the second 1."
+    },
+    {
+      "t": "code",
+      "x": "def combos(nums, target, reuse):\n    out, path = [], []\n\n    def go(i, left):\n        if left == 0:\n            out.append(path[:])\n            return\n        if i == len(nums) or left < 0:\n            return\n        path.append(nums[i])\n        go(i if reuse else i + 1, left - nums[i])\n        path.pop()\n        go(i + 1, left)\n\n    go(0, target)\n    return out\n\nprint(combos([1, 1, 2], 3, reuse=False))",
+      "out": "[[1, 2], [1, 2]]",
+      "cap": "The same function as above: a duplicate answer."
+    },
+    {
+      "t": "p",
+      "x": "Putting answers in a set afterwards works, but it still explores every repeated branch, which can be a huge waste. The clean fix stops the duplicate branch before it starts. It has two parts:"
+    },
+    {
+      "t": "ul",
+      "x": [
+        "**Sort** the input, so equal values sit next to each other.",
+        "Use the **for-loop form** (next topic): at each call, a loop tries every index `i` from `start` onwards as the **next** element of the answer. Inside that loop, skip an index whose value equals the one just before it: `if i > start and a[i] == a[i - 1]: continue`."
+      ],
+      "ord": true
+    },
+    {
+      "t": "p",
+      "x": "All the choices made by one loop sit at the **same level** of the tree: they are the different options for the same slot in the answer. Trying the value 1 twice for the same slot can only repeat work, because the branch that starts with the first 1 has every element the second 1 could use, and one more besides. Here is the tree for `a = [1, 1, 2]` (indexes 0, 1, 2) and target 3."
+    },
+    {
+      "t": "code",
+      "x": "start 0, path []\n  i=0: pick 1 -> start 1, path [1]\n    i=1: pick 1 -> start 2, path [1, 1]\n      i=2: pick 2 -> sum 4, too big\n    i=2: pick 2 -> path [1, 2]          found\n  i=1: same value as a[0] at this level  SKIPPED\n  i=2: pick 2 -> start 3, path [2]\n    loop is empty, dead",
+      "cap": "The skipped line would have rebuilt [1, 2] a second time."
+    },
+    {
+      "t": "p",
+      "x": "Why `i > start` and not `i > 0`? At the second level the loop starts at `start = 1`, and there `i = 1` is the **first** option for that slot, so it must be allowed. That is how `[1, 1]` can still be built when the target asks for it. Only the second and later equal values **in the same loop** are skipped."
+    },
+    {
+      "t": "code",
+      "x": "def combos_once(nums, target):\n    a = sorted(nums)\n    out, path = [], []\n\n    def go(start, left):\n        if left == 0:\n            out.append(path[:])\n            return\n        for i in range(start, len(a)):\n            if i > start and a[i] == a[i - 1]:\n                continue          # same value, same slot\n            if a[i] > left:\n                break             # sorted: rest are bigger\n            path.append(a[i])\n            go(i + 1, left - a[i])\n            path.pop()\n\n    go(0, target)\n    return out\n\nprint(combos_once([1, 1, 2], 3))\nprint(combos_once([2, 1, 2, 1, 1], 4))",
+      "out": "[[1, 2]]\n[[1, 1, 2], [2, 2]]"
+    },
+    {
+      "t": "note",
+      "k": "tip",
+      "x": "Sorting also gives free pruning: once `a[i]` is bigger than what is left, every later value is bigger too, so `break` ends the whole loop instead of `continue` trying each one."
+    },
+    {
+      "t": "h",
+      "x": "The for-loop form versus the take or skip form"
+    },
+    {
+      "t": "p",
+      "x": "There are two common ways to write the same search. Both visit every subset of `[1, 2, 3]`, but the trees have different shapes."
+    },
+    {
+      "t": "ul",
+      "x": [
+        "**Take or skip**: each call decides about **one** element (take it or skip it), so every node has two children. The tree has depth `n`, and the answers are the **leaves** (the calls at the bottom).",
+        "**For-loop**: each call is already a valid partial answer, and its loop picks **which element comes next**, from `start` onwards. Every node can be an answer, and the tree is only as deep as the longest answer."
+      ]
+    },
+    {
+      "t": "code",
+      "x": "nums = [1, 2, 3]\n\ndef take_skip(i, path, out):\n    if i == len(nums):\n        out.append(path[:])      # answers at the leaves\n        return\n    path.append(nums[i])\n    take_skip(i + 1, path, out)  # take\n    path.pop()\n    take_skip(i + 1, path, out)  # skip\n\ndef for_loop(start, path, out):\n    out.append(path[:])          # every node is an answer\n    for i in range(start, len(nums)):\n        path.append(nums[i])\n        for_loop(i + 1, path, out)\n        path.pop()\n\na, b = [], []\ntake_skip(0, [], a)\nfor_loop(0, [], b)\nprint(a)\nprint(b)",
+      "out": "[[1, 2, 3], [1, 2], [1, 3], [1], [2, 3], [2], [3], []]\n[[], [1], [1, 2], [1, 2, 3], [1, 3], [2], [2, 3], [3]]",
+      "cap": "Same 8 subsets, different order."
+    },
+    {
+      "t": "p",
+      "x": "The for-loop form lists subsets in **sorted** (dictionary) order, because it records a path before extending it and tries the choices from smallest index up. That is often handy when a problem asks for sorted output."
+    },
+    {
+      "t": "table",
+      "head": [
+        "Use this form",
+        "When the problem",
+        "Examples"
+      ],
+      "rows": [
+        [
+          "Take or skip",
+          "is a yes or no decision per element, or you want to count, or later turn it into dynamic programming",
+          "Subset sums, count subsequences with sum K, M colouring (one colour choice per vertex)"
+        ],
+        [
+          "For-loop",
+          "needs duplicate skipping, answers of a fixed size, or picking where the next piece ends",
+          "Combination Sum II, Subsets II, Combination Sum III, palindrome partitioning"
+        ]
+      ]
+    },
+    {
+      "t": "note",
+      "k": "why",
+      "x": "The duplicate-skipping rule needs to see all options for one slot side by side in a single loop. In the take or skip form those options are spread over different depths, so the same rule is awkward to write there."
+    },
+    {
+      "t": "h",
+      "x": "Grid backtracking: mark, explore, unmark"
+    },
+    {
+      "t": "p",
+      "x": "Many puzzles happen on a **grid** (a list of rows). A path moves from a cell to one of its four neighbours: up, down, left or right. Two rules make grid search work:"
+    },
+    {
+      "t": "ul",
+      "x": [
+        "**Bounds check**: a neighbour `(nr, nc)` is only real if `0 <= nr < rows` and `0 <= nc < cols`. Check this first, before reading `grid[nr][nc]`, or Python raises `IndexError` (or worse, a negative index quietly wraps to the other side).",
+        "**Mark, explore, unmark**: mark a cell as visited before exploring from it, so the path cannot walk in circles. When the call returns, **unmark** it, so that other paths may use that cell. This is choose, explore, undo, applied to cells."
+      ]
+    },
+    {
+      "t": "code",
+      "x": "DIRS = [(1, 0), (0, -1), (0, 1), (-1, 0)]\n\ndef count_paths(grid):\n    R, C = len(grid), len(grid[0])\n    seen = [[False] * C for _ in range(R)]\n\n    def go(r, c):\n        if r == R - 1 and c == C - 1:\n            return 1\n        seen[r][c] = True                  # mark\n        total = 0\n        for dr, dc in DIRS:\n            nr, nc = r + dr, c + dc\n            if (0 <= nr < R and 0 <= nc < C\n                    and grid[nr][nc] == 1\n                    and not seen[nr][nc]):\n                total += go(nr, nc)        # explore\n        seen[r][c] = False                 # unmark\n        return total\n\n    return go(0, 0)\n\nprint(count_paths([[1, 1, 1], [1, 1, 1], [1, 1, 1]]))\nprint(count_paths([[1, 1, 0], [0, 1, 1], [0, 0, 1]]))",
+      "out": "12\n1",
+      "cap": "Paths from top-left to bottom-right that never revisit a cell."
+    },
+    {
+      "t": "p",
+      "x": "A 3 by 3 open grid has 12 such paths. Leave out the unmark line and you get a smaller, wrong number: the first path to finish leaves its cells marked forever, so later paths find them blocked."
+    },
+    {
+      "t": "code",
+      "x": "DIRS = [(1, 0), (0, -1), (0, 1), (-1, 0)]\n\ndef count_paths_buggy(grid):\n    R, C = len(grid), len(grid[0])\n    seen = [[False] * C for _ in range(R)]\n\n    def go(r, c):\n        if r == R - 1 and c == C - 1:\n            return 1\n        seen[r][c] = True\n        total = 0\n        for dr, dc in DIRS:\n            nr, nc = r + dr, c + dc\n            if (0 <= nr < R and 0 <= nc < C\n                    and grid[nr][nc] == 1\n                    and not seen[nr][nc]):\n                total += go(nr, nc)\n        return total                       # forgot to unmark\n\n    return go(0, 0)\n\nprint(count_paths_buggy([[1, 1, 1], [1, 1, 1], [1, 1, 1]]))",
+      "out": "2",
+      "cap": "Forgetting to unmark finds only 2 of the 12 paths."
+    },
+    {
+      "t": "note",
+      "k": "tip",
+      "x": "Instead of a separate `seen` grid you can overwrite the cell itself (for example with `'#'` or `0`) and write the old value back afterwards. It saves memory, but the function must always restore the grid, even when it returns early."
+    },
+    {
+      "t": "h",
+      "x": "Constant-time constraint checks with sets"
+    },
+    {
+      "t": "p",
+      "x": "In a puzzle like **N Queens** (place `n` queens on an `n` by `n` board so that no two attack each other), each placement must be checked against the queens already on the board. Scanning the board for every check costs `O(n)` or more. Instead, keep a few **sets** that remember which lines are already taken, so each check is one `in` test: `O(1)` on average."
+    },
+    {
+      "t": "p",
+      "x": "Place one queen per row, so rows never clash. Columns are easy: a set of used column numbers. Diagonals need a small trick:"
+    },
+    {
+      "t": "ul",
+      "x": [
+        "On a **down-right diagonal** (like `\\`), every cell has the same value of `r - c`.",
+        "On a **down-left diagonal** (like `/`), every cell has the same value of `r + c`."
+      ]
+    },
+    {
+      "t": "p",
+      "x": "Here are both numbers for a 4 by 4 board, written as `r - c / r + c`. Cells with the same first number share one diagonal; cells with the same second number share the other."
+    },
+    {
+      "t": "table",
+      "head": [
+        "row",
+        "c = 0",
+        "c = 1",
+        "c = 2",
+        "c = 3"
+      ],
+      "rows": [
+        [
+          "r = 0",
+          "0 / 0",
+          "-1 / 1",
+          "-2 / 2",
+          "-3 / 3"
+        ],
+        [
+          "r = 1",
+          "1 / 1",
+          "0 / 2",
+          "-1 / 3",
+          "-2 / 4"
+        ],
+        [
+          "r = 2",
+          "2 / 2",
+          "1 / 3",
+          "0 / 4",
+          "-1 / 5"
+        ],
+        [
+          "r = 3",
+          "3 / 3",
+          "2 / 4",
+          "1 / 5",
+          "0 / 6"
+        ]
+      ]
+    },
+    {
+      "t": "code",
+      "x": "def count_queens(n):\n    cols, diag, anti = set(), set(), set()\n\n    def go(r):\n        if r == n:\n            return 1\n        total = 0\n        for c in range(n):\n            if c in cols or r - c in diag or r + c in anti:\n                continue                       # O(1) check\n            cols.add(c); diag.add(r - c); anti.add(r + c)\n            total += go(r + 1)\n            cols.remove(c); diag.remove(r - c)\n            anti.remove(r + c)\n        return total\n\n    return go(0)\n\nprint([count_queens(n) for n in range(1, 9)])",
+      "out": "[1, 0, 0, 2, 10, 4, 40, 92]",
+      "cap": "Number of ways to place n queens, for n = 1 to 8."
+    },
+    {
+      "t": "p",
+      "x": "**Sudoku** uses the same idea with three groups of sets: one set per row, one per column and one per 3 by 3 **box**. A digit may go in cell `(r, c)` only if it is in none of the three. The box number for a cell is `(r // 3) * 3 + c // 3`, which numbers the boxes 0 to 8, left to right and top to bottom."
+    },
+    {
+      "t": "code",
+      "x": "for r in range(9):\n    print(\" \".join(str((r // 3) * 3 + c // 3)\n                   for c in range(9)))",
+      "out": "0 0 0 1 1 1 2 2 2\n0 0 0 1 1 1 2 2 2\n0 0 0 1 1 1 2 2 2\n3 3 3 4 4 4 5 5 5\n3 3 3 4 4 4 5 5 5\n3 3 3 4 4 4 5 5 5\n6 6 6 7 7 7 8 8 8\n6 6 6 7 7 7 8 8 8\n6 6 6 7 7 7 8 8 8",
+      "cap": "The box number of every cell."
+    },
+    {
+      "t": "note",
+      "k": "perf",
+      "x": "With sets, placing or removing a digit is three `add` or `remove` calls, and checking is three `in` tests. Scanning the row, column and box instead costs 27 reads per check, and a Sudoku search makes thousands of checks."
+    },
+    {
+      "t": "h",
+      "x": "Building expressions: running value and last operand"
+    },
+    {
+      "t": "p",
+      "x": "In **Expression Add Operators** you put `+`, `-`, `*` or nothing between the digits of a string and keep the expressions that equal a target. Building the expression left to right is easy. Working out its value as you go is the tricky part, because `*` binds tighter than `+` and `-`: in `2+3*4`, the `3*4` happens first."
+    },
+    {
+      "t": "p",
+      "x": "The fix is to carry two numbers down the recursion: `value`, the result of the expression so far, and `last`, the **last operand** that was added (with its sign). An **operand** is one of the numbers being combined. When a `*` arrives, take `last` back out of `value` and add `last * x` instead:"
+    },
+    {
+      "t": "ul",
+      "x": [
+        "`+ x`: `value + x`, and `last` becomes `x`.",
+        "`- x`: `value - x`, and `last` becomes `-x`.",
+        "`* x`: `value - last + last * x`, and `last` becomes `last * x`."
+      ]
+    },
+    {
+      "t": "table",
+      "head": [
+        "Step",
+        "Expression",
+        "value",
+        "last",
+        "Working"
+      ],
+      "rows": [
+        [
+          "take 2",
+          "2",
+          "2",
+          "2",
+          "the first number"
+        ],
+        [
+          "+ 3",
+          "2+3",
+          "5",
+          "3",
+          "2 + 3"
+        ],
+        [
+          "* 4",
+          "2+3*4",
+          "14",
+          "12",
+          "5 - 3 + 3 * 4"
+        ],
+        [
+          "- 1",
+          "2+3*4-1",
+          "13",
+          "-1",
+          "14 - 1"
+        ],
+        [
+          "* 5",
+          "2+3*4-1*5",
+          "9",
+          "-5",
+          "13 - (-1) + (-1) * 5"
+        ]
+      ]
+    },
+    {
+      "t": "p",
+      "x": "Each `*` undoes the last addition and redoes it with the product. Chains of `*` keep working, because `last` then holds the whole product so far."
+    },
+    {
+      "t": "p",
+      "x": "The second rule is about numbers with a **leading zero**. Putting nothing between digits joins them into one longer number, but a number like `05` is not a valid way to write five, so the operand `05` is not allowed. A single `0` is fine. Python agrees: `05` is not even legal Python code."
+    },
+    {
+      "t": "code",
+      "x": "for text in [\"0\", \"5\", \"05\"]:\n    try:\n        print(text, \"->\", eval(text))\n    except SyntaxError:\n        print(text, \"-> SyntaxError\")",
+      "out": "0 -> 0\n5 -> 5\n05 -> SyntaxError"
+    },
+    {
+      "t": "p",
+      "x": "In code, when the operand starts at position `i` and `num[i] == '0'`, only the one-digit operand `0` is tried; the loop that grows longer operands stops straight away."
+    },
+    {
+      "t": "code",
+      "x": "def add_ops(num, target):\n    out = []\n\n    def go(i, expr, value, last):\n        if i == len(num):\n            if value == target:\n                out.append(expr)\n            return\n        for j in range(i, len(num)):\n            if j > i and num[i] == \"0\":\n                break                  # no \"05\" operands\n            s = num[i:j + 1]\n            x = int(s)\n            if i == 0:\n                go(j + 1, s, x, x)\n                continue\n            go(j + 1, expr + \"+\" + s, value + x, x)\n            go(j + 1, expr + \"-\" + s, value - x, -x)\n            go(j + 1, expr + \"*\" + s,\n               value - last + last * x, last * x)\n\n    go(0, \"\", 0, 0)\n    return out\n\nprint(add_ops(\"105\", 5))\nprint(add_ops(\"123\", 6))",
+      "out": "['1*0+5', '10-5']\n['1+2+3', '1*2*3']"
+    },
+    {
+      "t": "h",
+      "x": "Estimating the cost of a backtracking search"
+    },
+    {
+      "t": "p",
+      "x": "A backtracking search is a tree of calls. A rough size for that tree is **branching factor to the power of depth**: if every call makes up to `b` recursive calls and the recursion goes `d` levels deep, there are at most about `b^d` calls at the bottom. Multiply by the work done per call (often copying an answer of length `d`) to get the running time."
+    },
+    {
+      "t": "table",
+      "head": [
+        "Problem",
+        "Branching",
+        "Depth",
+        "Rough cost"
+      ],
+      "rows": [
+        [
+          "All subsets",
+          "2 (take or skip)",
+          "n",
+          "O(2^n · n)"
+        ],
+        [
+          "All permutations",
+          "n, then n-1, ...",
+          "n",
+          "O(n! · n)"
+        ],
+        [
+          "Phone letters",
+          "up to 4 letters",
+          "n digits",
+          "O(4^n · n)"
+        ],
+        [
+          "Palindrome partitioning",
+          "2 (cut or not)",
+          "n - 1 gaps",
+          "O(2^n · n)"
+        ],
+        [
+          "N Queens",
+          "n, then fewer",
+          "n rows",
+          "under O(n!)"
+        ],
+        [
+          "Sudoku",
+          "9 digits",
+          "empty cells",
+          "O(9^e), in theory"
+        ],
+        [
+          "Expression add operators",
+          "4 (+, -, *, join)",
+          "n - 1 gaps",
+          "O(4^n · n)"
+        ]
+      ]
+    },
+    {
+      "t": "p",
+      "x": "These are **upper bounds**. **Pruning** (abandoning a branch as soon as it breaks a rule) can cut the real tree down enormously, because removing one node near the top removes everything below it. The code below counts the calls made while placing 6 queens, first with no checks until the very end, then with the set checks from the topic above."
+    },
+    {
+      "t": "code",
+      "x": "def nodes_no_pruning(n, r=0):\n    if r == n:\n        return 1\n    return 1 + sum(nodes_no_pruning(n, r + 1)\n                   for c in range(n))\n\ndef nodes_pruned(n):\n    cols, diag, anti = set(), set(), set()\n\n    def go(r):\n        count = 1\n        if r == n:\n            return count\n        for c in range(n):\n            if c in cols or r - c in diag or r + c in anti:\n                continue\n            cols.add(c); diag.add(r - c); anti.add(r + c)\n            count += go(r + 1)\n            cols.remove(c); diag.remove(r - c)\n            anti.remove(r + c)\n        return count\n\n    return go(0)\n\nprint(nodes_no_pruning(6))\nprint(nodes_pruned(6))",
+      "out": "55987\n153",
+      "cap": "Calls made for 6 queens: without and with pruning."
+    },
+    {
+      "t": "p",
+      "x": "Pruning made the search more than 350 times smaller here, and the gap grows quickly with `n`. As a rule of thumb, Python manages around ten million simple steps per second, so a bound like `2^20 · 20` (about 20 million) is fine, while `2^30` is not. If the bound is too big, look for stronger pruning, or for a different method such as dynamic programming."
+    },
+    {
+      "t": "note",
+      "k": "ask",
+      "x": "Interviewers often ask for the complexity of a backtracking solution. A good answer names the branching factor and the depth, gives the `b^d` bound times the work per answer, and then says that pruning makes the real number much smaller in practice."
+    },
+    {
+      "t": "p",
+      "x": "Time to practise. The first four problems drill the reuse and duplicate rules. The rest are harder searches over strings, grids, boards and graphs. For each one, first sketch the tree: what is one choice, how deep does it go, and what makes a branch dead?"
+    },
+    {
+      "t": "drill",
+      "lvl": "medium",
+      "title": "Combination sum",
+      "tag": "reuse",
+      "stmt": "Given a list of **distinct** positive whole numbers `cands` and a positive whole number `target`, return every combination of numbers from `cands` that adds up to `target`. Each number may be used **any number of times**. Two combinations are the same if they use the same numbers the same number of times, so list each one once. Write each combination in non-decreasing order and return the list of combinations sorted. Return `[]` if there are none, including when `cands` is empty.",
+      "ex": "[2, 3, 6, 7], 7  ->  [[2, 2, 3], [7]]\n[2, 3, 5], 8  ->  [[2, 2, 2, 2], [2, 3, 3], [3, 5]]\n[2], 1  ->  []",
+      "hint": "After picking a number, call the next level with the same index, not the next one.",
+      "approaches": [
+        {
+          "name": "Try every multiset",
+          "idea": "Sort the numbers. An answer can have at most `target // smallest` numbers in it. For every size up to that, use `combinations_with_replacement` to list every way of choosing that many numbers (repeats allowed, in sorted order), and keep those that add up to `target`.",
+          "code": "from itertools import combinations_with_replacement\n\ndef combination_sum(cands, target):\n    cands = sorted(cands)\n    if not cands:\n        return []\n    out = []\n    longest = target // cands[0]\n    for size in range(1, longest + 1):\n        for c in combinations_with_replacement(\n                cands, size):\n            if sum(c) == target:\n                out.append(list(c))\n    return sorted(out)",
+          "time": "O(n^L · L)",
+          "space": "O(L)",
+          "why": "`L` is `target // smallest`, the longest possible answer, and `n` is the number of candidates. For each size up to `L` there are fewer than `n^L` multisets, and summing one costs `O(L)`. Most multisets are far too big or too small, but this method builds and sums them anyway. Only one multiset is held at a time (the answer list aside).",
+          "test": "assert combination_sum([2, 3, 6, 7], 7) == [[2, 2, 3], [7]]\nassert combination_sum([2, 3, 5], 8) == [\n    [2, 2, 2, 2], [2, 3, 3], [3, 5]]\nassert combination_sum([7, 3, 2, 6], 7) == [[2, 2, 3], [7]]\nassert combination_sum([2], 1) == []\nassert combination_sum([], 5) == []\nassert combination_sum([1], 3) == [[1, 1, 1]]\nassert combination_sum([5, 10], 10) == [[5, 5], [10]]"
+        },
+        {
+          "name": "Backtracking with reuse and pruning",
+          "idea": "Sort the numbers and use the for-loop form. The loop tries each index `i` from `start` as the next number; after picking `cands[i]` the next call starts at `i` again, so the number may repeat, but never goes back to smaller indexes, so no combination is built twice. Since the list is sorted, as soon as `cands[i]` is bigger than what is left, `break`.",
+          "code": "def combination_sum(cands, target):\n    cands = sorted(cands)\n    out, path = [], []\n\n    def go(start, left):\n        if left == 0:\n            out.append(path[:])\n            return\n        for i in range(start, len(cands)):\n            if cands[i] > left:\n                break        # the rest are bigger\n            path.append(cands[i])\n            go(i, left - cands[i])   # i: reuse ok\n            path.pop()\n\n    go(0, target)\n    return out",
+          "time": "O(n^L · L)",
+          "space": "O(L)",
+          "why": "The worst-case bound is the same: depth at most `L`, up to `n` choices per level, and `O(L)` to copy each answer. In practice it is much faster, because a branch dies the moment its sum passes `target`, and `break` skips all larger numbers at once instead of building every too-big multiset. The recursion stack and the path hold at most `L` items. Answers come out already sorted, because the loop tries smaller numbers first.",
+          "test": "assert combination_sum([2, 3, 6, 7], 7) == [[2, 2, 3], [7]]\nassert combination_sum([2, 3, 5], 8) == [\n    [2, 2, 2, 2], [2, 3, 3], [3, 5]]\nassert combination_sum([7, 3, 2, 6], 7) == [[2, 2, 3], [7]]\nassert combination_sum([2], 1) == []\nassert combination_sum([], 5) == []\nassert combination_sum([1], 3) == [[1, 1, 1]]\nassert combination_sum([5, 10], 10) == [[5, 5], [10]]\nassert len(combination_sum([2, 3, 5, 7], 30)) == 45"
+        }
+      ],
+      "takeaway": "Staying at index `i` after picking is all it takes to allow reuse."
+    },
+    {
+      "t": "drill",
+      "lvl": "medium",
+      "title": "Combination sum II",
+      "tag": "no reuse, duplicates",
+      "stmt": "Given a list of positive whole numbers `cands`, which **may contain repeats**, and a positive whole number `target`, return every distinct combination that adds up to `target`. Each list position may be used **at most once**, so a value can appear in a combination as many times as it appears in `cands`. Write each combination in non-decreasing order, list each distinct combination once, and return them sorted. Return `[]` if there are none.",
+      "ex": "[10, 1, 2, 7, 6, 1, 5], 8  ->  [[1, 1, 6], [1, 2, 5], [1, 7], [2, 6]]\n[2, 5, 2, 1, 2], 5  ->  [[1, 2, 2], [5]]\n[4], 3  ->  []",
+      "hint": "Sort, then never try the same value twice for the same slot of the answer.",
+      "approaches": [
+        {
+          "name": "Every subset, then remove repeats",
+          "idea": "Sort the list. Each whole number `mask` from `0` to `2^n - 1` describes one subset: bit `i` set means `a[i]` is in it. Keep the subsets that add up to `target`. Because the list is sorted, equal combinations become equal tuples, so a set removes the repeats.",
+          "code": "def combination_sum2(cands, target):\n    a = sorted(cands)\n    n = len(a)\n    found = set()\n    for mask in range(1 << n):\n        pick = [a[i] for i in range(n)\n                if mask >> i & 1]\n        if sum(pick) == target:\n            found.add(tuple(pick))\n    return sorted(list(t) for t in found)",
+          "time": "O(2^n · n)",
+          "space": "O(2^n · n)",
+          "why": "There are `2^n` masks, and building and summing each subset reads all `n` bits. The set can hold many combinations of up to `n` numbers each in the worst case. Repeated values still cost full work: with ten 1s, the subset `[1, 1]` is built 45 separate times.",
+          "test": "assert combination_sum2([10, 1, 2, 7, 6, 1, 5], 8) == [\n    [1, 1, 6], [1, 2, 5], [1, 7], [2, 6]]\nassert combination_sum2([2, 5, 2, 1, 2], 5) == [\n    [1, 2, 2], [5]]\nassert combination_sum2([4], 3) == []\nassert combination_sum2([3], 3) == [[3]]\nassert combination_sum2([], 3) == []\nassert combination_sum2([1, 1, 1, 1], 2) == [[1, 1]]\nassert combination_sum2([2, 2, 2], 6) == [[2, 2, 2]]"
+        },
+        {
+          "name": "Sort, skip same-level duplicates, prune",
+          "idea": "Sort, then use the for-loop form. After picking `a[i]`, recurse from `i + 1`, so each position is used at most once. In each loop, skip `i` when `i > start and a[i] == a[i - 1]`: that value has already been tried for this slot. Break as soon as `a[i]` is bigger than what is left.",
+          "code": "def combination_sum2(cands, target):\n    a = sorted(cands)\n    out, path = [], []\n\n    def go(start, left):\n        if left == 0:\n            out.append(path[:])\n            return\n        for i in range(start, len(a)):\n            if i > start and a[i] == a[i - 1]:\n                continue     # same value, same slot\n            if a[i] > left:\n                break\n            path.append(a[i])\n            go(i + 1, left - a[i])\n            path.pop()\n\n    go(0, target)\n    return out",
+          "time": "O(2^n · n)",
+          "space": "O(n)",
+          "why": "In the worst case the tree still has up to `2^n` nodes (one per subset), and copying an answer costs up to `O(n)`. But the duplicate rule means each distinct combination is built only once, so with many repeated values the tree is far smaller than `2^n`, and the `break` removes every branch whose sum is already too big. Extra space is the path and the recursion stack, both at most `n` deep, plus the output.",
+          "test": "assert combination_sum2([10, 1, 2, 7, 6, 1, 5], 8) == [\n    [1, 1, 6], [1, 2, 5], [1, 7], [2, 6]]\nassert combination_sum2([2, 5, 2, 1, 2], 5) == [\n    [1, 2, 2], [5]]\nassert combination_sum2([4], 3) == []\nassert combination_sum2([3], 3) == [[3]]\nassert combination_sum2([], 3) == []\nassert combination_sum2([1, 1, 1, 1], 2) == [[1, 1]]\nassert combination_sum2([2, 2, 2], 6) == [[2, 2, 2]]\nassert combination_sum2([1] * 30, 30) == [[1] * 30]"
+        }
+      ],
+      "takeaway": "Duplicates are removed by not trying the same value twice in one loop, not by cleaning up afterwards."
+    },
+    {
+      "t": "drill",
+      "lvl": "easy",
+      "title": "Subset sums",
+      "tag": "take or skip",
+      "stmt": "Given a list of whole numbers `nums` (they may be negative or repeated), return the sum of **every** subset, sorted from smallest to largest. A list of length `n` has `2^n` subsets, including the empty subset (sum 0) and the whole list, so the answer has exactly `2^n` numbers. Keep repeated sums.",
+      "ex": "[2, 3]  ->  [0, 2, 3, 5]\n[1, 1]  ->  [0, 1, 1, 2]\n[]  ->  [0]",
+      "hint": "Each element is either in the subset or not. Carry the running sum down the tree.",
+      "approaches": [
+        {
+          "name": "Bitmask for each subset",
+          "idea": "Every number `mask` from `0` to `2^n - 1` stands for one subset: bit `i` set means `nums[i]` is included. Add up the chosen elements for each mask, then sort.",
+          "code": "def subset_sums(nums):\n    n = len(nums)\n    sums = []\n    for mask in range(1 << n):\n        s = 0\n        for i in range(n):\n            if mask >> i & 1:\n                s += nums[i]\n        sums.append(s)\n    return sorted(sums)",
+          "time": "O(2^n · n)",
+          "space": "O(2^n)",
+          "why": "There are `2^n` masks and each one checks `n` bits, giving `2^n · n`. Sorting `2^n` numbers costs `2^n · log(2^n)`, which is also `2^n · n`. The answer list itself holds `2^n` numbers.",
+          "test": "assert subset_sums([2, 3]) == [0, 2, 3, 5]\nassert subset_sums([]) == [0]\nassert subset_sums([5]) == [0, 5]\nassert subset_sums([1, 1]) == [0, 1, 1, 2]\nassert subset_sums([-1, 2]) == [-1, 0, 1, 2]\nassert subset_sums([3, 1, 2]) == [0, 1, 2, 3, 3, 4, 5, 6]\nassert len(subset_sums(list(range(10)))) == 1024"
+        },
+        {
+          "name": "Take or skip recursion",
+          "idea": "Walk the pick or not pick tree, carrying the running sum. At index `i`, branch once with `nums[i]` added and once without. At the bottom (`i == n`), record the sum. Sort at the end.",
+          "code": "def subset_sums(nums):\n    sums = []\n\n    def go(i, s):\n        if i == len(nums):\n            sums.append(s)\n            return\n        go(i + 1, s + nums[i])   # take\n        go(i + 1, s)             # skip\n\n    go(0, 0)\n    return sorted(sums)",
+          "time": "O(2^n · n)",
+          "space": "O(2^n)",
+          "why": "The tree has `2^n` leaves and about `2^n` inner calls, each doing `O(1)` work, so building the sums is only `O(2^n)`: the running sum removes the `n`-step adding loop of the bitmask version. The final sort of `2^n` numbers still costs `O(2^n · n)`. The stack is only `n` deep; the output takes `2^n`.",
+          "test": "assert subset_sums([2, 3]) == [0, 2, 3, 5]\nassert subset_sums([]) == [0]\nassert subset_sums([5]) == [0, 5]\nassert subset_sums([1, 1]) == [0, 1, 1, 2]\nassert subset_sums([-1, 2]) == [-1, 0, 1, 2]\nassert subset_sums([3, 1, 2]) == [0, 1, 2, 3, 3, 4, 5, 6]\nassert len(subset_sums(list(range(10)))) == 1024"
+        },
+        {
+          "name": "Grow a sorted list by merging",
+          "idea": "Start with `[0]`, the sums using no elements. For each element `x`, the new sums are the old ones plus the old ones with `x` added. If the old list is sorted, adding `x` to every value keeps it sorted, so the two halves can be **merged** (like in merge sort) in one pass instead of sorted.",
+          "code": "def subset_sums(nums):\n    sums = [0]\n    for x in nums:\n        more = [s + x for s in sums]   # sorted too\n        merged, i, j = [], 0, 0\n        while i < len(sums) and j < len(more):\n            if sums[i] <= more[j]:\n                merged.append(sums[i]); i += 1\n            else:\n                merged.append(more[j]); j += 1\n        merged += sums[i:] + more[j:]\n        sums = merged\n    return sums",
+          "time": "O(2^n)",
+          "space": "O(2^n)",
+          "why": "Step `k` builds and merges two lists of length `2^(k-1)`, so the work is `1 + 2 + 4 + ... + 2^n`, which is less than `2^(n+1)`. That is `O(2^n)`, and since the answer itself has `2^n` numbers, no method can do better. Keeping the list sorted at every step removes the final sort. The lists take `O(2^n)` space.",
+          "test": "assert subset_sums([2, 3]) == [0, 2, 3, 5]\nassert subset_sums([]) == [0]\nassert subset_sums([5]) == [0, 5]\nassert subset_sums([1, 1]) == [0, 1, 1, 2]\nassert subset_sums([-1, 2]) == [-1, 0, 1, 2]\nassert subset_sums([3, 1, 2]) == [0, 1, 2, 3, 3, 4, 5, 6]\nassert len(subset_sums(list(range(10)))) == 1024\nassert subset_sums([-3, -3]) == [-6, -3, -3, 0]"
+        }
+      ],
+      "takeaway": "When the output itself has `2^n` items, aim to spend `O(1)` per item, and avoid a final sort if the order can be kept along the way."
+    },
+    {
+      "t": "drill",
+      "lvl": "medium",
+      "title": "Subsets with duplicates",
+      "tag": "duplicate skip",
+      "stmt": "Given a list of whole numbers `nums` that **may contain repeats**, return every **distinct** subset. Two subsets are the same if they contain the same values the same number of times. Write each subset in non-decreasing order and return the list of subsets sorted (so `[]` comes first). For an empty list return `[[]]`.",
+      "ex": "[1, 2, 2]  ->  [[], [1], [1, 2], [1, 2, 2], [2], [2, 2]]\n[0]  ->  [[], [0]]\n[]  ->  [[]]",
+      "hint": "Sort first. In the for-loop form, each loop should try each distinct value only once.",
+      "approaches": [
+        {
+          "name": "Every subset, then remove repeats",
+          "idea": "Sort the list, list all `2^n` subsets with a bitmask, and store each one as a tuple in a set. Equal subsets of a sorted list are equal tuples, so the set keeps one copy of each.",
+          "code": "def subsets_with_dup(nums):\n    a = sorted(nums)\n    n = len(a)\n    seen = set()\n    for mask in range(1 << n):\n        seen.add(tuple(a[i] for i in range(n)\n                       if mask >> i & 1))\n    return sorted(list(t) for t in seen)",
+          "time": "O(2^n · n)",
+          "space": "O(2^n · n)",
+          "why": "`2^n` masks, each read bit by bit in `O(n)`. Sorting the distinct subsets adds at most `O(2^n · n · n)` in theory, but there are often far fewer distinct subsets than masks. The set stores up to `2^n` tuples of up to `n` numbers. The waste is in building every repeated subset before throwing it away.",
+          "test": "assert subsets_with_dup([1, 2, 2]) == [\n    [], [1], [1, 2], [1, 2, 2], [2], [2, 2]]\nassert subsets_with_dup([0]) == [[], [0]]\nassert subsets_with_dup([]) == [[]]\nassert subsets_with_dup([2, 2, 2]) == [\n    [], [2], [2, 2], [2, 2, 2]]\nassert subsets_with_dup([2, 1, 2]) == [\n    [], [1], [1, 2], [1, 2, 2], [2], [2, 2]]\nassert subsets_with_dup([-1, 1]) == [[], [-1], [-1, 1], [1]]\nassert len(subsets_with_dup([4, 4, 4, 1, 4])) == 10"
+        },
+        {
+          "name": "For-loop form with the duplicate skip",
+          "idea": "Sort, then record the current path at every call (every node is a subset). The loop picks the next element from `start` onwards, skipping `a[i]` when `i > start and a[i] == a[i - 1]`, because that value was already tried for this slot.",
+          "code": "def subsets_with_dup(nums):\n    a = sorted(nums)\n    out, path = [], []\n\n    def go(start):\n        out.append(path[:])\n        for i in range(start, len(a)):\n            if i > start and a[i] == a[i - 1]:\n                continue\n            path.append(a[i])\n            go(i + 1)\n            path.pop()\n\n    go(0)\n    return out",
+          "time": "O(2^n · n)",
+          "space": "O(n)",
+          "why": "Each call produces exactly one distinct subset, so the number of calls equals the size of the answer, which is at most `2^n`. Copying each subset costs up to `O(n)`. No repeated subset is ever built, so with many duplicates (say ten 2s, which have only 11 distinct subsets instead of 1024) the work shrinks to match. The answers come out sorted because the loop records a path before extending it and tries smaller values first. Extra space beyond the output is the path and the stack, at most `n`.",
+          "test": "assert subsets_with_dup([1, 2, 2]) == [\n    [], [1], [1, 2], [1, 2, 2], [2], [2, 2]]\nassert subsets_with_dup([0]) == [[], [0]]\nassert subsets_with_dup([]) == [[]]\nassert subsets_with_dup([2, 2, 2]) == [\n    [], [2], [2, 2], [2, 2, 2]]\nassert subsets_with_dup([2, 1, 2]) == [\n    [], [1], [1, 2], [1, 2, 2], [2], [2, 2]]\nassert subsets_with_dup([-1, 1]) == [[], [-1], [-1, 1], [1]]\nassert len(subsets_with_dup([4, 4, 4, 1, 4])) == 10\nassert len(subsets_with_dup([7] * 40)) == 41"
+        }
+      ],
+      "takeaway": "Skip a value that was already tried for the same slot, and duplicates never appear."
+    },
+    {
+      "t": "drill",
+      "lvl": "hard",
+      "title": "Combination sum III",
+      "tag": "fixed size",
+      "stmt": "Find every set of exactly `k` **different** numbers from 1 to 9 that add up to `n`. Each number may be used at most once. Write each set in increasing order and return the list of sets sorted. Return `[]` if there are none. You may assume `k >= 1`.",
+      "ex": "3, 7  ->  [[1, 2, 4]]\n3, 9  ->  [[1, 2, 6], [1, 3, 5], [2, 3, 4]]\n4, 1  ->  []",
+      "hint": "Two easy prunes: stop when the next number is bigger than what is left, and stop when the set is already full.",
+      "approaches": [
+        {
+          "name": "Check every k-sized set",
+          "idea": "There are only nine numbers, so simply list every set of `k` of them with `itertools.combinations` (which gives them in increasing, sorted order) and keep the ones whose sum is `n`.",
+          "code": "from itertools import combinations\n\ndef combination_sum3(k, n):\n    return [list(c)\n            for c in combinations(range(1, 10), k)\n            if sum(c) == n]",
+          "time": "O(C(9, k) · k)",
+          "space": "O(k)",
+          "why": "`C(9, k)` is the number of ways to choose `k` of the 9 numbers; it is at most 126 (for `k` = 4 or 5). Each set is summed in `O(k)`. Only one set is built at a time, apart from the output. For 1 to 9 this is already tiny; the drill is about what happens when the range is larger.",
+          "test": "assert combination_sum3(3, 7) == [[1, 2, 4]]\nassert combination_sum3(3, 9) == [\n    [1, 2, 6], [1, 3, 5], [2, 3, 4]]\nassert combination_sum3(4, 1) == []\nassert combination_sum3(1, 9) == [[9]]\nassert combination_sum3(1, 10) == []\nassert combination_sum3(9, 45) == [list(range(1, 10))]\nassert combination_sum3(2, 18) == []\nassert len(combination_sum3(4, 20)) == 12"
+        },
+        {
+          "name": "Backtracking with two prunes",
+          "idea": "Use the for-loop form over the numbers `start..9`. When the path has `k` numbers, record it if the remaining sum is `0` and stop either way. Inside the loop, `break` as soon as the number is bigger than what is left: every later number is bigger still.",
+          "code": "def combination_sum3(k, n):\n    out, path = [], []\n\n    def go(start, left):\n        if len(path) == k:\n            if left == 0:\n                out.append(path[:])\n            return               # full: stop\n        for x in range(start, 10):\n            if x > left:\n                break            # too big from here on\n            path.append(x)\n            go(x + 1, left - x)\n            path.pop()\n\n    go(1, n)\n    return out",
+          "time": "O(C(9, k) · k)",
+          "space": "O(k)",
+          "why": "The tree never goes deeper than `k`, and each node is a different increasing set, so there are at most `C(9, k)` complete sets, each copied in `O(k)`. The prunes cut most branches early: a branch dies as soon as its sum would pass `n`, so for small `n` only a handful of nodes are visited. If the numbers ran from 1 to `m` instead of 9, the brute force would cost `C(m, k) · k` every time, while this search only grows the branches that can still fit. The stack and path are at most `k` deep.",
+          "test": "assert combination_sum3(3, 7) == [[1, 2, 4]]\nassert combination_sum3(3, 9) == [\n    [1, 2, 6], [1, 3, 5], [2, 3, 4]]\nassert combination_sum3(4, 1) == []\nassert combination_sum3(1, 9) == [[9]]\nassert combination_sum3(1, 10) == []\nassert combination_sum3(9, 45) == [list(range(1, 10))]\nassert combination_sum3(2, 18) == []\nassert len(combination_sum3(4, 20)) == 12"
+        }
+      ],
+      "takeaway": "A fixed answer size is a depth limit: stop at depth `k` whether or not the sum matched."
+    },
+    {
+      "t": "drill",
+      "lvl": "hard",
+      "title": "Letter combinations of a phone number",
+      "tag": "product",
+      "stmt": "On an old phone keypad, digits stand for letters: 2 abc, 3 def, 4 ghi, 5 jkl, 6 mno, 7 pqrs, 8 tuv, 9 wxyz. Given a string `digits` made only of the characters `2` to `9`, return every string that can be typed by pressing one letter for each digit, in order. The answer may be in any order. If `digits` is empty, return `[]`.",
+      "ex": "\"23\"  ->  [\"ad\", \"ae\", \"af\", \"bd\", \"be\", \"bf\", \"cd\", \"ce\", \"cf\"]\n\"2\"  ->  [\"a\", \"b\", \"c\"]\n\"\"  ->  []",
+      "hint": "One level of the tree per digit; the branches at that level are that digit's letters.",
+      "approaches": [
+        {
+          "name": "Grow the list one digit at a time",
+          "idea": "Start with `['']`. For each digit, replace the list with every old string followed by every letter of that digit. After the last digit the list holds all answers.",
+          "code": "KEYS = {\"2\": \"abc\", \"3\": \"def\", \"4\": \"ghi\",\n        \"5\": \"jkl\", \"6\": \"mno\", \"7\": \"pqrs\",\n        \"8\": \"tuv\", \"9\": \"wxyz\"}\n\ndef letter_combos(digits):\n    if not digits:\n        return []\n    combos = [\"\"]\n    for d in digits:\n        combos = [s + ch for s in combos\n                  for ch in KEYS[d]]\n    return combos",
+          "time": "O(4^n · n)",
+          "space": "O(4^n · n)",
+          "why": "`n` is the number of digits. There are at most `4^n` answers (four letters for 7 and 9), and each is a string of length up to `n`, built by copying. The intermediate lists are smaller than the final one, so the total stays `O(4^n · n)`. All the strings are stored at once, which is also the size of the answer.",
+          "test": "assert sorted(letter_combos(\"23\")) == [\n    \"ad\", \"ae\", \"af\", \"bd\", \"be\", \"bf\", \"cd\", \"ce\", \"cf\"]\nassert letter_combos(\"\") == []\nassert sorted(letter_combos(\"2\")) == [\"a\", \"b\", \"c\"]\nassert sorted(letter_combos(\"7\")) == [\"p\", \"q\", \"r\", \"s\"]\nassert sorted(letter_combos(\"22\")) == [\n    \"aa\", \"ab\", \"ac\", \"ba\", \"bb\", \"bc\", \"ca\", \"cb\", \"cc\"]\nassert len(letter_combos(\"79\")) == 16\nassert len(letter_combos(\"234\")) == 27\nassert \"gmw\" not in letter_combos(\"234\")\nassert \"dgw\" not in letter_combos(\"234\")\nassert \"adg\" in letter_combos(\"234\")"
+        },
+        {
+          "name": "Backtracking with a path",
+          "idea": "Keep a list `path` of chosen letters. At depth `i`, try each letter of `digits[i]`: append it, recurse to depth `i + 1`, then pop it. At depth `n`, join the path into a string and record it.",
+          "code": "KEYS = {\"2\": \"abc\", \"3\": \"def\", \"4\": \"ghi\",\n        \"5\": \"jkl\", \"6\": \"mno\", \"7\": \"pqrs\",\n        \"8\": \"tuv\", \"9\": \"wxyz\"}\n\ndef letter_combos(digits):\n    if not digits:\n        return []\n    out, path = [], []\n\n    def go(i):\n        if i == len(digits):\n            out.append(\"\".join(path))\n            return\n        for ch in KEYS[digits[i]]:\n            path.append(ch)          # choose\n            go(i + 1)                # explore\n            path.pop()               # undo\n\n    go(0)\n    return out",
+          "time": "O(4^n · n)",
+          "space": "O(n)",
+          "why": "The tree has branching factor at most 4 and depth `n`, so at most `4^n` leaves, and joining each answer costs `O(n)`. The time is the same as building level by level (no pruning is possible, because every leaf is an answer), but the working memory beyond the output is only the path and the stack, both `n` long. This version is easy to turn into a generator that yields answers one at a time.",
+          "test": "assert sorted(letter_combos(\"23\")) == [\n    \"ad\", \"ae\", \"af\", \"bd\", \"be\", \"bf\", \"cd\", \"ce\", \"cf\"]\nassert letter_combos(\"\") == []\nassert sorted(letter_combos(\"2\")) == [\"a\", \"b\", \"c\"]\nassert sorted(letter_combos(\"7\")) == [\"p\", \"q\", \"r\", \"s\"]\nassert sorted(letter_combos(\"22\")) == [\n    \"aa\", \"ab\", \"ac\", \"ba\", \"bb\", \"bc\", \"ca\", \"cb\", \"cc\"]\nassert len(letter_combos(\"79\")) == 16\nassert len(letter_combos(\"234\")) == 27\nassert \"gmw\" not in letter_combos(\"234\")\nassert \"dgw\" not in letter_combos(\"234\")\nassert \"adg\" in letter_combos(\"234\")"
+        }
+      ],
+      "takeaway": "When every leaf is an answer, backtracking cannot beat the output size; its gain is in memory."
+    },
+    {
+      "t": "drill",
+      "lvl": "hard",
+      "title": "Palindrome partitioning",
+      "tag": "cut points",
+      "stmt": "A **palindrome** reads the same forwards and backwards, like `abba`. Given a string `s`, return every way to cut it into pieces so that **every piece** is a non-empty palindrome. Each way is a list of pieces in their original order. The ways may be returned in any order. For an empty string return `[[]]` (one way, with no pieces).",
+      "ex": "\"aab\"  ->  [[\"a\", \"a\", \"b\"], [\"aa\", \"b\"]]\n\"a\"  ->  [[\"a\"]]\n\"abba\"  ->  [[\"a\", \"b\", \"b\", \"a\"], [\"a\", \"bb\", \"a\"], [\"abba\"]]",
+      "hint": "Choose where the first piece ends. Only continue if that piece is a palindrome.",
+      "approaches": [
+        {
+          "name": "Try every set of cuts",
+          "idea": "A string of length `n` has `n - 1` gaps between letters, and each gap is either cut or not, so there are `2^(n-1)` ways to cut it. Use a bitmask for the gaps, split the string, and keep the splits where every piece is a palindrome.",
+          "code": "def partition(s):\n    if not s:\n        return [[]]\n    n = len(s)\n    out = []\n    for mask in range(1 << (n - 1)):\n        parts, start = [], 0\n        for gap in range(n - 1):\n            if mask >> gap & 1:      # cut after gap\n                parts.append(s[start:gap + 1])\n                start = gap + 1\n        parts.append(s[start:])\n        if all(p == p[::-1] for p in parts):\n            out.append(parts)\n    return out",
+          "time": "O(2^n · n)",
+          "space": "O(n)",
+          "why": "There are `2^(n-1)` masks. For each, splitting and checking the pieces reads every letter a constant number of times, which is `O(n)`. Every mask is fully built and checked even when its very first piece is already not a palindrome. Extra space is one split at a time (apart from the output).",
+          "test": "def norm(parts):\n    return sorted(parts)\n\nassert norm(partition(\"aab\")) == [[\"a\", \"a\", \"b\"], [\"aa\", \"b\"]]\nassert norm(partition(\"a\")) == [[\"a\"]]\nassert norm(partition(\"\")) == [[]]\nassert norm(partition(\"ab\")) == [[\"a\", \"b\"]]\nassert norm(partition(\"aaa\")) == [\n    [\"a\", \"a\", \"a\"], [\"a\", \"aa\"], [\"aa\", \"a\"], [\"aaa\"]]\nassert norm(partition(\"abba\")) == [\n    [\"a\", \"b\", \"b\", \"a\"], [\"a\", \"bb\", \"a\"], [\"abba\"]]\nassert len(partition(\"a\" * 10)) == 512\nassert [\"racecar\"] in partition(\"racecar\")"
+        },
+        {
+          "name": "Backtracking on the end of the next piece",
+          "idea": "Use the for-loop form. From position `start`, try every end `e` for the next piece. If `s[start:e + 1]` is a palindrome, add it to the path and recurse from `e + 1`; otherwise skip that end. When `start` reaches the end of the string, the path is one answer.",
+          "code": "def partition(s):\n    out, path = [], []\n\n    def go(start):\n        if start == len(s):\n            out.append(path[:])\n            return\n        for e in range(start, len(s)):\n            piece = s[start:e + 1]\n            if piece == piece[::-1]:     # prune\n                path.append(piece)\n                go(e + 1)\n                path.pop()\n\n    go(0)\n    return out",
+          "time": "O(2^n · n)",
+          "space": "O(n)",
+          "why": "In the worst case (all letters the same) every piece is a palindrome, so there really are `2^(n-1)` answers and each costs `O(n)` to copy. For other strings, a branch is dropped the moment a piece is not a palindrome, so whole groups of cut patterns are never built. Each palindrome test still costs up to `O(n)`. The stack and path are at most `n` deep.",
+          "test": "def norm(parts):\n    return sorted(parts)\n\nassert norm(partition(\"aab\")) == [[\"a\", \"a\", \"b\"], [\"aa\", \"b\"]]\nassert norm(partition(\"a\")) == [[\"a\"]]\nassert norm(partition(\"\")) == [[]]\nassert norm(partition(\"ab\")) == [[\"a\", \"b\"]]\nassert norm(partition(\"aaa\")) == [\n    [\"a\", \"a\", \"a\"], [\"a\", \"aa\"], [\"aa\", \"a\"], [\"aaa\"]]\nassert norm(partition(\"abba\")) == [\n    [\"a\", \"b\", \"b\", \"a\"], [\"a\", \"bb\", \"a\"], [\"abba\"]]\nassert len(partition(\"a\" * 10)) == 512\nassert [\"racecar\"] in partition(\"racecar\")"
+        },
+        {
+          "name": "Backtracking with a palindrome table",
+          "idea": "The same search may test the same piece many times. Precompute `pal[i][j]`, true when `s[i..j]` is a palindrome: a piece is a palindrome if its two end letters match and the part inside is a palindrome (or has length 0 or 1). Fill it from the bottom row up, then each test during the search is one lookup.",
+          "code": "def partition(s):\n    n = len(s)\n    pal = [[False] * n for _ in range(n)]\n    for i in range(n - 1, -1, -1):\n        for j in range(i, n):\n            pal[i][j] = s[i] == s[j] and (\n                j - i < 2 or pal[i + 1][j - 1])\n    out, path = [], []\n\n    def go(start):\n        if start == n:\n            out.append(path[:])\n            return\n        for e in range(start, n):\n            if pal[start][e]:            # O(1) test\n                path.append(s[start:e + 1])\n                go(e + 1)\n                path.pop()\n\n    go(0)\n    return out",
+          "time": "O(2^n · n)",
+          "space": "O(n²)",
+          "why": "Filling the table takes `O(n²)` time and space. After that, each test is `O(1)`, so dead branches cost almost nothing. The answer can still have `2^(n-1)` parts lists, each copied in `O(n)`, so the worst case does not change. The gain is on strings with many long palindrome checks, where the second approach re-reverses the same pieces again and again.",
+          "test": "def norm(parts):\n    return sorted(parts)\n\nassert norm(partition(\"aab\")) == [[\"a\", \"a\", \"b\"], [\"aa\", \"b\"]]\nassert norm(partition(\"a\")) == [[\"a\"]]\nassert norm(partition(\"\")) == [[]]\nassert norm(partition(\"ab\")) == [[\"a\", \"b\"]]\nassert norm(partition(\"aaa\")) == [\n    [\"a\", \"a\", \"a\"], [\"a\", \"aa\"], [\"aa\", \"a\"], [\"aaa\"]]\nassert norm(partition(\"abba\")) == [\n    [\"a\", \"b\", \"b\", \"a\"], [\"a\", \"bb\", \"a\"], [\"abba\"]]\nassert len(partition(\"a\" * 10)) == 512\nassert [\"racecar\"] in partition(\"racecar\")"
+        }
+      ],
+      "takeaway": "Choose where each piece ends, and prune as soon as a piece fails the rule."
+    },
+    {
+      "t": "drill",
+      "lvl": "hard",
+      "title": "Word search in a grid",
+      "tag": "grid",
+      "stmt": "Given a grid of letters `board` (a list of rows, each a list of one-character strings) and a string `word`, return `True` if the word can be traced in the grid, else `False`. Tracing starts at any cell, and each next letter must be in a cell directly above, below, left or right of the previous one. A cell may be used **at most once** in one tracing. An empty word is always found; a word can never be found in an empty board otherwise. The board must be unchanged when the function returns.",
+      "ex": "ABCE / SFCS / ADEE, \"ABCCED\"  ->  True\nABCE / SFCS / ADEE, \"SEE\"  ->  True\nABCE / SFCS / ADEE, \"ABCB\"  ->  False",
+      "hint": "Start a search from every cell that holds the first letter. Mark the cell while it is on the path.",
+      "approaches": [
+        {
+          "name": "Backtracking with a visited set",
+          "idea": "From each starting cell, `go(r, c, k)` checks that cell `(r, c)` is inside the grid, not on the current path, and holds `word[k]`. If so, it adds the cell to a set `used`, tries the four neighbours for letter `k + 1`, and then removes the cell. Reaching `k == len(word)` means every letter matched.",
+          "code": "def exist(board, word):\n    if not word:\n        return True\n    R = len(board)\n    C = len(board[0]) if R else 0\n    used = set()\n\n    def go(r, c, k):\n        if k == len(word):\n            return True\n        if not (0 <= r < R and 0 <= c < C):\n            return False\n        if (r, c) in used or board[r][c] != word[k]:\n            return False\n        used.add((r, c))                  # mark\n        found = (go(r + 1, c, k + 1)\n                 or go(r - 1, c, k + 1)\n                 or go(r, c + 1, k + 1)\n                 or go(r, c - 1, k + 1))\n        used.remove((r, c))               # unmark\n        return found\n\n    return any(go(r, c, 0)\n               for r in range(R) for c in range(C))",
+          "time": "O(R · C · 3^L)",
+          "space": "O(L)",
+          "why": "`R · C` cells can be a start, and `L` is the word length. From the start there are 4 directions, but after that one direction leads back to the cell we came from (already used), so each step branches at most 3 ways, giving at most `3^L` paths per start. The `used` set and the stack hold at most `L` cells. The search stops at the first full match, thanks to `or` and `any`.",
+          "test": "board = [list(\"ABCE\"), list(\"SFCS\"), list(\"ADEE\")]\nbefore = [row[:] for row in board]\nassert exist(board, \"ABCCED\") is True\nassert exist(board, \"SEE\") is True\nassert exist(board, \"ABCB\") is False\nassert board == before\nassert exist([[\"a\"]], \"a\") is True\nassert exist([[\"a\"]], \"aa\") is False\nassert exist([], \"a\") is False\nassert exist([[\"a\"]], \"\") is True\nassert exist([list(\"ab\"), list(\"cd\")], \"abdc\") is True\nassert exist([list(\"ab\"), list(\"cd\")], \"ad\") is False\nassert exist([list(\"aaaa\") for _ in range(3)],\n             \"a\" * 13) is False"
+        },
+        {
+          "name": "Mark in place, with a letter-count check",
+          "idea": "Two improvements. First, before any search, count the letters: if the board has fewer copies of some letter than the word needs, answer `False` at once. Second, mark a visited cell by overwriting it with `#` and restore it afterwards, so no set is needed and the visited test is part of the letter comparison.",
+          "code": "from collections import Counter\n\ndef exist(board, word):\n    if not word:\n        return True\n    R = len(board)\n    C = len(board[0]) if R else 0\n    have = Counter(ch for row in board for ch in row)\n    for ch, need in Counter(word).items():\n        if have[ch] < need:\n            return False         # cannot ever fit\n\n    def go(r, c, k):\n        if board[r][c] != word[k]:\n            return False         # also rejects '#'\n        if k == len(word) - 1:\n            return True\n        board[r][c] = \"#\"                  # mark\n        for nr, nc in ((r + 1, c), (r - 1, c),\n                       (r, c + 1), (r, c - 1)):\n            if 0 <= nr < R and 0 <= nc < C:\n                if go(nr, nc, k + 1):\n                    board[r][c] = word[k]  # restore\n                    return True\n        board[r][c] = word[k]              # unmark\n        return False\n\n    return any(go(r, c, 0)\n               for r in range(R) for c in range(C))",
+          "time": "O(R · C · 3^L)",
+          "space": "O(L)",
+          "why": "The worst case is the same tree: `R · C` starts, at most `3^L` paths each. Counting letters first costs `O(R · C + L)` and removes hopeless searches entirely, such as the grid of 12 `a`s with a 13-letter word of `a`s, which would otherwise explore a huge number of paths before failing. Marking in place saves the set and its hashing, and the cell is restored on every return path, including the early `True`. The stack is at most `L` deep.",
+          "test": "board = [list(\"ABCE\"), list(\"SFCS\"), list(\"ADEE\")]\nbefore = [row[:] for row in board]\nassert exist(board, \"ABCCED\") is True\nassert exist(board, \"SEE\") is True\nassert exist(board, \"ABCB\") is False\nassert board == before\nassert exist([[\"a\"]], \"a\") is True\nassert exist([[\"a\"]], \"aa\") is False\nassert exist([], \"a\") is False\nassert exist([[\"a\"]], \"\") is True\nassert exist([list(\"ab\"), list(\"cd\")], \"abdc\") is True\nassert exist([list(\"ab\"), list(\"cd\")], \"ad\") is False\nassert exist([list(\"aaaa\") for _ in range(3)],\n             \"a\" * 13) is False"
+        }
+      ],
+      "takeaway": "Mark a cell before exploring from it and unmark it afterwards, on every way out of the call."
+    },
+    {
+      "t": "drill",
+      "lvl": "hard",
+      "title": "N Queens",
+      "tag": "board",
+      "stmt": "Place `n` queens on an `n` by `n` chessboard so that no two queens share a row, a column or a diagonal. Return **every** such board. Write a board as a list of `n` strings, one per row from top to bottom, using `Q` for a queen and `.` for an empty square. The boards may be returned in any order. If there is no solution, return `[]`. Assume `n >= 1`.",
+      "ex": "4  ->  [[\".Q..\", \"...Q\", \"Q...\", \"..Q.\"], [\"..Q.\", \"Q...\", \"...Q\", \".Q..\"]]\n1  ->  [[\"Q\"]]\n3  ->  []",
+      "hint": "One queen per row. Track used columns, `r - c` and `r + c` in sets.",
+      "approaches": [
+        {
+          "name": "Try every column order",
+          "idea": "One queen per row and one per column means a solution is a **permutation** of the columns: `cols[r]` is the column of the queen in row `r`. Try all `n!` permutations and keep those where all `r - c` values are different and all `r + c` values are different.",
+          "code": "from itertools import permutations\n\ndef solve_queens(n):\n    out = []\n    for cols in permutations(range(n)):\n        d1 = {r - c for r, c in enumerate(cols)}\n        d2 = {r + c for r, c in enumerate(cols)}\n        if len(d1) == n and len(d2) == n:\n            out.append([\".\" * c + \"Q\" + \".\" * (n - c - 1)\n                        for c in cols])\n    return out",
+          "time": "O(n! · n)",
+          "space": "O(n)",
+          "why": "There are `n!` permutations, and checking the diagonals of each takes `O(n)`. Already this is much better than trying every square for every queen (`n^n` placements), because the permutation rules out shared rows and columns for free. But a clash between the first two queens is only noticed after all `n` are placed, for every one of the `(n - 2)!` ways to finish. Extra space is one permutation and two sets of size `n` (plus the output).",
+          "test": "assert sorted(solve_queens(4)) == [\n    [\"..Q.\", \"Q...\", \"...Q\", \".Q..\"],\n    [\".Q..\", \"...Q\", \"Q...\", \"..Q.\"]]\nassert solve_queens(1) == [[\"Q\"]]\nassert solve_queens(2) == []\nassert solve_queens(3) == []\nassert len(solve_queens(5)) == 10\nassert len(solve_queens(6)) == 4\nfor board in solve_queens(6):\n    cols = [row.index(\"Q\") for row in board]\n    assert sorted(cols) == list(range(6))\n    assert len({r - c for r, c in enumerate(cols)}) == 6\n    assert len({r + c for r, c in enumerate(cols)}) == 6"
+        },
+        {
+          "name": "Backtracking row by row with sets",
+          "idea": "Place queens one row at a time. In row `r`, try each column `c` that is not in `cols`, whose `r - c` is not in `diag` and whose `r + c` is not in `anti`. Add the three marks, recurse to row `r + 1`, then remove them. When `r == n`, turn the column list into strings.",
+          "code": "def solve_queens(n):\n    out, place = [], []\n    cols, diag, anti = set(), set(), set()\n\n    def go(r):\n        if r == n:\n            out.append([\".\" * c + \"Q\" + \".\" * (n - c - 1)\n                        for c in place])\n            return\n        for c in range(n):\n            if (c in cols or r - c in diag\n                    or r + c in anti):\n                continue\n            cols.add(c); diag.add(r - c)\n            anti.add(r + c); place.append(c)\n            go(r + 1)\n            cols.remove(c); diag.remove(r - c)\n            anti.remove(r + c); place.pop()\n\n    go(0)\n    return out",
+          "time": "O(n!)",
+          "space": "O(n)",
+          "why": "Row 0 has `n` choices, row 1 at most `n - 1` safe ones, row 2 fewer still, so the tree has at most about `n!` nodes, and in practice far fewer, because a diagonal clash kills a branch as soon as it happens (for 6 queens, 153 calls instead of 720 permutations). Each check is `O(1)` thanks to the sets. Building a board costs `O(n²)`, but only for the few real solutions. The sets, the path and the stack are each at most `n` big.",
+          "test": "assert sorted(solve_queens(4)) == [\n    [\"..Q.\", \"Q...\", \"...Q\", \".Q..\"],\n    [\".Q..\", \"...Q\", \"Q...\", \"..Q.\"]]\nassert solve_queens(1) == [[\"Q\"]]\nassert solve_queens(2) == []\nassert solve_queens(3) == []\nassert len(solve_queens(5)) == 10\nassert len(solve_queens(6)) == 4\nfor board in solve_queens(6):\n    cols = [row.index(\"Q\") for row in board]\n    assert sorted(cols) == list(range(6))\n    assert len({r - c for r, c in enumerate(cols)}) == 6\n    assert len({r + c for r, c in enumerate(cols)}) == 6"
+        }
+      ],
+      "takeaway": "Encode each rule as a set of taken lines so every check is one lookup, and check as soon as a queen is placed."
+    },
+    {
+      "t": "drill",
+      "lvl": "hard",
+      "title": "Rat in a maze",
+      "tag": "grid paths",
+      "stmt": "A rat starts at the top-left cell `(0, 0)` of an `n` by `n` grid `maze` and must reach the bottom-right cell `(n - 1, n - 1)`. A cell with `1` is open and `0` is blocked. Each move goes one cell **D**own, **L**eft, **R**ight or **U**p, and a path may not visit any cell twice. Return every path as a string of those letters, sorted alphabetically. If the start or the end is blocked, return `[]`. If the start is already the end (a 1 by 1 open maze), return `[\"\"]`: one path with no moves. The maze must be unchanged when the function returns.",
+      "ex": "[[1, 0, 0, 0], [1, 1, 0, 1], [1, 1, 0, 0], [0, 1, 1, 1]]  ->  [\"DDRDRR\", \"DRDDRR\"]\n[[1, 1], [1, 1]]  ->  [\"DR\", \"RD\"]\n[[0, 1], [1, 1]]  ->  []",
+      "hint": "Grid backtracking: mark the cell, try the four moves, unmark. Try the moves in alphabetical order.",
+      "approaches": [
+        {
+          "name": "Visited grid, then sort",
+          "idea": "Keep a separate `seen` grid. From each cell, mark it, try all four moves (checking bounds, openness and `seen`), adding the letter to the path, then unmark. Record the path on reaching the end, and sort all paths at the end.",
+          "code": "MOVES = [(\"U\", -1, 0), (\"R\", 0, 1),\n         (\"D\", 1, 0), (\"L\", 0, -1)]\n\ndef rat_paths(maze):\n    n = len(maze)\n    if maze[0][0] == 0 or maze[n - 1][n - 1] == 0:\n        return []\n    seen = [[False] * n for _ in range(n)]\n    out = []\n\n    def go(r, c, path):\n        if r == n - 1 and c == n - 1:\n            out.append(path)\n            return\n        seen[r][c] = True\n        for ch, dr, dc in MOVES:\n            nr, nc = r + dr, c + dc\n            if (0 <= nr < n and 0 <= nc < n\n                    and maze[nr][nc] == 1\n                    and not seen[nr][nc]):\n                go(nr, nc, path + ch)\n        seen[r][c] = False\n\n    go(0, 0, \"\")\n    return sorted(out)",
+          "time": "O(3^(n²) · n²)",
+          "space": "O(n²)",
+          "why": "A path can be up to `n²` cells long, and after the first move each step has at most 3 new directions (the fourth leads back), so `3^(n²)` is a loose upper bound on the number of paths tried. Each recursive call builds a new path string of length up to `n²`. The final sort adds `P · log P` comparisons for `P` paths, each up to `n²` letters. The `seen` grid takes `n²` space and the stack is up to `n²` deep.",
+          "test": "maze = [[1, 0, 0, 0],\n        [1, 1, 0, 1],\n        [1, 1, 0, 0],\n        [0, 1, 1, 1]]\nbefore = [row[:] for row in maze]\nassert rat_paths(maze) == [\"DDRDRR\", \"DRDDRR\"]\nassert maze == before\nassert rat_paths([[1, 1], [1, 1]]) == [\"DR\", \"RD\"]\nassert rat_paths([[0, 1], [1, 1]]) == []\nassert rat_paths([[1, 1], [1, 0]]) == []\nassert rat_paths([[1]]) == [\"\"]\nassert rat_paths([[0]]) == []\nassert len(rat_paths([[1] * 3 for _ in range(3)])) == 12\nassert rat_paths([[1, 1, 1], [0, 0, 1], [1, 1, 1]]) == [\"RRDD\"]"
+        },
+        {
+          "name": "Alphabetical moves, mark in place",
+          "idea": "Try the moves in the order D, L, R, U. A depth-first search that always tries the smaller letter first finds paths in alphabetical order, and no finished path is the start of another (a path stops when it reaches the end), so no sort is needed. Mark the current cell by setting it to `0` and restore it to `1` afterwards, so no extra grid is needed. A shared list holds the letters of the path.",
+          "code": "MOVES = [(\"D\", 1, 0), (\"L\", 0, -1),\n         (\"R\", 0, 1), (\"U\", -1, 0)]\n\ndef rat_paths(maze):\n    n = len(maze)\n    if maze[0][0] == 0 or maze[n - 1][n - 1] == 0:\n        return []\n    out, path = [], []\n\n    def go(r, c):\n        if r == n - 1 and c == n - 1:\n            out.append(\"\".join(path))\n            return\n        maze[r][c] = 0                    # mark\n        for ch, dr, dc in MOVES:\n            nr, nc = r + dr, c + dc\n            if (0 <= nr < n and 0 <= nc < n\n                    and maze[nr][nc] == 1):\n                path.append(ch)\n                go(nr, nc)\n                path.pop()\n        maze[r][c] = 1                    # unmark\n\n    go(0, 0)\n    return out",
+          "time": "O(3^(n²) · n²)",
+          "space": "O(n²)",
+          "why": "The search tree is the same size, so the worst-case bound does not change. The savings are in the constant work: one shared path list instead of a new string on every call (a string is only built, in `O(n²)`, when a path is complete), no `seen` grid, and no final sort. The stack can still be `n²` deep, because a path may wind through every cell.",
+          "test": "maze = [[1, 0, 0, 0],\n        [1, 1, 0, 1],\n        [1, 1, 0, 0],\n        [0, 1, 1, 1]]\nbefore = [row[:] for row in maze]\nassert rat_paths(maze) == [\"DDRDRR\", \"DRDDRR\"]\nassert maze == before\nassert rat_paths([[1, 1], [1, 1]]) == [\"DR\", \"RD\"]\nassert rat_paths([[0, 1], [1, 1]]) == []\nassert rat_paths([[1, 1], [1, 0]]) == []\nassert rat_paths([[1]]) == [\"\"]\nassert rat_paths([[0]]) == []\nassert len(rat_paths([[1] * 3 for _ in range(3)])) == 12\nassert rat_paths([[1, 1, 1], [0, 0, 1], [1, 1, 1]]) == [\"RRDD\"]"
+        }
+      ],
+      "takeaway": "Trying choices in sorted order makes a depth-first search produce sorted answers for free."
+    },
+    {
+      "t": "drill",
+      "lvl": "hard",
+      "title": "M colouring of a graph",
+      "tag": "graph",
+      "stmt": "A graph has `n` vertices numbered `0` to `n - 1` and a list of undirected `edges`, each a pair `(a, b)` with `a != b`. Return `True` if every vertex can be given one of `m` colours so that the two ends of every edge have **different** colours, else `False`. A graph with no vertices can always be coloured (even with `m = 0`); a graph with at least one vertex needs `m >= 1`.",
+      "ex": "n = 3, edges = [(0, 1), (1, 2), (2, 0)], m = 2  ->  False\nn = 3, same triangle, m = 3  ->  True\nn = 4, cycle 0-1-2-3-0, m = 2  ->  True",
+      "hint": "Colour vertices in order. A colour is allowed if no already-coloured neighbour has it.",
+      "approaches": [
+        {
+          "name": "Try every colouring",
+          "idea": "There are `m^n` ways to give each vertex a colour. List them all with `itertools.product` and check each one against every edge.",
+          "code": "from itertools import product\n\ndef can_colour(n, edges, m):\n    for colour in product(range(m), repeat=n):\n        if all(colour[a] != colour[b]\n               for a, b in edges):\n            return True\n    return False",
+          "time": "O(m^n · E)",
+          "space": "O(n)",
+          "why": "`m^n` colourings, and each is checked against all `E` edges. A clash on the very first edge is only found after every vertex has a colour, so the same bad start is rebuilt `m^(n-2)` times. Only one colouring is stored at a time. (With `n = 0` there is exactly one empty colouring, which passes.)",
+          "test": "tri = [(0, 1), (1, 2), (2, 0)]\nassert can_colour(3, tri, 2) is False\nassert can_colour(3, tri, 3) is True\nsquare = [(0, 1), (1, 2), (2, 3), (3, 0)]\nassert can_colour(4, square, 2) is True\nfive = [(i, (i + 1) % 5) for i in range(5)]\nassert can_colour(5, five, 2) is False\nassert can_colour(5, five, 3) is True\nk4 = [(a, b) for a in range(4) for b in range(a + 1, 4)]\nassert can_colour(4, k4, 3) is False\nassert can_colour(4, k4, 4) is True\nassert can_colour(3, [], 1) is True\nassert can_colour(0, [], 0) is True\nassert can_colour(1, [], 0) is False"
+        },
+        {
+          "name": "Backtracking vertex by vertex",
+          "idea": "Build an **adjacency list** (for each vertex, the list of its neighbours). Colour vertex `v` with each colour in turn, but only if no neighbour already has that colour; then recurse to `v + 1`. If no colour works, return `False` so the caller tries its next colour. Reaching `v == n` means every vertex is coloured.",
+          "code": "def can_colour(n, edges, m):\n    adj = [[] for _ in range(n)]\n    for a, b in edges:\n        adj[a].append(b)\n        adj[b].append(a)\n    colour = [-1] * n            # -1: not yet coloured\n\n    def go(v):\n        if v == n:\n            return True\n        for c in range(m):\n            if all(colour[u] != c for u in adj[v]):\n                colour[v] = c                 # choose\n                if go(v + 1):\n                    return True\n                colour[v] = -1                # undo\n        return False\n\n    return go(0)",
+          "time": "O(m^n · n)",
+          "space": "O(n + E)",
+          "why": "In the worst case the tree has `m` branches at each of `n` levels, so `m^n` leaves, and checking a colour against a vertex's neighbours costs up to `O(n)`. In practice a clash is caught the moment the second end of an edge is coloured, which cuts off every colouring that shares that bad start. The answer is a yes or no, so the search stops at the first full colouring. The adjacency list takes `O(n + E)`; the colour list and stack take `O(n)`.",
+          "test": "tri = [(0, 1), (1, 2), (2, 0)]\nassert can_colour(3, tri, 2) is False\nassert can_colour(3, tri, 3) is True\nsquare = [(0, 1), (1, 2), (2, 3), (3, 0)]\nassert can_colour(4, square, 2) is True\nfive = [(i, (i + 1) % 5) for i in range(5)]\nassert can_colour(5, five, 2) is False\nassert can_colour(5, five, 3) is True\nk4 = [(a, b) for a in range(4) for b in range(a + 1, 4)]\nassert can_colour(4, k4, 3) is False\nassert can_colour(4, k4, 4) is True\nassert can_colour(3, [], 1) is True\nassert can_colour(0, [], 0) is True\nassert can_colour(1, [], 0) is False"
+        }
+      ],
+      "takeaway": "Check each constraint as soon as both of its ends are decided, not after the whole assignment is built."
+    },
+    {
+      "t": "drill",
+      "lvl": "hard",
+      "title": "Sudoku solver",
+      "tag": "constraints",
+      "stmt": "A Sudoku `board` is a 9 by 9 list of lists of one-character strings: `'1'` to `'9'` for given digits and `'.'` for an empty cell. Fill every empty cell **in place** so that each row, each column and each of the nine 3 by 3 boxes contains every digit from 1 to 9 exactly once. The puzzle is guaranteed to have exactly one solution. The function returns nothing.",
+      "ex": "\".......19\" / \"..932.5..\" / ... (9 rows)  ->  board filled in, \"236758419\" / \"419326578\" / ...",
+      "hint": "Find an empty cell, try each digit that does not clash, recurse, and clear the cell if the recursion fails.",
+      "approaches": [
+        {
+          "name": "Plain backtracking with scanning checks",
+          "idea": "Look for the first empty cell. For each digit, scan its row, its column and its box (27 cells) to see whether the digit is already used. If not, write it, recurse, and erase it if the rest of the board cannot be filled. If no empty cell is left, the board is solved.",
+          "code": "def solve_sudoku(board):\n    def ok(r, c, d):\n        br, bc = (r // 3) * 3, (c // 3) * 3\n        for i in range(9):\n            if board[r][i] == d or board[i][c] == d:\n                return False\n            if board[br + i // 3][bc + i % 3] == d:\n                return False\n        return True\n\n    def go():\n        for r in range(9):\n            for c in range(9):\n                if board[r][c] != \".\":\n                    continue\n                for d in \"123456789\":\n                    if ok(r, c, d):\n                        board[r][c] = d\n                        if go():\n                            return True\n                        board[r][c] = \".\"\n                return False      # no digit fits\n        return True               # no empty cell\n\n    go()",
+          "time": "O(9^e · 81)",
+          "space": "O(e)",
+          "why": "`e` is the number of empty cells. Each one may try up to 9 digits, so the tree has at most `9^e` nodes. At every node the code scans from the top-left to find the next empty cell (up to 81 cells) and each digit check reads 27 cells. Real puzzles need far fewer nodes than `9^e`, because most digits fail the check at once. The stack is `e` deep.",
+          "test": "def grid(rows):\n    return [list(r) for r in rows]\n\ndef valid(b):\n    full = set(\"123456789\")\n    for i in range(9):\n        if set(b[i]) != full:\n            return False\n        if {b[r][i] for r in range(9)} != full:\n            return False\n        br, bc = (i // 3) * 3, (i % 3) * 3\n        box = {b[br + x][bc + y]\n               for x in range(3) for y in range(3)}\n        if box != full:\n            return False\n    return True\n\npuzzle = [\".......19\", \"..932.5..\", \"57...92.6\",\n          \".27......\", \"64.28....\", \"..1.63..7\",\n          \"7..8.5..4\", \"1.....7.2\", \".9..72...\"]\nanswer = [\"236758419\", \"419326578\", \"578149236\",\n          \"827591643\", \"643287951\", \"951463827\",\n          \"762815394\", \"185934762\", \"394672185\"]\nb = grid(puzzle)\nassert solve_sudoku(b) is None          # works in place\nassert b == grid(answer)\nassert valid(b)\n\ndone = grid(answer)\nsolve_sudoku(done)\nassert done == grid(answer)             # already solved\n\none = grid(answer)\none[4][4] = \".\"\nsolve_sudoku(one)\nassert one == grid(answer)\n\nrow = grid(answer)\nrow[8] = list(\".........\")\nsolve_sudoku(row)\nassert row == grid(answer)"
+        },
+        {
+          "name": "Sets for rows, columns and boxes",
+          "idea": "Do the scanning once, up front. Keep `rows[r]`, `cols[c]` and `boxes[b]` as sets of the digits already used, and a list of the empty cells. The search goes through that list by index `k`; a digit is allowed if it is in none of the three sets, which is three `O(1)` tests.",
+          "code": "def solve_sudoku(board):\n    rows = [set() for _ in range(9)]\n    cols = [set() for _ in range(9)]\n    boxes = [set() for _ in range(9)]\n    empty = []\n    for r in range(9):\n        for c in range(9):\n            d = board[r][c]\n            if d == \".\":\n                empty.append((r, c))\n            else:\n                rows[r].add(d); cols[c].add(d)\n                boxes[(r // 3) * 3 + c // 3].add(d)\n\n    def go(k):\n        if k == len(empty):\n            return True\n        r, c = empty[k]\n        b = (r // 3) * 3 + c // 3\n        for d in \"123456789\":\n            if (d in rows[r] or d in cols[c]\n                    or d in boxes[b]):\n                continue\n            board[r][c] = d\n            rows[r].add(d); cols[c].add(d)\n            boxes[b].add(d)\n            if go(k + 1):\n                return True\n            rows[r].remove(d); cols[c].remove(d)\n            boxes[b].remove(d)\n        board[r][c] = \".\"\n        return False\n\n    go(0)",
+          "time": "O(9^e)",
+          "space": "O(e)",
+          "why": "The tree is the same, at most `9^e` nodes, but each node now does constant work: the next empty cell is `empty[k]` instead of a scan, and each digit check is three set lookups instead of 27 reads. The sets hold at most 81 digits in total, a constant, and the `empty` list and the stack are `e` long.",
+          "test": "def grid(rows):\n    return [list(r) for r in rows]\n\ndef valid(b):\n    full = set(\"123456789\")\n    for i in range(9):\n        if set(b[i]) != full:\n            return False\n        if {b[r][i] for r in range(9)} != full:\n            return False\n        br, bc = (i // 3) * 3, (i % 3) * 3\n        box = {b[br + x][bc + y]\n               for x in range(3) for y in range(3)}\n        if box != full:\n            return False\n    return True\n\npuzzle = [\".......19\", \"..932.5..\", \"57...92.6\",\n          \".27......\", \"64.28....\", \"..1.63..7\",\n          \"7..8.5..4\", \"1.....7.2\", \".9..72...\"]\nanswer = [\"236758419\", \"419326578\", \"578149236\",\n          \"827591643\", \"643287951\", \"951463827\",\n          \"762815394\", \"185934762\", \"394672185\"]\nb = grid(puzzle)\nassert solve_sudoku(b) is None          # works in place\nassert b == grid(answer)\nassert valid(b)\n\ndone = grid(answer)\nsolve_sudoku(done)\nassert done == grid(answer)             # already solved\n\none = grid(answer)\none[4][4] = \".\"\nsolve_sudoku(one)\nassert one == grid(answer)\n\nrow = grid(answer)\nrow[8] = list(\".........\")\nsolve_sudoku(row)\nassert row == grid(answer)"
+        },
+        {
+          "name": "Fill the most constrained cell first",
+          "idea": "At each step, pick the empty cell with the **fewest** allowed digits, instead of the next one in reading order. A cell with one option is filled with no guessing, and a cell with zero options means this branch is dead right now, long before the search would otherwise reach it. Use bitmasks: bit `d` of `rows[r]` is set when digit `d` is used in row `r`.",
+          "code": "def solve_sudoku(board):\n    rows, cols, boxes = [0] * 9, [0] * 9, [0] * 9\n    empty = set()\n    for r in range(9):\n        for c in range(9):\n            if board[r][c] == \".\":\n                empty.add((r, c))\n            else:\n                bit = 1 << int(board[r][c])\n                rows[r] |= bit; cols[c] |= bit\n                boxes[(r // 3) * 3 + c // 3] |= bit\n\n    def options(r, c):\n        used = (rows[r] | cols[c]\n                | boxes[(r // 3) * 3 + c // 3])\n        return [d for d in range(1, 10)\n                if not used >> d & 1]\n\n    def go():\n        if not empty:\n            return True\n        r, c = min(empty,\n                   key=lambda rc: len(options(*rc)))\n        b = (r // 3) * 3 + c // 3\n        empty.remove((r, c))\n        for d in options(r, c):\n            bit = 1 << d\n            rows[r] |= bit; cols[c] |= bit\n            boxes[b] |= bit\n            board[r][c] = str(d)\n            if go():\n                return True\n            rows[r] ^= bit; cols[c] ^= bit\n            boxes[b] ^= bit\n        board[r][c] = \".\"\n        empty.add((r, c))\n        return False\n\n    go()",
+          "time": "O(9^e · e)",
+          "space": "O(e)",
+          "why": "Choosing the cell scans all `e` empty cells and works out their options (9 bit tests each), so each node costs `O(e)` instead of `O(1)`. The worst-case bound is therefore a little worse on paper, but the tree is usually tiny: most cells have one forced digit, so on typical puzzles the search makes almost no wrong guesses. This trade (more work per node, far fewer nodes) is the heart of good pruning. The bitmasks are constant size; the `empty` set and stack are `e` long.",
+          "test": "def grid(rows):\n    return [list(r) for r in rows]\n\ndef valid(b):\n    full = set(\"123456789\")\n    for i in range(9):\n        if set(b[i]) != full:\n            return False\n        if {b[r][i] for r in range(9)} != full:\n            return False\n        br, bc = (i // 3) * 3, (i % 3) * 3\n        box = {b[br + x][bc + y]\n               for x in range(3) for y in range(3)}\n        if box != full:\n            return False\n    return True\n\npuzzle = [\".......19\", \"..932.5..\", \"57...92.6\",\n          \".27......\", \"64.28....\", \"..1.63..7\",\n          \"7..8.5..4\", \"1.....7.2\", \".9..72...\"]\nanswer = [\"236758419\", \"419326578\", \"578149236\",\n          \"827591643\", \"643287951\", \"951463827\",\n          \"762815394\", \"185934762\", \"394672185\"]\nb = grid(puzzle)\nassert solve_sudoku(b) is None          # works in place\nassert b == grid(answer)\nassert valid(b)\n\ndone = grid(answer)\nsolve_sudoku(done)\nassert done == grid(answer)             # already solved\n\none = grid(answer)\none[4][4] = \".\"\nsolve_sudoku(one)\nassert one == grid(answer)\n\nrow = grid(answer)\nrow[8] = list(\".........\")\nsolve_sudoku(row)\nassert row == grid(answer)"
+        }
+      ],
+      "takeaway": "Make each check cheap with sets, then make the tree small by deciding the most constrained choice first."
+    },
+    {
+      "t": "drill",
+      "lvl": "hard",
+      "title": "Expression add operators",
+      "tag": "expressions",
+      "stmt": "Given a string `num` of digits and a whole number `target`, return every expression made by putting `+`, `-`, `*` or nothing between each pair of neighbouring digits that evaluates to `target`, with the usual rule that `*` is done before `+` and `-`. A number in the expression may not have a leading zero: `0` alone is fine, but `05` and `00` are not. The digits stay in their order. Return the expressions in any order; return `[]` if `num` is empty or nothing works.",
+      "ex": "\"123\", 6  ->  [\"1*2*3\", \"1+2+3\"]\n\"105\", 5  ->  [\"1*0+5\", \"10-5\"]\n\"00\", 0  ->  [\"0*0\", \"0+0\", \"0-0\"]",
+      "hint": "Carry the value so far and the last operand, so that a `*` can undo the last addition.",
+      "approaches": [
+        {
+          "name": "Try every operator pattern and evaluate",
+          "idea": "Each of the `n - 1` gaps gets one of four choices: `+`, `-`, `*` or nothing. Build every pattern with `itertools.product`, drop expressions with a leading-zero number, and evaluate the rest with Python's `eval` (safe here, because the text contains only digits and these three operators).",
+          "code": "from itertools import product\nimport re\n\ndef add_operators(num, target):\n    if not num:\n        return []\n    out = []\n    for ops in product([\"\", \"+\", \"-\", \"*\"],\n                       repeat=len(num) - 1):\n        expr = num[0] + \"\".join(\n            o + d for o, d in zip(ops, num[1:]))\n        nums = re.split(r\"[-+*]\", expr)\n        if any(len(t) > 1 and t[0] == \"0\"\n               for t in nums):\n            continue           # leading zero\n        if eval(expr) == target:\n            out.append(expr)\n    return out",
+          "time": "O(4^n · n)",
+          "space": "O(n)",
+          "why": "`n` is the number of digits. There are `4^(n-1)` patterns, and building, splitting and evaluating each expression reads it from start to end, `O(n)`. Every expression is built in full, even when it starts with a forbidden `05`, and `eval` repeats work for patterns that share a long beginning. One expression is held at a time, apart from the output.",
+          "test": "assert sorted(add_operators(\"123\", 6)) == [\"1*2*3\", \"1+2+3\"]\nassert sorted(add_operators(\"232\", 8)) == [\"2*3+2\", \"2+3*2\"]\nassert sorted(add_operators(\"105\", 5)) == [\"1*0+5\", \"10-5\"]\nassert sorted(add_operators(\"00\", 0)) == [\"0*0\", \"0+0\", \"0-0\"]\nassert add_operators(\"1\", 1) == [\"1\"]\nassert add_operators(\"10\", 10) == [\"10\"]\nassert add_operators(\"\", 5) == []\nassert add_operators(\"99\", -81) == []\nassert sorted(add_operators(\"1000\", 0)) == [\n    \"1*0*0*0\", \"1*0*0+0\", \"1*0*0-0\", \"1*0+0*0\",\n    \"1*0+0+0\", \"1*0+0-0\", \"1*0-0*0\", \"1*0-0+0\",\n    \"1*0-0-0\", \"10*0*0\", \"10*0+0\", \"10*0-0\",\n    \"100*0\"]\nassert \"12-3*4\" in add_operators(\"1234\", 0)\nassert add_operators(\"3456237\", 9191) == []"
+        },
+        {
+          "name": "Backtracking with value and last operand",
+          "idea": "Choose the next operand `num[i..j]` (stop growing it if it starts with `0`), then try it with `+`, `-` and `*`. Carry `value` (the result so far) and `last` (the last operand added, with its sign). For `*x`, the new value is `value - last + last * x` and the new last is `last * x`. At the end of the string, keep the expression if `value == target`.",
+          "code": "def add_operators(num, target):\n    out = []\n\n    def go(i, expr, value, last):\n        if i == len(num):\n            if value == target:\n                out.append(expr)\n            return\n        for j in range(i, len(num)):\n            if j > i and num[i] == \"0\":\n                break                 # no \"05\"\n            s = num[i:j + 1]\n            x = int(s)\n            if i == 0:\n                go(j + 1, s, x, x)    # first operand\n                continue\n            go(j + 1, expr + \"+\" + s, value + x, x)\n            go(j + 1, expr + \"-\" + s, value - x, -x)\n            go(j + 1, expr + \"*\" + s,\n               value - last + last * x, last * x)\n\n    if num:\n        go(0, \"\", 0, 0)\n    return out",
+          "time": "O(4^n · n)",
+          "space": "O(n)",
+          "why": "The tree still covers every way to split and join the digits, about `4^(n-1)` leaves, and each call builds a new expression string of up to `2n` characters, so the worst case is unchanged. What disappears is the separate evaluation: the value of every expression is known the moment it is complete, computed in `O(1)` per step from its parent's value. Leading-zero operands are never built, so whole subtrees are skipped. The stack is at most `n` deep.",
+          "test": "assert sorted(add_operators(\"123\", 6)) == [\"1*2*3\", \"1+2+3\"]\nassert sorted(add_operators(\"232\", 8)) == [\"2*3+2\", \"2+3*2\"]\nassert sorted(add_operators(\"105\", 5)) == [\"1*0+5\", \"10-5\"]\nassert sorted(add_operators(\"00\", 0)) == [\"0*0\", \"0+0\", \"0-0\"]\nassert add_operators(\"1\", 1) == [\"1\"]\nassert add_operators(\"10\", 10) == [\"10\"]\nassert add_operators(\"\", 5) == []\nassert add_operators(\"99\", -81) == []\nassert sorted(add_operators(\"1000\", 0)) == [\n    \"1*0*0*0\", \"1*0*0+0\", \"1*0*0-0\", \"1*0+0*0\",\n    \"1*0+0+0\", \"1*0+0-0\", \"1*0-0*0\", \"1*0-0+0\",\n    \"1*0-0-0\", \"10*0*0\", \"10*0+0\", \"10*0-0\",\n    \"100*0\"]\nassert \"12-3*4\" in add_operators(\"1234\", 0)\nassert add_operators(\"3456237\", 9191) == []"
+        }
+      ],
+      "takeaway": "Carry exactly the state you need (value and last operand) so each step updates the answer in constant time."
+    }
+  ]
+}

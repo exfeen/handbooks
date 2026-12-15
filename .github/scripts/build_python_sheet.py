@@ -19,6 +19,8 @@ import sys
 import tempfile
 from pathlib import Path
 
+BRACKET_WORDS = re.compile(r"\s\([A-Za-z0-9 ,/.']+\)")
+
 ROOT = Path(__file__).resolve().parents[2]
 CONTENT = ROOT / "content" / "python-sheet"
 HANDBOOK = ROOT / "docs" / "python.html"
@@ -104,6 +106,8 @@ def check(sections, run=True):
                 errors.append(f"{where}: section is missing '{key}'")
         if not str(sec.get("id", "")).startswith("sheet-"):
             errors.append(f"{where}: section id must start with 'sheet-'")
+        if BRACKET_WORDS.search(str(sec.get("title", ""))):
+            errors.append(f"{where}: no bracketed words in titles: {sec.get('title')!r}")
         if sec.get("id") in seen_sections:
             errors.append(f"{where}: duplicate section id {sec.get('id')}")
         seen_sections.add(sec.get("id"))
@@ -131,6 +135,13 @@ def check(sections, run=True):
                 width = len(b.get("head", []))
                 if any(len(r) != width for r in b.get("rows", [])):
                     errors.append(f"{at}: every row needs {width} cells")
+
+            if t in ("h", "drill"):
+                name = b.get("title" if t == "drill" else "x") or ""
+                # Labels like "(recursive)" or "(Core)" don't belong in titles;
+                # code such as print() or (i + 1) is fine.
+                if BRACKET_WORDS.search(name):
+                    errors.append(f"{at}: no bracketed words in titles: {name!r}")
 
             if t == "drill":
                 counts["problems"] += 1
@@ -183,12 +194,17 @@ BOLD = re.compile(r"\*\*([^*]+)\*\*")
 
 
 def plain_prose(text):
-    parts = re.split(r"(`[^`]+`)", text)
+    # Split exactly as the app's inline parser does, so `2 ** i` stays code
+    # and only real bold spans lose any backticks inside them.
     out = []
-    for i, part in enumerate(parts):
-        out.append(part if i % 2 else ITALIC.sub(r"\1", part))
-    text = "".join(out)
-    return BOLD.sub(lambda m: "**" + m.group(1).replace("`", "") + "**", text)
+    for part in re.split(r"(`[^`]+`|\*\*[^*]+\*\*)", text):
+        if part.startswith("`") and part.endswith("`") and len(part) > 1:
+            out.append(part)
+        elif BOLD.fullmatch(part):
+            out.append(part.replace("`", ""))
+        else:
+            out.append(ITALIC.sub(r"\1", part))
+    return "".join(out)
 
 
 def strip_build_fields(obj, key=None, block=None):

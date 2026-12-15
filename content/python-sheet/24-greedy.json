@@ -1,0 +1,1101 @@
+{
+  "id": "sheet-greedy",
+  "title": "Greedy algorithms",
+  "blurb": "Make the best choice at each step, and learn when that is safe: sorting, intervals, sweeps and reach.",
+  "blocks": [
+    {
+      "t": "p",
+      "x": "A **greedy algorithm** builds its answer one step at a time. At each step it takes the option that looks best right now, and it never goes back to change that choice. Greedy code is usually short and fast, often just a sort and one loop. The catch is that it is not always right. This section shows how greedy works, how to tell when it is safe, and the handful of patterns (sorting by the right key, intervals, sweeping, reach and two passes) that solve most greedy problems."
+    },
+    {
+      "t": "h",
+      "x": "What greedy means: the best local choice, never undone"
+    },
+    {
+      "t": "p",
+      "x": "A **local choice** is the best option when you look only at the current step, without thinking about the steps that follow. A greedy algorithm makes a local choice, **commits** to it (never undoes it), and moves on to the smaller problem that is left. Compare this with trying every possibility, which is always correct but slow."
+    },
+    {
+      "t": "p",
+      "x": "A familiar example is giving change with the fewest coins. With coins 1, 5, 10 and 25, the greedy rule is: take the biggest coin that still fits, and repeat."
+    },
+    {
+      "t": "code",
+      "x": "def greedy_coins(coins, amount):\n    used = []\n    for coin in sorted(coins, reverse=True):\n        while amount >= coin:\n            amount -= coin\n            used.append(coin)\n    return used\n\nprint(greedy_coins([1, 5, 10, 25], 63))",
+      "out": "[25, 25, 10, 1, 1, 1]",
+      "cap": "Six coins for 63, and no answer uses fewer."
+    },
+    {
+      "t": "p",
+      "x": "Now change the coins to 1, 3 and 4, and make 6. Greedy grabs the biggest coin first and gets stuck with small change afterwards."
+    },
+    {
+      "t": "table",
+      "head": [
+        "Step",
+        "Amount left",
+        "Greedy takes",
+        "Left after"
+      ],
+      "rows": [
+        [
+          "1",
+          "6",
+          "4",
+          "2"
+        ],
+        [
+          "2",
+          "2",
+          "1",
+          "1"
+        ],
+        [
+          "3",
+          "1",
+          "1",
+          "0"
+        ]
+      ]
+    },
+    {
+      "t": "p",
+      "x": "Greedy uses three coins (4 + 1 + 1), but 3 + 3 makes 6 with only **two**. Taking the 4 looked best at step 1, yet it left an amount (2) that the remaining coins handle badly. To be sure of the true minimum, you have to compare choices, which is what the small table method below does. It works out the fewest coins for every amount from 0 up to 6 (a technique called **dynamic programming**, covered in a later section)."
+    },
+    {
+      "t": "code",
+      "x": "def fewest_coins(coins, amount):\n    best = [0] + [float('inf')] * amount\n    for a in range(1, amount + 1):\n        for coin in coins:\n            if coin <= a:\n                best[a] = min(best[a], best[a - coin] + 1)\n    return best[amount]\n\ndef greedy_coins(coins, amount):\n    used = []\n    for coin in sorted(coins, reverse=True):\n        while amount >= coin:\n            amount -= coin\n            used.append(coin)\n    return used\n\ncoins = [1, 3, 4]\nprint(len(greedy_coins(coins, 6)), fewest_coins(coins, 6))",
+      "out": "3 2",
+      "cap": "Greedy says 3 coins, the true minimum is 2."
+    },
+    {
+      "t": "note",
+      "k": "why",
+      "x": "Greedy is correct when two things hold. First, **some best answer starts with the greedy choice** (so taking it never rules out the best result). Second, **what is left is a smaller copy of the same problem**, so the same rule can be applied again. With coins 1, 3, 4 the first property fails: no best way to make 6 starts with a 4.",
+      "title": "When greedy works"
+    },
+    {
+      "t": "note",
+      "k": "gotcha",
+      "x": "A greedy idea that gives the right answer on the first two examples you try can still be wrong. Always look for a small counterexample before trusting it."
+    },
+    {
+      "t": "guess",
+      "code": "def greedy_coins(coins, amount):\n    used = []\n    for coin in sorted(coins, reverse=True):\n        while amount >= coin:\n            amount -= coin\n            used.append(coin)\n    return used\n\nprint(len(greedy_coins([1, 7, 10], 14)))",
+      "out": "5",
+      "why": "Greedy takes 10, then four 1s: five coins. The best answer is 7 + 7, only two coins. Picking the largest coin first is not safe for this coin set."
+    },
+    {
+      "t": "h",
+      "x": "The exchange argument: proving a greedy choice is safe"
+    },
+    {
+      "t": "p",
+      "x": "How do you convince yourself (or an interviewer) that a greedy rule is correct? The usual tool is the **exchange argument**. The idea: take any best answer. If it does not use the greedy choice, swap one of its choices for the greedy one, and show that the swap does not make the answer worse. Then there is always a best answer that agrees with greedy, so greedy cannot lose."
+    },
+    {
+      "t": "ul",
+      "x": [
+        "Name the greedy choice, for example \"the meeting that ends first\".",
+        "Imagine any best answer that made a different first choice.",
+        "Swap that first choice for the greedy one.",
+        "Check that the result is still allowed (no rule is broken) and is no worse.",
+        "Conclude that greedy's first choice is safe, then repeat the same argument on what is left."
+      ],
+      "ord": true
+    },
+    {
+      "t": "p",
+      "x": "**Example.** You have one room and a list of meetings, each with a start and end time. You want to hold as many meetings as possible with no two at the same time. Greedy rule: always pick the meeting that **ends first** among those that still fit. Say greedy's first pick is E, but some best schedule starts with a different meeting X. E ends no later than X, because E ends first of all. So if you replace X with E, every later meeting in that schedule (which started after X ended) also starts after E ends. Nothing clashes, and the count is the same. So a best schedule can always begin with E."
+    },
+    {
+      "t": "p",
+      "x": "A good habit is to check a greedy rule against a brute force (an approach that tries everything) on many small random inputs. Here meetings are written `(start, end)`, and a meeting may start at the exact moment another ends."
+    },
+    {
+      "t": "code",
+      "x": "import random\nfrom itertools import combinations\n\ndef fits(chosen):\n    s = sorted(chosen)\n    return all(s[i][1] <= s[i + 1][0]\n               for i in range(len(s) - 1))\n\ndef brute(ms):\n    for k in range(len(ms), 0, -1):\n        for group in combinations(ms, k):\n            if fits(group):\n                return k\n    return 0\n\ndef greedy(ms):\n    count, end = 0, float('-inf')\n    for s, e in sorted(ms, key=lambda m: m[1]):\n        if s >= end:\n            count += 1\n            end = e\n    return count\n\nrandom.seed(1)\nok = True\nfor _ in range(300):\n    ms = []\n    for _ in range(random.randint(0, 6)):\n        s = random.randint(0, 9)\n        ms.append((s, s + random.randint(1, 4)))\n    if brute(ms) != greedy(ms):\n        ok = False\nprint(ok)",
+      "out": "True",
+      "cap": "Greedy by end time agrees with brute force on 300 random cases."
+    },
+    {
+      "t": "p",
+      "x": "The same test quickly breaks a bad rule. \"Pick the shortest meeting first\" sounds sensible, but here the shortest meeting clashes with both others:"
+    },
+    {
+      "t": "code",
+      "x": "ms = [(0, 5), (4, 6), (5, 10)]\nby_length = sorted(ms, key=lambda m: m[1] - m[0])\nprint(by_length[0])",
+      "out": "(4, 6)",
+      "cap": "Taking (4, 6) blocks both others, giving 1. Taking (0, 5) and (5, 10) gives 2."
+    },
+    {
+      "t": "note",
+      "k": "tip",
+      "x": "In an interview, say the exchange argument in two or three sentences: \"Suppose a best answer picks X instead of my choice G. Swapping X for G keeps it valid because..., and it is no worse because.... So greedy is safe.\" That is usually all that is expected."
+    },
+    {
+      "t": "h",
+      "x": "Sort first, and pick the right key"
+    },
+    {
+      "t": "p",
+      "x": "Most greedy solutions have the same shape: **sort** the items by some key, then walk through them once, taking or skipping each one. The **key** is the value you sort by. Choosing it is the real work. Ask yourself: \"Which item would I always be happy to deal with first?\" The table lists the keys used in the drills below."
+    },
+    {
+      "t": "table",
+      "head": [
+        "Problem",
+        "Sort by",
+        "Why that key"
+      ],
+      "rows": [
+        [
+          "Most meetings in one room",
+          "end time, smallest first",
+          "finishing early leaves the most time for the rest"
+        ],
+        [
+          "Fractional knapsack",
+          "value per unit of weight, largest first",
+          "every unit of space earns as much as possible"
+        ],
+        [
+          "Job sequencing",
+          "profit, largest first",
+          "secure the money first, squeeze cheaper jobs in later"
+        ],
+        [
+          "Shortest job first",
+          "duration, smallest first",
+          "a short job makes everyone behind it wait less"
+        ],
+        [
+          "Assign cookies",
+          "size, smallest first (both lists)",
+          "do not waste a big cookie on an easy child"
+        ],
+        [
+          "Merge intervals",
+          "start time, smallest first",
+          "overlapping intervals end up next to each other"
+        ]
+      ]
+    },
+    {
+      "t": "p",
+      "x": "Python's `sorted` takes a `key` function. Use `reverse=True` for largest first, or put a minus sign in front of a number. A **tuple** key such as `(end, start)` sorts by the first value and only uses the second to break ties."
+    },
+    {
+      "t": "code",
+      "x": "items = [(60, 10), (100, 20), (120, 30)]  # (value, weight)\nbest = sorted(items, key=lambda it: it[0] / it[1],\n              reverse=True)\nprint(best)\n\nmeetings = [(5, 9), (1, 4), (3, 4)]  # (start, end)\nprint(sorted(meetings, key=lambda m: (m[1], m[0])))",
+      "out": "[(60, 10), (100, 20), (120, 30)]\n[(1, 4), (3, 4), (5, 9)]",
+      "cap": "Ratios are 6, 5 and 4. The meetings sort by end, then by start."
+    },
+    {
+      "t": "p",
+      "x": "To pick a key, write down two or three candidates, then try to break each with a tiny example of two or three items. The key that survives is your greedy rule; then argue it with an exchange."
+    },
+    {
+      "t": "note",
+      "k": "gotcha",
+      "x": "Sorting by the right thing in the wrong direction is a common slip. For most meetings you want the **earliest end**, not the latest start or the shortest length."
+    },
+    {
+      "t": "guess",
+      "code": "pairs = [(3, 'b'), (1, 'z'), (3, 'a')]\nprint(sorted(pairs, key=lambda p: -p[0]))",
+      "out": "[(3, 'b'), (3, 'a'), (1, 'z')]",
+      "why": "The key looks only at the number. Python's sort is **stable**: items with equal keys keep their original order, so `'b'` stays ahead of `'a'`."
+    },
+    {
+      "t": "h",
+      "x": "Intervals: overlap, sorting by start or end, merging"
+    },
+    {
+      "t": "p",
+      "x": "An **interval** is a stretch between a start and an end, written `[start, end]`, such as a meeting from 9 to 11. Two intervals do **not** overlap when one finishes before the other begins: `a.end <= b.start` or `b.end <= a.start`. Flip that around and you get the overlap test:"
+    },
+    {
+      "t": "code",
+      "x": "def overlaps(a, b):\n    return a[0] < b[1] and b[0] < a[1]\n\nprint(overlaps((1, 4), (3, 6)))\nprint(overlaps((1, 3), (3, 5)))\nprint(overlaps((2, 9), (4, 5)))\nprint(overlaps((5, 6), (1, 2)))",
+      "out": "True\nFalse\nTrue\nFalse",
+      "cap": "(1, 3) and (3, 5) only touch at 3, which this test does not count."
+    },
+    {
+      "t": "p",
+      "x": "Whether **touching** intervals count as overlapping depends on the problem. A meeting ending at 3 and one starting at 3 can share a room, so `<` is right there. When touching should count (for example when merging, or trains that need a platform at both moments), use `<=` instead. Always check the problem statement."
+    },
+    {
+      "t": "p",
+      "x": "**Sort by start** when you want to **merge**. After sorting, an interval can only overlap the group you built most recently, because every earlier group ended before that group started. So one pass is enough: either stretch the last group or start a new one."
+    },
+    {
+      "t": "code",
+      "x": "def merge(intervals):\n    out = []\n    for s, e in sorted(intervals):\n        if out and s <= out[-1][1]:\n            out[-1][1] = max(out[-1][1], e)\n        else:\n            out.append([s, e])\n    return out\n\nprint(merge([[8, 10], [1, 3], [2, 6], [15, 18]]))",
+      "out": "[[1, 6], [8, 10], [15, 18]]"
+    },
+    {
+      "t": "table",
+      "head": [
+        "Next interval",
+        "Last group",
+        "Check",
+        "Groups after"
+      ],
+      "rows": [
+        [
+          "[1, 3]",
+          "none",
+          "first one",
+          "[1, 3]"
+        ],
+        [
+          "[2, 6]",
+          "[1, 3]",
+          "2 <= 3, stretch end to 6",
+          "[1, 6]"
+        ],
+        [
+          "[8, 10]",
+          "[1, 6]",
+          "8 > 6, new group",
+          "[1, 6], [8, 10]"
+        ],
+        [
+          "[15, 18]",
+          "[8, 10]",
+          "15 > 10, new group",
+          "[1, 6], [8, 10], [15, 18]"
+        ]
+      ]
+    },
+    {
+      "t": "p",
+      "x": "**Sort by end** when you want to **choose** as many non-overlapping intervals as possible (or remove as few as possible). The interval that ends first leaves the most room for everything after it, as the exchange argument showed."
+    },
+    {
+      "t": "table",
+      "head": [
+        "Goal",
+        "Sort by",
+        "One-pass rule"
+      ],
+      "rows": [
+        [
+          "Merge overlapping intervals",
+          "start",
+          "stretch the last group or start a new one"
+        ],
+        [
+          "Keep the most non-overlapping",
+          "end",
+          "take an interval if it starts after the last taken one ends"
+        ],
+        [
+          "Count how many overlap at once",
+          "start and end separately",
+          "sweep line (next topic)"
+        ]
+      ]
+    },
+    {
+      "t": "note",
+      "k": "tip",
+      "x": "Use `max(out[-1][1], e)` when stretching, not just `e`. An interval can sit completely inside the previous one, like `[2, 3]` inside `[1, 10]`."
+    },
+    {
+      "t": "h",
+      "x": "Sweep line: counting how many are active at once"
+    },
+    {
+      "t": "p",
+      "x": "Some questions ask how many intervals are happening **at the same time**, at the busiest moment. That number is how many rooms, platforms or machines you need. The **sweep line** idea: imagine a line moving along the timeline from left to right. Every start is an **event** that adds 1 to the active count, and every end is an event that takes 1 away. The largest count seen is the answer."
+    },
+    {
+      "t": "code",
+      "x": "meetings = [(1, 4), (2, 5), (7, 9), (3, 8)]\nevents = []\nfor s, e in meetings:\n    events.append((s, 1))    # a meeting begins\n    events.append((e, -1))   # a meeting ends\nevents.sort()\nactive = best = 0\nfor t, change in events:\n    active += change\n    best = max(best, active)\nprint(best)",
+      "out": "3",
+      "cap": "At time 3, the meetings (1, 4), (2, 5) and (3, 8) are all running."
+    },
+    {
+      "t": "p",
+      "x": "Sorting tuples puts `(4, -1)` before `(4, 1)`, so an end is handled before a start at the same time. That means touching meetings do not count as clashing. If they should clash, make starts sort first instead."
+    },
+    {
+      "t": "p",
+      "x": "You do not even need the event list. Sort the start times and end times **separately** and walk two pointers (two index variables) through them. If the next start comes before the next end, a meeting begins; otherwise one finishes."
+    },
+    {
+      "t": "code",
+      "x": "meetings = [(1, 4), (2, 5), (7, 9), (3, 8)]\nstarts = sorted(s for s, e in meetings)\nends = sorted(e for s, e in meetings)\ni = j = active = best = 0\nwhile i < len(starts):\n    if starts[i] < ends[j]:\n        active += 1\n        i += 1\n    else:\n        active -= 1\n        j += 1\n    best = max(best, active)\nprint(best)",
+      "out": "3"
+    },
+    {
+      "t": "table",
+      "head": [
+        "starts[i]",
+        "ends[j]",
+        "What happens",
+        "Active"
+      ],
+      "rows": [
+        [
+          "1",
+          "4",
+          "1 < 4, a meeting starts",
+          "1"
+        ],
+        [
+          "2",
+          "4",
+          "2 < 4, a meeting starts",
+          "2"
+        ],
+        [
+          "3",
+          "4",
+          "3 < 4, a meeting starts",
+          "3"
+        ],
+        [
+          "7",
+          "4",
+          "7 >= 4, a meeting ends",
+          "2"
+        ],
+        [
+          "7",
+          "5",
+          "7 >= 5, a meeting ends",
+          "1"
+        ],
+        [
+          "7",
+          "8",
+          "7 < 8, a meeting starts",
+          "2"
+        ]
+      ]
+    },
+    {
+      "t": "note",
+      "k": "why",
+      "x": "It does not matter **which** meeting ends at a given end time. To count how many are active, you only need to know that one of them finished. That is why the starts and ends can be sorted independently."
+    },
+    {
+      "t": "note",
+      "k": "perf",
+      "x": "Both versions cost `O(n log n)` for the sorting plus `O(n)` for the walk. Comparing every pair of intervals would cost `O(n²)`."
+    },
+    {
+      "t": "h",
+      "x": "Reach: tracking the farthest index you can get to"
+    },
+    {
+      "t": "p",
+      "x": "In a **jump game**, `nums[i]` is the longest jump you may make from index `i` (any shorter jump is also allowed). Rather than trying every path, keep one number: `reach`, the farthest index you can get to so far. Walk left to right. If you ever stand on an index beyond `reach`, you could never have got there, so the answer is no. Otherwise update `reach` with `i + nums[i]`."
+    },
+    {
+      "t": "code",
+      "x": "def can_reach_end(nums):\n    reach = 0\n    for i, jump in enumerate(nums):\n        if i > reach:\n            return False\n        reach = max(reach, i + jump)\n    return True\n\nprint(can_reach_end([2, 3, 1, 1, 4]))\nprint(can_reach_end([3, 2, 1, 0, 4]))",
+      "out": "True\nFalse"
+    },
+    {
+      "t": "table",
+      "head": [
+        "i",
+        "nums[i]",
+        "i > reach?",
+        "reach after"
+      ],
+      "rows": [
+        [
+          "0",
+          "3",
+          "no",
+          "3"
+        ],
+        [
+          "1",
+          "2",
+          "no",
+          "3"
+        ],
+        [
+          "2",
+          "1",
+          "no",
+          "3"
+        ],
+        [
+          "3",
+          "0",
+          "no",
+          "3"
+        ],
+        [
+          "4",
+          "4",
+          "4 > 3, stuck",
+          "stop: False"
+        ]
+      ]
+    },
+    {
+      "t": "p",
+      "x": "Why is one number enough? Every index up to `reach` really can be reached: a jump may be any length up to the maximum, so if you can land on index `k`, you could also land on every index between the jump's start and `k`. The reachable spots always form one solid block from 0 to `reach`."
+    },
+    {
+      "t": "p",
+      "x": "To count the **fewest jumps**, think in **levels**, like a breadth-first search (BFS, a search that explores everything one step away, then everything two steps away, and so on). Level 0 is index 0. Level 1 is every index one jump away, which is a block of indices. Level 2 is the next block. Walk the indices, remember where the current level ends (`end`) and the farthest the next level reaches (`far`). When you pass the end of a level, you must spend one more jump."
+    },
+    {
+      "t": "code",
+      "x": "def min_jumps(nums):\n    jumps = 0\n    end = 0   # last index of the current level\n    far = 0   # farthest index the next level reaches\n    for i in range(len(nums) - 1):\n        far = max(far, i + nums[i])\n        if i == end:\n            jumps += 1\n            end = far\n    return jumps\n\nprint(min_jumps([2, 3, 1, 1, 4]))",
+      "out": "2"
+    },
+    {
+      "t": "table",
+      "head": [
+        "i",
+        "far",
+        "i == end?",
+        "jumps",
+        "end"
+      ],
+      "rows": [
+        [
+          "0",
+          "2",
+          "yes",
+          "1",
+          "2"
+        ],
+        [
+          "1",
+          "4",
+          "no",
+          "1",
+          "2"
+        ],
+        [
+          "2",
+          "4",
+          "yes",
+          "2",
+          "4"
+        ],
+        [
+          "3",
+          "4",
+          "no",
+          "2",
+          "4"
+        ]
+      ]
+    },
+    {
+      "t": "note",
+      "k": "gotcha",
+      "x": "The loop stops **before** the last index. If you are already standing on the last index, you do not need another jump; counting it would add one too many."
+    },
+    {
+      "t": "h",
+      "x": "Two passes for neighbour rules"
+    },
+    {
+      "t": "p",
+      "x": "Some problems have rules about **neighbours**: \"if your rating is higher than the child on your left, you get more than them\", and the same for the right. Trying to satisfy both sides in one walk is messy, because fixing the right side can break the left. Split the work instead:"
+    },
+    {
+      "t": "ul",
+      "x": [
+        "Left to right: satisfy only the left-neighbour rule. Start everyone at 1; if `r[i] > r[i - 1]`, give `left[i] = left[i - 1] + 1`.",
+        "Right to left: satisfy only the right-neighbour rule in a second list, the same way.",
+        "Take the larger of the two at each position. That number meets both rules, and it is as small as possible because each side asked for exactly what it needed."
+      ],
+      "ord": true
+    },
+    {
+      "t": "code",
+      "x": "def two_pass(r):\n    n = len(r)\n    left = [1] * n\n    for i in range(1, n):\n        if r[i] > r[i - 1]:\n            left[i] = left[i - 1] + 1\n    right = [1] * n\n    for i in range(n - 2, -1, -1):\n        if r[i] > r[i + 1]:\n            right[i] = right[i + 1] + 1\n    return [max(a, b) for a, b in zip(left, right)]\n\nprint(two_pass([1, 4, 3, 2, 5]))",
+      "out": "[1, 3, 2, 1, 2]"
+    },
+    {
+      "t": "table",
+      "head": [
+        "Index",
+        "0",
+        "1",
+        "2",
+        "3",
+        "4"
+      ],
+      "rows": [
+        [
+          "rating",
+          "1",
+          "4",
+          "3",
+          "2",
+          "5"
+        ],
+        [
+          "left pass",
+          "1",
+          "2",
+          "1",
+          "1",
+          "2"
+        ],
+        [
+          "right pass",
+          "1",
+          "3",
+          "2",
+          "1",
+          "1"
+        ],
+        [
+          "max",
+          "1",
+          "3",
+          "2",
+          "1",
+          "2"
+        ]
+      ]
+    },
+    {
+      "t": "p",
+      "x": "The left pass alone gives index 2 (rating 3) only 1, the same as index 3 (rating 2) to its right, which breaks the rule. The right pass fixes this by counting how long the downhill run is to the right. Taking the maximum keeps both fixes."
+    },
+    {
+      "t": "note",
+      "k": "tip",
+      "x": "Watch for this pattern whenever a value depends on both its left and right neighbours: product of everything except itself, trapping rain water and stock spans all use a left pass and a right pass."
+    },
+    {
+      "t": "p",
+      "x": "Time to practise. Each problem shows a slow but sure approach first, then faster ones, ending with the greedy solution and why its choice is safe. Try each one yourself before opening the solutions."
+    },
+    {
+      "t": "drill",
+      "lvl": "easy",
+      "title": "Assign cookies",
+      "tag": "greedy",
+      "stmt": "Each child `i` has a **greed** `g[i]`: the smallest cookie size that makes them happy. Each cookie `j` has a size `s[j]`. A child is content if they get one cookie with `s[j] >= g[i]`. Each child gets at most one cookie and each cookie goes to at most one child. Return the largest number of content children. Either list may be empty.",
+      "ex": "g = [1, 2, 3], s = [1, 1]  ->  1\ng = [1, 2], s = [1, 2, 3]  ->  2\ng = [5], s = []  ->  0",
+      "hint": "The least greedy child is the easiest to please. Which cookie should they get so nothing is wasted?",
+      "approaches": [
+        {
+          "name": "Brute force",
+          "idea": "Go through the children one by one. For each child, either give them nothing or try every unused cookie that is big enough, and recurse on the next child. Keep the best total.",
+          "code": "def find_content(g, s):\n    used = [False] * len(s)\n\n    def go(i):\n        if i == len(g):\n            return 0\n        best = go(i + 1)  # child i gets nothing\n        for j in range(len(s)):\n            if not used[j] and s[j] >= g[i]:\n                used[j] = True\n                best = max(best, 1 + go(i + 1))\n                used[j] = False\n        return best\n\n    return go(0)",
+          "time": "O((m + 1)^n)",
+          "space": "O(n + m)",
+          "why": "With `n` children and `m` cookies, each child has up to `m + 1` options (no cookie, or one of `m`), and the options multiply across children. The `used` list holds `m` flags and the recursion goes `n` calls deep.",
+          "test": "assert find_content([1, 2, 3], [1, 1]) == 1\nassert find_content([1, 2], [1, 2, 3]) == 2\nassert find_content([], [1, 2]) == 0\nassert find_content([5], []) == 0\nassert find_content([2, 2, 2], [2, 2]) == 2\nassert find_content([10, 1], [9, 1]) == 1\nassert find_content([3, 1, 2], [3, 2, 1]) == 3"
+        },
+        {
+          "name": "Smallest fitting cookie, by scanning",
+          "idea": "Sort the children by greed and the cookies by size. Give each child, least greedy first, the smallest unused cookie that is big enough, found by scanning the cookie list.",
+          "code": "def find_content(g, s):\n    cookies = sorted(s)\n    used = [False] * len(cookies)\n    count = 0\n    for need in sorted(g):\n        for j, size in enumerate(cookies):\n            if not used[j] and size >= need:\n                used[j] = True\n                count += 1\n                break\n    return count",
+          "time": "O(n log n + m log m + n·m)",
+          "space": "O(n + m)",
+          "why": "Sorting costs `n log n` and `m log m`. Each of the `n` children may scan all `m` cookies, giving `n·m`. The sorted copies and the `used` flags take `n + m` space. Making one fixed choice per child removes the exponential branching, but the repeated scanning is still slow.",
+          "test": "assert find_content([1, 2, 3], [1, 1]) == 1\nassert find_content([1, 2], [1, 2, 3]) == 2\nassert find_content([], [1, 2]) == 0\nassert find_content([5], []) == 0\nassert find_content([2, 2, 2], [2, 2]) == 2\nassert find_content([10, 1], [9, 1]) == 1\nassert find_content([3, 1, 2], [3, 2, 1]) == 3"
+        },
+        {
+          "name": "Two pointers on sorted lists",
+          "idea": "Sort both lists. Point `i` at the least greedy child and `j` at the smallest cookie. If the cookie fits, the child is happy and both move on. If not, that cookie is too small for this child and for every greedier child after, so skip it.",
+          "code": "def find_content(g, s):\n    g, s = sorted(g), sorted(s)\n    i = j = 0\n    while i < len(g) and j < len(s):\n        if s[j] >= g[i]:\n            i += 1  # child i is content\n        j += 1      # cookie j is used or too small\n    return i",
+          "time": "O(n log n + m log m)",
+          "space": "O(n + m)",
+          "why": "Sorting dominates. The loop moves `j` forward every time, so it runs at most `m` times. The space is for the sorted copies. Why the greedy choice is safe: if a best answer gives the least greedy child a bigger cookie than the smallest one that fits, swap the two cookies. The small one still pleases that child, and the big one pleases whoever had the small one, so nothing is lost. Cookies skipped as too small could not help any later, greedier child, which is why the pointers never move back.",
+          "test": "assert find_content([1, 2, 3], [1, 1]) == 1\nassert find_content([1, 2], [1, 2, 3]) == 2\nassert find_content([], [1, 2]) == 0\nassert find_content([5], []) == 0\nassert find_content([2, 2, 2], [2, 2]) == 2\nassert find_content([10, 1], [9, 1]) == 1\nassert find_content([3, 1, 2], [3, 2, 1]) == 3"
+        }
+      ],
+      "takeaway": "Satisfy the easiest demand with the smallest resource that works, so big resources are saved for big demands."
+    },
+    {
+      "t": "drill",
+      "lvl": "easy",
+      "title": "Lemonade change",
+      "tag": "greedy",
+      "stmt": "A lemonade costs 5. Customers queue and each pays with a single note of 5, 10 or 20, in the order given by `bills`. You start with no money and must give each customer the right change straight away, using only the notes you have collected. Return `True` if you can serve everyone, otherwise `False`. An empty queue returns `True`.",
+      "ex": "[5, 5, 5, 10, 20]  ->  True\n[5, 5, 10, 10, 20]  ->  False\n[10]  ->  False",
+      "hint": "A 20 needs 15 back, which can be paid two ways. Which notes are more useful to keep for later?",
+      "approaches": [
+        {
+          "name": "Try both ways of giving 15",
+          "idea": "Count your 5s and 10s. A 5 needs no change; a 10 needs one 5. For a 20, try both options (a 10 and a 5, or three 5s) and recurse on the rest of the queue. Succeed if any branch serves everyone.",
+          "code": "def lemonade_change(bills):\n    def go(i, fives, tens):\n        if i == len(bills):\n            return True\n        b = bills[i]\n        if b == 5:\n            return go(i + 1, fives + 1, tens)\n        if b == 10:\n            if fives == 0:\n                return False\n            return go(i + 1, fives - 1, tens + 1)\n        if tens and fives:\n            if go(i + 1, fives - 1, tens - 1):\n                return True\n        if fives >= 3:\n            return go(i + 1, fives - 3, tens)\n        return False\n\n    return go(0, 0, 0)",
+          "time": "O(2^k · n)",
+          "space": "O(n)",
+          "why": "Each of the `k` customers paying with 20 can split the search into two branches, so there can be `2^k` paths, each up to `n` steps long. The recursion goes `n` calls deep.",
+          "test": "assert lemonade_change([5, 5, 5, 10, 20]) is True\nassert lemonade_change([5, 5, 10, 10, 20]) is False\nassert lemonade_change([]) is True\nassert lemonade_change([10]) is False\nassert lemonade_change([5, 5, 5, 5, 20, 20]) is False\nassert lemonade_change([5, 10, 5, 20]) is True\nassert lemonade_change([5, 5, 5, 5, 10, 20, 10, 10]) is True"
+        },
+        {
+          "name": "Greedy: give a 10 when you can",
+          "idea": "Keep counts of 5s and 10s. For a 20, give a 10 and a 5 if possible, and only otherwise three 5s.",
+          "code": "def lemonade_change(bills):\n    fives = tens = 0\n    for b in bills:\n        if b == 5:\n            fives += 1\n        elif b == 10:\n            if fives == 0:\n                return False\n            fives -= 1\n            tens += 1\n        elif tens > 0 and fives > 0:\n            tens -= 1\n            fives -= 1\n        elif fives >= 3:\n            fives -= 3\n        else:\n            return False\n    return True",
+          "time": "O(n)",
+          "space": "O(1)",
+          "why": "One step per customer and two counters. Why the greedy choice is safe: a 5 can be used as change for a 10 or a 20, but a 10 is only ever useful for a 20. Both options for 15 cost one note's worth of 5s at least, and the 10 + 5 option keeps two more 5s in your pocket. Any later customer you could serve after paying with three 5s, you can still serve after paying with a 10 and a 5 (just swap the notes around in that plan). So you never need to branch.",
+          "test": "assert lemonade_change([5, 5, 5, 10, 20]) is True\nassert lemonade_change([5, 5, 10, 10, 20]) is False\nassert lemonade_change([]) is True\nassert lemonade_change([10]) is False\nassert lemonade_change([5, 5, 5, 5, 20, 20]) is False\nassert lemonade_change([5, 10, 5, 20]) is True\nassert lemonade_change([5, 5, 5, 5, 10, 20, 10, 10]) is True"
+        }
+      ],
+      "takeaway": "When two options cost the same, keep the more flexible resource for later."
+    },
+    {
+      "t": "drill",
+      "lvl": "medium",
+      "title": "Fractional knapsack",
+      "tag": "greedy",
+      "stmt": "You have a bag that holds weight `cap` and a list of items written `(value, weight)`, with every weight above 0. You may take **any fraction** of an item: half of it gives half its value and uses half its weight. Return the largest total value that fits, as a float rounded to 2 decimal places. With no items or `cap` 0, return `0.0`.",
+      "ex": "items = [(60, 10), (100, 20), (120, 30)], cap = 50  ->  240.0\nitems = [(500, 30)], cap = 10  ->  166.67",
+      "hint": "Each unit of weight in the bag should earn as much value as possible.",
+      "approaches": [
+        {
+          "name": "Try every order",
+          "idea": "If you fill the bag item by item in some order, taking as much of each as fits, one of those orders gives the best answer. So try every order (every permutation) and keep the best.",
+          "code": "from itertools import permutations\n\ndef fill(order, cap):\n    total = 0.0\n    for v, w in order:\n        take = min(w, cap)\n        total += v * take / w\n        cap -= take\n    return total\n\ndef fractional_knapsack(items, cap):\n    best = 0.0\n    for order in permutations(items):\n        best = max(best, fill(order, cap))\n    return round(best, 2)",
+          "time": "O(n! · n)",
+          "space": "O(n)",
+          "why": "There are `n!` orders of `n` items, and filling the bag for one order takes `n` steps. One order at a time is kept, which is `n` space.",
+          "test": "assert fractional_knapsack(\n    [(60, 10), (100, 20), (120, 30)], 50) == 240.0\nassert fractional_knapsack([(500, 30)], 10) == 166.67\nassert fractional_knapsack([], 10) == 0.0\nassert fractional_knapsack([(10, 5)], 0) == 0.0\nassert fractional_knapsack([(10, 5), (10, 5)], 7) == 14.0\nassert fractional_knapsack([(20, 4), (6, 3)], 100) == 26.0"
+        },
+        {
+          "name": "Pick the best ratio each time",
+          "idea": "Repeatedly scan the remaining items for the one with the highest value per unit of weight, take as much of it as fits, and remove it.",
+          "code": "def fractional_knapsack(items, cap):\n    left = list(items)\n    total = 0.0\n    while left and cap > 0:\n        k = max(range(len(left)),\n                key=lambda i: left[i][0] / left[i][1])\n        v, w = left.pop(k)\n        take = min(w, cap)\n        total += v * take / w\n        cap -= take\n    return round(total, 2)",
+          "time": "O(n²)",
+          "space": "O(n)",
+          "why": "Up to `n` rounds, and each round scans up to `n` items to find the best ratio. The copy of the list takes `n` space. Only one order is built instead of all `n!`.",
+          "test": "assert fractional_knapsack(\n    [(60, 10), (100, 20), (120, 30)], 50) == 240.0\nassert fractional_knapsack([(500, 30)], 10) == 166.67\nassert fractional_knapsack([], 10) == 0.0\nassert fractional_knapsack([(10, 5)], 0) == 0.0\nassert fractional_knapsack([(10, 5), (10, 5)], 7) == 14.0\nassert fractional_knapsack([(20, 4), (6, 3)], 100) == 26.0"
+        },
+        {
+          "name": "Sort by ratio",
+          "idea": "Sort once by value per unit of weight, largest first. Take whole items while they fit, then a fraction of the next one, and stop.",
+          "code": "def fractional_knapsack(items, cap):\n    total = 0.0\n    order = sorted(items, key=lambda it: it[0] / it[1],\n                   reverse=True)\n    for v, w in order:\n        if cap <= 0:\n            break\n        take = min(w, cap)\n        total += v * take / w\n        cap -= take\n    return round(total, 2)",
+          "time": "O(n log n)",
+          "space": "O(n)",
+          "why": "Sorting costs `n log n`; the loop is `n` steps. The sorted list takes `n` space. Why the greedy choice is safe: suppose a best bag holds some weight of a lower-ratio item while a higher-ratio item is not fully taken. Swap a little of the low-ratio weight for the same weight of the high-ratio item. The bag weighs the same and is worth more (or the same), so a best bag always uses up the best ratios first. This only works because fractions are allowed; if items must be taken whole, greedy can fail.",
+          "test": "assert fractional_knapsack(\n    [(60, 10), (100, 20), (120, 30)], 50) == 240.0\nassert fractional_knapsack([(500, 30)], 10) == 166.67\nassert fractional_knapsack([], 10) == 0.0\nassert fractional_knapsack([(10, 5)], 0) == 0.0\nassert fractional_knapsack([(10, 5), (10, 5)], 7) == 14.0\nassert fractional_knapsack([(20, 4), (6, 3)], 100) == 26.0"
+        }
+      ],
+      "takeaway": "When items can be split, the best value per unit always comes first."
+    },
+    {
+      "t": "drill",
+      "lvl": "medium",
+      "title": "Jump game",
+      "tag": "reach",
+      "stmt": "You start at index 0 of a non-empty list `nums` of non-negative whole numbers. From index `i` you may jump forward any distance from 1 up to `nums[i]`. Return `True` if you can reach the last index. A list of one element is already at the end.",
+      "ex": "[2, 3, 1, 1, 4]  ->  True\n[3, 2, 1, 0, 4]  ->  False\n[0]  ->  True",
+      "hint": "You do not need the path. Keep track of the farthest index you could possibly stand on.",
+      "approaches": [
+        {
+          "name": "Try every jump",
+          "idea": "From index `i`, try each jump length from 1 to `nums[i]` and recurse. If any branch reaches the last index, the answer is yes.",
+          "code": "def can_jump(nums):\n    last = len(nums) - 1\n\n    def go(i):\n        if i >= last:\n            return True\n        for step in range(1, nums[i] + 1):\n            if go(i + step):\n                return True\n        return False\n\n    return go(0)",
+          "time": "O(2^n)",
+          "space": "O(n)",
+          "why": "The same index can be reached by many different paths, and each one is explored again. In the worst case the number of paths doubles with each extra index. The recursion can go `n` calls deep.",
+          "test": "assert can_jump([2, 3, 1, 1, 4]) is True\nassert can_jump([3, 2, 1, 0, 4]) is False\nassert can_jump([0]) is True\nassert can_jump([0, 1]) is False\nassert can_jump([1, 1, 1, 1]) is True\nassert can_jump([2, 0, 0]) is True\nassert can_jump([1, 0, 1, 0]) is False"
+        },
+        {
+          "name": "Work backwards",
+          "idea": "Mark index `i` as good if some index it can jump to is good. The last index is good. Fill the marks from right to left; the answer is whether index 0 is good.",
+          "code": "def can_jump(nums):\n    n = len(nums)\n    good = [False] * n\n    good[-1] = True\n    for i in range(n - 2, -1, -1):\n        far = min(n - 1, i + nums[i])\n        for j in range(i + 1, far + 1):\n            if good[j]:\n                good[i] = True\n                break\n    return good[0]",
+          "time": "O(n²)",
+          "space": "O(n)",
+          "why": "For each of the `n` indices, the inner loop checks up to `n` targets. The `good` list takes `n` space. Each index is solved once and remembered, which removes the repeated paths.",
+          "test": "assert can_jump([2, 3, 1, 1, 4]) is True\nassert can_jump([3, 2, 1, 0, 4]) is False\nassert can_jump([0]) is True\nassert can_jump([0, 1]) is False\nassert can_jump([1, 1, 1, 1]) is True\nassert can_jump([2, 0, 0]) is True\nassert can_jump([1, 0, 1, 0]) is False"
+        },
+        {
+          "name": "Track the farthest reach",
+          "idea": "Walk left to right keeping `reach`, the farthest index reachable so far. If the current index is beyond `reach`, you are stuck. Otherwise extend `reach` to `i + nums[i]`.",
+          "code": "def can_jump(nums):\n    reach = 0\n    for i, jump in enumerate(nums):\n        if i > reach:\n            return False\n        reach = max(reach, i + jump)\n    return True",
+          "time": "O(n)",
+          "space": "O(1)",
+          "why": "One pass and one number. Why it is correct: the reachable indices always form a solid block from 0 to `reach`, because a jump may be any length up to its maximum, so it can stop on every index in between. That means you never need to remember which indices are reachable, only how far the block goes.",
+          "test": "assert can_jump([2, 3, 1, 1, 4]) is True\nassert can_jump([3, 2, 1, 0, 4]) is False\nassert can_jump([0]) is True\nassert can_jump([0, 1]) is False\nassert can_jump([1, 1, 1, 1]) is True\nassert can_jump([2, 0, 0]) is True\nassert can_jump([1, 0, 1, 0]) is False"
+        }
+      ],
+      "takeaway": "When every shorter move is also allowed, the reachable set is one block, so one number describes it."
+    },
+    {
+      "t": "drill",
+      "lvl": "easy",
+      "title": "Shortest job first",
+      "tag": "sort",
+      "stmt": "A single machine must run a list of jobs, given by how long each takes. All jobs are ready at time 0, and the machine runs one job at a time to completion. A job's **waiting time** is how long it waits before it starts. Choose the order that makes the average waiting time as small as possible, and return that average **rounded down** to a whole number. An empty list returns 0.",
+      "ex": "[4, 3, 7, 1, 2]  ->  4\n[3, 3, 3]  ->  3\n[5]  ->  0",
+      "hint": "A job's length is added to the waiting time of every job after it.",
+      "approaches": [
+        {
+          "name": "Try every order",
+          "idea": "Try every permutation of the jobs, add up the waiting times for each, and keep the smallest total. Divide by the number of jobs at the end.",
+          "code": "from itertools import permutations\n\ndef avg_wait(jobs):\n    if not jobs:\n        return 0\n    best = None\n    for order in permutations(jobs):\n        t = wait = 0\n        for d in order:\n            wait += t\n            t += d\n        if best is None or wait < best:\n            best = wait\n    return best // len(jobs)",
+          "time": "O(n! · n)",
+          "space": "O(n)",
+          "why": "There are `n!` orders, and adding up the waits for one order takes `n` steps. One order of `n` jobs is held at a time.",
+          "test": "assert avg_wait([4, 3, 7, 1, 2]) == 4\nassert avg_wait([]) == 0\nassert avg_wait([5]) == 0\nassert avg_wait([3, 3, 3]) == 3\nassert avg_wait([1, 2, 3, 4]) == 2\nassert avg_wait([10, 1]) == 0"
+        },
+        {
+          "name": "Pick the shortest each time",
+          "idea": "Repeatedly take the shortest job still waiting, by scanning the remaining list.",
+          "code": "def avg_wait(jobs):\n    left = list(jobs)\n    t = wait = 0\n    while left:\n        d = min(left)\n        left.remove(d)\n        wait += t\n        t += d\n    return wait // len(jobs) if jobs else 0",
+          "time": "O(n²)",
+          "space": "O(n)",
+          "why": "`n` rounds, each with a `min` and a `remove` that scan up to `n` items. The copy of the list is `n` space. Only one order is built instead of all of them.",
+          "test": "assert avg_wait([4, 3, 7, 1, 2]) == 4\nassert avg_wait([]) == 0\nassert avg_wait([5]) == 0\nassert avg_wait([3, 3, 3]) == 3\nassert avg_wait([1, 2, 3, 4]) == 2\nassert avg_wait([10, 1]) == 0"
+        },
+        {
+          "name": "Sort by length",
+          "idea": "Sort the jobs from shortest to longest and run them in that order, adding the current time to the total wait before each job.",
+          "code": "def avg_wait(jobs):\n    t = wait = 0\n    for d in sorted(jobs):\n        wait += t\n        t += d\n    return wait // len(jobs) if jobs else 0",
+          "time": "O(n log n)",
+          "space": "O(n)",
+          "why": "Sorting costs `n log n`, then one pass of `n` steps; `sorted` makes an `n`-sized copy. Why the greedy order is best: look at two neighbouring jobs where a longer job A runs just before a shorter job B. Swapping them changes nothing for the jobs before or after. B now waits `A` less and A now waits `B` more, so the total drops by `A - B`, which is positive. Any order with a long job before a short one can be improved, so the sorted order is best.",
+          "test": "assert avg_wait([4, 3, 7, 1, 2]) == 4\nassert avg_wait([]) == 0\nassert avg_wait([5]) == 0\nassert avg_wait([3, 3, 3]) == 3\nassert avg_wait([1, 2, 3, 4]) == 2\nassert avg_wait([10, 1]) == 0"
+        }
+      ],
+      "takeaway": "To keep total waiting low, let the quick tasks go first."
+    },
+    {
+      "t": "drill",
+      "lvl": "medium",
+      "title": "Job sequencing",
+      "tag": "greedy",
+      "stmt": "Each job is `(id, deadline, profit)`, with deadline at least 1 and profit above 0. Every job takes exactly one unit of time, and only one job runs at a time, in time slots 1, 2, 3 and so on. A job earns its profit only if it runs in a slot no later than its deadline. Return `(count, total)`: how many jobs are done and the profit earned, for a schedule with the **largest total profit**. (With positive profits, every best schedule does the same number of jobs.)",
+      "ex": "[(1, 4, 20), (2, 1, 10), (3, 1, 40), (4, 1, 30)]  ->  (2, 60)\n[]  ->  (0, 0)",
+      "hint": "Deal with the most valuable job first, and put it as late as its deadline allows.",
+      "approaches": [
+        {
+          "name": "Try every subset",
+          "idea": "Try every set of jobs. A set can be scheduled if, after sorting it by deadline, the k-th job (counting from 1) has deadline at least k. Keep the best profit among the sets that fit.",
+          "code": "def job_sequencing(jobs):\n    n = len(jobs)\n    best = (0, 0)\n    for mask in range(1 << n):\n        chosen = [jobs[i] for i in range(n)\n                  if mask >> i & 1]\n        chosen.sort(key=lambda j: j[1])\n        ok = all(chosen[k][1] >= k + 1\n                 for k in range(len(chosen)))\n        total = sum(j[2] for j in chosen)\n        if ok and total > best[1]:\n            best = (len(chosen), total)\n    return best",
+          "time": "O(2^n · n log n)",
+          "space": "O(n)",
+          "why": "There are `2^n` subsets of `n` jobs (each job is in or out, shown by one bit of `mask`). Each subset is sorted in `n log n` time and checked in `n`. One subset is held at a time.",
+          "test": "assert job_sequencing(\n    [(1, 4, 20), (2, 1, 10), (3, 1, 40), (4, 1, 30)]\n) == (2, 60)\nassert job_sequencing([(1, 2, 100), (2, 1, 19), (3, 2, 27),\n                       (4, 1, 25), (5, 1, 15)]) == (2, 127)\nassert job_sequencing([]) == (0, 0)\nassert job_sequencing([(1, 1, 5)]) == (1, 5)\nassert job_sequencing(\n    [(1, 3, 5), (2, 3, 5), (3, 3, 5)]) == (3, 15)\nassert job_sequencing(\n    [(1, 9, 1), (2, 1, 2), (3, 1, 3)]) == (2, 4)"
+        },
+        {
+          "name": "Highest profit into the latest free slot",
+          "idea": "Sort jobs by profit, largest first. For each job, look for a free slot from its deadline down to 1 and take the first free one. If none is free, skip the job.",
+          "code": "def job_sequencing(jobs):\n    n = len(jobs)\n    free = [True] * (n + 1)  # slots 1..n\n    count = total = 0\n    for _, d, p in sorted(jobs, key=lambda j: -j[2]):\n        for t in range(min(d, n), 0, -1):\n            if free[t]:\n                free[t] = False\n                count += 1\n                total += p\n                break\n    return (count, total)",
+          "time": "O(n²)",
+          "space": "O(n)",
+          "why": "Sorting is `n log n`. Each of the `n` jobs may scan up to `n` slots (no schedule needs more than `n` slots, so deadlines are capped at `n`), giving `n²` in the worst case. The slot list is `n` long. Why the greedy choice is safe: the most profitable job belongs in some best schedule, since swapping it in for any job in its slot can only raise the profit. Placing it in the **latest** free slot keeps the earlier slots open for jobs with tighter deadlines.",
+          "test": "assert job_sequencing(\n    [(1, 4, 20), (2, 1, 10), (3, 1, 40), (4, 1, 30)]\n) == (2, 60)\nassert job_sequencing([(1, 2, 100), (2, 1, 19), (3, 2, 27),\n                       (4, 1, 25), (5, 1, 15)]) == (2, 127)\nassert job_sequencing([]) == (0, 0)\nassert job_sequencing([(1, 1, 5)]) == (1, 5)\nassert job_sequencing(\n    [(1, 3, 5), (2, 3, 5), (3, 3, 5)]) == (3, 15)\nassert job_sequencing(\n    [(1, 9, 1), (2, 1, 2), (3, 1, 3)]) == (2, 4)"
+        },
+        {
+          "name": "Deadline order with a min-heap",
+          "idea": "Sort jobs by deadline. Push each profit onto a **min-heap** (a structure that always gives back its smallest value quickly). Once you have more jobs than the current deadline allows, drop the cheapest one. Whatever is left in the heap is the chosen set.",
+          "code": "import heapq\n\ndef job_sequencing(jobs):\n    heap = []  # profits of the jobs kept so far\n    for _, d, p in sorted(jobs, key=lambda j: j[1]):\n        heapq.heappush(heap, p)\n        if len(heap) > d:\n            heapq.heappop(heap)  # drop the cheapest\n    return (len(heap), sum(heap))",
+          "time": "O(n log n)",
+          "space": "O(n)",
+          "why": "Sorting is `n log n`, and each of the `n` jobs does one push and at most one pop at `log n` each. The heap holds up to `n` profits. Why it works: a set of jobs fits if, for every deadline `d`, at most `d` of them have deadline `d` or earlier. The heap keeps exactly that true, and when it must throw a job away, losing the cheapest one costs the least. This replaces the slot scanning of the previous approach with a heap operation.",
+          "test": "assert job_sequencing(\n    [(1, 4, 20), (2, 1, 10), (3, 1, 40), (4, 1, 30)]\n) == (2, 60)\nassert job_sequencing([(1, 2, 100), (2, 1, 19), (3, 2, 27),\n                       (4, 1, 25), (5, 1, 15)]) == (2, 127)\nassert job_sequencing([]) == (0, 0)\nassert job_sequencing([(1, 1, 5)]) == (1, 5)\nassert job_sequencing(\n    [(1, 3, 5), (2, 3, 5), (3, 3, 5)]) == (3, 15)\nassert job_sequencing(\n    [(1, 9, 1), (2, 1, 2), (3, 1, 3)]) == (2, 4)"
+        }
+      ],
+      "takeaway": "Take the most valuable work first, but leave room for jobs that have less time."
+    },
+    {
+      "t": "drill",
+      "lvl": "medium",
+      "title": "N meetings in one room",
+      "tag": "intervals",
+      "stmt": "Meeting `i` (numbered from 1) runs from `start[i - 1]` to `end[i - 1]`. One room is available. A meeting may begin only **strictly after** the previous one in the room has ended, so a meeting starting at the same moment another ends cannot follow it. Return `(count, order)`: the most meetings that can be held, and their numbers in the order they happen. If several sets reach that count, choose step by step the meeting that ends earliest, and break ties by the lower number.",
+      "ex": "start = [1, 3, 0, 5, 8, 5], end = [2, 4, 6, 7, 9, 9]  ->  (4, [1, 2, 4, 5])\nstart = [1, 2], end = [2, 3]  ->  (1, [1])",
+      "hint": "The meeting that finishes first leaves the room free for the longest.",
+      "approaches": [
+        {
+          "name": "Try every subset",
+          "idea": "Try subsets from largest to smallest. For each one, sort it by end time and check that every meeting starts after the previous one ends. Among the valid sets of the largest size, keep the one whose list of (end, number) pairs is smallest, which matches the tie rule.",
+          "code": "from itertools import combinations\n\ndef max_meetings(start, end):\n    ms = [(end[i], i + 1, start[i])\n          for i in range(len(start))]\n    for k in range(len(ms), 0, -1):\n        best = None\n        for group in combinations(ms, k):\n            run = sorted(group)\n            if all(run[t + 1][2] > run[t][0]\n                   for t in range(k - 1)):\n                key = [(e, i) for e, i, _ in run]\n                if best is None or key < best:\n                    best = key\n        if best:\n            return (k, [i for _, i in best])\n    return (0, [])",
+          "time": "O(2^n · n log n)",
+          "space": "O(n)",
+          "why": "There are `2^n` subsets of `n` meetings, and each is sorted (`n log n`) and checked (`n`). One subset is stored at a time.",
+          "test": "assert max_meetings([1, 3, 0, 5, 8, 5],\n                    [2, 4, 6, 7, 9, 9]) == (4, [1, 2, 4, 5])\nassert max_meetings([], []) == (0, [])\nassert max_meetings([10], [20]) == (1, [1])\nassert max_meetings([1, 2], [2, 3]) == (1, [1])\nassert max_meetings([1, 1, 1], [2, 2, 2]) == (1, [1])\nassert max_meetings([5, 1, 3], [6, 2, 4]) == (3, [2, 3, 1])\nassert max_meetings([0, 2], [10, 3]) == (1, [2])"
+        },
+        {
+          "name": "Earliest end that fits, by scanning",
+          "idea": "Repeatedly scan all meetings for the one that starts after the last chosen end and ends earliest (lower number on ties). Stop when none fits.",
+          "code": "def max_meetings(start, end):\n    order, last = [], float('-inf')\n    while True:\n        pick = -1\n        for i in range(len(start)):\n            if start[i] <= last:\n                continue\n            if pick == -1 or end[i] < end[pick]:\n                pick = i\n        if pick == -1:\n            break\n        order.append(pick + 1)\n        last = end[pick]\n    return (len(order), order)",
+          "time": "O(n²)",
+          "space": "O(n)",
+          "why": "Each round scans all `n` meetings and chooses one, and there are at most `n` rounds. Meetings already chosen are skipped automatically, since they start at or before `last`. The answer list takes `n` space. Making one safe choice per round removes the search over subsets.",
+          "test": "assert max_meetings([1, 3, 0, 5, 8, 5],\n                    [2, 4, 6, 7, 9, 9]) == (4, [1, 2, 4, 5])\nassert max_meetings([], []) == (0, [])\nassert max_meetings([10], [20]) == (1, [1])\nassert max_meetings([1, 2], [2, 3]) == (1, [1])\nassert max_meetings([1, 1, 1], [2, 2, 2]) == (1, [1])\nassert max_meetings([5, 1, 3], [6, 2, 4]) == (3, [2, 3, 1])\nassert max_meetings([0, 2], [10, 3]) == (1, [2])"
+        },
+        {
+          "name": "Sort by end time",
+          "idea": "Sort the meeting numbers by `(end, number)`. Walk through them and take each meeting that starts after the last taken one ends.",
+          "code": "def max_meetings(start, end):\n    idx = sorted(range(len(start)),\n                 key=lambda i: (end[i], i))\n    picked, last = [], float('-inf')\n    for i in idx:\n        if start[i] > last:\n            picked.append(i + 1)\n            last = end[i]\n    return (len(picked), picked)",
+          "time": "O(n log n)",
+          "space": "O(n)",
+          "why": "Sorting `n` meetings costs `n log n`, and the pass is `n` steps. The sorted index list takes `n` space. Why the greedy choice is safe: if a best schedule starts with some meeting X instead of the earliest-ending meeting E, swap X for E. E ends no later than X, so everything after X still fits after E, and the count is unchanged. The same argument applies to each next choice. Sorting replaces the repeated scan for the earliest end.",
+          "test": "assert max_meetings([1, 3, 0, 5, 8, 5],\n                    [2, 4, 6, 7, 9, 9]) == (4, [1, 2, 4, 5])\nassert max_meetings([], []) == (0, [])\nassert max_meetings([10], [20]) == (1, [1])\nassert max_meetings([1, 2], [2, 3]) == (1, [1])\nassert max_meetings([1, 1, 1], [2, 2, 2]) == (1, [1])\nassert max_meetings([5, 1, 3], [6, 2, 4]) == (3, [2, 3, 1])\nassert max_meetings([0, 2], [10, 3]) == (1, [2])"
+        }
+      ],
+      "takeaway": "To fit the most intervals, always take the one that frees up soonest."
+    },
+    {
+      "t": "drill",
+      "lvl": "medium",
+      "title": "Non-overlapping intervals",
+      "tag": "intervals",
+      "stmt": "Given a list of intervals `[start, end]` with `start < end`, return the fewest intervals you must remove so that no two of the rest overlap. Intervals that only touch, such as `[1, 2]` and `[2, 3]`, do not overlap.",
+      "ex": "[[1, 2], [2, 3], [3, 4], [1, 3]]  ->  1\n[[1, 2], [1, 2], [1, 2]]  ->  2\n[[1, 2], [2, 3]]  ->  0",
+      "hint": "Removing the fewest is the same as keeping the most.",
+      "approaches": [
+        {
+          "name": "Try every subset",
+          "idea": "For each subset, check whether it is free of overlaps. The largest such subset is what you keep; the answer is everything else.",
+          "code": "def erase_overlap(intervals):\n    n = len(intervals)\n    keep = 0\n    for mask in range(1 << n):\n        chosen = sorted(intervals[i] for i in range(n)\n                        if mask >> i & 1)\n        if all(chosen[k][1] <= chosen[k + 1][0]\n               for k in range(len(chosen) - 1)):\n            keep = max(keep, len(chosen))\n    return n - keep",
+          "time": "O(2^n · n log n)",
+          "space": "O(n)",
+          "why": "`2^n` subsets, each sorted in `n log n` and checked in `n`. One subset is held at a time.",
+          "test": "assert erase_overlap([[1, 2], [2, 3], [3, 4], [1, 3]]) == 1\nassert erase_overlap([[1, 2], [1, 2], [1, 2]]) == 2\nassert erase_overlap([[1, 2], [2, 3]]) == 0\nassert erase_overlap([]) == 0\nassert erase_overlap([[5, 9]]) == 0\nassert erase_overlap([[-5, -1], [-3, 0], [0, 4]]) == 1\nassert erase_overlap([[1, 100], [2, 3], [4, 5], [6, 7]]) == 1"
+        },
+        {
+          "name": "Longest chain",
+          "idea": "Sort by start. Let `keep[i]` be the most non-overlapping intervals you can keep if interval `i` is the last one. It is 1 plus the best `keep[j]` over earlier intervals `j` that end by the time `i` starts.",
+          "code": "def erase_overlap(intervals):\n    iv = sorted(intervals)\n    n = len(iv)\n    if n == 0:\n        return 0\n    keep = [1] * n\n    for i in range(n):\n        for j in range(i):\n            if iv[j][1] <= iv[i][0]:\n                keep[i] = max(keep[i], keep[j] + 1)\n    return n - max(keep)",
+          "time": "O(n²)",
+          "space": "O(n)",
+          "why": "Sorting is `n log n`, then every pair `(j, i)` is checked once, which is about `n²/2` checks. The `keep` list is `n` long. Remembering the best chain ending at each interval replaces trying all subsets.",
+          "test": "assert erase_overlap([[1, 2], [2, 3], [3, 4], [1, 3]]) == 1\nassert erase_overlap([[1, 2], [1, 2], [1, 2]]) == 2\nassert erase_overlap([[1, 2], [2, 3]]) == 0\nassert erase_overlap([]) == 0\nassert erase_overlap([[5, 9]]) == 0\nassert erase_overlap([[-5, -1], [-3, 0], [0, 4]]) == 1\nassert erase_overlap([[1, 100], [2, 3], [4, 5], [6, 7]]) == 1"
+        },
+        {
+          "name": "Sort by end and keep greedily",
+          "idea": "Sort by end. Keep an interval if it starts at or after the end of the last kept one; otherwise remove it.",
+          "code": "def erase_overlap(intervals):\n    removed = 0\n    last_end = float('-inf')\n    for s, e in sorted(intervals, key=lambda x: x[1]):\n        if s >= last_end:\n            last_end = e   # keep it\n        else:\n            removed += 1   # it clashes, drop it\n    return removed",
+          "time": "O(n log n)",
+          "space": "O(n)",
+          "why": "Sorting is `n log n` and the pass is `n`; the sorted copy takes `n` space. Why the greedy choice is safe: among clashing intervals, the one that ends first leaves the most room for the rest. Any best set that keeps a later-ending interval instead could swap it for the earlier-ending one without causing a new clash. Removing the one that ends later is never worse.",
+          "test": "assert erase_overlap([[1, 2], [2, 3], [3, 4], [1, 3]]) == 1\nassert erase_overlap([[1, 2], [1, 2], [1, 2]]) == 2\nassert erase_overlap([[1, 2], [2, 3]]) == 0\nassert erase_overlap([]) == 0\nassert erase_overlap([[5, 9]]) == 0\nassert erase_overlap([[-5, -1], [-3, 0], [0, 4]]) == 1\nassert erase_overlap([[1, 100], [2, 3], [4, 5], [6, 7]]) == 1"
+        }
+      ],
+      "takeaway": "Minimum removals is the complement of maximum kept, and maximum kept means sorting by end."
+    },
+    {
+      "t": "drill",
+      "lvl": "medium",
+      "title": "Insert interval",
+      "tag": "intervals",
+      "stmt": "You are given a list of intervals `[start, end]` that is sorted by start and has no overlaps, and one new interval. Insert the new interval and merge wherever needed, so the result is still sorted and has no overlaps. Intervals that touch, like `[1, 2]` and `[2, 3]`, are merged. Return a new list and leave the input unchanged.",
+      "ex": "[[1, 3], [6, 9]], [2, 5]  ->  [[1, 5], [6, 9]]\n[[1, 2], [3, 5], [6, 7], [8, 10], [12, 16]], [4, 8]  ->  [[1, 2], [3, 10], [12, 16]]\n[], [5, 7]  ->  [[5, 7]]",
+      "hint": "The list is already sorted. Split it into three parts: before the new interval, touching it, and after it.",
+      "approaches": [
+        {
+          "name": "Add it and merge everything",
+          "idea": "Copy the list, add the new interval, and run the usual sort-and-merge.",
+          "code": "def insert_interval(intervals, new):\n    allv = [list(x) for x in intervals] + [list(new)]\n    allv.sort()\n    out = []\n    for s, e in allv:\n        if out and s <= out[-1][1]:\n            out[-1][1] = max(out[-1][1], e)\n        else:\n            out.append([s, e])\n    return out",
+          "time": "O(n log n)",
+          "space": "O(n)",
+          "why": "Sorting the `n + 1` intervals costs `n log n`; the merge pass is `n`. The copy and the output take `n` space. It works, but it ignores the fact that the input is already sorted.",
+          "test": "assert insert_interval([[1, 3], [6, 9]], [2, 5]) == [[1, 5], [6, 9]]\nassert insert_interval(\n    [[1, 2], [3, 5], [6, 7], [8, 10], [12, 16]], [4, 8]\n) == [[1, 2], [3, 10], [12, 16]]\nassert insert_interval([], [5, 7]) == [[5, 7]]\nassert insert_interval([[1, 5]], [6, 8]) == [[1, 5], [6, 8]]\nassert insert_interval([[3, 4]], [1, 2]) == [[1, 2], [3, 4]]\nassert insert_interval([[1, 2]], [2, 3]) == [[1, 3]]\nassert insert_interval([[2, 3], [5, 6]], [1, 9]) == [[1, 9]]\ndata = [[1, 3], [6, 9]]\ninsert_interval(data, [2, 5])\nassert data == [[1, 3], [6, 9]]"
+        },
+        {
+          "name": "One pass in three phases",
+          "idea": "Copy every interval that ends before the new one starts. Then, while intervals start no later than the new one ends, they touch it: widen the new interval to cover them. Add the widened interval, then copy everything left.",
+          "code": "def insert_interval(intervals, new):\n    out = []\n    s, e = new\n    i, n = 0, len(intervals)\n    while i < n and intervals[i][1] < s:\n        out.append(list(intervals[i]))  # fully before\n        i += 1\n    while i < n and intervals[i][0] <= e:\n        s = min(s, intervals[i][0])     # overlaps: widen\n        e = max(e, intervals[i][1])\n        i += 1\n    out.append([s, e])\n    while i < n:\n        out.append(list(intervals[i]))  # fully after\n        i += 1\n    return out",
+          "time": "O(n)",
+          "space": "O(n)",
+          "why": "Each interval is looked at exactly once across the three loops, so the time is `n`. The output list takes `n` space. The sort is gone because the input order is already the order of the answer. The greedy step is the middle loop: it keeps swallowing intervals as long as they touch, and the first one that does not touch proves that nothing later can, since later intervals start even further right.",
+          "test": "assert insert_interval([[1, 3], [6, 9]], [2, 5]) == [[1, 5], [6, 9]]\nassert insert_interval(\n    [[1, 2], [3, 5], [6, 7], [8, 10], [12, 16]], [4, 8]\n) == [[1, 2], [3, 10], [12, 16]]\nassert insert_interval([], [5, 7]) == [[5, 7]]\nassert insert_interval([[1, 5]], [6, 8]) == [[1, 5], [6, 8]]\nassert insert_interval([[3, 4]], [1, 2]) == [[1, 2], [3, 4]]\nassert insert_interval([[1, 2]], [2, 3]) == [[1, 3]]\nassert insert_interval([[2, 3], [5, 6]], [1, 9]) == [[1, 9]]\ndata = [[1, 3], [6, 9]]\ninsert_interval(data, [2, 5])\nassert data == [[1, 3], [6, 9]]"
+        }
+      ],
+      "takeaway": "When the input is already sorted, look for a single pass instead of re-sorting."
+    },
+    {
+      "t": "drill",
+      "lvl": "medium",
+      "title": "Merge overlapping intervals",
+      "tag": "intervals",
+      "stmt": "Given a list of intervals `[start, end]` in any order, merge every group of overlapping intervals into one and return the result sorted by start. Intervals that touch, like `[1, 4]` and `[4, 5]`, count as overlapping. An empty list gives an empty list.",
+      "ex": "[[1, 3], [2, 6], [8, 10], [15, 18]]  ->  [[1, 6], [8, 10], [15, 18]]\n[[1, 4], [4, 5]]  ->  [[1, 5]]\n[]  ->  []",
+      "hint": "After sorting by start, which earlier interval can the current one possibly overlap?",
+      "approaches": [
+        {
+          "name": "Merge pairs until nothing changes",
+          "idea": "Look for any two intervals that overlap, join them into one, and start looking again. When no pair overlaps, sort what is left.",
+          "code": "def merge_intervals(intervals):\n    iv = [list(x) for x in intervals]\n    changed = True\n    while changed:\n        changed = False\n        for i in range(len(iv)):\n            for j in range(i + 1, len(iv)):\n                a, b = iv[i], iv[j]\n                if a[0] <= b[1] and b[0] <= a[1]:\n                    a[0] = min(a[0], b[0])\n                    a[1] = max(a[1], b[1])\n                    iv.pop(j)\n                    changed = True\n                    break\n            if changed:\n                break\n    return sorted(iv)",
+          "time": "O(n³)",
+          "space": "O(n)",
+          "why": "Finding one overlapping pair can take about `n²` checks, and each merge removes one interval, so there are at most `n` merges: `n · n²`. The copy takes `n` space.",
+          "test": "assert merge_intervals([[1, 3], [2, 6], [8, 10], [15, 18]]) == [\n    [1, 6], [8, 10], [15, 18]]\nassert merge_intervals([[1, 4], [4, 5]]) == [[1, 5]]\nassert merge_intervals([]) == []\nassert merge_intervals([[5, 6]]) == [[5, 6]]\nassert merge_intervals([[1, 4], [0, 4]]) == [[0, 4]]\nassert merge_intervals([[1, 10], [2, 3], [4, 5]]) == [[1, 10]]\nassert merge_intervals([[6, 7], [1, 2], [3, 4]]) == [\n    [1, 2], [3, 4], [6, 7]]"
+        },
+        {
+          "name": "Sort by start and sweep",
+          "idea": "Sort by start. Walk through: if the interval starts no later than the last merged group ends, stretch that group's end; otherwise start a new group.",
+          "code": "def merge_intervals(intervals):\n    out = []\n    for s, e in sorted(intervals):\n        if out and s <= out[-1][1]:\n            out[-1][1] = max(out[-1][1], e)\n        else:\n            out.append([s, e])\n    return out",
+          "time": "O(n log n)",
+          "space": "O(n)",
+          "why": "Sorting costs `n log n` and the sweep is `n`. The output holds up to `n` intervals. Why one comparison is enough: after sorting, every earlier group ended before the last group started, and the current interval starts at or after that, so it can only touch the last group. Sorting turns the search for any overlapping pair into a check against one neighbour.",
+          "test": "assert merge_intervals([[1, 3], [2, 6], [8, 10], [15, 18]]) == [\n    [1, 6], [8, 10], [15, 18]]\nassert merge_intervals([[1, 4], [4, 5]]) == [[1, 5]]\nassert merge_intervals([]) == []\nassert merge_intervals([[5, 6]]) == [[5, 6]]\nassert merge_intervals([[1, 4], [0, 4]]) == [[0, 4]]\nassert merge_intervals([[1, 10], [2, 3], [4, 5]]) == [[1, 10]]\nassert merge_intervals([[6, 7], [1, 2], [3, 4]]) == [\n    [1, 2], [3, 4], [6, 7]]"
+        }
+      ],
+      "takeaway": "Sort intervals by start and you only ever compare with the last group."
+    },
+    {
+      "t": "drill",
+      "lvl": "medium",
+      "title": "Minimum platforms for a railway",
+      "tag": "sweep",
+      "stmt": "Train `i` arrives at time `arr[i]` and leaves at `dep[i]`, written as whole numbers like `940` for 9:40, with `arr[i] <= dep[i]`. A train uses a platform from its arrival to its departure, **including both moments**, so a train arriving at the same minute another leaves needs a different platform. Return the fewest platforms needed so no train waits. No trains need 0 platforms.",
+      "ex": "arr = [900, 940, 950, 1100, 1500, 1800]\ndep = [910, 1200, 1120, 1130, 1900, 2000]  ->  3\narr = [900, 1000], dep = [1000, 1100]  ->  2",
+      "hint": "You need as many platforms as the largest number of trains in the station at one moment.",
+      "approaches": [
+        {
+          "name": "Check each arrival",
+          "idea": "The busiest moment is always when some train arrives. For each arrival time, count the trains that are in the station then, and keep the largest count.",
+          "code": "def min_platforms(arr, dep):\n    best = 0\n    for i in range(len(arr)):\n        here = 0\n        for j in range(len(arr)):\n            if arr[j] <= arr[i] <= dep[j]:\n                here += 1\n        best = max(best, here)\n    return best",
+          "time": "O(n²)",
+          "space": "O(1)",
+          "why": "For each of the `n` arrival times, all `n` trains are checked. Only two counters are used. The count can only go up at an arrival, so checking arrivals alone is enough.",
+          "test": "assert min_platforms([900, 940, 950, 1100, 1500, 1800],\n                     [910, 1200, 1120, 1130, 1900, 2000]) == 3\nassert min_platforms([900, 1100, 1235],\n                     [1000, 1200, 1240]) == 1\nassert min_platforms([], []) == 0\nassert min_platforms([900, 1000], [1000, 1100]) == 2\nassert min_platforms([900, 900, 900], [905, 905, 905]) == 3\nassert min_platforms([1200], [1200]) == 1"
+        },
+        {
+          "name": "Sweep over events",
+          "idea": "Make an event for every arrival and every departure. Sort them by time, with arrivals before departures at the same time (both moments are included). Walk through, adding 1 for an arrival and taking 1 for a departure, and keep the maximum.",
+          "code": "def min_platforms(arr, dep):\n    events = [(t, 0) for t in arr]   # 0: arrive\n    events += [(t, 1) for t in dep]  # 1: leave\n    events.sort()  # arrivals first on equal times\n    now = best = 0\n    for _, kind in events:\n        now += 1 if kind == 0 else -1\n        best = max(best, now)\n    return best",
+          "time": "O(n log n)",
+          "space": "O(n)",
+          "why": "There are `2n` events; sorting them costs `n log n` and the sweep is `2n` steps. The event list takes `2n` space. Each train is now handled twice (in and out) instead of being compared with every other train.",
+          "test": "assert min_platforms([900, 940, 950, 1100, 1500, 1800],\n                     [910, 1200, 1120, 1130, 1900, 2000]) == 3\nassert min_platforms([900, 1100, 1235],\n                     [1000, 1200, 1240]) == 1\nassert min_platforms([], []) == 0\nassert min_platforms([900, 1000], [1000, 1100]) == 2\nassert min_platforms([900, 900, 900], [905, 905, 905]) == 3\nassert min_platforms([1200], [1200]) == 1"
+        },
+        {
+          "name": "Two pointers on sorted times",
+          "idea": "Sort arrivals and departures separately. If the next arrival is no later than the next departure, a train comes in; otherwise one leaves. Track the largest number present.",
+          "code": "def min_platforms(arr, dep):\n    a, d = sorted(arr), sorted(dep)\n    i = j = now = best = 0\n    while i < len(a):\n        if a[i] <= d[j]:\n            now += 1       # a train arrives\n            i += 1\n            best = max(best, now)\n        else:\n            now -= 1       # a train leaves\n            j += 1\n    return best",
+          "time": "O(n log n)",
+          "space": "O(n)",
+          "why": "Two sorts of `n` times cost `n log n`; each pointer moves at most `n` times. The sorted copies take `n` space. It is the same idea as the sweep, without building the event list. It is safe to ignore which train leaves, because only the number present matters. The `<=` makes a same-minute arrival count before the departure, as the rules require.",
+          "test": "assert min_platforms([900, 940, 950, 1100, 1500, 1800],\n                     [910, 1200, 1120, 1130, 1900, 2000]) == 3\nassert min_platforms([900, 1100, 1235],\n                     [1000, 1200, 1240]) == 1\nassert min_platforms([], []) == 0\nassert min_platforms([900, 1000], [1000, 1100]) == 2\nassert min_platforms([900, 900, 900], [905, 905, 905]) == 3\nassert min_platforms([1200], [1200]) == 1"
+        }
+      ],
+      "takeaway": "The fewest rooms or platforms equals the most things active at once, found with a sweep."
+    },
+    {
+      "t": "drill",
+      "lvl": "hard",
+      "title": "Valid parenthesis string with stars",
+      "tag": "range",
+      "stmt": "A string `s` holds only the characters `(`, `)` and `*`. Each `*` can be treated as `(`, as `)`, or as nothing. Return `True` if some choice for the stars makes the string **balanced**: every `(` is closed by a later `)`, and no `)` appears without an open `(` before it. The empty string is balanced.",
+      "ex": "\"(*))\"  ->  True\n\"(((**\"  ->  False\n\")(\"  ->  False",
+      "hint": "Instead of one count of open brackets, keep the smallest and the largest count that is still possible.",
+      "approaches": [
+        {
+          "name": "Try every choice for the stars",
+          "idea": "For each of the `k` stars, try all three options and test whether the resulting string is balanced.",
+          "code": "from itertools import product\n\ndef balanced(t):\n    bal = 0\n    for ch in t:\n        bal += 1 if ch == '(' else -1\n        if bal < 0:\n            return False\n    return bal == 0\n\ndef check_valid_string(s):\n    stars = [i for i, ch in enumerate(s) if ch == '*']\n    chars = list(s)\n    for pick in product(['(', ')', ''],\n                        repeat=len(stars)):\n        for i, ch in zip(stars, pick):\n            chars[i] = ch\n        if balanced(''.join(chars)):\n            return True\n    return False",
+          "time": "O(3^k · n)",
+          "space": "O(n)",
+          "why": "Each of the `k` stars has 3 options, giving `3^k` strings, and checking one takes `n` steps. The working copy of the string is `n` long.",
+          "test": "assert check_valid_string(\"()\") is True\nassert check_valid_string(\"(*)\") is True\nassert check_valid_string(\"(*))\") is True\nassert check_valid_string(\"\") is True\nassert check_valid_string(\")(\") is False\nassert check_valid_string(\"*\") is True\nassert check_valid_string(\"(((**\") is False\nassert check_valid_string(\"**((\") is False\nassert check_valid_string(\"((*)\") is True\nassert check_valid_string(\"(\") is False"
+        },
+        {
+          "name": "Set of possible open counts",
+          "idea": "Scan left to right, keeping the **set** of every number of open brackets that some choice could give so far. `(` adds 1 to each, `)` takes 1 away, and `*` produces all three of `b - 1`, `b` and `b + 1`. Throw away negative counts. At the end, 0 must be possible.",
+          "code": "def check_valid_string(s):\n    can = {0}  # possible numbers of open brackets\n    for ch in s:\n        nxt = set()\n        for b in can:\n            if ch == '(':\n                nxt.add(b + 1)\n            elif ch == ')':\n                nxt.add(b - 1)\n            else:\n                nxt.update((b - 1, b, b + 1))\n        can = {b for b in nxt if b >= 0}\n        if not can:\n            return False\n    return 0 in can",
+          "time": "O(n²)",
+          "space": "O(n)",
+          "why": "The set never holds more than `n + 1` counts (from 0 to `n`), and each of the `n` characters updates every count. Many different star choices lead to the same count, so they are merged instead of explored separately.",
+          "test": "assert check_valid_string(\"()\") is True\nassert check_valid_string(\"(*)\") is True\nassert check_valid_string(\"(*))\") is True\nassert check_valid_string(\"\") is True\nassert check_valid_string(\")(\") is False\nassert check_valid_string(\"*\") is True\nassert check_valid_string(\"(((**\") is False\nassert check_valid_string(\"**((\") is False\nassert check_valid_string(\"((*)\") is True\nassert check_valid_string(\"(\") is False"
+        },
+        {
+          "name": "Track the lowest and highest count",
+          "idea": "The set in the previous approach is always a solid range of numbers, so keep only its ends: `lo` and `hi`. `(` raises both, `)` lowers both, `*` lowers `lo` and raises `hi`. If `hi` drops below 0, too many `)` have appeared. Never let `lo` go below 0. At the end, the string can be balanced if `lo` is 0.",
+          "code": "def check_valid_string(s):\n    lo = hi = 0\n    for ch in s:\n        if ch == '(':\n            lo, hi = lo + 1, hi + 1\n        elif ch == ')':\n            lo, hi = lo - 1, hi - 1\n        else:\n            lo, hi = lo - 1, hi + 1\n        if hi < 0:\n            return False  # even all stars as ( fail\n        lo = max(lo, 0)\n    return lo == 0",
+          "time": "O(n)",
+          "space": "O(1)",
+          "why": "One pass and two numbers. Why it is correct: start from `{0}`. Shifting a solid range up or down keeps it solid, cutting off negatives keeps it solid, and turning each `b` into `b - 1`, `b`, `b + 1` keeps it solid too. So the set of possible counts is always every whole number from `lo` to `hi`, and two numbers describe it exactly. Greedily treating stars as `)` (to push `lo` down) or as `(` (to push `hi` up) gives the two edges.",
+          "test": "assert check_valid_string(\"()\") is True\nassert check_valid_string(\"(*)\") is True\nassert check_valid_string(\"(*))\") is True\nassert check_valid_string(\"\") is True\nassert check_valid_string(\")(\") is False\nassert check_valid_string(\"*\") is True\nassert check_valid_string(\"(((**\") is False\nassert check_valid_string(\"**((\") is False\nassert check_valid_string(\"((*)\") is True\nassert check_valid_string(\"(\") is False"
+        }
+      ],
+      "takeaway": "When the possible states always form a range, track just the two ends."
+    },
+    {
+      "t": "drill",
+      "lvl": "hard",
+      "title": "Candy",
+      "tag": "two passes",
+      "stmt": "Children stand in a line, each with a rating. Give each child at least 1 candy, so that any child with a **higher** rating than a neighbour gets **more** candy than that neighbour. Neighbours with equal ratings have no rule between them. Return the fewest candies in total. An empty line needs 0.",
+      "ex": "[1, 0, 2]  ->  5\n[1, 2, 2]  ->  4\n[4, 3, 2, 1]  ->  10",
+      "hint": "Handle the left-neighbour rule in one pass and the right-neighbour rule in another.",
+      "approaches": [
+        {
+          "name": "Fix broken rules until none remain",
+          "idea": "Give everyone 1. Then sweep the line again and again; whenever a child out-rates a neighbour but does not have more candy, raise them to one more than that neighbour. Stop when a full sweep changes nothing.",
+          "code": "def candy(r):\n    n = len(r)\n    c = [1] * n\n    changed = True\n    while changed:\n        changed = False\n        for i in range(n):\n            if (i > 0 and r[i] > r[i - 1]\n                    and c[i] <= c[i - 1]):\n                c[i] = c[i - 1] + 1\n                changed = True\n            if (i < n - 1 and r[i] > r[i + 1]\n                    and c[i] <= c[i + 1]):\n                c[i] = c[i + 1] + 1\n                changed = True\n    return sum(c)",
+          "time": "O(n²)",
+          "space": "O(n)",
+          "why": "Each sweep is `n` steps. On a falling line like `[4, 3, 2, 1]`, a sweep from the left only pushes the correct values one place further, so up to `n` sweeps are needed. The candy list is `n` long. It gives the minimum because a value is only ever raised when a rule forces it.",
+          "test": "assert candy([1, 0, 2]) == 5\nassert candy([1, 2, 2]) == 4\nassert candy([]) == 0\nassert candy([5]) == 1\nassert candy([1, 2, 3, 4]) == 10\nassert candy([4, 3, 2, 1]) == 10\nassert candy([2, 2, 2]) == 3\nassert candy([1, 4, 3, 2, 5]) == 9\nassert candy([1, 3, 2, 2, 1]) == 7"
+        },
+        {
+          "name": "Left pass and right pass",
+          "idea": "Left to right, give each child one more than their left neighbour if they out-rate them, else 1. Right to left, do the same against the right neighbour in a second list. Each child gets the larger of their two numbers.",
+          "code": "def candy(r):\n    n = len(r)\n    left = [1] * n\n    for i in range(1, n):\n        if r[i] > r[i - 1]:\n            left[i] = left[i - 1] + 1\n    right = [1] * n\n    for i in range(n - 2, -1, -1):\n        if r[i] > r[i + 1]:\n            right[i] = right[i + 1] + 1\n    return sum(max(a, b) for a, b in zip(left, right))",
+          "time": "O(n)",
+          "space": "O(n)",
+          "why": "Three passes of `n` steps each, and two lists of `n`. Why it is correct and smallest: `left[i]` is the length of the rising run that ends at `i`, and any valid answer must give child `i` at least that many. Likewise `right[i]` is the length of the falling run that starts at `i`. So `max(left[i], right[i])` is a lower bound for each child, and it also satisfies both rules, so it is the answer. Each rule is handled in the direction where it can be settled in one go, removing the repeated sweeps.",
+          "test": "assert candy([1, 0, 2]) == 5\nassert candy([1, 2, 2]) == 4\nassert candy([]) == 0\nassert candy([5]) == 1\nassert candy([1, 2, 3, 4]) == 10\nassert candy([4, 3, 2, 1]) == 10\nassert candy([2, 2, 2]) == 3\nassert candy([1, 4, 3, 2, 5]) == 9\nassert candy([1, 3, 2, 2, 1]) == 7"
+        },
+        {
+          "name": "One pass over slopes",
+          "idea": "Walk once, tracking the current uphill run length (`up`), downhill run length (`down`) and the height of the last peak. Going up, the new child gets `up + 1`. Going down, each new step adds one candy to every child on the downhill run, which is `down` more plus the new child's 1. When the downhill run becomes longer than the peak's uphill run, the peak must grow too, so add one extra.",
+          "code": "def candy(r):\n    if not r:\n        return 0\n    total, up, down, peak = 1, 0, 0, 0\n    for i in range(1, len(r)):\n        if r[i] > r[i - 1]:\n            up += 1\n            down = 0\n            peak = up\n            total += 1 + up\n        elif r[i] == r[i - 1]:\n            up = down = peak = 0\n            total += 1\n        else:\n            up = 0\n            down += 1\n            total += down  # the slope grows by one\n            if down > peak:\n                total += 1  # the peak must grow too\n    return total",
+          "time": "O(n)",
+          "space": "O(1)",
+          "why": "One pass with four counters. It adds up the same numbers as the two-pass method without storing them: a downhill run of length `d` costs `1 + 2 + ... + d` plus its peak, and the peak gets the larger of its uphill and downhill lengths plus one. Equal ratings reset everything, because there is no rule between them. This removes the two lists, at the price of trickier code.",
+          "test": "assert candy([1, 0, 2]) == 5\nassert candy([1, 2, 2]) == 4\nassert candy([]) == 0\nassert candy([5]) == 1\nassert candy([1, 2, 3, 4]) == 10\nassert candy([4, 3, 2, 1]) == 10\nassert candy([2, 2, 2]) == 3\nassert candy([1, 4, 3, 2, 5]) == 9\nassert candy([1, 3, 2, 2, 1]) == 7\n\nimport random\ndef ref(r):\n    n = len(r)\n    left, right = [1] * n, [1] * n\n    for i in range(1, n):\n        if r[i] > r[i - 1]:\n            left[i] = left[i - 1] + 1\n    for i in range(n - 2, -1, -1):\n        if r[i] > r[i + 1]:\n            right[i] = right[i + 1] + 1\n    return sum(map(max, left, right))\nrandom.seed(7)\nfor _ in range(500):\n    r = [random.randint(0, 4)\n         for _ in range(random.randint(0, 9))]\n    assert candy(r) == ref(r), r"
+        }
+      ],
+      "takeaway": "Split a rule about both neighbours into a left pass and a right pass, then combine with max."
+    },
+    {
+      "t": "drill",
+      "lvl": "hard",
+      "title": "Jump game II",
+      "tag": "reach",
+      "stmt": "You start at index 0 of a non-empty list `nums` of non-negative whole numbers. From index `i` you may jump forward any distance from 1 up to `nums[i]`. The last index can always be reached. Return the **fewest jumps** needed to reach it. A list of one element needs 0 jumps.",
+      "ex": "[2, 3, 1, 1, 4]  ->  2\n[1, 1, 1, 1]  ->  3\n[0]  ->  0",
+      "hint": "Group indices by how many jumps it takes to reach them. Each group is a block next to the previous one.",
+      "approaches": [
+        {
+          "name": "Try every jump",
+          "idea": "From index `i`, try every jump length and recurse; the answer is 1 plus the smallest result. Reaching or passing the last index costs 0 more.",
+          "code": "def min_jumps(nums):\n    last = len(nums) - 1\n\n    def go(i):\n        if i >= last:\n            return 0\n        best = float('inf')\n        for step in range(1, nums[i] + 1):\n            best = min(best, 1 + go(i + step))\n        return best\n\n    return go(0)",
+          "time": "O(2^n)",
+          "space": "O(n)",
+          "why": "Like the first jump game, many paths reach the same index and each is explored again, so the work can double with every index. The recursion can be `n` calls deep.",
+          "test": "assert min_jumps([2, 3, 1, 1, 4]) == 2\nassert min_jumps([2, 3, 0, 1, 4]) == 2\nassert min_jumps([0]) == 0\nassert min_jumps([1, 1, 1, 1]) == 3\nassert min_jumps([5, 1, 1, 1, 1]) == 1\nassert min_jumps([1, 2]) == 1\nassert min_jumps([1, 2, 1, 1, 1]) == 3"
+        },
+        {
+          "name": "Fewest jumps for every index",
+          "idea": "Let `best[i]` be the fewest jumps to reach index `i`, with `best[0] = 0`. From each index, update every index it can jump to with `best[i] + 1`.",
+          "code": "def min_jumps(nums):\n    n = len(nums)\n    best = [0] + [float('inf')] * (n - 1)\n    for i in range(n):\n        for j in range(i + 1, min(n, i + nums[i] + 1)):\n            best[j] = min(best[j], best[i] + 1)\n    return best[-1]",
+          "time": "O(n²)",
+          "space": "O(n)",
+          "why": "Each of the `n` indices updates up to `n` targets. The `best` list is `n` long. Each index's answer is computed once and stored.",
+          "test": "assert min_jumps([2, 3, 1, 1, 4]) == 2\nassert min_jumps([2, 3, 0, 1, 4]) == 2\nassert min_jumps([0]) == 0\nassert min_jumps([1, 1, 1, 1]) == 3\nassert min_jumps([5, 1, 1, 1, 1]) == 1\nassert min_jumps([1, 2]) == 1\nassert min_jumps([1, 2, 1, 1, 1]) == 3"
+        },
+        {
+          "name": "Levels like BFS",
+          "idea": "Indices reachable with `k` jumps form a block. Walk left to right, tracking where the current block ends (`end`) and the farthest the next block reaches (`far`). On reaching `end`, take one more jump and move `end` to `far`.",
+          "code": "def min_jumps(nums):\n    jumps = end = far = 0\n    for i in range(len(nums) - 1):\n        far = max(far, i + nums[i])\n        if i == end:      # this level is used up\n            jumps += 1\n            end = far\n    return jumps",
+          "time": "O(n)",
+          "space": "O(1)",
+          "why": "One pass and three numbers. Why it is correct: this is a breadth-first search where each level is a solid block of indices, so the whole level is described by where it ends. Every index in the next level is reachable from some index in the current one, and `far` is the farthest of those. Using the fewest jumps means finishing a level before moving to the next, which is exactly when `jumps` goes up. Stopping before the last index avoids counting an extra jump once you have arrived.",
+          "test": "assert min_jumps([2, 3, 1, 1, 4]) == 2\nassert min_jumps([2, 3, 0, 1, 4]) == 2\nassert min_jumps([0]) == 0\nassert min_jumps([1, 1, 1, 1]) == 3\nassert min_jumps([5, 1, 1, 1, 1]) == 1\nassert min_jumps([1, 2]) == 1\nassert min_jumps([1, 2, 1, 1, 1]) == 3"
+        }
+      ],
+      "takeaway": "A shortest path over blocks is a BFS you can run with just the edges of each block."
+    }
+  ]
+}

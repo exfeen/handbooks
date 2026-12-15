@@ -1,0 +1,1038 @@
+{
+  "id": "sheet-strings-medium",
+  "title": "Strings: basic and medium",
+  "blurb": "Bracket depth, number parsing, Roman numerals, sliding windows and palindromes: the ideas behind medium string problems.",
+  "blocks": [
+    {
+      "t": "p",
+      "x": "The basic strings section covered how strings work and the everyday tools for them. This section moves up a level. Medium string problems are rarely about a clever method call: they are about a small piece of **state** you carry while scanning, such as a bracket depth, a running number, a window of characters or a table of letter counts. You will learn seven such ideas, trace each one by hand, and then use them in the practice problems."
+    },
+    {
+      "t": "h",
+      "x": "Balance counters for parentheses"
+    },
+    {
+      "t": "p",
+      "x": "A string of brackets is **balanced** (or **valid**) when every opening bracket `(` has a matching closing bracket `)` after it and the pairs nest properly, like `(()())`. You do not need to pair the brackets up one by one. Keep a single number, the **balance** (also called the **depth**): add 1 for `(` and subtract 1 for `)`. The string is balanced exactly when two rules hold:"
+    },
+    {
+      "t": "ul",
+      "x": [
+        "The balance never drops below 0. A negative balance means a `)` arrived with no open `(` waiting for it.",
+        "The balance is 0 at the end. Anything above 0 means some `(` was never closed."
+      ],
+      "ord": true
+    },
+    {
+      "t": "p",
+      "x": "Here is the balance after each character for three strings:"
+    },
+    {
+      "t": "table",
+      "head": [
+        "String",
+        "Balance after each character",
+        "Verdict"
+      ],
+      "rows": [
+        [
+          "`(()())`",
+          "1, 2, 1, 2, 1, 0",
+          "balanced"
+        ],
+        [
+          "`())(`",
+          "1, 0, -1 (stop)",
+          "not balanced: below 0 at the third character"
+        ],
+        [
+          "`(()`",
+          "1, 2, 1",
+          "not balanced: ends at 1, not 0"
+        ]
+      ]
+    },
+    {
+      "t": "code",
+      "x": "def is_balanced(s):\n    depth = 0\n    for ch in s:\n        if ch == \"(\":\n            depth += 1\n        elif ch == \")\":\n            depth -= 1\n            if depth < 0:\n                return False\n    return depth == 0\n\nfor s in [\"(()())\", \"())(\", \"(()\", \"\"]:\n    print(repr(s), is_balanced(s))",
+      "out": "'(()())' True\n'())(' False\n'(()' False\n'' True",
+      "cap": "One counter checks a whole bracket string"
+    },
+    {
+      "t": "p",
+      "x": "The balance at any moment is also the **nesting depth** at that point: how many brackets are open around the current character. So the same counter tells you how deeply nested something is, and it also tells you where each **top-level group** ends: exactly where the balance comes back to 0."
+    },
+    {
+      "t": "code",
+      "x": "s = \"(())()(()())\"\ndepth, start = 0, 0\nfor i, ch in enumerate(s):\n    depth += 1 if ch == \"(\" else -1\n    if depth == 0:\n        print(s[start:i + 1])\n        start = i + 1",
+      "out": "(())\n()\n(()())",
+      "cap": "A balance of 0 marks the end of a top-level group"
+    },
+    {
+      "t": "p",
+      "x": "A counter is enough when there is **only one kind of bracket**. With several kinds, such as `()` and `[]`, you also need to know **which** bracket is open and in what order. That is the job of a **stack**: a list where you only add (push) and remove (pop) at the end, so the last item in is the first out. Push each opening bracket; at a closing bracket, the item on top must be its partner."
+    },
+    {
+      "t": "code",
+      "x": "def counters_ok(s):\n    # one balance counter per bracket kind\n    bal = {\"(\": 0, \"[\": 0}\n    for ch in s:\n        if ch in \"([\":\n            bal[ch] += 1\n        else:\n            bal[\"(\" if ch == \")\" else \"[\"] -= 1\n        if min(bal.values()) < 0:\n            return False\n    return all(v == 0 for v in bal.values())\n\ndef stack_ok(s):\n    partner = {\")\": \"(\", \"]\": \"[\"}\n    stack = []\n    for ch in s:\n        if ch in \"([\":\n            stack.append(ch)\n        elif not stack or stack.pop() != partner[ch]:\n            return False\n    return not stack\n\nfor s in [\"([])\", \"([)]\"]:\n    print(s, counters_ok(s), stack_ok(s))",
+      "out": "([]) True True\n([)] True False",
+      "cap": "Two counters are fooled by crossed pairs, a stack is not"
+    },
+    {
+      "t": "note",
+      "k": "why",
+      "x": "A balance counter is a stack that only remembers its height. When every item on the stack would be the same symbol `(`, the height is all there is to know, so the counter loses nothing and saves the O(n) memory of a real stack."
+    },
+    {
+      "t": "guess",
+      "code": "s = \"(()(()))()\"\ndepth = best = 0\nfor ch in s:\n    depth += 1 if ch == \"(\" else -1\n    best = max(best, depth)\nprint(best, depth)",
+      "out": "3 0",
+      "why": "The balance goes 1, 2, 1, 2, 3, 2, 1, 0, 1, 0. Its highest value, 3, is reached inside `(())` within the first group. The string is balanced, so the final balance is 0."
+    },
+    {
+      "t": "h",
+      "x": "Parsing a number from a string safely"
+    },
+    {
+      "t": "p",
+      "x": "`int(\"42\")` turns clean text into a number, but real input is often messy: spaces in front, a sign, junk after the digits. Many problems ask you to read the number **by hand**, following fixed rules. Splitting the job into small steps keeps it safe:"
+    },
+    {
+      "t": "ul",
+      "x": [
+        "Skip leading spaces.",
+        "Read an optional sign, `+` or `-` (at most one).",
+        "Read digits one at a time, stopping at the first character that is not a digit, or at the end.",
+        "If no digits were read, the answer is 0.",
+        "Apply the sign, then **clamp** the result: if it falls outside the allowed range, replace it with the nearest end of the range."
+      ],
+      "ord": true
+    },
+    {
+      "t": "p",
+      "x": "Each new digit shifts the number one place to the left and then adds itself: `value = value * 10 + digit`. The digit's own value is `ord(ch) - ord(\"0\")`, because the characters `\"0\"` to `\"9\"` have consecutive code points. Here is the trace for the text `\"  -42x7\"`:"
+    },
+    {
+      "t": "table",
+      "head": [
+        "Index",
+        "Char",
+        "Action",
+        "sign",
+        "value"
+      ],
+      "rows": [
+        [
+          "0",
+          "space",
+          "skip",
+          "1",
+          "0"
+        ],
+        [
+          "1",
+          "space",
+          "skip",
+          "1",
+          "0"
+        ],
+        [
+          "2",
+          "`-`",
+          "read the sign",
+          "-1",
+          "0"
+        ],
+        [
+          "3",
+          "`4`",
+          "0 * 10 + 4",
+          "-1",
+          "4"
+        ],
+        [
+          "4",
+          "`2`",
+          "4 * 10 + 2",
+          "-1",
+          "42"
+        ],
+        [
+          "5",
+          "`x`",
+          "not a digit: stop",
+          "-1",
+          "42"
+        ]
+      ]
+    },
+    {
+      "t": "p",
+      "x": "The result is `-1 * 42 = -42`. The `7` after the junk is never read."
+    },
+    {
+      "t": "code",
+      "x": "s = \"  -42x7\"\ni, n = 0, len(s)\nwhile i < n and s[i] == \" \":\n    i += 1\nsign = 1\nif i < n and s[i] in \"+-\":\n    sign = -1 if s[i] == \"-\" else 1\n    i += 1\nvalue = 0\nwhile i < n and \"0\" <= s[i] <= \"9\":\n    value = value * 10 + (ord(s[i]) - ord(\"0\"))\n    i += 1\nprint(sign * value, \"stopped at index\", i)",
+      "out": "-42 stopped at index 5",
+      "cap": "One index moves forwards through three phases: spaces, sign, digits"
+    },
+    {
+      "t": "p",
+      "x": "**Clamping** keeps the answer inside a fixed range. Many problems use the range of a **32-bit signed integer**, a number stored in 32 bits with one bit for the sign. It runs from -2^31 (-2147483648) to 2^31 - 1 (2147483647); the top is one smaller because zero uses up one of the non-negative values. Python integers never overflow (they simply grow), so you clamp yourself with `max` and `min`."
+    },
+    {
+      "t": "code",
+      "x": "LOW, HIGH = -2**31, 2**31 - 1\n\ndef clamp(x):\n    return max(LOW, min(HIGH, x))\n\nprint(LOW, HIGH)\nprint(clamp(5), clamp(10**12), clamp(-10**12))",
+      "out": "-2147483648 2147483647\n5 2147483647 -2147483648"
+    },
+    {
+      "t": "note",
+      "k": "gotcha",
+      "x": "`int()` follows different rules. It rejects trailing junk (`int(\"42x\")` raises `ValueError`) but allows spaces on both sides and underscores between digits. Also, `str.isdigit()` says `True` for characters such as `\"²\"` that `int()` cannot read, so test `\"0\" <= ch <= \"9\"` when you mean the ten ordinary digits."
+    },
+    {
+      "t": "code",
+      "x": "for text in [\" 42 \", \"1_000\", \"42x\", \"²\"]:\n    try:\n        print(repr(text), int(text))\n    except ValueError:\n        print(repr(text), \"ValueError\")\nprint(\"²\".isdigit(), \"0\" <= \"²\" <= \"9\")",
+      "out": "' 42 ' 42\n'1_000' 1000\n'42x' ValueError\n'²' ValueError\nTrue False"
+    },
+    {
+      "t": "h",
+      "x": "Roman numerals"
+    },
+    {
+      "t": "p",
+      "x": "Roman numerals write numbers with seven letters, each worth a fixed value:"
+    },
+    {
+      "t": "table",
+      "head": [
+        "Symbol",
+        "I",
+        "V",
+        "X",
+        "L",
+        "C",
+        "D",
+        "M"
+      ],
+      "rows": [
+        [
+          "Value",
+          "1",
+          "5",
+          "10",
+          "50",
+          "100",
+          "500",
+          "1000"
+        ]
+      ]
+    },
+    {
+      "t": "p",
+      "x": "Normally symbols go from largest to smallest and their values are **added**: `XVI` is 10 + 5 + 1 = 16, and `MMXXV` is 2025. To avoid four copies of a symbol in a row, six special pairs use the **subtractive rule**: a smaller symbol placed just before a larger one is **subtracted**."
+    },
+    {
+      "t": "table",
+      "head": [
+        "Pair",
+        "Value",
+        "Instead of"
+      ],
+      "rows": [
+        [
+          "`IV`",
+          "4",
+          "`IIII`"
+        ],
+        [
+          "`IX`",
+          "9",
+          "`VIIII`"
+        ],
+        [
+          "`XL`",
+          "40",
+          "`XXXX`"
+        ],
+        [
+          "`XC`",
+          "90",
+          "`LXXXX`"
+        ],
+        [
+          "`CD`",
+          "400",
+          "`CCCC`"
+        ],
+        [
+          "`CM`",
+          "900",
+          "`DCCCC`"
+        ]
+      ]
+    },
+    {
+      "t": "p",
+      "x": "That gives one reading rule: **a symbol is subtracted if the symbol after it is bigger, and added otherwise.** You can apply it in either direction."
+    },
+    {
+      "t": "p",
+      "x": "**Left to right:** look one step ahead and compare each symbol with the next. Trace for `MCMXCIV`:"
+    },
+    {
+      "t": "table",
+      "head": [
+        "Symbol",
+        "Value",
+        "Next",
+        "Action",
+        "Total"
+      ],
+      "rows": [
+        [
+          "M",
+          "1000",
+          "C (100)",
+          "add",
+          "1000"
+        ],
+        [
+          "C",
+          "100",
+          "M (1000)",
+          "subtract",
+          "900"
+        ],
+        [
+          "M",
+          "1000",
+          "X (10)",
+          "add",
+          "1900"
+        ],
+        [
+          "X",
+          "10",
+          "C (100)",
+          "subtract",
+          "1890"
+        ],
+        [
+          "C",
+          "100",
+          "I (1)",
+          "add",
+          "1990"
+        ],
+        [
+          "I",
+          "1",
+          "V (5)",
+          "subtract",
+          "1989"
+        ],
+        [
+          "V",
+          "5",
+          "none",
+          "add",
+          "1994"
+        ]
+      ]
+    },
+    {
+      "t": "p",
+      "x": "**Right to left:** remember the value of the symbol you just passed, which is the one to the right. If the current symbol is smaller than it, subtract; otherwise add. There is no looking ahead, so no special case at the end of the string."
+    },
+    {
+      "t": "code",
+      "x": "VAL = {\"I\": 1, \"V\": 5, \"X\": 10, \"L\": 50,\n       \"C\": 100, \"D\": 500, \"M\": 1000}\n\ndef left_to_right(s):\n    total = 0\n    for i, ch in enumerate(s):\n        nxt = VAL[s[i + 1]] if i + 1 < len(s) else 0\n        total += -VAL[ch] if VAL[ch] < nxt else VAL[ch]\n    return total\n\ndef right_to_left(s):\n    total, prev = 0, 0\n    for ch in reversed(s):\n        v = VAL[ch]\n        total += -v if v < prev else v\n        prev = v\n    return total\n\nfor s in [\"XVI\", \"MCMXCIV\", \"XLII\"]:\n    print(s, left_to_right(s), right_to_left(s))",
+      "out": "XVI 16 16\nMCMXCIV 1994 1994\nXLII 42 42",
+      "cap": "Both directions apply the same rule"
+    },
+    {
+      "t": "p",
+      "x": "Going the other way, from a number to a numeral, is **greedy**: repeatedly take the largest value that still fits, treating the six pairs as if they were extra symbols. For 1994 you take 1000 (`M`), then 900 (`CM`), then 90 (`XC`), then 4 (`IV`). You will code this in the practice problems."
+    },
+    {
+      "t": "guess",
+      "code": "VAL = {\"I\": 1, \"V\": 5, \"X\": 10}\ns = \"XIV\"\nprint([VAL[a] < VAL[b] for a, b in zip(s, s[1:])])",
+      "out": "[False, True]",
+      "why": "`zip(s, s[1:])` pairs each symbol with the one after it: `(X, I)` and `(I, V)`. Only `I` is smaller than its neighbour, so only `I` is subtracted: 10 - 1 + 5 = 14."
+    },
+    {
+      "t": "h",
+      "x": "Substrings and subsequences"
+    },
+    {
+      "t": "p",
+      "x": "A **substring** is a run of **consecutive** characters taken from a string, such as `\"ell\"` from `\"hello\"`. A **subsequence** keeps the characters in their original order but may skip some, such as `\"hlo\"` from `\"hello\"`. Every substring is a subsequence, but not the other way round. Read problem statements carefully: that one word decides the algorithm."
+    },
+    {
+      "t": "p",
+      "x": "How many substrings does a string of length n have? Pick a start `i` and an end `j` with `i <= j`. Start 0 can end in n places, start 1 in n - 1 places, and so on down to the last start, which has 1. So the count is `n + (n - 1) + ... + 1 = n(n + 1) / 2`. This counts by **position**, so in `\"aaa\"` the two copies of `\"aa\"` are different substrings. Subsequences grow much faster: each character is either kept or skipped, which gives 2^n choices, one of them the empty string."
+    },
+    {
+      "t": "code",
+      "x": "s = \"abc\"\nsubs = [s[i:j + 1] for i in range(len(s))\n        for j in range(i, len(s))]\nprint(subs)\nn = len(s)\nprint(len(subs), n * (n + 1) // 2)",
+      "out": "['a', 'ab', 'abc', 'b', 'bc', 'c']\n6 6",
+      "cap": "Every start, then every end from that start"
+    },
+    {
+      "t": "code",
+      "x": "from itertools import combinations\n\ns = \"abc\"\nseqs = [\"\".join(c) for r in range(len(s) + 1)\n        for c in combinations(s, r)]\nprint(seqs, len(seqs))",
+      "out": "['', 'a', 'b', 'c', 'ab', 'ac', 'bc', 'abc'] 8",
+      "cap": "`combinations(s, r)` picks r characters in their original order"
+    },
+    {
+      "t": "table",
+      "head": [
+        "n",
+        "Substrings n(n+1)/2",
+        "Subsequences 2^n"
+      ],
+      "rows": [
+        [
+          "3",
+          "6",
+          "8"
+        ],
+        [
+          "10",
+          "55",
+          "1024"
+        ],
+        [
+          "20",
+          "210",
+          "1048576"
+        ],
+        [
+          "1000",
+          "500500",
+          "about 10^301"
+        ]
+      ]
+    },
+    {
+      "t": "p",
+      "x": "**The cost of generating them.** Looping over all start and end pairs is O(n²). But building each substring with a slice copies its characters, and those lengths add up to about n³/6. So code that slices every substring and then inspects it is O(n³). The fix used all through this section: fix the start, then **grow** the substring one character at a time and update a small summary (a count, a set or a table) in O(1) per step, without copying. That brings the work down to O(n²)."
+    },
+    {
+      "t": "code",
+      "x": "s = \"abcd\"\nn = len(s)\ncopied = sum(len(s[i:j + 1]) for i in range(n)\n             for j in range(i, n))\nprint(copied, n * (n + 1) * (n + 2) // 6)",
+      "out": "20 20",
+      "cap": "Characters copied when slicing every substring of a 4-letter string"
+    },
+    {
+      "t": "code",
+      "x": "s = \"aba\"\nfor i in range(len(s)):\n    seen = set()\n    for j in range(i, len(s)):\n        seen.add(s[j])  # O(1) update, no slice\n        print(i, j, len(seen))",
+      "out": "0 0 1\n0 1 2\n0 2 2\n1 1 1\n1 2 2\n2 2 1",
+      "cap": "Distinct letters of every substring, found by growing instead of slicing"
+    },
+    {
+      "t": "guess",
+      "code": "s = \"aaa\"\nsubs = {s[i:j] for i in range(3)\n        for j in range(i + 1, 4)}\nprint(len(subs))",
+      "out": "3",
+      "why": "There are 6 substrings by position, but only 3 different strings: `\"a\"`, `\"aa\"` and `\"aaa\"`. A set keeps one copy of each."
+    },
+    {
+      "t": "note",
+      "k": "perf",
+      "x": "With n = 10^4 there are about 5 * 10^7 substrings. O(n²) with O(1) work each is already slow in Python, and O(n³) is hopeless. When n is that large, look for an O(n) idea such as the sliding window below."
+    },
+    {
+      "t": "h",
+      "x": "Sliding window with a frequency map"
+    },
+    {
+      "t": "p",
+      "x": "A **sliding window** is a substring described by two indexes, `left` and `right`, that only ever move forwards. Move `right` to take in a new character. When the window breaks a rule, move `left` to drop characters until it is fine again. A **frequency map** (a dictionary from character to count) describes what is inside the window, and `len(freq)` is the number of **distinct** (different) characters in it, as long as you delete a key when its count falls to 0."
+    },
+    {
+      "t": "p",
+      "x": "Each index moves at most n times in total, so the whole scan is O(n), even with a `while` loop inside the `for` loop. That is the big difference from checking every substring."
+    },
+    {
+      "t": "p",
+      "x": "**Counting windows with at most k distinct characters.** For each `right`, shrink until `s[left:right + 1]` has at most k distinct characters. Now every substring that ends at `right` and starts anywhere from `left` to `right` is also fine: it is a piece of a fine window, so it cannot have more distinct characters. That is `right - left + 1` substrings, all counted in one step. Trace for `\"aab\"` with k = 1:"
+    },
+    {
+      "t": "table",
+      "head": [
+        "right",
+        "Char",
+        "Window after shrinking",
+        "Added",
+        "Total"
+      ],
+      "rows": [
+        [
+          "0",
+          "a",
+          "`a`",
+          "1",
+          "1"
+        ],
+        [
+          "1",
+          "a",
+          "`aa`",
+          "2",
+          "3"
+        ],
+        [
+          "2",
+          "b",
+          "`b` (both a's dropped)",
+          "1",
+          "4"
+        ]
+      ]
+    },
+    {
+      "t": "p",
+      "x": "The four substrings counted are `a`, `a`, `aa` and `b`."
+    },
+    {
+      "t": "p",
+      "x": "**Exactly k is harder to slide.** If a window has exactly k distinct characters, shrinking it may keep k or drop to k - 1, so there is no single rule for when to move `left`. The trick is subtraction: the windows with **at most k** distinct characters include all those with **at most k - 1**, and the ones left over have **exactly k**. So `exactly(k) = at_most(k) - at_most(k - 1)`, which is two O(n) passes."
+    },
+    {
+      "t": "code",
+      "x": "def at_most(s, k):\n    freq, left, total = {}, 0, 0\n    for right, ch in enumerate(s):\n        freq[ch] = freq.get(ch, 0) + 1\n        while len(freq) > k:\n            gone = s[left]\n            freq[gone] -= 1\n            if freq[gone] == 0:\n                del freq[gone]\n            left += 1\n        total += right - left + 1\n    return total\n\ndef exactly(s, k):\n    return at_most(s, k) - at_most(s, k - 1)\n\nprint(at_most(\"aab\", 1), at_most(\"aab\", 2))\nprint(exactly(\"aab\", 2), exactly(\"abab\", 2))",
+      "out": "4 6\n2 6",
+      "cap": "Exactly k from two at-most-k counts"
+    },
+    {
+      "t": "note",
+      "k": "gotcha",
+      "x": "Forgetting `del freq[gone]` leaves keys with a count of 0. Then `len(freq)` overcounts the distinct characters and the window shrinks too far, so the answer comes out too small."
+    },
+    {
+      "t": "note",
+      "k": "tip",
+      "x": "The same subtraction works whenever at most k is easy to count and exactly k is not, for example counting subarrays that contain exactly k odd numbers."
+    },
+    {
+      "t": "h",
+      "x": "Expand around centre for palindromes"
+    },
+    {
+      "t": "p",
+      "x": "A **palindrome** reads the same forwards and backwards. Every palindrome is a mirror image around its middle, its **centre**. An odd-length palindrome such as `\"racecar\"` has a character at its centre (the `e`). An even-length one such as `\"abba\"` has its centre in the **gap** between the two middle characters. A string of length n has n character centres and n - 1 gap centres, so 2n - 1 centres in all."
+    },
+    {
+      "t": "p",
+      "x": "**Expanding** means placing two pointers at a centre and moving them outwards while the characters under them match. The moment they differ, or one falls off the end, the palindrome cannot grow any further from that centre."
+    },
+    {
+      "t": "code",
+      "x": "def expand(s, lo, hi):\n    while lo >= 0 and hi < len(s) and s[lo] == s[hi]:\n        lo -= 1\n        hi += 1\n    return s[lo + 1:hi]  # the part that matched\n\ns = \"xabbay\"\nprint(expand(s, 2, 3))  # gap between the b's\nprint(expand(s, 2, 2))  # centre on the first b",
+      "out": "abba\nb"
+    },
+    {
+      "t": "p",
+      "x": "Trace of the gap centre between indexes 2 and 3 in `\"xabbay\"`:"
+    },
+    {
+      "t": "table",
+      "head": [
+        "lo",
+        "hi",
+        "s[lo]",
+        "s[hi]",
+        "Result"
+      ],
+      "rows": [
+        [
+          "2",
+          "3",
+          "b",
+          "b",
+          "match: widen"
+        ],
+        [
+          "1",
+          "4",
+          "a",
+          "a",
+          "match: widen"
+        ],
+        [
+          "0",
+          "5",
+          "x",
+          "y",
+          "differ: stop"
+        ]
+      ]
+    },
+    {
+      "t": "p",
+      "x": "The pointers stopped at 0 and 5, one step past the palindrome on each side, so the palindrome is the part strictly between them: `s[1:5]`, which is `\"abba\"`. That is why the function returns `s[lo + 1:hi]`."
+    },
+    {
+      "t": "p",
+      "x": "**Cost.** Each centre widens at most about n/2 times, so trying all 2n - 1 centres is O(n²) in the worst case (a string like `\"aaaa\"`, where everything matches), with O(1) extra space. Every successful widening step uncovers one more palindromic substring, so the same loop can **count** palindromes too:"
+    },
+    {
+      "t": "code",
+      "x": "def count_pals(s):\n    total = 0\n    for c in range(2 * len(s) - 1):\n        lo, hi = c // 2, (c + 1) // 2\n        while lo >= 0 and hi < len(s) and s[lo] == s[hi]:\n            total += 1\n            lo -= 1\n            hi += 1\n    return total\n\nprint(count_pals(\"aaa\"), count_pals(\"abc\"))",
+      "out": "6 3",
+      "cap": "`\"aaa\"` has a, a, a, aa, aa and aaa"
+    },
+    {
+      "t": "note",
+      "k": "tip",
+      "x": "One loop over `c` visits both kinds of centre. An even `c` gives `lo == hi` (a character centre) and an odd `c` gives `hi == lo + 1` (a gap centre)."
+    },
+    {
+      "t": "note",
+      "k": "ask",
+      "x": "A common follow-up: can you beat O(n²)? Manacher's algorithm finds the longest palindrome in O(n) by reusing what it learned on the mirror side, but interviewers usually expect expand around centre and only want you to know that a linear method exists."
+    },
+    {
+      "t": "h",
+      "x": "Frequency tables of 26 counts"
+    },
+    {
+      "t": "p",
+      "x": "When a string holds only lowercase letters, a list of 26 counts makes a compact frequency table: slot 0 for `a`, slot 1 for `b`, up to slot 25 for `z`, using `ord(ch) - ord(\"a\")` as the index. Adding one character changes one slot, an O(1) update. Scanning the whole table takes 26 steps however long the string is, and a fixed number of steps counts as O(1)."
+    },
+    {
+      "t": "p",
+      "x": "This pairs well with growing substrings from a fixed start (from the substrings topic). For each start you make a fresh table, extend one character at a time and ask the table a question. Here the question is the **beauty** of the substring: the highest count minus the lowest count, among letters that **appear at least once**."
+    },
+    {
+      "t": "code",
+      "x": "s = \"aabcb\"\ncounts = [0] * 26\nfor j, ch in enumerate(s):\n    counts[ord(ch) - ord(\"a\")] += 1\n    used = [c for c in counts if c > 0]\n    print(s[:j + 1], max(used) - min(used))",
+      "out": "a 0\naa 0\naab 1\naabc 1\naabcb 1",
+      "cap": "Beauty of each prefix, updated one letter at a time"
+    },
+    {
+      "t": "table",
+      "head": [
+        "Substring",
+        "a",
+        "b",
+        "c",
+        "Max",
+        "Min (non-zero)",
+        "Beauty"
+      ],
+      "rows": [
+        [
+          "`a`",
+          "1",
+          "0",
+          "0",
+          "1",
+          "1",
+          "0"
+        ],
+        [
+          "`aa`",
+          "2",
+          "0",
+          "0",
+          "2",
+          "2",
+          "0"
+        ],
+        [
+          "`aab`",
+          "2",
+          "1",
+          "0",
+          "2",
+          "1",
+          "1"
+        ],
+        [
+          "`aabc`",
+          "2",
+          "1",
+          "1",
+          "2",
+          "1",
+          "1"
+        ],
+        [
+          "`aabcb`",
+          "2",
+          "2",
+          "1",
+          "2",
+          "1",
+          "1"
+        ]
+      ]
+    },
+    {
+      "t": "note",
+      "k": "gotcha",
+      "x": "Take the minimum over non-zero counts only. A letter that never appeared has a count of 0, and including it would make every beauty equal to the maximum count."
+    },
+    {
+      "t": "p",
+      "x": "Repeating this for every start covers all substrings in O(26 n²), which is O(n²). Slicing each substring and counting it from scratch would be O(n³)."
+    },
+    {
+      "t": "p",
+      "x": "Time to practise. The problems below use the ideas above, roughly in the same order. Try each one yourself first, then read the approaches: they start with the plain idea and then remove wasted work one step at a time."
+    },
+    {
+      "t": "drill",
+      "lvl": "easy",
+      "title": "Remove outermost parentheses",
+      "tag": "balance",
+      "stmt": "A **primitive** string is a non-empty balanced bracket string that cannot be split into two non-empty balanced strings, such as `\"(())\"` or `\"()\"`. Every balanced string splits in exactly one way into primitives placed side by side: `\"(())()\"` is `\"(())\"` followed by `\"()\"`. Given a balanced string `s` made only of `(` and `)` (it may be empty), remove the outermost pair of brackets from each primitive and return what is left.",
+      "ex": "\"(()())(())\"  ->  \"()()()\"\n\"()()\"  ->  \"\"\n\"((()))\"  ->  \"(())\"",
+      "hint": "A primitive ends exactly when the balance comes back to 0. What is the balance just before an outermost `(`, and just after an outermost `)`?",
+      "approaches": [
+        {
+          "name": "Test longer and longer prefixes",
+          "idea": "Start at the beginning of a primitive and try longer and longer pieces, checking each with a fresh balance scan. The first balanced piece is the primitive. Keep its inside (everything but its first and last character) and carry on right after it.",
+          "code": "def balanced(t):\n    depth = 0\n    for ch in t:\n        depth += 1 if ch == \"(\" else -1\n        if depth < 0:\n            return False\n    return depth == 0\n\ndef remove_outer(s):\n    parts, start = [], 0\n    while start < len(s):\n        end = start + 1\n        while not balanced(s[start:end + 1]):\n            end += 1\n        parts.append(s[start + 1:end])\n        start = end + 1\n    return \"\".join(parts)",
+          "time": "O(n²)",
+          "space": "O(n)",
+          "why": "A primitive of length m is found only after testing pieces of length 2, 3, up to m, and each test slices and scans its piece, so finding it costs about 2 + 3 + ... + m, which is O(m²). The primitive lengths add up to n, so the worst case is one big primitive, O(n²). The slices and the answer use O(n) space.",
+          "test": "assert remove_outer(\"(()())(())\") == \"()()()\"\nassert remove_outer(\"()()\") == \"\"\nassert remove_outer(\"\") == \"\"\nassert remove_outer(\"()\") == \"\"\nassert remove_outer(\"((()))\") == \"(())\"\nassert remove_outer(\"(()())(())(()(()))\") == \"()()()()(())\""
+        },
+        {
+          "name": "Stack of open brackets",
+          "idea": "Walk once. Push each `(` and pop at each `)`. A `(` is outermost when the stack is empty just before you push it. A `)` is outermost when the stack is empty just after you pop. Keep every other character.",
+          "code": "def remove_outer(s):\n    stack, out = [], []\n    for ch in s:\n        if ch == \"(\":\n            if stack:\n                out.append(ch)\n            stack.append(ch)\n        else:\n            stack.pop()\n            if stack:\n                out.append(ch)\n    return \"\".join(out)",
+          "time": "O(n)",
+          "space": "O(n)",
+          "why": "One pass with O(1) work per character, so O(n) time. The stack holds up to n/2 brackets for an input like `((()))`, and the answer has up to n characters, so O(n) space. Deciding outermost-ness on the spot removes the repeated rescanning of the first approach.",
+          "test": "assert remove_outer(\"(()())(())\") == \"()()()\"\nassert remove_outer(\"()()\") == \"\"\nassert remove_outer(\"\") == \"\"\nassert remove_outer(\"()\") == \"\"\nassert remove_outer(\"((()))\") == \"(())\"\nassert remove_outer(\"(()())(())(()(()))\") == \"()()()()(())\""
+        },
+        {
+          "name": "Balance counter",
+          "idea": "The stack only ever holds `(`, so only its height matters. Replace it with a depth counter: keep a `(` if the depth is already above 0 before it, and keep a `)` if the depth is still above 0 after it.",
+          "code": "def remove_outer(s):\n    depth, out = 0, []\n    for ch in s:\n        if ch == \"(\":\n            if depth > 0:\n                out.append(ch)\n            depth += 1\n        else:\n            depth -= 1\n            if depth > 0:\n                out.append(ch)\n    return \"\".join(out)",
+          "time": "O(n)",
+          "space": "O(n)",
+          "why": "Still one pass with O(1) work per character. The only memory beyond the answer is one integer, so the extra space is O(1). The O(n) is the answer itself, which every approach has to build.",
+          "test": "assert remove_outer(\"(()())(())\") == \"()()()\"\nassert remove_outer(\"()()\") == \"\"\nassert remove_outer(\"\") == \"\"\nassert remove_outer(\"()\") == \"\"\nassert remove_outer(\"((()))\") == \"(())\"\nassert remove_outer(\"(()())(())(()(()))\") == \"()()()()(())\""
+        }
+      ],
+      "takeaway": "With only one kind of bracket, a depth counter does everything a stack would, in O(1) extra space."
+    },
+    {
+      "t": "drill",
+      "lvl": "easy",
+      "title": "Maximum nesting depth of parentheses",
+      "tag": "balance",
+      "stmt": "Given a string `s` whose brackets `(` and `)` are balanced, and which may also contain digits, letters, spaces and the symbols `+ - * /`, return its **nesting depth**: the largest number of brackets open at the same time. A string with no brackets has depth 0.",
+      "ex": "\"(x+(y*(z)))-(w)\"  ->  3\n\"(a)(b)\"  ->  1\n\"1+2\"  ->  0",
+      "hint": "Only the brackets change the depth. Every other character can be ignored.",
+      "approaches": [
+        {
+          "name": "Recount the prefix at every position",
+          "idea": "The depth at a position is the number of `(` minus the number of `)` up to and including it. Work that out from scratch for every position and keep the largest.",
+          "code": "def max_depth(s):\n    best = 0\n    for i in range(len(s)):\n        prefix = s[:i + 1]\n        depth = prefix.count(\"(\") - prefix.count(\")\")\n        best = max(best, depth)\n    return best",
+          "time": "O(n²)",
+          "space": "O(n)",
+          "why": "For each of the n positions, slicing and counting the prefix costs up to n steps, so about n²/2 steps in total. Each slice takes up to O(n) memory.",
+          "test": "assert max_depth(\"(x+(y*(z)))-(w)\") == 3\nassert max_depth(\"(a)(b)\") == 1\nassert max_depth(\"1+2\") == 0\nassert max_depth(\"\") == 0\nassert max_depth(\"((((5))))\") == 4\nassert max_depth(\"()(())\") == 2"
+        },
+        {
+          "name": "Stack height",
+          "idea": "Push at each `(` and pop at each `)`. The stack holds exactly the brackets that are open right now, so its largest size is the answer.",
+          "code": "def max_depth(s):\n    stack, best = [], 0\n    for ch in s:\n        if ch == \"(\":\n            stack.append(ch)\n            best = max(best, len(stack))\n        elif ch == \")\":\n            stack.pop()\n    return best",
+          "time": "O(n)",
+          "space": "O(n)",
+          "why": "One pass with O(1) work per character. The stack can hold up to n/2 brackets. Keeping the open brackets as you go replaces the recounting of every prefix.",
+          "test": "assert max_depth(\"(x+(y*(z)))-(w)\") == 3\nassert max_depth(\"(a)(b)\") == 1\nassert max_depth(\"1+2\") == 0\nassert max_depth(\"\") == 0\nassert max_depth(\"((((5))))\") == 4\nassert max_depth(\"()(())\") == 2"
+        },
+        {
+          "name": "Running balance",
+          "idea": "The stack only holds `(`, so replace it with a counter. The running balance is the depth at each character; track its maximum.",
+          "code": "def max_depth(s):\n    depth = best = 0\n    for ch in s:\n        if ch == \"(\":\n            depth += 1\n            best = max(best, depth)\n        elif ch == \")\":\n            depth -= 1\n    return best",
+          "time": "O(n)",
+          "space": "O(1)",
+          "why": "One pass with O(1) work per character, and only two integers stored. The prefix count of the first approach is exactly this running balance, now updated in O(1) instead of recomputed.",
+          "test": "assert max_depth(\"(x+(y*(z)))-(w)\") == 3\nassert max_depth(\"(a)(b)\") == 1\nassert max_depth(\"1+2\") == 0\nassert max_depth(\"\") == 0\nassert max_depth(\"((((5))))\") == 4\nassert max_depth(\"()(())\") == 2"
+        }
+      ],
+      "takeaway": "The running balance at each character is its depth, so the answer is just the highest value it reaches."
+    },
+    {
+      "t": "drill",
+      "lvl": "easy",
+      "title": "Roman to integer",
+      "tag": "roman",
+      "stmt": "Given a valid Roman numeral `s` in standard form for a number from 1 to 3999, return its value as an integer.",
+      "ex": "\"XVI\"  ->  16\n\"XLII\"  ->  42\n\"MCMXCIV\"  ->  1994",
+      "hint": "A symbol is subtracted when the symbol after it is bigger. Otherwise it is added.",
+      "approaches": [
+        {
+          "name": "Rewrite the pairs, then add",
+          "idea": "Replace each of the six subtractive pairs with its long additive form: `CM` becomes `DCCCC`, `IV` becomes `IIII`, and so on. After that every symbol is simply added, so sum the values.",
+          "code": "VAL = {\"I\": 1, \"V\": 5, \"X\": 10, \"L\": 50,\n       \"C\": 100, \"D\": 500, \"M\": 1000}\nLONG = [(\"CM\", \"DCCCC\"), (\"CD\", \"CCCC\"),\n        (\"XC\", \"LXXXX\"), (\"XL\", \"XXXX\"),\n        (\"IX\", \"VIIII\"), (\"IV\", \"IIII\")]\n\ndef roman_to_int(s):\n    for pair, longer in LONG:\n        s = s.replace(pair, longer)\n    return sum(VAL[ch] for ch in s)",
+          "time": "O(n)",
+          "space": "O(n)",
+          "why": "n is the numeral's length (at most 15 for numbers up to 3999). Each of the six `replace` calls scans the string once, and the rewritten string is at most two and a half times longer (two symbols become at most five), so the total work is O(n). The new strings take O(n) space.",
+          "test": "assert roman_to_int(\"III\") == 3\nassert roman_to_int(\"I\") == 1\nassert roman_to_int(\"XVI\") == 16\nassert roman_to_int(\"XLII\") == 42\nassert roman_to_int(\"CDXLIV\") == 444\nassert roman_to_int(\"MCMXCIV\") == 1994\nassert roman_to_int(\"MMMCMXCIX\") == 3999\nassert roman_to_int(\"MMMDCCCLXXXVIII\") == 3888"
+        },
+        {
+          "name": "Look one symbol ahead",
+          "idea": "Walk left to right. Subtract the current symbol if the next one is bigger, otherwise add it.",
+          "code": "VAL = {\"I\": 1, \"V\": 5, \"X\": 10, \"L\": 50,\n       \"C\": 100, \"D\": 500, \"M\": 1000}\n\ndef roman_to_int(s):\n    total = 0\n    for i, ch in enumerate(s):\n        v = VAL[ch]\n        if i + 1 < len(s) and v < VAL[s[i + 1]]:\n            total -= v\n        else:\n            total += v\n    return total",
+          "time": "O(n)",
+          "space": "O(1)",
+          "why": "One pass with one comparison per symbol. No new strings are built, so only the total and a loop index are stored. Applying the rule directly removes the rewriting step.",
+          "test": "assert roman_to_int(\"III\") == 3\nassert roman_to_int(\"I\") == 1\nassert roman_to_int(\"XVI\") == 16\nassert roman_to_int(\"XLII\") == 42\nassert roman_to_int(\"CDXLIV\") == 444\nassert roman_to_int(\"MCMXCIV\") == 1994\nassert roman_to_int(\"MMMCMXCIX\") == 3999\nassert roman_to_int(\"MMMDCCCLXXXVIII\") == 3888"
+        },
+        {
+          "name": "Right to left with the previous value",
+          "idea": "Walk from the end. Remember the value of the symbol just processed. Subtract the current symbol if it is smaller than that, otherwise add it.",
+          "code": "VAL = {\"I\": 1, \"V\": 5, \"X\": 10, \"L\": 50,\n       \"C\": 100, \"D\": 500, \"M\": 1000}\n\ndef roman_to_int(s):\n    total, prev = 0, 0\n    for ch in reversed(s):\n        v = VAL[ch]\n        total += -v if v < prev else v\n        prev = v\n    return total",
+          "time": "O(n)",
+          "space": "O(1)",
+          "why": "The same single pass with O(1) work per symbol. Walking backwards means the value to compare with is the one you just used, so there is no index check for the last symbol.",
+          "test": "assert roman_to_int(\"III\") == 3\nassert roman_to_int(\"I\") == 1\nassert roman_to_int(\"XVI\") == 16\nassert roman_to_int(\"XLII\") == 42\nassert roman_to_int(\"CDXLIV\") == 444\nassert roman_to_int(\"MCMXCIV\") == 1994\nassert roman_to_int(\"MMMCMXCIX\") == 3999\nassert roman_to_int(\"MMMDCCCLXXXVIII\") == 3888"
+        }
+      ],
+      "takeaway": "Roman numerals reduce to one rule: subtract a symbol when a bigger one follows it."
+    },
+    {
+      "t": "drill",
+      "lvl": "medium",
+      "title": "Integer to Roman",
+      "tag": "roman",
+      "stmt": "Given an integer `num` from 1 to 3999, return its Roman numeral in standard form: symbols from largest to smallest, using the six subtractive pairs (`IV`, `IX`, `XL`, `XC`, `CD`, `CM`) instead of four repeated symbols, and never repeating `V`, `L` or `D`.",
+      "ex": "4  ->  \"IV\"\n58  ->  \"LVIII\"\n1994  ->  \"MCMXCIV\"",
+      "hint": "Take the largest value that still fits, again and again. What if the six pairs counted as symbols too?",
+      "approaches": [
+        {
+          "name": "Additive form, then shorten",
+          "idea": "First write the number with only the seven symbols and addition, largest first, so 4 becomes `IIII` and 900 becomes `DCCCC`. `divmod(num, value)` gives how many of a symbol fit and what is left over. Then replace each long run with its short pair. Replace `DCCCC` before `CCCC` (and likewise for the others), otherwise the shorter pattern would match inside the longer one.",
+          "code": "SYMS = [(1000, \"M\"), (500, \"D\"), (100, \"C\"),\n        (50, \"L\"), (10, \"X\"), (5, \"V\"), (1, \"I\")]\nSHORT = [(\"DCCCC\", \"CM\"), (\"CCCC\", \"CD\"),\n         (\"LXXXX\", \"XC\"), (\"XXXX\", \"XL\"),\n         (\"VIIII\", \"IX\"), (\"IIII\", \"IV\")]\n\ndef int_to_roman(num):\n    parts = []\n    for value, sym in SYMS:\n        count, num = divmod(num, value)\n        parts.append(sym * count)\n    s = \"\".join(parts)\n    for long_form, short in SHORT:\n        s = s.replace(long_form, short)\n    return s",
+          "time": "O(1)",
+          "space": "O(1)",
+          "why": "There are always seven divisions and six replacements. Because `num` is at most 3999, the additive string has at most about 20 symbols, so every step works on a string of bounded size: constant time and space. (Without the upper limit the number of `M`s would grow with `num`.)",
+          "test": "assert int_to_roman(1) == \"I\"\nassert int_to_roman(4) == \"IV\"\nassert int_to_roman(9) == \"IX\"\nassert int_to_roman(14) == \"XIV\"\nassert int_to_roman(58) == \"LVIII\"\nassert int_to_roman(444) == \"CDXLIV\"\nassert int_to_roman(1994) == \"MCMXCIV\"\nassert int_to_roman(3999) == \"MMMCMXCIX\"\nassert len({int_to_roman(n) for n in range(1, 4000)}) == 3999\nV_ = {\"I\": 1, \"V\": 5, \"X\": 10, \"L\": 50, \"C\": 100, \"D\": 500, \"M\": 1000}\ndef back_(s):\n    t, p = 0, 0\n    for ch in reversed(s):\n        t += -V_[ch] if V_[ch] < p else V_[ch]\n        p = V_[ch]\n    return t\nassert all(back_(int_to_roman(n)) == n for n in range(1, 4000))\nassert all(\"IIII\" not in int_to_roman(n) and \"VV\" not in int_to_roman(n) for n in range(1, 4000))"
+        },
+        {
+          "name": "Greedy with thirteen values",
+          "idea": "Put the six pairs into the symbol table, giving 13 values from 1000 down to 1. For each value, append its symbol while it still fits. For 1994: 1000 fits (`M`, 994 left), 900 fits (`CM`, 94 left), 90 fits (`XC`, 4 left), 4 fits (`IV`, done).",
+          "code": "PAIRS = [(1000, \"M\"), (900, \"CM\"), (500, \"D\"),\n         (400, \"CD\"), (100, \"C\"), (90, \"XC\"),\n         (50, \"L\"), (40, \"XL\"), (10, \"X\"),\n         (9, \"IX\"), (5, \"V\"), (4, \"IV\"), (1, \"I\")]\n\ndef int_to_roman(num):\n    out = []\n    for value, sym in PAIRS:\n        while num >= value:\n            out.append(sym)\n            num -= value\n    return \"\".join(out)",
+          "time": "O(1)",
+          "space": "O(1)",
+          "why": "The table has 13 entries and the answer has at most 15 symbols, so the loops do a bounded amount of work. Treating the pairs as symbols removes the fix-up pass: the greedy choice produces the short form directly.",
+          "test": "assert int_to_roman(1) == \"I\"\nassert int_to_roman(4) == \"IV\"\nassert int_to_roman(9) == \"IX\"\nassert int_to_roman(14) == \"XIV\"\nassert int_to_roman(58) == \"LVIII\"\nassert int_to_roman(444) == \"CDXLIV\"\nassert int_to_roman(1994) == \"MCMXCIV\"\nassert int_to_roman(3999) == \"MMMCMXCIX\"\nassert len({int_to_roman(n) for n in range(1, 4000)}) == 3999\nV_ = {\"I\": 1, \"V\": 5, \"X\": 10, \"L\": 50, \"C\": 100, \"D\": 500, \"M\": 1000}\ndef back_(s):\n    t, p = 0, 0\n    for ch in reversed(s):\n        t += -V_[ch] if V_[ch] < p else V_[ch]\n        p = V_[ch]\n    return t\nassert all(back_(int_to_roman(n)) == n for n in range(1, 4000))\nassert all(\"IIII\" not in int_to_roman(n) and \"VV\" not in int_to_roman(n) for n in range(1, 4000))"
+        },
+        {
+          "name": "One lookup per decimal digit",
+          "idea": "Each decimal digit is written on its own: the thousands digit uses only `M`, the hundreds digit uses `C`, `D` and `M`, and so on. Store the ten spellings for each place and look up each digit.",
+          "code": "TH = [\"\", \"M\", \"MM\", \"MMM\"]\nHU = [\"\", \"C\", \"CC\", \"CCC\", \"CD\", \"D\", \"DC\",\n      \"DCC\", \"DCCC\", \"CM\"]\nTE = [\"\", \"X\", \"XX\", \"XXX\", \"XL\", \"L\", \"LX\",\n      \"LXX\", \"LXXX\", \"XC\"]\nON = [\"\", \"I\", \"II\", \"III\", \"IV\", \"V\", \"VI\",\n      \"VII\", \"VIII\", \"IX\"]\n\ndef int_to_roman(num):\n    return (TH[num // 1000] + HU[num // 100 % 10]\n            + TE[num // 10 % 10] + ON[num % 10])",
+          "time": "O(1)",
+          "space": "O(1)",
+          "why": "Four digit extractions, four lookups and no loops at all. The tables are a fixed 34 strings. This trades a little memory for the simplest possible code.",
+          "test": "assert int_to_roman(1) == \"I\"\nassert int_to_roman(4) == \"IV\"\nassert int_to_roman(9) == \"IX\"\nassert int_to_roman(14) == \"XIV\"\nassert int_to_roman(58) == \"LVIII\"\nassert int_to_roman(444) == \"CDXLIV\"\nassert int_to_roman(1994) == \"MCMXCIV\"\nassert int_to_roman(3999) == \"MMMCMXCIX\"\nassert len({int_to_roman(n) for n in range(1, 4000)}) == 3999\nV_ = {\"I\": 1, \"V\": 5, \"X\": 10, \"L\": 50, \"C\": 100, \"D\": 500, \"M\": 1000}\ndef back_(s):\n    t, p = 0, 0\n    for ch in reversed(s):\n        t += -V_[ch] if V_[ch] < p else V_[ch]\n        p = V_[ch]\n    return t\nassert all(back_(int_to_roman(n)) == n for n in range(1, 4000))\nassert all(\"IIII\" not in int_to_roman(n) and \"VV\" not in int_to_roman(n) for n in range(1, 4000))"
+        }
+      ],
+      "takeaway": "Adding the subtractive pairs to the symbol table turns a fiddly conversion into a plain greedy loop."
+    },
+    {
+      "t": "drill",
+      "lvl": "medium",
+      "title": "String to integer",
+      "tag": "parsing",
+      "stmt": "Write `my_atoi(s)`, which reads an integer from the start of `s` using these rules in order. First, skip leading space characters `\" \"` (only spaces, not tabs). Second, read at most one sign, `+` or `-`; with no sign the number is positive. Third, read the digits `0` to `9` until the first non-digit or the end; leading zeros are fine. If no digits were read, return 0. Finally apply the sign and clamp to the 32-bit signed range: anything below -2^31 becomes -2^31, and anything above 2^31 - 1 becomes 2^31 - 1.",
+      "ex": "\"42\"  ->  42\n\"   -0042\"  ->  -42\n\"31 flavours\"  ->  31\n\"+-5\"  ->  0\n\"abc 12\"  ->  0\n\"99999999999\"  ->  2147483647",
+      "hint": "Move one index forwards through three phases: spaces, sign, digits. Only then decide what to return.",
+      "approaches": [
+        {
+          "name": "Slice out the digits, then int()",
+          "idea": "Skip the spaces and the sign with an index, then move it across the digits. The digits are the slice between where they started and where the index stopped. If that slice is empty, return 0. Otherwise let `int()` convert it, apply the sign and clamp.",
+          "code": "def my_atoi(s):\n    i, n = 0, len(s)\n    while i < n and s[i] == \" \":\n        i += 1\n    sign = 1\n    if i < n and s[i] in \"+-\":\n        sign = -1 if s[i] == \"-\" else 1\n        i += 1\n    start = i\n    while i < n and \"0\" <= s[i] <= \"9\":\n        i += 1\n    if start == i:\n        return 0\n    value = sign * int(s[start:i])\n    return max(-2**31, min(2**31 - 1, value))",
+          "time": "O(n)",
+          "space": "O(n)",
+          "why": "Each phase only moves the index forwards, so together they touch each character at most once: O(n). The slice copies the digits, which is O(n) space. One catch for absurd inputs: `int()` on a very long digit string is slow, and recent Python versions refuse more than 4300 digits by default, so this version would need an extra guard for them.",
+          "test": "assert my_atoi(\"42\") == 42\nassert my_atoi(\"   -0042\") == -42\nassert my_atoi(\"31 flavours\") == 31\nassert my_atoi(\"+-5\") == 0\nassert my_atoi(\"abc 12\") == 0\nassert my_atoi(\"\") == 0\nassert my_atoi(\"   \") == 0\nassert my_atoi(\"-\") == 0\nassert my_atoi(\"\\t7\") == 0\nassert my_atoi(\"  +0 12\") == 0\nassert my_atoi(\"99999999999\") == 2**31 - 1\nassert my_atoi(\"-99999999999\") == -2**31\nassert my_atoi(\"2147483647\") == 2**31 - 1\nassert my_atoi(\"2147483648\") == 2**31 - 1\nassert my_atoi(\"-2147483648\") == -2**31\nassert my_atoi(\"-2147483649\") == -2**31"
+        },
+        {
+          "name": "Build the value digit by digit",
+          "idea": "Same three phases, but compute the value yourself with `value = value * 10 + digit` instead of calling `int()`. Clamp once at the end.",
+          "code": "def my_atoi(s):\n    i, n = 0, len(s)\n    while i < n and s[i] == \" \":\n        i += 1\n    sign = 1\n    if i < n and s[i] in \"+-\":\n        sign = -1 if s[i] == \"-\" else 1\n        i += 1\n    value = 0\n    while i < n and \"0\" <= s[i] <= \"9\":\n        value = value * 10 + ord(s[i]) - ord(\"0\")\n        i += 1\n    value *= sign\n    return max(-2**31, min(2**31 - 1, value))",
+          "time": "O(n²)",
+          "space": "O(n)",
+          "why": "For normal input this is one O(n) pass. But Python integers grow without limit: with 5000 digits, `value` becomes a 5000-digit number, and each `* 10` costs time in proportion to its size. Summed over n digits that is O(n²) in the worst case, and the huge number needs O(n) memory.",
+          "test": "assert my_atoi(\"42\") == 42\nassert my_atoi(\"   -0042\") == -42\nassert my_atoi(\"31 flavours\") == 31\nassert my_atoi(\"+-5\") == 0\nassert my_atoi(\"abc 12\") == 0\nassert my_atoi(\"\") == 0\nassert my_atoi(\"   \") == 0\nassert my_atoi(\"-\") == 0\nassert my_atoi(\"\\t7\") == 0\nassert my_atoi(\"  +0 12\") == 0\nassert my_atoi(\"99999999999\") == 2**31 - 1\nassert my_atoi(\"-99999999999\") == -2**31\nassert my_atoi(\"2147483647\") == 2**31 - 1\nassert my_atoi(\"2147483648\") == 2**31 - 1\nassert my_atoi(\"-2147483648\") == -2**31\nassert my_atoi(\"-2147483649\") == -2**31\n\nassert my_atoi(\"1\" + \"0\" * 5000) == 2**31 - 1\nassert my_atoi(\"-\" + \"9\" * 5000) == -2**31"
+        },
+        {
+          "name": "Build and stop at the limit",
+          "idea": "Stop reading as soon as the value passes 2^31 - 1. From then on the answer is already decided: the top of the range for a plus sign, the bottom for a minus sign.",
+          "code": "def my_atoi(s):\n    HIGH = 2**31 - 1\n    i, n = 0, len(s)\n    while i < n and s[i] == \" \":\n        i += 1\n    sign = 1\n    if i < n and s[i] in \"+-\":\n        sign = -1 if s[i] == \"-\" else 1\n        i += 1\n    value = 0\n    while i < n and \"0\" <= s[i] <= \"9\":\n        value = value * 10 + ord(s[i]) - ord(\"0\")\n        if value > HIGH:\n            return HIGH if sign == 1 else -HIGH - 1\n        i += 1\n    return sign * value",
+          "time": "O(n)",
+          "space": "O(1)",
+          "why": "The value never grows much past 2^31 before we stop, so every arithmetic step is O(1), and the scan is a single pass: O(n). Only a few small integers are stored, so O(1) space. In languages with fixed-size integers you check before multiplying instead, with `value > (HIGH - digit) // 10`, so the multiplication itself never overflows.",
+          "test": "assert my_atoi(\"42\") == 42\nassert my_atoi(\"   -0042\") == -42\nassert my_atoi(\"31 flavours\") == 31\nassert my_atoi(\"+-5\") == 0\nassert my_atoi(\"abc 12\") == 0\nassert my_atoi(\"\") == 0\nassert my_atoi(\"   \") == 0\nassert my_atoi(\"-\") == 0\nassert my_atoi(\"\\t7\") == 0\nassert my_atoi(\"  +0 12\") == 0\nassert my_atoi(\"99999999999\") == 2**31 - 1\nassert my_atoi(\"-99999999999\") == -2**31\nassert my_atoi(\"2147483647\") == 2**31 - 1\nassert my_atoi(\"2147483648\") == 2**31 - 1\nassert my_atoi(\"-2147483648\") == -2**31\nassert my_atoi(\"-2147483649\") == -2**31\n\nassert my_atoi(\"1\" + \"0\" * 5000) == 2**31 - 1\nassert my_atoi(\"-\" + \"9\" * 5000) == -2**31"
+        }
+      ],
+      "takeaway": "Parse in clear phases with one forward-moving index, and stop as soon as the answer is decided."
+    },
+    {
+      "t": "drill",
+      "lvl": "hard",
+      "title": "Count substrings with k distinct characters",
+      "tag": "sliding window",
+      "stmt": "Given a string `s` of lowercase letters and an integer `k` (at least 1), count the substrings that contain **exactly** `k` different characters. Substrings are counted by position, so equal substrings at different places each count once.",
+      "ex": "s = \"pqpqs\", k = 2  ->  7\ns = \"aaa\", k = 1  ->  6\ns = \"abc\", k = 4  ->  0",
+      "hint": "Counting windows with at most k distinct characters is a standard sliding window. How can you get exactly k from at most k?",
+      "approaches": [
+        {
+          "name": "Check every substring",
+          "idea": "Try every start and end, build the substring with a slice, and count it when its set of characters has size k.",
+          "code": "def count_k_distinct(s, k):\n    n, total = len(s), 0\n    for i in range(n):\n        for j in range(i, n):\n            if len(set(s[i:j + 1])) == k:\n                total += 1\n    return total",
+          "time": "O(n³)",
+          "space": "O(n)",
+          "why": "There are n(n + 1)/2 substrings, which is O(n²), and slicing one and building its set costs up to n more steps, so O(n³) in total. One slice and one set of up to n characters exist at a time: O(n) space.",
+          "test": "assert count_k_distinct(\"pqpqs\", 2) == 7\nassert count_k_distinct(\"aaa\", 1) == 6\nassert count_k_distinct(\"abc\", 4) == 0\nassert count_k_distinct(\"abc\", 3) == 1\nassert count_k_distinct(\"\", 1) == 0\nassert count_k_distinct(\"z\", 1) == 1\nassert count_k_distinct(\"abab\", 2) == 6\nimport random\nrandom.seed(7)\ndef slow_(s, k):\n    return sum(len(set(s[i:j])) == k\n               for i in range(len(s))\n               for j in range(i + 1, len(s) + 1))\nfor _ in range(300):\n    t = \"\".join(random.choice(\"abcd\") for _ in range(random.randint(0, 14)))\n    kk = random.randint(1, 5)\n    assert count_k_distinct(t, kk) == slow_(t, kk), (t, kk)"
+        },
+        {
+          "name": "Grow from each start",
+          "idea": "Fix the start and extend the end one character at a time, adding each new character to a set. Count whenever the set has exactly k characters. Once it has more than k, no longer substring from this start can come back down, so stop early.",
+          "code": "def count_k_distinct(s, k):\n    n, total = len(s), 0\n    for i in range(n):\n        seen = set()\n        for j in range(i, n):\n            seen.add(s[j])\n            if len(seen) > k:\n                break\n            if len(seen) == k:\n                total += 1\n    return total",
+          "time": "O(n²)",
+          "space": "O(1)",
+          "why": "Two nested loops over start and end with O(1) work inside, so O(n²). The set holds at most 27 letters before the break, a fixed bound, so O(1) space. Growing instead of slicing removes a factor of n. The early break helps on many inputs, but not on a string like `\"aaaa\"` with k = 1, where it never fires.",
+          "test": "assert count_k_distinct(\"pqpqs\", 2) == 7\nassert count_k_distinct(\"aaa\", 1) == 6\nassert count_k_distinct(\"abc\", 4) == 0\nassert count_k_distinct(\"abc\", 3) == 1\nassert count_k_distinct(\"\", 1) == 0\nassert count_k_distinct(\"z\", 1) == 1\nassert count_k_distinct(\"abab\", 2) == 6\nimport random\nrandom.seed(7)\ndef slow_(s, k):\n    return sum(len(set(s[i:j])) == k\n               for i in range(len(s))\n               for j in range(i + 1, len(s) + 1))\nfor _ in range(300):\n    t = \"\".join(random.choice(\"abcd\") for _ in range(random.randint(0, 14)))\n    kk = random.randint(1, 5)\n    assert count_k_distinct(t, kk) == slow_(t, kk), (t, kk)"
+        },
+        {
+          "name": "At most k minus at most k - 1",
+          "idea": "Count the substrings with at most k distinct characters using a sliding window, do the same for k - 1, and subtract. What remains are the substrings with exactly k. For `\"pqpqs\"` with k = 2: at most 2 gives 12, at most 1 gives 5, and 12 - 5 = 7.",
+          "code": "def at_most(s, k):\n    freq, left, total = {}, 0, 0\n    for right, ch in enumerate(s):\n        freq[ch] = freq.get(ch, 0) + 1\n        while len(freq) > k:\n            gone = s[left]\n            freq[gone] -= 1\n            if freq[gone] == 0:\n                del freq[gone]\n            left += 1\n        total += right - left + 1\n    return total\n\ndef count_k_distinct(s, k):\n    return at_most(s, k) - at_most(s, k - 1)",
+          "time": "O(n)",
+          "space": "O(1)",
+          "why": "In one `at_most` call, `right` crosses the string once and `left` moves forwards at most n times in total, so it is O(n) despite the inner `while`. Two calls are still O(n). The map never holds more than k + 1 keys, and with lowercase letters that is at most 26 + 1, so O(1) space. The subtraction is what makes a window possible at all, because an exactly-k window has no clear rule for when to shrink.",
+          "test": "assert count_k_distinct(\"pqpqs\", 2) == 7\nassert count_k_distinct(\"aaa\", 1) == 6\nassert count_k_distinct(\"abc\", 4) == 0\nassert count_k_distinct(\"abc\", 3) == 1\nassert count_k_distinct(\"\", 1) == 0\nassert count_k_distinct(\"z\", 1) == 1\nassert count_k_distinct(\"abab\", 2) == 6\nimport random\nrandom.seed(7)\ndef slow_(s, k):\n    return sum(len(set(s[i:j])) == k\n               for i in range(len(s))\n               for j in range(i + 1, len(s) + 1))\nfor _ in range(300):\n    t = \"\".join(random.choice(\"abcd\") for _ in range(random.randint(0, 14)))\n    kk = random.randint(1, 5)\n    assert count_k_distinct(t, kk) == slow_(t, kk), (t, kk)"
+        }
+      ],
+      "takeaway": "When exactly k breaks the sliding window, count at most k twice and subtract."
+    },
+    {
+      "t": "drill",
+      "lvl": "medium",
+      "title": "Longest palindromic substring",
+      "tag": "palindrome",
+      "stmt": "Given a string `s`, return its longest substring that is a palindrome. If several have the same greatest length, return the one that starts first. Return `\"\"` for an empty string.",
+      "ex": "\"xabbay\"  ->  \"abba\"\n\"level up\"  ->  \"level\"\n\"abacab\"  ->  \"bacab\"\n\"pqr\"  ->  \"p\"",
+      "hint": "Every palindrome has a centre, either a character or a gap. Try each centre and grow outwards.",
+      "approaches": [
+        {
+          "name": "Check every substring",
+          "idea": "Try every start and end, and keep a substring if it is longer than the best so far and equals its own reverse. Using `>` rather than `>=` keeps the earliest of several equally long answers.",
+          "code": "def longest_pal(s):\n    best = \"\"\n    for i in range(len(s)):\n        for j in range(i, len(s)):\n            sub = s[i:j + 1]\n            if len(sub) > len(best) and sub == sub[::-1]:\n                best = sub\n    return best",
+          "time": "O(n³)",
+          "space": "O(n)",
+          "why": "There are n(n + 1)/2 substrings, and each is sliced and possibly reversed in up to n steps, so O(n³). Testing the length first skips some reversals but never the slicing. The slice and its reverse use O(n) space.",
+          "test": "assert longest_pal(\"xabbay\") == \"abba\"\nassert longest_pal(\"level up\") == \"level\"\nassert longest_pal(\"pqr\") == \"p\"\nassert longest_pal(\"abacab\") == \"bacab\"\nassert longest_pal(\"\") == \"\"\nassert longest_pal(\"z\") == \"z\"\nassert longest_pal(\"aaaa\") == \"aaaa\"\nassert longest_pal(\"abcbaxyzzyx\") == \"xyzzyx\"\nimport random\nrandom.seed(11)\ndef slow_(s):\n    best = \"\"\n    for i in range(len(s)):\n        for j in range(i + 1, len(s) + 1):\n            t = s[i:j]\n            if t == t[::-1] and len(t) > len(best):\n                best = t\n    return best\nfor _ in range(300):\n    t = \"\".join(random.choice(\"ab\") for _ in range(random.randint(0, 12)))\n    assert longest_pal(t) == slow_(t), t"
+        },
+        {
+          "name": "Table of palindromes by length",
+          "idea": "`s[i..j]` is a palindrome when its two ends match and the inside `s[i+1..j-1]` is a palindrome (or the inside has fewer than 2 characters). Fill a table `pal[i][j]` from short lengths to long ones, so the inside answer is always ready before it is needed. Within each length, the first start found wins ties.",
+          "code": "def longest_pal(s):\n    n = len(s)\n    pal = [[False] * n for _ in range(n)]\n    start, size = 0, 0\n    for length in range(1, n + 1):\n        for i in range(n - length + 1):\n            j = i + length - 1\n            if s[i] == s[j] and (\n                    length <= 2 or pal[i + 1][j - 1]):\n                pal[i][j] = True\n                if length > size:\n                    start, size = i, length\n    return s[start:start + size]",
+          "time": "O(n²)",
+          "space": "O(n²)",
+          "why": "Each of the n(n + 1)/2 cells is decided in O(1) by reusing a smaller answer, so O(n²) time. The table stores n² true or false values. Reusing the inside answer is what removes the O(n) reversal of the brute force.",
+          "test": "assert longest_pal(\"xabbay\") == \"abba\"\nassert longest_pal(\"level up\") == \"level\"\nassert longest_pal(\"pqr\") == \"p\"\nassert longest_pal(\"abacab\") == \"bacab\"\nassert longest_pal(\"\") == \"\"\nassert longest_pal(\"z\") == \"z\"\nassert longest_pal(\"aaaa\") == \"aaaa\"\nassert longest_pal(\"abcbaxyzzyx\") == \"xyzzyx\"\nimport random\nrandom.seed(11)\ndef slow_(s):\n    best = \"\"\n    for i in range(len(s)):\n        for j in range(i + 1, len(s) + 1):\n            t = s[i:j]\n            if t == t[::-1] and len(t) > len(best):\n                best = t\n    return best\nfor _ in range(300):\n    t = \"\".join(random.choice(\"ab\") for _ in range(random.randint(0, 12)))\n    assert longest_pal(t) == slow_(t), t"
+        },
+        {
+          "name": "Expand around each centre",
+          "idea": "Visit the 2n - 1 centres from left to right and expand each as far as it goes. The palindrome found has length `hi - lo - 1` and starts at `lo + 1`. Only a strictly longer palindrome replaces the best, so among equal lengths the earliest start wins.",
+          "code": "def longest_pal(s):\n    start, size = 0, 0\n    for c in range(2 * len(s) - 1):\n        lo, hi = c // 2, (c + 1) // 2\n        while lo >= 0 and hi < len(s) and s[lo] == s[hi]:\n            lo -= 1\n            hi += 1\n        if hi - lo - 1 > size:\n            start, size = lo + 1, hi - lo - 1\n    return s[start:start + size]",
+          "time": "O(n²)",
+          "space": "O(1)",
+          "why": "There are 2n - 1 centres and each expands at most about n/2 times, so O(n²) in the worst case, such as `\"aaaa\"`. On typical text most centres stop after a step or two, so it is often much faster. Only a few integers are kept, which is O(1) space instead of the n² table.",
+          "test": "assert longest_pal(\"xabbay\") == \"abba\"\nassert longest_pal(\"level up\") == \"level\"\nassert longest_pal(\"pqr\") == \"p\"\nassert longest_pal(\"abacab\") == \"bacab\"\nassert longest_pal(\"\") == \"\"\nassert longest_pal(\"z\") == \"z\"\nassert longest_pal(\"aaaa\") == \"aaaa\"\nassert longest_pal(\"abcbaxyzzyx\") == \"xyzzyx\"\nimport random\nrandom.seed(11)\ndef slow_(s):\n    best = \"\"\n    for i in range(len(s)):\n        for j in range(i + 1, len(s) + 1):\n            t = s[i:j]\n            if t == t[::-1] and len(t) > len(best):\n                best = t\n    return best\nfor _ in range(300):\n    t = \"\".join(random.choice(\"ab\") for _ in range(random.randint(0, 12)))\n    assert longest_pal(t) == slow_(t), t"
+        }
+      ],
+      "takeaway": "Growing palindromes from their centres gives O(n²) time with no table at all."
+    },
+    {
+      "t": "drill",
+      "lvl": "medium",
+      "title": "Sum of beauty of all substrings",
+      "tag": "counting",
+      "stmt": "The **beauty** of a string is the count of its most frequent character minus the count of its least frequent character, counting only characters that appear. Given a string `s` of lowercase letters, return the sum of the beauty of all its substrings, counted by position.",
+      "ex": "\"aab\"  ->  1\n\"xyyx\"  ->  2\n\"abbcc\"  ->  5\n\"zzz\"  ->  0",
+      "hint": "Fix the start and grow the end, keeping a 26-slot count table up to date.",
+      "approaches": [
+        {
+          "name": "Count every substring from scratch",
+          "idea": "Slice every substring, count its characters with `Counter`, and add the largest count minus the smallest.",
+          "code": "from collections import Counter\n\ndef beauty_sum(s):\n    total = 0\n    for i in range(len(s)):\n        for j in range(i, len(s)):\n            counts = Counter(s[i:j + 1]).values()\n            total += max(counts) - min(counts)\n    return total",
+          "time": "O(n³)",
+          "space": "O(n)",
+          "why": "There are O(n²) substrings, and slicing and counting one costs up to n steps, so O(n³). Taking the maximum and minimum is over at most 26 counts, which is O(1). The slice uses O(n) space.",
+          "test": "assert beauty_sum(\"aab\") == 1\nassert beauty_sum(\"xyyx\") == 2\nassert beauty_sum(\"abbcc\") == 5\nassert beauty_sum(\"zzz\") == 0\nassert beauty_sum(\"\") == 0\nassert beauty_sum(\"q\") == 0\nfrom collections import Counter\nimport random\nrandom.seed(5)\ndef slow_(s):\n    t = 0\n    for i in range(len(s)):\n        for j in range(i + 1, len(s) + 1):\n            c = Counter(s[i:j]).values()\n            t += max(c) - min(c)\n    return t\nfor _ in range(300):\n    w = \"\".join(random.choice(\"abcd\") for _ in range(random.randint(0, 14)))\n    assert beauty_sum(w) == slow_(w), w"
+        },
+        {
+          "name": "Grow with a 26-slot table",
+          "idea": "For each start, begin with 26 zeros. Extend the end one letter at a time, add 1 to that letter's slot, then scan the table for the largest count and the smallest non-zero count.",
+          "code": "def beauty_sum(s):\n    total = 0\n    for i in range(len(s)):\n        counts = [0] * 26\n        for j in range(i, len(s)):\n            counts[ord(s[j]) - ord(\"a\")] += 1\n            used = [c for c in counts if c]\n            total += max(used) - min(used)\n    return total",
+          "time": "O(n²)",
+          "space": "O(1)",
+          "why": "The two loops visit n(n + 1)/2 substrings. Each visit changes one slot in O(1) and then scans 26 slots, about 26 n²/2 steps in all, which is O(n²). The table is 26 integers, O(1) space. Updating one slot instead of recounting the slice removes a factor of n.",
+          "test": "assert beauty_sum(\"aab\") == 1\nassert beauty_sum(\"xyyx\") == 2\nassert beauty_sum(\"abbcc\") == 5\nassert beauty_sum(\"zzz\") == 0\nassert beauty_sum(\"\") == 0\nassert beauty_sum(\"q\") == 0\nfrom collections import Counter\nimport random\nrandom.seed(5)\ndef slow_(s):\n    t = 0\n    for i in range(len(s)):\n        for j in range(i + 1, len(s) + 1):\n            c = Counter(s[i:j]).values()\n            t += max(c) - min(c)\n    return t\nfor _ in range(300):\n    w = \"\".join(random.choice(\"abcd\") for _ in range(random.randint(0, 14)))\n    assert beauty_sum(w) == slow_(w), w"
+        },
+        {
+          "name": "Track the max and min as you grow",
+          "idea": "Skip the 26-slot scan. The maximum only rises, by at most 1, when a letter's count passes it. For the minimum, keep `how_many[c]`, the number of letters whose count is exactly `c`. A brand new letter makes the minimum 1. When a letter at the minimum count grows and was the last one at that count, the minimum moves up by 1, because every other letter already has a larger count.",
+          "code": "def beauty_sum(s):\n    total = 0\n    for i in range(len(s)):\n        counts = [0] * 26\n        how_many = {}  # count -> letters with it\n        hi = lo = 0\n        for j in range(i, len(s)):\n            x = ord(s[j]) - ord(\"a\")\n            old = counts[x]\n            new = old + 1\n            counts[x] = new\n            how_many[new] = how_many.get(new, 0) + 1\n            hi = max(hi, new)\n            if old == 0:\n                lo = 1\n            else:\n                how_many[old] -= 1\n                if how_many[old] == 0:\n                    del how_many[old]\n                    if old == lo:\n                        lo = new\n            total += hi - lo\n    return total",
+          "time": "O(n²)",
+          "space": "O(1)",
+          "why": "Each step is now a handful of O(1) updates with no scan, so the two loops cost O(n²) without the factor of 26. `counts` has 26 slots, and `how_many` keeps only counts that some letter has, so at most 26 keys: O(1) space. The big-O is the same as the previous approach; the gain is dropping the constant 26.",
+          "test": "assert beauty_sum(\"aab\") == 1\nassert beauty_sum(\"xyyx\") == 2\nassert beauty_sum(\"abbcc\") == 5\nassert beauty_sum(\"zzz\") == 0\nassert beauty_sum(\"\") == 0\nassert beauty_sum(\"q\") == 0\nfrom collections import Counter\nimport random\nrandom.seed(5)\ndef slow_(s):\n    t = 0\n    for i in range(len(s)):\n        for j in range(i + 1, len(s) + 1):\n            c = Counter(s[i:j]).values()\n            t += max(c) - min(c)\n    return t\nfor _ in range(300):\n    w = \"\".join(random.choice(\"abcd\") for _ in range(random.randint(0, 14)))\n    assert beauty_sum(w) == slow_(w), w"
+        }
+      ],
+      "takeaway": "Grow substrings from each start and keep a tiny count table, so each new substring costs O(1) instead of O(n)."
+    },
+    {
+      "t": "drill",
+      "lvl": "medium",
+      "title": "Reverse words in a string",
+      "tag": "two pointers",
+      "stmt": "Given a string `s` of letters, digits and spaces, return its **words** in reverse order, joined by single spaces. A word is a longest possible run of non-space characters. The input may have leading, trailing or repeated spaces; the output must have none.",
+      "ex": "\"blue sky ahead\"  ->  \"ahead sky blue\"\n\"  two   spaces  \"  ->  \"spaces two\"\n\"   \"  ->  \"\"",
+      "hint": "First find the words, ignoring the empty gaps between repeated spaces. Then think about how to put them back without copying the result over and over.",
+      "approaches": [
+        {
+          "name": "Prepend each word",
+          "idea": "Scan left to right, cutting out each word with two indexes. Put each new word in front of the result so far, with a space between words.",
+          "code": "def reverse_words(s):\n    result, i, n = \"\", 0, len(s)\n    while i < n:\n        while i < n and s[i] == \" \":\n            i += 1\n        j = i\n        while j < n and s[j] != \" \":\n            j += 1\n        if i < j:\n            if result:\n                result = \" \" + result\n            result = s[i:j] + result\n        i = j\n    return result",
+          "time": "O(n²)",
+          "space": "O(n)",
+          "why": "Finding the words is one O(n) pass. But strings are immutable, so each prepend builds a brand new string and copies the whole result so far. With many short words, such as `\"a b c d ...\"`, that is up to n/2 copies of up to n characters: O(n²). The result is O(n) space.",
+          "test": "assert reverse_words(\"blue sky ahead\") == \"ahead sky blue\"\nassert reverse_words(\"  two   spaces  \") == \"spaces two\"\nassert reverse_words(\"   \") == \"\"\nassert reverse_words(\"\") == \"\"\nassert reverse_words(\"one\") == \"one\"\nassert reverse_words(\"a b c d\") == \"d c b a\"\nassert reverse_words(\" x  yz \") == \"yz x\"\nassert reverse_words(\"0 00\") == \"00 0\""
+        },
+        {
+          "name": "Split, reverse, join",
+          "idea": "`s.split()` with no argument cuts on runs of spaces and drops the empty pieces, so it returns just the words. Reverse that list and join it with single spaces. (`s.split(\" \")` with an explicit space would keep empty strings between repeated spaces, so leave the argument out.)",
+          "code": "def reverse_words(s):\n    return \" \".join(reversed(s.split()))",
+          "time": "O(n)",
+          "space": "O(n)",
+          "why": "`split()` is one O(n) pass, reversing the list is O(number of words), and `join` copies every character once. Building the answer once, at the end, is what removes the repeated copying. The list of words takes O(n) space.",
+          "test": "assert reverse_words(\"blue sky ahead\") == \"ahead sky blue\"\nassert reverse_words(\"  two   spaces  \") == \"spaces two\"\nassert reverse_words(\"   \") == \"\"\nassert reverse_words(\"\") == \"\"\nassert reverse_words(\"one\") == \"one\"\nassert reverse_words(\"a b c d\") == \"d c b a\"\nassert reverse_words(\" x  yz \") == \"yz x\"\nassert reverse_words(\"0 00\") == \"00 0\""
+        },
+        {
+          "name": "Reverse all, then each word",
+          "idea": "The version for a mutable buffer, here a list of characters. Reverse the whole buffer: the words are now in the right order but each one is backwards. Then walk through it, copy each word leftwards to a write position `w` (with one space before it if it is not the first), and reverse that word back in place. Finally keep only the first `w` characters. For `\"  hi  you\"`: reversed it is `\"uoy  ih  \"`, and fixing each word while squeezing the spaces gives `\"you hi\"`.",
+          "code": "def reverse_words(s):\n    a = list(s)\n    a.reverse()\n    n, w, i = len(a), 0, 0  # w: next write spot\n    while i < n:\n        if a[i] == \" \":\n            i += 1\n            continue\n        if w > 0:\n            a[w] = \" \"\n            w += 1\n        j, begin = i, w\n        while j < n and a[j] != \" \":\n            a[w] = a[j]\n            w += 1\n            j += 1\n        lo, hi = begin, w - 1  # reverse the word\n        while lo < hi:\n            a[lo], a[hi] = a[hi], a[lo]\n            lo += 1\n            hi -= 1\n        i = j\n    return \"\".join(a[:w])",
+          "time": "O(n)",
+          "space": "O(n)",
+          "why": "Reversing the whole buffer is O(n). After that every character is copied once and swapped at most once inside its word, so O(n) overall. The write position never passes the read position, so nothing unread is overwritten. Beyond the buffer only a few indexes are used, O(1) extra. Python strings are immutable, so making the list costs O(n) here, but in a language with mutable strings this is the O(1) extra space answer interviewers look for.",
+          "test": "assert reverse_words(\"blue sky ahead\") == \"ahead sky blue\"\nassert reverse_words(\"  two   spaces  \") == \"spaces two\"\nassert reverse_words(\"   \") == \"\"\nassert reverse_words(\"\") == \"\"\nassert reverse_words(\"one\") == \"one\"\nassert reverse_words(\"a b c d\") == \"d c b a\"\nassert reverse_words(\" x  yz \") == \"yz x\"\nassert reverse_words(\"0 00\") == \"00 0\""
+        }
+      ],
+      "takeaway": "Reverse the whole thing, then reverse each part back: two reversals reorder the words without extra space."
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 {
   "id": "sheet-arrays-hard",
-  "title": "Arrays: practice (hard)",
+  "title": "Arrays: hard practice",
   "blurb": "Two-candidate voting, two unknowns, counting pairs with merge sort, product subarrays and merging in place.",
   "blocks": [
     {
@@ -266,7 +266,7 @@
     {
       "t": "drill",
       "lvl": "medium",
-      "title": "Majority element (more than n/3)",
+      "title": "Majority elements over n/3",
       "tag": "voting",
       "stmt": "Given a list of whole numbers `nums` of length `n`, return every value that appears **more than** `n/3` times, as a list sorted from smallest to largest. Return an empty list if there are none (including when `nums` is empty).",
       "ex": "[3, 2, 3]  ->  [3]\n[1, 1, 2, 3, 1, 2, 2]  ->  [1, 2]\n[1, 2, 3]  ->  []",
