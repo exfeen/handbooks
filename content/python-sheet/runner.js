@@ -297,8 +297,8 @@
   function defaultCases(p) { return p.sample ? JSON.parse(JSON.stringify(p.sample)) : { setup: "", cases: [] }; }
   function resetCases() { if (!current) return; fillCases(defaultCases(current)); saveCases(); }
 
-  // ---------- move the dialog by its header; on phones it is a sheet at the bottom and
-  // dragging the header changes its height
+  // ---------- move the dialog by its header; on phones it fills the screen and
+  // dragging the header down shows the page behind it
   const POS = "dsa-python-handbook:runner-pos";
   const phone = matchMedia(PHONE);
   const viewportTag = document.querySelector('meta[name="viewport"]');
@@ -309,13 +309,13 @@
 
   function place(dlg) {
     Object.assign(dlg.style, { left: "", top: "", right: "", bottom: "", height: "", maxHeight: "" });
-    dlg.classList.remove("rn-typing");
+    dlg.classList.remove("rn-typing", "rn-part");
     if (phone.matches) {
       // Keep the sheet above the on-screen keyboard, which covers the page without resizing it.
       // clientHeight, not innerHeight: iPhones shrink innerHeight while the keyboard is up.
       const v = window.visualViewport, full = document.documentElement.clientHeight;
       const typing = !!v && v.scale < 1.05 && full - v.height > 120;
-      if (sheetHeight) dlg.style.height = sheetHeight + "px";
+      if (sheetHeight) { dlg.style.height = sheetHeight + "px"; dlg.classList.add("rn-part"); }
       if (typing) {
         dlg.classList.add("rn-typing");
         Object.assign(dlg.style, { top: "auto", bottom: Math.max(0, full - v.offsetTop - v.height) + "px", height: v.height + "px" });
@@ -343,7 +343,8 @@
     head.addEventListener("pointermove", (e) => {
       if (!start || e.pointerId !== start.id) return;
       if (phone.matches) {
-        sheetHeight = Math.round(Math.max(260, Math.min(innerHeight, innerHeight - (e.clientY - start.dy))));
+        const want = Math.max(260, innerHeight - (e.clientY - start.dy));
+        sheetHeight = want > innerHeight - 30 ? 0 : Math.round(want);   // near the top it snaps back to full screen
         place(dlg);
         return;
       }
@@ -642,6 +643,15 @@
     /* The app fills the part of the screen the browser leaves free. At 100vh it was taller than that on
        iPhones, so the whole page could slide, and stayed pushed up after the keyboard closed. */
     #root>.h-screen{height:100dvh}
+    /* iPhones show the page behind the floating address bar too, below what they count as the screen.
+       Run the ruled paper down there, with the same room added at the end of everything that scrolls.
+       Not while the runner is open: its keyboard would push the taller page up. */
+    @supports (-webkit-touch-callout:none){
+      html{overflow:hidden}
+      html:not(.rn-open) #root>.h-screen{height:calc(100dvh + 96px)}
+      #root main>div{padding-bottom:calc(var(--line,32px)*3 + 96px)!important}
+      #root aside:not(.callout) nav{padding-bottom:96px}
+    }
     .rn-dlg{position:fixed;right:20px;bottom:20px;z-index:1001;width:min(760px,calc(100vw - 40px));height:min(88vh,780px);
       display:flex;flex-direction:column;background:#F7F2E5;border:1.5px solid #2B2A27;border-radius:6px;
       box-shadow:3px 4px 0 rgba(43,42,39,.16);font:16px/1.5 var(--hand,"Architects Daughter",system-ui);color:#2B2A27;overflow:hidden}
@@ -722,10 +732,11 @@
     /* Phones and small tablets: keep the floating button off the open contents drawer
        (the drawer is the aside that is not a tip box). */
     @media (max-width:767px){ body:has(#root aside:not(.hidden,.callout)) .rn-fab{display:none!important} }
-    /* Phones: smaller text and controls, so the code, the buttons and the cases fit together. */
+    /* Phones: smaller text and controls, so the code, the buttons and the cases fit on one screen. */
     @media ${PHONE}{
-      .rn-dlg{inset:auto 0 0;width:100%;height:min(76vh,640px);height:min(76dvh,640px);max-height:100%;border-width:1.5px 0 0;border-radius:12px 12px 0 0;
-        box-shadow:0 -4px 18px rgba(43,42,39,.18);font-size:14px;line-height:1.4}
+      .rn-dlg{inset:auto 0 0;width:100%;height:100vh;height:100dvh;max-height:100%;border:0;border-radius:0;
+        box-shadow:none;font-size:14px;line-height:1.4}
+      .rn-part{border-top:1.5px solid #2B2A27;border-radius:12px 12px 0 0;box-shadow:0 -4px 18px rgba(43,42,39,.18)}
       .rn-more{display:none}
       .rn-head{position:relative;padding:9px 6px 1px 12px;cursor:ns-resize}
       .rn-head::before{content:"";position:absolute;top:5px;left:50%;width:36px;height:3px;margin-left:-18px;border-radius:2px;background:rgba(43,42,39,.22)}
@@ -761,7 +772,8 @@
       .rn-fab{right:12px;bottom:12px;height:38px;padding:0 13px;font-size:14px}
       .rn-fab-ico{font-size:12px}
       /* Keyboard up: give the room to the part being typed in. */
-      .rn-typing{border-radius:0}
+      /* The solid shadow is paper that covers the page between the runner and the keyboard. */
+      .rn-typing{border-radius:0;box-shadow:0 50vh 0 #F7F2E5}
       .rn-typing:has(.rn-main :focus) :is(.rn-tabs,.rn-pane){display:none}
       .rn-typing:has(.rn-pane :focus) .rn-main{display:none}
     }

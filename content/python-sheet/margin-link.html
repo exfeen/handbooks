@@ -1,0 +1,32 @@
+<style>
+  /* A pencilled "star on GitHub" in the page's left margin. It stays in place while the page scrolls.
+     Desktop: between the sidebar's red line and the text. Phones: left of the red margin line. */
+  .gh-margin{display:none}
+  body:has(#root main) .gh-margin{position:fixed;z-index:5;left:var(--side);width:34px;top:calc(50% + 42px);transform:translateY(-50%);
+    display:flex;flex-direction:column;align-items:center;gap:9px;padding:8px 0;color:#5E5A51;text-decoration:none;
+    font:15px/1 var(--hand,"Architects Daughter",system-ui);outline:none;-webkit-tap-highlight-color:transparent;transition:color .15s}
+  .gh-margin span{writing-mode:vertical-rl;transform:rotate(180deg);white-space:nowrap;letter-spacing:.3px}
+  .gh-margin svg{display:block;width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;overflow:visible}
+  .gh-margin .gh-fill{stroke:none;fill:#FFD640;opacity:.45;transition:opacity .15s}
+  .gh-margin:is(:hover,:focus-visible){color:#1F4E8C}
+  .gh-margin:is(:hover,:focus-visible) .gh-fill{opacity:1}
+  @media (max-width:767px){
+    body:has(#root main) .gh-margin{left:0;width:var(--margin);font-size:16px}
+    .gh-margin svg{width:25px;height:25px}
+    body:has(#root aside:not(.hidden,.callout)) .gh-margin{display:none}
+  }
+  @media (max-height:330px){body:has(#root main) .gh-margin{display:none}}
+  @media print{body:has(#root main) .gh-margin{display:none}}
+</style>
+<a class="gh-margin" href="https://github.com/exfeen/handbooks" target="_blank" rel="noopener" aria-label="Star this handbook on GitHub">
+  <svg viewBox="0 0 32 32" aria-hidden="true">
+    <path d="M16.6 2.5C8.7 2 2.5 8.3 2.7 16.2c.2 7.5 6.1 13.4 13.6 13.2 7.4-.2 13.3-6.2 13.1-13.8C29.2 8.2 23.5 2.6 14.9 3"/>
+    <path d="M12.3 28.7c.2-1.700-.2-3.300.1-4.700.1-1.200.4-2 .9-2.600-3.500-.5-6.100-2-6-6.500 0-1.600.5-2.900 1.500-4-.4-1.100-.4-2.300.1-3.600 1.400-.1 2.700.6 3.900 1.500 2.100-.7 4.400-.6 6.500 0 1.200-.9 2.500-1.600 3.900-1.500.5 1.300.6 2.500.2 3.600 1 1.100 1.500 2.400 1.400 4 0 4.500-2.500 6-6 6.500.6.6.9 1.500.9 2.800.1 1.500-.1 2.900.1 4.500"/>
+    <path d="M12.200 25.300c-2.900.7-3.600-1.200-4.900-2.600"/>
+  </svg>
+  <span>star on GitHub</span>
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    <path class="gh-fill" d="M13 4.100l2.600 5.700 6.200.9-4.600 4.300 1.300 6.200-5.500-3.100-5.600 3 1.200-6.100-4.500-4.400 6.300-.7z"/>
+    <path d="M12.200 2.600c.9 2 1.700 4.100 2.700 6.200 2.200.4 4.400.500 6.700.9-1.700 1.500-3.400 3-4.900 4.600.4 2.200 1 4.400 1.300 6.600-2-1.100-3.900-2.300-5.900-3.300-2 1-3.900 2.200-5.900 3.200.4-2.200.9-4.300 1.300-6.500-1.600-1.600-3.300-3-4.900-4.600 2.200-.4 4.500-.500 6.700-.8 1-2.100 1.900-4.200 3.100-6.500"/>
+  </svg>
+</a>

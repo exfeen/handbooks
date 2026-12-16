@@ -225,7 +225,7 @@
   check("every problem can have its time and space measured", judged.length > 0 && unmeasured.length === 0, `${judged.length - unmeasured.length} of ${judged.length}`);
   if (innerWidth <= 640) {
     const box = dlg.getBoundingClientRect();
-    check("runner is a sheet that leaves the page in view", box.top > 60 && box.right <= innerWidth && Math.abs(box.bottom - innerHeight) < 2, `${Math.round(box.top)} to ${Math.round(box.bottom)}`);
+    check("runner fills the phone screen", Math.abs(box.top) < 2 && box.right <= innerWidth && Math.abs(box.bottom - innerHeight) < 2, `${Math.round(box.top)} to ${Math.round(box.bottom)}`);
     const run = $(".rn-run").getBoundingClientRect(), status = $(".rn-status").getBoundingClientRect();
     check("runner buttons and status share one row", status.top < run.bottom && status.bottom > run.top);
     check("a test case is in view", $(".rn-caserow").getBoundingClientRect().bottom <= innerHeight);
@@ -250,6 +250,12 @@
   const overlaps = pager.filter((b) => { const r = b.getBoundingClientRect();
     return r.right > fabBox.left && r.left < fabBox.right && r.bottom > fabBox.top && r.top < fabBox.bottom; });
   check("Python button clears previous/next at the page end", pager.length > 0 && overlaps.length === 0, `${overlaps.length} of ${pager.length} covered`);
+
+  // --- the "star on GitHub" link stays in the left margin, clear of the text
+  const star = $(".gh-margin"), starBox = star.getBoundingClientRect();
+  const textLeft = Math.min(...$$("main p, main h2, main h3, main .slab, main .sheet-tick").map((e) => e.getBoundingClientRect()).filter((r) => r.width).map((r) => r.left));
+  check("GitHub link shows in the margin", starBox.height > 100 && starBox.top > 0 && starBox.bottom < innerHeight && star.href === "https://github.com/exfeen/handbooks", `${Math.round(starBox.height)}px tall`);
+  check("GitHub link clears the text", starBox.left >= main.getBoundingClientRect().left && starBox.right <= textLeft, `${Math.round(starBox.right)} vs ${Math.round(textLeft)}`);
 
   // --- layout
   check("no horizontal overflow", document.documentElement.scrollWidth <= innerWidth, `${document.documentElement.scrollWidth} vs ${innerWidth}`);

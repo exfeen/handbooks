@@ -728,8 +728,8 @@ body{background:var(--nb-paper)}
   function defaultCases(p) { return p.sample ? JSON.parse(JSON.stringify(p.sample)) : { setup: "", cases: [] }; }
   function resetCases() { if (!current) return; fillCases(defaultCases(current)); saveCases(); }
 
-  // ---------- move the dialog by its header; on phones it is a sheet at the bottom and
-  // dragging the header changes its height
+  // ---------- move the dialog by its header; on phones it fills the screen and
+  // dragging the header down shows the page behind it
   const POS = "dsa-python-handbook:runner-pos";
   const phone = matchMedia(PHONE);
   const viewportTag = document.querySelector('meta[name="viewport"]');
@@ -740,13 +740,13 @@ body{background:var(--nb-paper)}
 
   function place(dlg) {
     Object.assign(dlg.style, { left: "", top: "", right: "", bottom: "", height: "", maxHeight: "" });
-    dlg.classList.remove("rn-typing");
+    dlg.classList.remove("rn-typing", "rn-part");
     if (phone.matches) {
       // Keep the sheet above the on-screen keyboard, which covers the page without resizing it.
       // clientHeight, not innerHeight: iPhones shrink innerHeight while the keyboard is up.
       const v = window.visualViewport, full = document.documentElement.clientHeight;
       const typing = !!v && v.scale < 1.05 && full - v.height > 120;
-      if (sheetHeight) dlg.style.height = sheetHeight + "px";
+      if (sheetHeight) { dlg.style.height = sheetHeight + "px"; dlg.classList.add("rn-part"); }
       if (typing) {
         dlg.classList.add("rn-typing");
         Object.assign(dlg.style, { top: "auto", bottom: Math.max(0, full - v.offsetTop - v.height) + "px", height: v.height + "px" });
@@ -774,7 +774,8 @@ body{background:var(--nb-paper)}
     head.addEventListener("pointermove", (e) => {
       if (!start || e.pointerId !== start.id) return;
       if (phone.matches) {
-        sheetHeight = Math.round(Math.max(260, Math.min(innerHeight, innerHeight - (e.clientY - start.dy))));
+        const want = Math.max(260, innerHeight - (e.clientY - start.dy));
+        sheetHeight = want > innerHeight - 30 ? 0 : Math.round(want);   // near the top it snaps back to full screen
         place(dlg);
         return;
       }
@@ -1073,6 +1074,15 @@ body{background:var(--nb-paper)}
     /* The app fills the part of the screen the browser leaves free. At 100vh it was taller than that on
        iPhones, so the whole page could slide, and stayed pushed up after the keyboard closed. */
     #root>.h-screen{height:100dvh}
+    /* iPhones show the page behind the floating address bar too, below what they count as the screen.
+       Run the ruled paper down there, with the same room added at the end of everything that scrolls.
+       Not while the runner is open: its keyboard would push the taller page up. */
+    @supports (-webkit-touch-callout:none){
+      html{overflow:hidden}
+      html:not(.rn-open) #root>.h-screen{height:calc(100dvh + 96px)}
+      #root main>div{padding-bottom:calc(var(--line,32px)*3 + 96px)!important}
+      #root aside:not(.callout) nav{padding-bottom:96px}
+    }
     .rn-dlg{position:fixed;right:20px;bottom:20px;z-index:1001;width:min(760px,calc(100vw - 40px));height:min(88vh,780px);
       display:flex;flex-direction:column;background:#F7F2E5;border:1.5px solid #2B2A27;border-radius:6px;
       box-shadow:3px 4px 0 rgba(43,42,39,.16);font:16px/1.5 var(--hand,"Architects Daughter",system-ui);color:#2B2A27;overflow:hidden}
@@ -1153,10 +1163,11 @@ body{background:var(--nb-paper)}
     /* Phones and small tablets: keep the floating button off the open contents drawer
        (the drawer is the aside that is not a tip box). */
     @media (max-width:767px){ body:has(#root aside:not(.hidden,.callout)) .rn-fab{display:none!important} }
-    /* Phones: smaller text and controls, so the code, the buttons and the cases fit together. */
+    /* Phones: smaller text and controls, so the code, the buttons and the cases fit on one screen. */
     @media ${PHONE}{
-      .rn-dlg{inset:auto 0 0;width:100%;height:min(76vh,640px);height:min(76dvh,640px);max-height:100%;border-width:1.5px 0 0;border-radius:12px 12px 0 0;
-        box-shadow:0 -4px 18px rgba(43,42,39,.18);font-size:14px;line-height:1.4}
+      .rn-dlg{inset:auto 0 0;width:100%;height:100vh;height:100dvh;max-height:100%;border:0;border-radius:0;
+        box-shadow:none;font-size:14px;line-height:1.4}
+      .rn-part{border-top:1.5px solid #2B2A27;border-radius:12px 12px 0 0;box-shadow:0 -4px 18px rgba(43,42,39,.18)}
       .rn-more{display:none}
       .rn-head{position:relative;padding:9px 6px 1px 12px;cursor:ns-resize}
       .rn-head::before{content:"";position:absolute;top:5px;left:50%;width:36px;height:3px;margin-left:-18px;border-radius:2px;background:rgba(43,42,39,.22)}
@@ -1192,7 +1203,8 @@ body{background:var(--nb-paper)}
       .rn-fab{right:12px;bottom:12px;height:38px;padding:0 13px;font-size:14px}
       .rn-fab-ico{font-size:12px}
       /* Keyboard up: give the room to the part being typed in. */
-      .rn-typing{border-radius:0}
+      /* The solid shadow is paper that covers the page between the runner and the keyboard. */
+      .rn-typing{border-radius:0;box-shadow:0 50vh 0 #F7F2E5}
       .rn-typing:has(.rn-main :focus) :is(.rn-tabs,.rn-pane){display:none}
       .rn-typing:has(.rn-pane :focus) .rn-main{display:none}
     }
@@ -5383,5 +5395,37 @@ STORE_NAME    total`,note:`The tree is flattened into instructions for a stack m
              overflow-y-auto thin-scroll px-2.5 pt-3 bg-[var(--paper)]
              absolute md:relative inset-0 top-[52px] md:top-0 z-20`,children:ee}),(0,b.jsx)(`main`,{ref:c,className:`flex-1 overflow-y-auto thin-scroll`,children:(0,b.jsxs)(`div`,{className:`px-4 md:px-10 lg:px-14 py-7 pb-24`,children:[h?(0,b.jsxs)(`div`,{className:`prose-col fade-in`,children:[(0,b.jsxs)(`p`,{className:`mono text-[11.5px] text-[var(--slate)] mb-3`,children:[h.length,` result`,h.length===1?``:`s`,` for “`,n,`”`]}),h.length===0&&(0,b.jsx)(`p`,{className:`text-[15px] text-[var(--slate)]`,children:`Nothing matched. Try a single keyword — “closure”, “slice”, “heapq”, “GIL”.`}),h.map(({e})=>(0,b.jsxs)(`button`,{onClick:()=>_(e.chapterId,e.sectionId),className:`block w-full text-left mb-1.5 px-3 py-2 bg-white border border-[var(--rule)]
                                rounded-sm hover:border-[var(--blue)]`,children:[(0,b.jsxs)(`div`,{className:`mono text-[10.5px] text-[var(--slate)] mb-0.5`,children:[e.chapterNum,` · `,e.chapterTitle]}),(0,b.jsx)(`div`,{className:`text-[14.8px] font-medium leading-snug`,children:e.sectionTitle})]},e.chapterId+e.sectionId))]}):f?(0,b.jsx)(`article`,{className:`fade-in`,children:(0,b.jsxs)(`div`,{className:`prose-col`,children:[(0,b.jsxs)(`div`,{className:`mono text-[11px] text-[var(--slate)] mb-1.5`,children:[u.num,` · `,u.title]}),(0,b.jsx)(`h2`,{className:`serif text-[27px] md:text-[31px] font-semibold leading-[1.15] mb-2 tracking-tight`,children:f.title}),f.blurb&&(0,b.jsx)(`p`,{className:`text-[15.5px] text-[var(--slate)] leading-[1.55] mb-6 pb-4 border-b border-[var(--rule)]`,children:f.blurb}),!f.blurb&&(0,b.jsx)(`div`,{className:`mb-5 border-b border-[var(--rule)]`}),(0,b.jsx)(ie,{blocks:f.blocks})]})}):(0,b.jsx)(`div`,{className:`fade-in`,children:e.home?(0,b.jsxs)(`div`,{className:`max-w-[880px]`,children:[(0,b.jsxs)(`div`,{className:`mb-8`,children:[(0,b.jsxs)(`h1`,{className:`serif text-[34px] md:text-[46px] font-bold leading-[1.05] tracking-tight mb-3`,children:[`Python, from the tokenizer`,(0,b.jsx)(`br`,{}),`to the contest submission`]}),(0,b.jsx)(`p`,{className:`text-[16.5px] leading-[1.6] text-[#33404a] max-w-[62ch] mb-6`,children:`Twenty-one chapters: a beginner sheet that builds problem solving one topic at a time, how CPython compiles and runs your code, every language construct with worked examples, then a practice track that takes each problem from brute force to optimal and explains where every term in the complexity comes from.`}),(0,b.jsxs)(`div`,{className:`flex flex-wrap gap-x-6 gap-y-1.5 mono text-[11.5px] text-[var(--slate)] tabular-nums mb-8`,children:[(0,b.jsxs)(`span`,{children:[m.chapters,` chapters`]}),(0,b.jsxs)(`span`,{children:[m.sections,` sections`]}),(0,b.jsxs)(`span`,{children:[m.code,` code examples`]}),(0,b.jsxs)(`span`,{children:[m.qa,` interview questions`]}),(0,b.jsxs)(`span`,{children:[m.guess,` output puzzles`]}),(0,b.jsxs)(`span`,{children:[m.drill+m.prob,` practice problems`]}),(0,b.jsxs)(`span`,{children:[m.solutions,` worked approaches`]})]})]}),(0,b.jsxs)(`div`,{className:`mb-9`,children:[(0,b.jsx)(`h3`,{className:`serif text-[19px] font-semibold mb-2.5`,children:`Start where most explanations skip`}),(0,b.jsx)(oe,{})]}),(0,b.jsx)(`div`,{className:`mb-9 grid sm:grid-cols-2 gap-x-7 gap-y-4`,children:[{n:`DSA Sheet`,c:`00`,d:`Beginner topics, each with practice problems and worked solutions. Tick off what you finish.`},{n:`Reference`,c:`01 – 13`,d:`Language internals and every construct, with runnable examples and the interview questions attached to each.`},{n:`Practice`,c:`14 – 19`,d:`Problems from beginner to hard. Each opens with brute force, then the optimisation, and explains why each complexity term exists.`},{n:`Companies`,c:`20`,d:`What gets asked where, from service-company output prediction to FAANG follow-ups and machine coding.`}].map(e=>(0,b.jsxs)(`div`,{className:`indent-guide`,children:[(0,b.jsx)(`div`,{className:`mono text-[10.5px] text-[var(--blue)] tabular-nums mb-0.5`,children:e.c}),(0,b.jsx)(`div`,{className:`serif text-[16px] font-semibold mb-1`,children:e.n}),(0,b.jsx)(`p`,{className:`text-[13.4px] leading-[1.5] text-[var(--slate)]`,children:e.d})]},e.n))}),(0,b.jsx)(`h3`,{className:`serif text-[19px] font-semibold mb-3 pb-1.5 border-b border-[var(--rule)]`,children:`Contents`}),(0,b.jsx)(`div`,{className:`grid sm:grid-cols-2 gap-x-8`,children:d.map((e,t)=>(0,b.jsxs)(`div`,{className:`mb-4 indent-guide`,children:[(0,b.jsxs)(`button`,{onClick:()=>g(t,-1),className:`text-left mb-1 block`,children:[(0,b.jsx)(`span`,{className:`mono text-[10.5px] text-[var(--blue)] mr-2 tabular-nums`,children:e.num}),(0,b.jsx)(`span`,{className:`serif text-[15.5px] font-semibold hover:underline`,children:e.title})]}),(0,b.jsx)(`div`,{className:`text-[13.2px] text-[var(--slate)] leading-[1.5] pl-[26px]`,children:e.sections.map((e,n)=>(0,b.jsx)(`button`,{onClick:()=>g(t,n),className:`block text-left hover:text-[var(--ink)] hover:underline`,children:e.title},e.id))})]},e.id))})]}):(0,b.jsxs)(`div`,{className:`prose-col`,children:[(0,b.jsxs)(`div`,{className:`mono text-[11px] text-[var(--blue)] mb-2 tabular-nums`,children:[`Chapter `,u.num]}),(0,b.jsx)(`h2`,{className:`serif text-[30px] md:text-[36px] font-semibold leading-[1.1] tracking-tight mb-2`,children:u.title}),(0,b.jsx)(`p`,{className:`text-[16px] text-[var(--slate)] leading-[1.55] mb-7 pb-5 border-b border-[var(--rule)]`,children:u.kicker}),(0,b.jsx)(`div`,{className:`indent-guide`,children:u.sections.map((t,n)=>(0,b.jsxs)(`button`,{onClick:()=>g(e.chapter,n),className:`block w-full text-left mb-3 group`,children:[(0,b.jsx)(`div`,{className:`serif text-[17px] font-semibold leading-snug group-hover:text-[var(--blue-deep)]`,children:t.title}),t.blurb&&(0,b.jsx)(`div`,{className:`text-[13.8px] text-[var(--slate)] leading-[1.5]`,children:t.blurb})]},t.id))})]})}),!h&&(0,b.jsxs)(`div`,{className:`prose-col mt-12 pt-4 border-t border-[var(--rule)] flex gap-3 justify-between`,children:[S?(0,b.jsxs)(`button`,{onClick:()=>g(S.c,S.s),className:`text-left max-w-[46%] group`,children:[(0,b.jsx)(`div`,{className:`mono text-[10.5px] text-[var(--slate)]`,children:`previous`}),(0,b.jsx)(`div`,{className:`text-[13.8px] leading-snug group-hover:text-[var(--blue-deep)]`,children:w(S)})]}):(0,b.jsx)(`span`,{}),C&&(0,b.jsxs)(`button`,{onClick:()=>g(C.c,C.s),className:`text-right max-w-[46%] ml-auto group`,children:[(0,b.jsx)(`div`,{className:`mono text-[10.5px] text-[var(--slate)]`,children:`next`}),(0,b.jsx)(`div`,{className:`text-[13.8px] leading-snug group-hover:text-[var(--blue-deep)]`,children:w(C)})]})]})]})})]})]})}(0,u.createRoot)(document.getElementById(`root`)).render((0,b.jsx)(l.StrictMode,{children:(0,b.jsx)(se,{})}));</script>
+<!--margin-link--><style>
+  /* A pencilled "star on GitHub" in the page's left margin. It stays in place while the page scrolls.
+     Desktop: between the sidebar's red line and the text. Phones: left of the red margin line. */
+  .gh-margin{display:none}
+  body:has(#root main) .gh-margin{position:fixed;z-index:5;left:var(--side);width:34px;top:calc(50% + 42px);transform:translateY(-50%);
+    display:flex;flex-direction:column;align-items:center;gap:9px;padding:8px 0;color:#5E5A51;text-decoration:none;
+    font:15px/1 var(--hand,"Architects Daughter",system-ui);outline:none;-webkit-tap-highlight-color:transparent;transition:color .15s}
+  .gh-margin span{writing-mode:vertical-rl;transform:rotate(180deg);white-space:nowrap;letter-spacing:.3px}
+  .gh-margin svg{display:block;width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;overflow:visible}
+  .gh-margin .gh-fill{stroke:none;fill:#FFD640;opacity:.45;transition:opacity .15s}
+  .gh-margin:is(:hover,:focus-visible){color:#1F4E8C}
+  .gh-margin:is(:hover,:focus-visible) .gh-fill{opacity:1}
+  @media (max-width:767px){
+    body:has(#root main) .gh-margin{left:0;width:var(--margin);font-size:16px}
+    .gh-margin svg{width:25px;height:25px}
+    body:has(#root aside:not(.hidden,.callout)) .gh-margin{display:none}
+  }
+  @media (max-height:330px){body:has(#root main) .gh-margin{display:none}}
+  @media print{body:has(#root main) .gh-margin{display:none}}
+</style>
+<a class="gh-margin" href="https://github.com/exfeen/handbooks" target="_blank" rel="noopener" aria-label="Star this handbook on GitHub">
+  <svg viewBox="0 0 32 32" aria-hidden="true">
+    <path d="M16.6 2.5C8.7 2 2.5 8.3 2.7 16.2c.2 7.5 6.1 13.4 13.6 13.2 7.4-.2 13.3-6.2 13.1-13.8C29.2 8.2 23.5 2.6 14.9 3"/>
+    <path d="M12.3 28.7c.2-1.700-.2-3.300.1-4.700.1-1.200.4-2 .9-2.600-3.500-.5-6.100-2-6-6.500 0-1.600.5-2.900 1.500-4-.4-1.100-.4-2.300.1-3.600 1.400-.1 2.700.6 3.900 1.500 2.100-.7 4.400-.6 6.500 0 1.200-.9 2.500-1.600 3.900-1.500.5 1.300.6 2.500.2 3.600 1 1.100 1.500 2.400 1.400 4 0 4.500-2.500 6-6 6.500.6.6.9 1.500.9 2.800.1 1.500-.1 2.900.1 4.500"/>
+    <path d="M12.200 25.300c-2.900.7-3.600-1.200-4.900-2.600"/>
+  </svg>
+  <span>star on GitHub</span>
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    <path class="gh-fill" d="M13 4.100l2.600 5.700 6.200.9-4.600 4.300 1.300 6.200-5.500-3.100-5.600 3 1.200-6.100-4.500-4.400 6.300-.7z"/>
+    <path d="M12.200 2.600c.9 2 1.700 4.100 2.700 6.200 2.200.4 4.400.500 6.700.9-1.700 1.500-3.400 3-4.900 4.600.4 2.200 1 4.400 1.300 6.600-2-1.100-3.900-2.300-5.900-3.300-2 1-3.900 2.200-5.900 3.200.4-2.200.9-4.300 1.300-6.500-1.600-1.600-3.300-3-4.900-4.600 2.200-.4 4.500-.500 6.700-.8 1-2.100 1.900-4.200 3.100-6.500"/>
+  </svg>
+</a><!--/margin-link-->
 </body>
 </html>

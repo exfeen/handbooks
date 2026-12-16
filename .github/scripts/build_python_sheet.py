@@ -325,6 +325,13 @@ def build(sections, judge_json):
             sys.exit(f"runner.js must contain {mark} once")
         runner = runner.replace(mark, json.dumps(source, ensure_ascii=False))
     html = put_script(html, '<script id="sheet-runner">', no_script_end(runner))
+
+    # The "star on GitHub" link in the left margin.
+    link = "<!--margin-link-->" + (CONTENT / "margin-link.html").read_text(encoding="utf-8").strip() + "<!--/margin-link-->"
+    if "<!--margin-link-->" in html:
+        html = re.sub(r"<!--margin-link-->.*?<!--/margin-link-->", lambda _: link, html, count=1, flags=re.S)
+    else:
+        html = html.replace("</body>", link + "\n</body>", 1)
     HANDBOOK.write_text(html, encoding="utf-8")
 
 
@@ -350,7 +357,7 @@ def runs_alone(source):
         return False
     if not tree.body:
         return False
-    code, out = run_python(source, timeout=10)
+    code, out = run_python(source, timeout=60)   # generous: a slow box must not pass just because the machine is busy
     if code in (0, None):
         return True
     last = (out[1].strip().splitlines() or [""])[-1]
