@@ -615,7 +615,8 @@
           "test": "assert find_content([1, 2, 3], [1, 1]) == 1\nassert find_content([1, 2], [1, 2, 3]) == 2\nassert find_content([], [1, 2]) == 0\nassert find_content([5], []) == 0\nassert find_content([2, 2, 2], [2, 2]) == 2\nassert find_content([10, 1], [9, 1]) == 1\nassert find_content([3, 1, 2], [3, 2, 1]) == 3"
         }
       ],
-      "takeaway": "Satisfy the easiest demand with the smallest resource that works, so big resources are saved for big demands."
+      "takeaway": "Satisfy the easiest demand with the smallest resource that works, so big resources are saved for big demands.",
+      "bench": "def bench(n, m):\n    \"\"\"n: number of children, m: number of cookies\"\"\"\n    greed = random.sample(range(1, 4 * n), n)\n    big, small = [4 * n] * m, [0] * m\n    return [lambda: find_content(greed, big), lambda: find_content(greed, small)]"
     },
     {
       "t": "drill",
@@ -645,7 +646,8 @@
           "test": "assert lemonade_change([5, 5, 5, 10, 20]) is True\nassert lemonade_change([5, 5, 10, 10, 20]) is False\nassert lemonade_change([]) is True\nassert lemonade_change([10]) is False\nassert lemonade_change([5, 5, 5, 5, 20, 20]) is False\nassert lemonade_change([5, 10, 5, 20]) is True\nassert lemonade_change([5, 5, 5, 5, 10, 20, 10, 10]) is True"
         }
       ],
-      "takeaway": "When two options cost the same, keep the more flexible resource for later."
+      "takeaway": "When two options cost the same, keep the more flexible resource for later.",
+      "bench": "def bench(n, k):\n    \"\"\"n: number of customers, k: how many of them pay with a 20\"\"\"\n    pairs = (n - 6 * k - 1) // 2\n    if pairs < 0:\n        return None\n    bills = [5] * (3 * k) + [10] * k + [20] * k\n    bills += [5, 10] * pairs + [10] * (k + 1)       # the last ones cannot all be served\n    return lambda: lemonade_change(bills)"
     },
     {
       "t": "drill",
@@ -684,7 +686,8 @@
           "test": "assert fractional_knapsack(\n    [(60, 10), (100, 20), (120, 30)], 50) == 240.0\nassert fractional_knapsack([(500, 30)], 10) == 166.67\nassert fractional_knapsack([], 10) == 0.0\nassert fractional_knapsack([(10, 5)], 0) == 0.0\nassert fractional_knapsack([(10, 5), (10, 5)], 7) == 14.0\nassert fractional_knapsack([(20, 4), (6, 3)], 100) == 26.0"
         }
       ],
-      "takeaway": "When items can be split, the best value per unit always comes first."
+      "takeaway": "When items can be split, the best value per unit always comes first.",
+      "bench": "def bench(n):\n    \"\"\"n: number of items (the bag has room for all of them)\"\"\"\n    items = [(random.randint(1, 99), random.randint(1, 99)) for _ in range(n)]\n    return lambda: fractional_knapsack(items, 100 * n)"
     },
     {
       "t": "drill",
@@ -723,7 +726,8 @@
           "test": "assert can_jump([2, 3, 1, 1, 4]) is True\nassert can_jump([3, 2, 1, 0, 4]) is False\nassert can_jump([0]) is True\nassert can_jump([0, 1]) is False\nassert can_jump([1, 1, 1, 1]) is True\nassert can_jump([2, 0, 0]) is True\nassert can_jump([1, 0, 1, 0]) is False"
         }
       ],
-      "takeaway": "When every shorter move is also allowed, the reachable set is one block, so one number describes it."
+      "takeaway": "When every shorter move is also allowed, the reachable set is one block, so one number describes it.",
+      "bench": "def bench(n):\n    \"\"\"n: length of nums (every jump can reach the last index but one, which holds a 0)\"\"\"\n    nums = [max(0, n - 2 - i) for i in range(n)]\n    return lambda: can_jump(nums)"
     },
     {
       "t": "drill",
@@ -762,7 +766,8 @@
           "test": "assert avg_wait([4, 3, 7, 1, 2]) == 4\nassert avg_wait([]) == 0\nassert avg_wait([5]) == 0\nassert avg_wait([3, 3, 3]) == 3\nassert avg_wait([1, 2, 3, 4]) == 2\nassert avg_wait([10, 1]) == 0"
         }
       ],
-      "takeaway": "To keep total waiting low, let the quick tasks go first."
+      "takeaway": "To keep total waiting low, let the quick tasks go first.",
+      "bench": "def bench(n):\n    \"\"\"n: number of jobs\"\"\"\n    jobs = random.sample(range(1, 4 * n), n)\n    return lambda: avg_wait(jobs)"
     },
     {
       "t": "drill",
@@ -801,7 +806,8 @@
           "test": "assert job_sequencing(\n    [(1, 4, 20), (2, 1, 10), (3, 1, 40), (4, 1, 30)]\n) == (2, 60)\nassert job_sequencing([(1, 2, 100), (2, 1, 19), (3, 2, 27),\n                       (4, 1, 25), (5, 1, 15)]) == (2, 127)\nassert job_sequencing([]) == (0, 0)\nassert job_sequencing([(1, 1, 5)]) == (1, 5)\nassert job_sequencing(\n    [(1, 3, 5), (2, 3, 5), (3, 3, 5)]) == (3, 15)\nassert job_sequencing(\n    [(1, 9, 1), (2, 1, 2), (3, 1, 3)]) == (2, 4)"
         }
       ],
-      "takeaway": "Take the most valuable work first, but leave room for jobs that have less time."
+      "takeaway": "Take the most valuable work first, but leave room for jobs that have less time.",
+      "bench": "def bench(n):\n    \"\"\"n: number of jobs (all with deadline n)\"\"\"\n    jobs = [(i, n, p) for i, p in enumerate(random.sample(range(1, 4 * n), n))]\n    return lambda: job_sequencing(jobs)"
     },
     {
       "t": "drill",
@@ -840,7 +846,8 @@
           "test": "assert max_meetings([1, 3, 0, 5, 8, 5],\n                    [2, 4, 6, 7, 9, 9]) == (4, [1, 2, 4, 5])\nassert max_meetings([], []) == (0, [])\nassert max_meetings([10], [20]) == (1, [1])\nassert max_meetings([1, 2], [2, 3]) == (1, [1])\nassert max_meetings([1, 1, 1], [2, 2, 2]) == (1, [1])\nassert max_meetings([5, 1, 3], [6, 2, 4]) == (3, [2, 3, 1])\nassert max_meetings([0, 2], [10, 3]) == (1, [2])"
         }
       ],
-      "takeaway": "To fit the most intervals, always take the one that frees up soonest."
+      "takeaway": "To fit the most intervals, always take the one that frees up soonest.",
+      "bench": "def bench(n):\n    \"\"\"n: number of meetings\"\"\"\n    apart = [3 * i for i in range(n)], [3 * i + 1 for i in range(n)]\n    clash = [0] * n, list(range(1, n + 1))\n    return [lambda: max_meetings(*apart), lambda: max_meetings(*clash)]"
     },
     {
       "t": "drill",
@@ -879,7 +886,8 @@
           "test": "assert erase_overlap([[1, 2], [2, 3], [3, 4], [1, 3]]) == 1\nassert erase_overlap([[1, 2], [1, 2], [1, 2]]) == 2\nassert erase_overlap([[1, 2], [2, 3]]) == 0\nassert erase_overlap([]) == 0\nassert erase_overlap([[5, 9]]) == 0\nassert erase_overlap([[-5, -1], [-3, 0], [0, 4]]) == 1\nassert erase_overlap([[1, 100], [2, 3], [4, 5], [6, 7]]) == 1"
         }
       ],
-      "takeaway": "Minimum removals is the complement of maximum kept, and maximum kept means sorting by end."
+      "takeaway": "Minimum removals is the complement of maximum kept, and maximum kept means sorting by end.",
+      "bench": "def bench(n):\n    \"\"\"n: number of intervals\"\"\"\n    apart = [[2 * i, 2 * i + 1] for i in range(n)]\n    random.shuffle(apart)\n    clash = [[0, i + 1] for i in range(n)]\n    return [lambda: erase_overlap(apart), lambda: erase_overlap(clash)]"
     },
     {
       "t": "drill",
@@ -909,7 +917,8 @@
           "test": "assert insert_interval([[1, 3], [6, 9]], [2, 5]) == [[1, 5], [6, 9]]\nassert insert_interval(\n    [[1, 2], [3, 5], [6, 7], [8, 10], [12, 16]], [4, 8]\n) == [[1, 2], [3, 10], [12, 16]]\nassert insert_interval([], [5, 7]) == [[5, 7]]\nassert insert_interval([[1, 5]], [6, 8]) == [[1, 5], [6, 8]]\nassert insert_interval([[3, 4]], [1, 2]) == [[1, 2], [3, 4]]\nassert insert_interval([[1, 2]], [2, 3]) == [[1, 3]]\nassert insert_interval([[2, 3], [5, 6]], [1, 9]) == [[1, 9]]\ndata = [[1, 3], [6, 9]]\ninsert_interval(data, [2, 5])\nassert data == [[1, 3], [6, 9]]"
         }
       ],
-      "takeaway": "When the input is already sorted, look for a single pass instead of re-sorting."
+      "takeaway": "When the input is already sorted, look for a single pass instead of re-sorting.",
+      "bench": "def bench(n):\n    \"\"\"n: number of intervals\"\"\"\n    iv = [[3 * i, 3 * i + 1] for i in range(n)]\n    return [lambda: insert_interval(iv, [3 * n, 3 * n + 1]), lambda: insert_interval(iv, [0, 3 * n])]"
     },
     {
       "t": "drill",
@@ -939,7 +948,8 @@
           "test": "assert merge_intervals([[1, 3], [2, 6], [8, 10], [15, 18]]) == [\n    [1, 6], [8, 10], [15, 18]]\nassert merge_intervals([[1, 4], [4, 5]]) == [[1, 5]]\nassert merge_intervals([]) == []\nassert merge_intervals([[5, 6]]) == [[5, 6]]\nassert merge_intervals([[1, 4], [0, 4]]) == [[0, 4]]\nassert merge_intervals([[1, 10], [2, 3], [4, 5]]) == [[1, 10]]\nassert merge_intervals([[6, 7], [1, 2], [3, 4]]) == [\n    [1, 2], [3, 4], [6, 7]]"
         }
       ],
-      "takeaway": "Sort intervals by start and you only ever compare with the last group."
+      "takeaway": "Sort intervals by start and you only ever compare with the last group.",
+      "bench": "def bench(n):\n    \"\"\"n: number of intervals (half stand alone, the other half all overlap)\"\"\"\n    iv = [[3 * i, 3 * i + 1] for i in range(n - n // 2)]\n    iv += [[3 * n + i, 5 * n] for i in range(n // 2)]\n    return lambda: merge_intervals(iv)"
     },
     {
       "t": "drill",
@@ -978,7 +988,8 @@
           "test": "assert min_platforms([900, 940, 950, 1100, 1500, 1800],\n                     [910, 1200, 1120, 1130, 1900, 2000]) == 3\nassert min_platforms([900, 1100, 1235],\n                     [1000, 1200, 1240]) == 1\nassert min_platforms([], []) == 0\nassert min_platforms([900, 1000], [1000, 1100]) == 2\nassert min_platforms([900, 900, 900], [905, 905, 905]) == 3\nassert min_platforms([1200], [1200]) == 1"
         }
       ],
-      "takeaway": "The fewest rooms or platforms equals the most things active at once, found with a sweep."
+      "takeaway": "The fewest rooms or platforms equals the most things active at once, found with a sweep.",
+      "bench": "def bench(n):\n    \"\"\"n: number of trains\"\"\"\n    arr = [random.randrange(4 * n) for _ in range(n)]\n    dep = [a + random.randrange(4 * n) for a in arr]\n    return lambda: min_platforms(arr, dep)"
     },
     {
       "t": "drill",
@@ -1017,7 +1028,8 @@
           "test": "assert check_valid_string(\"()\") is True\nassert check_valid_string(\"(*)\") is True\nassert check_valid_string(\"(*))\") is True\nassert check_valid_string(\"\") is True\nassert check_valid_string(\")(\") is False\nassert check_valid_string(\"*\") is True\nassert check_valid_string(\"(((**\") is False\nassert check_valid_string(\"**((\") is False\nassert check_valid_string(\"((*)\") is True\nassert check_valid_string(\"(\") is False"
         }
       ],
-      "takeaway": "When the possible states always form a range, track just the two ends."
+      "takeaway": "When the possible states always form a range, track just the two ends.",
+      "bench": "def bench(n):\n    \"\"\"n: length of s (all stars but the last character, so k = n - 1, and no choice works)\"\"\"\n    s = \"*\" * (n - 1) + \"(\"\n    return lambda: check_valid_string(s)"
     },
     {
       "t": "drill",
@@ -1056,7 +1068,8 @@
           "test": "assert candy([1, 0, 2]) == 5\nassert candy([1, 2, 2]) == 4\nassert candy([]) == 0\nassert candy([5]) == 1\nassert candy([1, 2, 3, 4]) == 10\nassert candy([4, 3, 2, 1]) == 10\nassert candy([2, 2, 2]) == 3\nassert candy([1, 4, 3, 2, 5]) == 9\nassert candy([1, 3, 2, 2, 1]) == 7\n\nimport random\ndef ref(r):\n    n = len(r)\n    left, right = [1] * n, [1] * n\n    for i in range(1, n):\n        if r[i] > r[i - 1]:\n            left[i] = left[i - 1] + 1\n    for i in range(n - 2, -1, -1):\n        if r[i] > r[i + 1]:\n            right[i] = right[i + 1] + 1\n    return sum(map(max, left, right))\nrandom.seed(7)\nfor _ in range(500):\n    r = [random.randint(0, 4)\n         for _ in range(random.randint(0, 9))]\n    assert candy(r) == ref(r), r"
         }
       ],
-      "takeaway": "Split a rule about both neighbours into a left pass and a right pass, then combine with max."
+      "takeaway": "Split a rule about both neighbours into a left pass and a right pass, then combine with max.",
+      "bench": "def bench(n):\n    \"\"\"n: number of children\"\"\"\n    down, mixed = list(range(n, 0, -1)), [random.randrange(n) for _ in range(n)]\n    return [lambda: candy(down), lambda: candy(mixed)]"
     },
     {
       "t": "drill",
@@ -1095,7 +1108,8 @@
           "test": "assert min_jumps([2, 3, 1, 1, 4]) == 2\nassert min_jumps([2, 3, 0, 1, 4]) == 2\nassert min_jumps([0]) == 0\nassert min_jumps([1, 1, 1, 1]) == 3\nassert min_jumps([5, 1, 1, 1, 1]) == 1\nassert min_jumps([1, 2]) == 1\nassert min_jumps([1, 2, 1, 1, 1]) == 3"
         }
       ],
-      "takeaway": "A shortest path over blocks is a BFS you can run with just the edges of each block."
+      "takeaway": "A shortest path over blocks is a BFS you can run with just the edges of each block.",
+      "bench": "def bench(n):\n    \"\"\"n: length of nums (every index can jump straight to the end)\"\"\"\n    far, ones = [n - 1 - i for i in range(n)], [1] * n\n    return [lambda: min_jumps(far), lambda: min_jumps(ones)]"
     }
   ]
 }

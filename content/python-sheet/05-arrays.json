@@ -196,7 +196,8 @@
           "test": "assert array_sum([1, 2, 3, 4]) == 10\nassert array_sum([]) == 0\nassert array_sum([-5, 5, 7]) == 7"
         }
       ],
-      "takeaway": "A sum starts at 0, which also makes the empty list work for free."
+      "takeaway": "A sum starts at 0, which also makes the empty list work for free.",
+      "bench": "def bench(n):\n    \"\"\"n: length of the list\"\"\"\n    a = [random.randint(-99, 99) for _ in range(n)]\n    return lambda: array_sum(a)"
     },
     {
       "t": "drill",
@@ -217,7 +218,8 @@
           "test": "assert count_odd([1, 2, 3, 4, 5]) == 3\nassert count_odd([2, 4]) == 0\nassert count_odd([-3, 0]) == 1\nassert count_odd([]) == 0\nassert count_odd([7]) == 1"
         }
       ],
-      "takeaway": "Test oddness with `x % 2 != 0`, which works for negatives too."
+      "takeaway": "Test oddness with `x % 2 != 0`, which works for negatives too.",
+      "bench": "def bench(n):\n    \"\"\"n: length of the list\"\"\"\n    a = [random.randint(-99, 99) for _ in range(n)]\n    return lambda: count_odd(a)"
     },
     {
       "t": "drill",
@@ -247,7 +249,8 @@
           "test": "assert is_sorted([1, 2, 2, 5]) is True\nassert is_sorted([3, 1, 2]) is False\nassert is_sorted([]) is True\nassert is_sorted([7]) is True\nassert is_sorted([-3, -1, 0]) is True\nassert is_sorted([1, 2, 3, 0]) is False"
         }
       ],
-      "takeaway": "A list is sorted exactly when every neighbouring pair is in order."
+      "takeaway": "A list is sorted exactly when every neighbouring pair is in order.",
+      "bench": "def bench(n):\n    \"\"\"n: length of the list, already sorted\"\"\"\n    a = list(range(n))\n    return lambda: is_sorted(a)"
     },
     {
       "t": "drill",
@@ -277,7 +280,8 @@
           "test": "x = [1, 2, 3, 4]\nassert reverse_array(x) == [4, 3, 2, 1]\nassert x == [4, 3, 2, 1]\ny = [1, 2, 3, 4, 5]\nreverse_array(y)\nassert y == [5, 4, 3, 2, 1]\nassert reverse_array([7]) == [7]\nassert reverse_array([]) == []\nassert reverse_array([-1, 0, 1]) == [1, 0, -1]"
         }
       ],
-      "takeaway": "Two pointers moving inwards reverse a list with no extra space."
+      "takeaway": "Two pointers moving inwards reverse a list with no extra space.",
+      "bench": "def bench(n):\n    \"\"\"n: length of the list\"\"\"\n    a = list(range(n))\n    return lambda: reverse_array(a)"
     }
   ]
 }

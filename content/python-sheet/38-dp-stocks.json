@@ -1,0 +1,741 @@
+{
+ "id": "sheet-dp-stocks",
+ "title": "Dynamic programming: stocks",
+ "blurb": "Buying and selling as a small state machine: one trade, many trades, a limit of k, fees and a cooldown.",
+ "blocks": [
+  {
+   "t": "p",
+   "x": "You are given the price of one share on each day, and you want to buy low and sell high. Depending on the rules (one trade, many trades, a limit, a fee, a waiting day) this becomes a family of six well-known problems. They look different, but they are all the same small **dynamic programming** idea with one line changed. This section builds that idea slowly. You should have read the section on DP fundamentals first: state, recurrence, base case, memo, table, and keeping only the last few values."
+  },
+  {
+   "t": "p",
+   "x": "Some words used throughout. A **transaction** is one buy followed later by one sell. You can **hold** at most one share at a time, so you must sell before you buy again. The **profit** is all the money received from selling minus all the money spent on buying. You never have to trade, so the best profit is never below 0. The number of days is `n`, and `prices[i]` is the price on day `i`, counting from 0."
+  },
+  {
+   "t": "h",
+   "x": "One transaction: remember the cheapest price so far"
+  },
+  {
+   "t": "p",
+   "x": "Start with the simplest rule: at most **one** transaction. Checking every pair of days works, but there are `n(n - 1) / 2` pairs, so it takes `O(n²)` time. Instead, fix the day you **sell**. The best day to have bought is then obvious: the cheapest day before it. So walk through the days once, and carry the cheapest price seen so far."
+  },
+  {
+   "t": "code",
+   "x": "def best_single(prices):\n    cheapest = float(\"inf\")\n    best = 0\n    for p in prices:\n        best = max(best, p - cheapest)   # sell today\n        cheapest = min(cheapest, p)      # or buy today\n        print(p, cheapest, best)\n    return best\n\nbest_single([5, 2, 6, 1, 4, 8, 3])",
+   "out": "5 5 0\n2 2 0\n6 2 4\n1 1 4\n4 1 4\n8 1 7\n3 1 7",
+   "cap": "Each line shows today's price, the cheapest so far and the best profit so far."
+  },
+  {
+   "t": "table",
+   "head": [
+    "Day",
+    "Price",
+    "Cheapest before today",
+    "Profit if sold today",
+    "Best so far"
+   ],
+   "rows": [
+    [
+     "0",
+     "5",
+     "none",
+     "none",
+     "0"
+    ],
+    [
+     "1",
+     "2",
+     "5",
+     "-3",
+     "0"
+    ],
+    [
+     "2",
+     "6",
+     "2",
+     "4",
+     "4"
+    ],
+    [
+     "3",
+     "1",
+     "2",
+     "-1",
+     "4"
+    ],
+    [
+     "4",
+     "4",
+     "1",
+     "3",
+     "4"
+    ],
+    [
+     "5",
+     "8",
+     "1",
+     "7",
+     "7"
+    ],
+    [
+     "6",
+     "3",
+     "1",
+     "2",
+     "7"
+    ]
+   ]
+  },
+  {
+   "t": "p",
+   "x": "Every possible selling day is tried, each with its best partner, so the best pair cannot be missed. The time is `O(n)` and the extra space is `O(1)`."
+  },
+  {
+   "t": "note",
+   "k": "gotcha",
+   "x": "The answer is not \"highest price minus lowest price\". In `[9, 1, 4]` the highest price is 9 and the lowest is 1, but the 9 comes first, so you can only make 3. The buy must come before the sell, and that is exactly what \"cheapest **so far**\" takes care of."
+  },
+  {
+   "t": "p",
+   "x": "This is already a tiny DP. `cheapest` is a summary of all the earlier days, and it is all the past that matters for today's decision. With more than one transaction we need a slightly richer summary."
+  },
+  {
+   "t": "h",
+   "x": "Turning buying and selling into states"
+  },
+  {
+   "t": "p",
+   "x": "Now allow as many transactions as you like. Standing at the start of some day, what do you need to know to decide what to do next? Not the whole history of trades. Only two things:"
+  },
+  {
+   "t": "ul",
+   "x": [
+    "**Which day it is**, because that fixes the prices still to come.",
+    "**Whether you are holding a share**, because that decides what you are allowed to do: sell if you hold one, buy if you do not."
+   ]
+  },
+  {
+   "t": "p",
+   "x": "So the state is `(day, holding)`. Let `f(day, holding)` be the most money you can still gain from this day to the end. Each day you either do nothing or make the one move that is allowed. Buying changes your money by `-price` and selling changes it by `+price`."
+  },
+  {
+   "t": "code",
+   "x": "not holding:\nf(day, no)  = max( f(day+1, no),                  do nothing\n                   f(day+1, yes) - prices[day] )  buy\n\nholding:\nf(day, yes) = max( f(day+1, yes),                 do nothing\n                   f(day+1, no) + prices[day] )   sell\n\nafter the last day: 0"
+  },
+  {
+   "t": "code",
+   "x": "from functools import lru_cache\n\ndef best_unlimited(prices):\n    n = len(prices)\n\n    @lru_cache(maxsize=None)\n    def f(day, holding):\n        if day == n:\n            return 0\n        wait = f(day + 1, holding)\n        if holding:\n            act = f(day + 1, False) + prices[day]   # sell\n        else:\n            act = f(day + 1, True) - prices[day]    # buy\n        return max(wait, act)\n\n    answer = f(0, False)\n    print(\"states:\", f.cache_info().misses)\n    return answer\n\nprint(best_unlimited([3, 8, 5, 10, 6]))",
+   "out": "states: 11\n10",
+   "cap": "Buy at 3, sell at 8, buy at 5, sell at 10."
+  },
+  {
+   "t": "p",
+   "x": "Why may you end while still holding a share? The base case gives 0 for both states, so it is allowed, but it is never the best plan: the money spent on that last share is simply lost, and not buying it would have been better. So `max` avoids it without being told."
+  },
+  {
+   "t": "p",
+   "x": "**Cost.** Without the cache there are 2 choices on each of `n` days, so `O(2ⁿ)` time. With it there are `2(n + 1)` states at most (11 were needed here) and 2 choices in each, so `O(n)` time and `O(n)` space."
+  },
+  {
+   "t": "h",
+   "x": "Drawing the state machine"
+  },
+  {
+   "t": "p",
+   "x": "There is a picture behind that recurrence, and drawing it is the quickest way to solve a new version of the problem. A **state machine** is a set of situations you can be in, drawn as boxes, with arrows for the moves between them. You are in exactly one box at the end of each day. Every arrow says what the move does to your money."
+  },
+  {
+   "t": "code",
+   "x": "                buy  (- price)\n        +--------------------------+\n        |                          v\n     [ FREE ]                  [ HOLD ]\n        ^                          |\n        +--------------------------+\n                sell (+ price)\n\nEach box also has an arrow to itself: do nothing (+ 0).\nStart in FREE with 0. The best finish is in FREE."
+  },
+  {
+   "t": "p",
+   "x": "Now turn the drawing into code. Keep one number per box: **the most money you can have if you are in that box at the end of today**. To update a box, look at every arrow that **enters** it, and take the best."
+  },
+  {
+   "t": "ul",
+   "x": [
+    "`free` is entered by staying free, or by selling: `free = max(free, hold + p)`.",
+    "`hold` is entered by continuing to hold, or by buying: `hold = max(hold, free - p)`."
+   ]
+  },
+  {
+   "t": "p",
+   "x": "This version goes forwards through the days, where the recursion above looked at the days still to come. Both give the same answer. Before the first day you cannot be holding anything, so `hold` starts at minus infinity, which means \"impossible\": any real option beats it."
+  },
+  {
+   "t": "code",
+   "x": "def best_unlimited(prices):\n    free, hold = 0, float(\"-inf\")\n    for p in prices:\n        free, hold = max(free, hold + p), max(hold, free - p)\n        print(p, free, hold)\n    return free\n\nprint(best_unlimited([3, 8, 5, 10, 6]))",
+   "out": "3 0 -3\n8 5 -3\n5 5 0\n10 10 0\n6 10 4\n10",
+   "cap": "Each line shows the price, then the best money in FREE and in HOLD."
+  },
+  {
+   "t": "table",
+   "head": [
+    "Price",
+    "Stay free",
+    "Sell",
+    "free",
+    "Keep holding",
+    "Buy",
+    "hold"
+   ],
+   "rows": [
+    [
+     "3",
+     "0",
+     "impossible",
+     "0",
+     "impossible",
+     "0 - 3 = -3",
+     "-3"
+    ],
+    [
+     "8",
+     "0",
+     "-3 + 8 = 5",
+     "5",
+     "-3",
+     "0 - 8 = -8",
+     "-3"
+    ],
+    [
+     "5",
+     "5",
+     "-3 + 5 = 2",
+     "5",
+     "-3",
+     "5 - 5 = 0",
+     "0"
+    ],
+    [
+     "10",
+     "5",
+     "0 + 10 = 10",
+     "10",
+     "0",
+     "5 - 10 = -5",
+     "0"
+    ],
+    [
+     "6",
+     "10",
+     "0 + 6 = 6",
+     "10",
+     "0",
+     "10 - 6 = 4",
+     "4"
+    ]
+   ]
+  },
+  {
+   "t": "p",
+   "x": "A negative `hold` is normal. It means you have spent more than you have earned so far, because your money is currently in the share."
+  },
+  {
+   "t": "guess",
+   "code": "free, hold = 0, 0\nfor p in [5, 4, 3]:\n    free = max(free, hold + p)\n    hold = max(hold, free - p)\nprint(free)",
+   "out": "5",
+   "why": "The prices only fall, so the right answer is 0. But `hold` was started at 0, which says \"you already own a share and paid nothing for it\". The code happily sells this imaginary share for 5 on the first day. An impossible state must start at minus infinity (or at `-prices[0]`, if you treat the first day as the base case)."
+  },
+  {
+   "t": "h",
+   "x": "Why greedy works for unlimited transactions"
+  },
+  {
+   "t": "p",
+   "x": "With unlimited transactions and no fee there is an even simpler method: **add up every rise from one day to the next**. If tomorrow is higher than today, take the difference. If not, take nothing. The reason is that any longer trade splits into daily steps. Buying at 2 and selling three days later at 9 earns the same as collecting each day's change on the way:"
+  },
+  {
+   "t": "code",
+   "x": "price:    2     4     3     9\nchange:     +2    -1    +6        9 - 2 = 7 = 2 - 1 + 6\n\nSkip the fall, keep the rises:    2 + 6 = 8"
+  },
+  {
+   "t": "p",
+   "x": "So the profit of every possible plan is a sum of some of the daily changes, each used at most once. No such sum can be bigger than the sum of all the **positive** ones. And that sum can really be reached: hold a share during exactly the rising days. A bound that no plan can beat, together with a plan that reaches it, proves the greedy method is best."
+  },
+  {
+   "t": "code",
+   "x": "def add_rises(prices):\n    total = 0\n    for i in range(1, len(prices)):\n        total += max(0, prices[i] - prices[i - 1])\n    return total\n\nprint(add_rises([2, 4, 3, 9]))\nprint(add_rises([3, 8, 5, 10, 6]))",
+   "out": "8\n10"
+  },
+  {
+   "t": "note",
+   "k": "gotcha",
+   "x": "This proof needs trades to be free, unlimited and without waiting. With a limit, you cannot afford to split one long rise into many trades. With a fee, each split costs money. With a waiting day, you cannot sell and start again at once. In all three cases greedy on daily rises fails, and the state machine still works."
+  },
+  {
+   "t": "h",
+   "x": "Adding a limit on transactions"
+  },
+  {
+   "t": "p",
+   "x": "Suppose you may make at most `k` transactions. Standing at some day, you now also need to know how many you have left, so the state grows to `(day, holding, left)`. The recurrence hardly changes. You only have to decide when a transaction is counted, when you buy or when you sell. Either works, as long as it is counted **once**. Here it is counted at the sell:"
+  },
+  {
+   "t": "code",
+   "x": "from functools import lru_cache\n\ndef best_limited(prices, k):\n    n = len(prices)\n\n    @lru_cache(maxsize=None)\n    def f(day, holding, left):\n        if day == n or left == 0:\n            return 0\n        wait = f(day + 1, holding, left)\n        if holding:\n            act = prices[day] + f(day + 1, False, left - 1)\n        else:\n            act = -prices[day] + f(day + 1, True, left)\n        return max(wait, act)\n\n    return f(0, False, k)\n\nprices = [3, 8, 5, 10, 6]\nprint([best_limited(prices, k) for k in range(4)])",
+   "out": "[0, 7, 10, 10]",
+   "cap": "Best profit with at most 0, 1, 2 and 3 transactions."
+  },
+  {
+   "t": "p",
+   "x": "With one transaction the best is to buy at 3 and sell at 10, which makes 7. With two you can also avoid the dip and make 10. A third one adds nothing. There are about `2·n·k` states with 2 choices each, so the time is `O(n·k)`."
+  },
+  {
+   "t": "p",
+   "x": "In the state machine, a limit means a **chain** of boxes. You move along the chain as you trade, and can never go back:"
+  },
+  {
+   "t": "code",
+   "x": "          buy          sell          buy          sell\n[FREE 0] ----> [HOLD 1] ----> [FREE 1] ----> [HOLD 2] ----> [FREE 2]\n\nFREE 0: nothing done yet     HOLD 1: holding the first share\nFREE 1: one sale done        HOLD 2: holding the second share\nFREE 2: two sales done",
+   "cap": "At most two transactions: five boxes in a row."
+  },
+  {
+   "t": "p",
+   "x": "For two transactions, that is four numbers to keep (the first box is always 0). For `k` transactions, it is two lists: `hold[t]`, the most money while holding your `t`-th share, and `free[t]`, the most money after at most `t` finished transactions. Reading the arrows gives:"
+  },
+  {
+   "t": "code",
+   "x": "hold[t] = max( hold[t],  free[t-1] - p )   keep holding, or buy\nfree[t] = max( free[t],  hold[t]   + p )   stay free, or sell"
+  },
+  {
+   "t": "code",
+   "x": "def best_limited(prices, k):\n    free = [0] * (k + 1)\n    hold = [float(\"-inf\")] * (k + 1)\n    for p in prices:\n        for t in range(1, k + 1):\n            hold[t] = max(hold[t], free[t - 1] - p)\n            free[t] = max(free[t], hold[t] + p)\n        print(p, hold[1:], free[1:])\n    return free[k]\n\nprint(best_limited([3, 8, 5, 10, 6], 2))",
+   "out": "3 [-3, -3] [0, 0]\n8 [-3, -3] [5, 5]\n5 [-3, 0] [5, 5]\n10 [-3, 0] [7, 10]\n6 [-3, 1] [7, 10]\n10",
+   "cap": "After each price: hold[1], hold[2] and then free[1], free[2]."
+  },
+  {
+   "t": "p",
+   "x": "There is also a neat way to do exactly **two** transactions without this machine. Choose a day to split the list. The first transaction happens up to that day, and the second from that day on. One pass from the left gives the best single transaction in each beginning of the list. One pass from the right gives the best single transaction in each end of it. Then try every split and take the best sum. It uses `O(n)` time and `O(n)` space, but it does not extend to three or more."
+  },
+  {
+   "t": "h",
+   "x": "Adding a fee or a cooldown"
+  },
+  {
+   "t": "p",
+   "x": "**A fee.** Each transaction costs a fixed `fee`. The state does not change at all, because a fee does not affect what you are allowed to do next. Only one arrow changes: subtract the fee when you sell (or when you buy, but not both)."
+  },
+  {
+   "t": "code",
+   "x": "free = max(free, hold + p - fee)\nhold = max(hold, free - p)"
+  },
+  {
+   "t": "p",
+   "x": "A fee makes small rises not worth it, and it makes one long trade better than two short ones. With prices `1, 3, 2, 5` and a fee of 2, taking each rise that is bigger than the fee earns only `3 - 2 = 1`. Holding through the small dip earns `4 - 2 = 2`:"
+  },
+  {
+   "t": "code",
+   "x": "def with_fee(prices, fee):\n    free, hold = 0, float(\"-inf\")\n    for p in prices:\n        free, hold = (max(free, hold + p - fee),\n                      max(hold, free - p))\n    return free\n\ndef rises_above_fee(prices, fee):\n    return sum(max(0, b - a - fee)\n               for a, b in zip(prices, prices[1:]))\n\na = [1, 3, 2, 5]\nprint(rises_above_fee(a, 2), with_fee(a, 2))",
+   "out": "1 2",
+   "cap": "Judging each day on its own loses to the state machine."
+  },
+  {
+   "t": "p",
+   "x": "**A cooldown.** After you sell, you must wait one full day before you can buy again. If you sell on day 4, the next buy can be on day 6 at the earliest. Now being free is not one situation but two: you may have sold **today**, in which case you cannot buy tomorrow, or you may be free and rested. The two have different options, so they need different boxes:"
+  },
+  {
+   "t": "code",
+   "x": "            buy (- price)\n [ RESTED ] ------------> [ HOLD ]\n     ^                        |\n     |                        | sell (+ price)\n     |      wait a day        v\n     +------------------- [ SOLD TODAY ]\n\nRESTED and HOLD also have an arrow to themselves: do nothing.\nSOLD TODAY has none: tomorrow you are RESTED, whatever you do."
+  },
+  {
+   "t": "p",
+   "x": "Read the arrows entering each box to get the updates. All three must use **yesterday's** values, so write them on one line:"
+  },
+  {
+   "t": "code",
+   "x": "def with_cooldown(prices):\n    rested, hold, sold = 0, float(\"-inf\"), float(\"-inf\")\n    for p in prices:\n        rested, hold, sold = (max(rested, sold),\n                              max(hold, rested - p),\n                              hold + p)\n        print(p, rested, hold, sold)\n    return max(rested, sold)\n\nprint(with_cooldown([1, 4, 6, 2, 7]))",
+   "out": "1 0 -1 -inf\n4 0 -1 3\n6 3 -1 5\n2 5 1 1\n7 5 1 8\n8",
+   "cap": "Each line shows the price, then RESTED, HOLD and SOLD TODAY."
+  },
+  {
+   "t": "p",
+   "x": "Without the rule you could earn 10 here: buy at 1, sell at 6, buy at 2 the next day and sell at 7. But the 2 comes right after the sale at 6, so that plan is not allowed. The best is 8: sell at 4 instead, wait through the 6, then buy at 2 and sell at 7. Selling earlier and for less can be right, which is why no simple greedy rule works."
+  },
+  {
+   "t": "note",
+   "k": "tip",
+   "x": "There is a shorter way to write a one-day cooldown. Keep the two boxes FREE and HOLD, but when you buy on day `i`, use the FREE value from **two** days earlier instead of one: `hold[i] = max(hold[i - 1], free[i - 2] - prices[i])`. If you were free by the end of day `i - 2`, then any sale was on day `i - 2` or before, so the waiting day is over."
+  },
+  {
+   "t": "h",
+   "x": "Reducing the table to a few variables"
+  },
+  {
+   "t": "p",
+   "x": "In every version, today's boxes are filled from yesterday's boxes only. So a table with one row per day is more than you need: one number per box is enough, and it is overwritten each day. The space goes from `O(n)` to `O(1)`, or from `O(n·k)` to `O(k)` with a limit."
+  },
+  {
+   "t": "p",
+   "x": "That raises a question about the **order** of updates. In the two-box version, what happens if you write the updates on separate lines, so that `hold` already sees today's new `free`?"
+  },
+  {
+   "t": "code",
+   "x": "def together(prices):\n    free, hold = 0, float(\"-inf\")\n    for p in prices:\n        free, hold = max(free, hold + p), max(hold, free - p)\n    return free\n\ndef one_by_one(prices):\n    free, hold = 0, float(\"-inf\")\n    for p in prices:\n        free = max(free, hold + p)\n        hold = max(hold, free - p)    # sees today's free\n    return free\n\ndef cooldown_one_by_one(prices):      # wrong\n    rested, hold, sold = 0, float(\"-inf\"), float(\"-inf\")\n    for p in prices:\n        sold = hold + p\n        rested = max(rested, sold)    # sees today's sale\n        hold = max(hold, rested - p)\n    return max(rested, sold)\n\na = [3, 8, 5, 10, 6]\nprint(together(a), one_by_one(a))\nprint(cooldown_one_by_one([1, 4, 6, 2, 7]), \"should be 8\")",
+   "out": "10 10\n10 should be 8",
+   "cap": "Harmless for two boxes, wrong with a cooldown."
+  },
+  {
+   "t": "p",
+   "x": "For the two-box version it makes no difference. Seeing today's `free` means selling and buying back on the same day at the same price, which leaves you with the same share and the same money as simply holding. With a fee it is even worse than holding, so `max` ignores it. With a cooldown it is **not** harmless, because it skips the waiting day, and the code above wrongly reports 10."
+  },
+  {
+   "t": "note",
+   "k": "tip",
+   "x": "If you are not sure whether the order matters, put all the updates on one line. Python works out the whole right-hand side first, so every box sees yesterday's values."
+  },
+  {
+   "t": "note",
+   "k": "ask",
+   "x": "A common follow-up is \"which days would you trade on?\". Two variables cannot tell you. Keep the full table with one row per day, then walk back from the last day: whenever a box's value came from a buy or a sell arrow rather than from doing nothing, that was a trading day."
+  },
+  {
+   "t": "h",
+   "x": "When k is large"
+  },
+  {
+   "t": "p",
+   "x": "With at most `k` transactions the time is `O(n·k)`. What if `k` is a billion and there are only ten days? A transaction that earns anything needs a buying day and a later selling day. If two transactions share a day (you sell and buy back on the same day), they can be joined into one. So the best plan never needs more than `n // 2` transactions, where `//` is division rounded down."
+  },
+  {
+   "t": "p",
+   "x": "Whenever `k >= n // 2`, the limit changes nothing. You can then switch to the greedy sum of rises, or simply cut `k` down to `n // 2`:"
+  },
+  {
+   "t": "code",
+   "x": "def best_limited(prices, k):\n    k = min(k, len(prices) // 2)\n    free = [0] * (k + 1)\n    hold = [float(\"-inf\")] * (k + 1)\n    for p in prices:\n        for t in range(1, k + 1):\n            hold[t] = max(hold[t], free[t - 1] - p)\n            free[t] = max(free[t], hold[t] + p)\n    return free[k]\n\nprices = [1, 5, 2, 6, 3, 7]\nprint([best_limited(prices, k) for k in [1, 2, 3, 4, 10**9]])",
+   "out": "[6, 9, 12, 12, 12]",
+   "cap": "Six days: more than 3 transactions never helps."
+  },
+  {
+   "t": "note",
+   "k": "gotcha",
+   "x": "Without this line, `k = 10**9` would try to build two lists with a billion entries before it even looks at a price. Always ask what happens when a limit in the problem is far bigger than the data."
+  },
+  {
+   "t": "h",
+   "x": "All the versions side by side"
+  },
+  {
+   "t": "table",
+   "head": [
+    "Rule",
+    "State",
+    "What changes",
+    "Time",
+    "Space"
+   ],
+   "rows": [
+    [
+     "One transaction",
+     "cheapest so far",
+     "`hold = max(hold, -p)`",
+     "O(n)",
+     "O(1)"
+    ],
+    [
+     "Unlimited",
+     "free, hold",
+     "nothing: the basic machine",
+     "O(n)",
+     "O(1)"
+    ],
+    [
+     "At most 2",
+     "4 boxes in a chain",
+     "buy from the previous box",
+     "O(n)",
+     "O(1)"
+    ],
+    [
+     "At most k",
+     "2 lists of k boxes",
+     "same, with a loop over `t`",
+     "O(n·k)",
+     "O(k)"
+    ],
+    [
+     "Fee",
+     "free, hold",
+     "sell gives `p - fee`",
+     "O(n)",
+     "O(1)"
+    ],
+    [
+     "Cooldown of one day",
+     "rested, hold, sold",
+     "buy only from rested",
+     "O(n)",
+     "O(1)"
+    ]
+   ]
+  },
+  {
+   "t": "p",
+   "x": "The first row fits too. With a single transaction you always buy with 0 in your pocket, so `hold` is the best of `-p`, which is just minus the cheapest price so far."
+  },
+  {
+   "t": "p",
+   "x": "When you meet a new version, do not search your memory for a formula. Ask which situations have different options tomorrow, draw one box for each, draw the arrows with their prices, and write one `max` per box."
+  },
+  {
+   "t": "drill",
+   "lvl": "easy",
+   "title": "Best time to buy and sell stock",
+   "tag": "one pass",
+   "stmt": "`prices[i]` is the price of a share on day `i`. You may buy once and sell once on a later day. Write `max_profit_one(prices)` that returns the largest possible profit. If no trade makes a profit, or there are fewer than two days, return 0. Prices are whole numbers, `0` or more, and `n` is the number of days.",
+   "ex": "prices = [7, 2, 5, 1, 6, 4]  ->  5   (buy at 1, sell at 6)\nprices = [9, 6, 4, 1]  ->  0\nprices = [9, 1, 4]  ->  3",
+   "hint": "Suppose you must sell today. On which earlier day would you like to have bought?",
+   "approaches": [
+    {
+     "name": "Try every pair of days",
+     "idea": "Check each buying day with each later selling day, and keep the best difference.",
+     "code": "def max_profit_one(prices):\n    best = 0\n    n = len(prices)\n    for i in range(n):\n        for j in range(i + 1, n):\n            best = max(best, prices[j] - prices[i])\n    return best",
+     "time": "O(n²)",
+     "space": "O(1)",
+     "why": "There are `n(n - 1) / 2` pairs, so the time is `O(n²)`. Only the best profit is stored.",
+     "test": "assert max_profit_one([7, 2, 5, 1, 6, 4]) == 5\nassert max_profit_one([9, 6, 4, 1]) == 0\nassert max_profit_one([9, 1, 4]) == 3\nassert max_profit_one([]) == 0\nassert max_profit_one([5]) == 0\nassert max_profit_one([3, 3, 3]) == 0\nassert max_profit_one([1, 2]) == 1\nassert max_profit_one([2, 8, 1, 5]) == 6\nassert max_profit_one(list(range(200))) == 199\n\nimport random\n\ndef _brute(a, start, left, fee, gap):\n    # Try every buy day i and sell day j, then continue after j.\n    best = 0\n    if left == 0:\n        return 0\n    for i in range(start, len(a)):\n        for j in range(i + 1, len(a)):\n            rest = _brute(a, j + gap, left - 1, fee, gap)\n            best = max(best, a[j] - a[i] - fee + rest)\n    return best\n\n_rng = random.Random(1)\n\nfor _ in range(100):\n    _a = [_rng.randint(0, 30) for _ in range(_rng.randint(0, 12))]\n    assert max_profit_one(_a) == _brute(_a, 0, 1, 0, 0), _a"
+    },
+    {
+     "name": "Best price still to come",
+     "idea": "Fix the buying day instead. The best day to sell is the one with the highest price after it. Work out `highest[i]`, the highest price from day `i` to the end, with one pass from the right. Then try each buying day once.",
+     "code": "def max_profit_one(prices):\n    n = len(prices)\n    highest = prices[:]\n    for i in range(n - 2, -1, -1):\n        highest[i] = max(highest[i], highest[i + 1])\n    best = 0\n    for i in range(n):\n        best = max(best, highest[i] - prices[i])\n    return best",
+     "time": "O(n)",
+     "space": "O(n)",
+     "why": "Two separate passes of `n` steps make `O(n)`. The inner loop of the first approach is gone, because the best partner for each day is looked up instead of searched for. The price of that is the extra list of `n` numbers.",
+     "test": "assert max_profit_one([7, 2, 5, 1, 6, 4]) == 5\nassert max_profit_one([9, 6, 4, 1]) == 0\nassert max_profit_one([9, 1, 4]) == 3\nassert max_profit_one([]) == 0\nassert max_profit_one([5]) == 0\nassert max_profit_one([3, 3, 3]) == 0\nassert max_profit_one([1, 2]) == 1\nassert max_profit_one([2, 8, 1, 5]) == 6\nassert max_profit_one(list(range(200))) == 199\n\nimport random\n\ndef _brute(a, start, left, fee, gap):\n    # Try every buy day i and sell day j, then continue after j.\n    best = 0\n    if left == 0:\n        return 0\n    for i in range(start, len(a)):\n        for j in range(i + 1, len(a)):\n            rest = _brute(a, j + gap, left - 1, fee, gap)\n            best = max(best, a[j] - a[i] - fee + rest)\n    return best\n\n_rng = random.Random(1)\n\nfor _ in range(100):\n    _a = [_rng.randint(0, 30) for _ in range(_rng.randint(0, 12))]\n    assert max_profit_one(_a) == _brute(_a, 0, 1, 0, 0), _a"
+    },
+    {
+     "name": "Cheapest price so far",
+     "idea": "Fix the selling day, so the partner lies in the past. The cheapest price so far can be kept in one variable while you walk through the days.",
+     "code": "def max_profit_one(prices):\n    cheapest = float(\"inf\")\n    best = 0\n    for p in prices:\n        best = max(best, p - cheapest)\n        cheapest = min(cheapest, p)\n    return best",
+     "time": "O(n)",
+     "space": "O(1)",
+     "why": "One pass with two comparisons per day is `O(n)`. Looking backwards instead of forwards means the summary can be built along the way, so one variable replaces the list. Starting `cheapest` at infinity makes the first day's profit minus infinity, which never wins.",
+     "test": "assert max_profit_one([7, 2, 5, 1, 6, 4]) == 5\nassert max_profit_one([9, 6, 4, 1]) == 0\nassert max_profit_one([9, 1, 4]) == 3\nassert max_profit_one([]) == 0\nassert max_profit_one([5]) == 0\nassert max_profit_one([3, 3, 3]) == 0\nassert max_profit_one([1, 2]) == 1\nassert max_profit_one([2, 8, 1, 5]) == 6\nassert max_profit_one(list(range(200))) == 199\n\nimport random\n\ndef _brute(a, start, left, fee, gap):\n    # Try every buy day i and sell day j, then continue after j.\n    best = 0\n    if left == 0:\n        return 0\n    for i in range(start, len(a)):\n        for j in range(i + 1, len(a)):\n            rest = _brute(a, j + gap, left - 1, fee, gap)\n            best = max(best, a[j] - a[i] - fee + rest)\n    return best\n\n_rng = random.Random(1)\n\nfor _ in range(100):\n    _a = [_rng.randint(0, 30) for _ in range(_rng.randint(0, 12))]\n    assert max_profit_one(_a) == _brute(_a, 0, 1, 0, 0), _a"
+    }
+   ],
+   "takeaway": "Fix one end of a pair, and carry the best partner seen so far.",
+   "bench": "def bench(n):\n    \"\"\"n: number of days\"\"\"\n    a = [random.randint(0, 10 * n) for _ in range(n)]\n    up = list(range(n))\n    down = up[::-1]\n    return [lambda: max_profit_one(a), lambda: max_profit_one(up),\n            lambda: max_profit_one(down)]"
+  },
+  {
+   "t": "drill",
+   "lvl": "medium",
+   "title": "Best time to buy and sell stock II",
+   "tag": "greedy, state machine",
+   "stmt": "`prices[i]` is the price of a share on day `i`. You may make as many transactions as you like, but you can hold at most one share at a time, so you must sell before buying again. Selling and buying on the same day is allowed. Write `max_profit_many(prices)` that returns the largest possible total profit, or 0 if no trade helps. `prices` may be empty.",
+   "ex": "prices = [7, 2, 5, 1, 6, 4]  ->  8   (2 to 5, then 1 to 6)\nprices = [1, 2, 3, 4]  ->  3\nprices = [4, 3, 2]  ->  0",
+   "hint": "Compare buying at 1 and selling at 4 over three days with trading on each of those days separately. What do you notice about the profit?",
+   "approaches": [
+    {
+     "name": "Plain recursion",
+     "idea": "Let `f(day, holding)` be the most you can still gain from `day` onwards. Each day, either do nothing or make the one allowed move: sell if you are holding, buy if you are not.",
+     "code": "def max_profit_many(prices):\n    def f(day, holding):\n        if day == len(prices):\n            return 0\n        wait = f(day + 1, holding)\n        if holding:\n            act = prices[day] + f(day + 1, False)\n        else:\n            act = -prices[day] + f(day + 1, True)\n        return max(wait, act)\n\n    return f(0, False)",
+     "time": "O(2ⁿ)",
+     "space": "O(n)",
+     "why": "Two calls per day for `n` days makes about `2^(n + 1)` calls, which is `O(2ⁿ)`. The stack has one call per day.",
+     "test": "assert max_profit_many([7, 2, 5, 1, 6, 4]) == 8\nassert max_profit_many([1, 2, 3, 4]) == 3\nassert max_profit_many([4, 3, 2]) == 0\nassert max_profit_many([]) == 0\nassert max_profit_many([5]) == 0\nassert max_profit_many([3, 3, 3]) == 0\nassert max_profit_many([3, 8, 5, 10, 6]) == 10\nassert max_profit_many([2, 4, 3, 9]) == 8\nassert max_profit_many([1, 9] * 8) == 64\n\nimport random\n\ndef _brute(a, start, left, fee, gap):\n    # Try every buy day i and sell day j, then continue after j.\n    best = 0\n    if left == 0:\n        return 0\n    for i in range(start, len(a)):\n        for j in range(i + 1, len(a)):\n            rest = _brute(a, j + gap, left - 1, fee, gap)\n            best = max(best, a[j] - a[i] - fee + rest)\n    return best\n\n_rng = random.Random(1)\n\nfor _ in range(60):\n    _a = [_rng.randint(0, 20) for _ in range(_rng.randint(0, 8))]\n    assert max_profit_many(_a) == _brute(_a, 0, 99, 0, 0), _a"
+    },
+    {
+     "name": "Memoised recursion",
+     "idea": "There are only two states per day, holding or not. Cache them.",
+     "code": "from functools import lru_cache\n\ndef max_profit_many(prices):\n    @lru_cache(maxsize=None)\n    def f(day, holding):\n        if day == len(prices):\n            return 0\n        wait = f(day + 1, holding)\n        if holding:\n            act = prices[day] + f(day + 1, False)\n        else:\n            act = -prices[day] + f(day + 1, True)\n        return max(wait, act)\n\n    return f(0, False)",
+     "time": "O(n)",
+     "space": "O(n)",
+     "why": "At most `2(n + 1)` states with two look-ups each, so the time falls to `O(n)`. The cache and the call stack both grow with `n`.",
+     "test": "assert max_profit_many([7, 2, 5, 1, 6, 4]) == 8\nassert max_profit_many([1, 2, 3, 4]) == 3\nassert max_profit_many([4, 3, 2]) == 0\nassert max_profit_many([]) == 0\nassert max_profit_many([5]) == 0\nassert max_profit_many([3, 3, 3]) == 0\nassert max_profit_many([3, 8, 5, 10, 6]) == 10\nassert max_profit_many([2, 4, 3, 9]) == 8\nassert max_profit_many([1, 9] * 8) == 64\n\nimport random\n\ndef _brute(a, start, left, fee, gap):\n    # Try every buy day i and sell day j, then continue after j.\n    best = 0\n    if left == 0:\n        return 0\n    for i in range(start, len(a)):\n        for j in range(i + 1, len(a)):\n            rest = _brute(a, j + gap, left - 1, fee, gap)\n            best = max(best, a[j] - a[i] - fee + rest)\n    return best\n\n_rng = random.Random(1)\n\nfor _ in range(60):\n    _a = [_rng.randint(0, 20) for _ in range(_rng.randint(0, 8))]\n    assert max_profit_many(_a) == _brute(_a, 0, 99, 0, 0), _a"
+    },
+    {
+     "name": "Two variables",
+     "idea": "Go forwards through the days with one number for each box of the state machine: the most money while free, and the most money while holding.",
+     "code": "def max_profit_many(prices):\n    free, hold = 0, float(\"-inf\")\n    for p in prices:\n        free, hold = max(free, hold + p), max(hold, free - p)\n    return free",
+     "time": "O(n)",
+     "space": "O(1)",
+     "why": "Two comparisons per day: `O(n)`. Each day needs only the two numbers from the day before, so the cache and the recursion disappear and the space is `O(1)`. This is the version that adapts to fees, limits and waiting days.",
+     "test": "assert max_profit_many([7, 2, 5, 1, 6, 4]) == 8\nassert max_profit_many([1, 2, 3, 4]) == 3\nassert max_profit_many([4, 3, 2]) == 0\nassert max_profit_many([]) == 0\nassert max_profit_many([5]) == 0\nassert max_profit_many([3, 3, 3]) == 0\nassert max_profit_many([3, 8, 5, 10, 6]) == 10\nassert max_profit_many([2, 4, 3, 9]) == 8\nassert max_profit_many([1, 9] * 8) == 64\n\nimport random\n\ndef _brute(a, start, left, fee, gap):\n    # Try every buy day i and sell day j, then continue after j.\n    best = 0\n    if left == 0:\n        return 0\n    for i in range(start, len(a)):\n        for j in range(i + 1, len(a)):\n            rest = _brute(a, j + gap, left - 1, fee, gap)\n            best = max(best, a[j] - a[i] - fee + rest)\n    return best\n\n_rng = random.Random(1)\n\nfor _ in range(60):\n    _a = [_rng.randint(0, 20) for _ in range(_rng.randint(0, 8))]\n    assert max_profit_many(_a) == _brute(_a, 0, 99, 0, 0), _a"
+    },
+    {
+     "name": "Add every rise",
+     "idea": "Any trade's profit is the sum of the daily changes while you hold the share. With no limit and no fee you can hold a share on exactly the rising days, so add up all the rises and ignore the falls.",
+     "code": "def max_profit_many(prices):\n    total = 0\n    for i in range(1, len(prices)):\n        rise = prices[i] - prices[i - 1]\n        if rise > 0:\n            total += rise\n    return total",
+     "time": "O(n)",
+     "space": "O(1)",
+     "why": "One pass with one subtraction per day is `O(n)`, with a single running total. The order is the same as with two variables, but the code is simpler. It relies on trades being free and unlimited, so it does not carry over to the problems that follow.",
+     "test": "assert max_profit_many([7, 2, 5, 1, 6, 4]) == 8\nassert max_profit_many([1, 2, 3, 4]) == 3\nassert max_profit_many([4, 3, 2]) == 0\nassert max_profit_many([]) == 0\nassert max_profit_many([5]) == 0\nassert max_profit_many([3, 3, 3]) == 0\nassert max_profit_many([3, 8, 5, 10, 6]) == 10\nassert max_profit_many([2, 4, 3, 9]) == 8\nassert max_profit_many([1, 9] * 8) == 64\n\nimport random\n\ndef _brute(a, start, left, fee, gap):\n    # Try every buy day i and sell day j, then continue after j.\n    best = 0\n    if left == 0:\n        return 0\n    for i in range(start, len(a)):\n        for j in range(i + 1, len(a)):\n            rest = _brute(a, j + gap, left - 1, fee, gap)\n            best = max(best, a[j] - a[i] - fee + rest)\n    return best\n\n_rng = random.Random(1)\n\nfor _ in range(60):\n    _a = [_rng.randint(0, 20) for _ in range(_rng.randint(0, 8))]\n    assert max_profit_many(_a) == _brute(_a, 0, 99, 0, 0), _a"
+    }
+   ],
+   "takeaway": "When a long gain splits exactly into small independent gains, take every positive small one.",
+   "bench": "def bench(n):\n    \"\"\"n: number of days\"\"\"\n    a = [random.randint(0, 1000) for _ in range(n)]\n    up = list(range(n))\n    return [lambda: max_profit_many(a), lambda: max_profit_many(up)]"
+  },
+  {
+   "t": "drill",
+   "lvl": "hard",
+   "title": "Best time to buy and sell stock III",
+   "tag": "limit of two",
+   "stmt": "`prices[i]` is the price of a share on day `i`. You may make **at most two** transactions, holding at most one share at a time. Selling and buying on the same day is allowed. Write `max_profit_two(prices)` that returns the largest possible total profit, or 0 if no trade helps. `prices` may be empty, and `n` is the number of days.",
+   "ex": "prices = [3, 8, 5, 10, 1, 4]  ->  10   (3 to 8, then 5 to 10)\nprices = [1, 2, 3, 4]  ->  3   (one transaction is enough)\nprices = [6, 5, 2]  ->  0",
+   "hint": "List the situations you can be in: nothing done, holding the first share, sold once, holding the second share, sold twice. How do you get from one to the next?",
+   "approaches": [
+    {
+     "name": "Plain recursion",
+     "idea": "Add the number of transactions left to the state: `f(day, holding, left)`. Selling finishes a transaction, so it lowers `left` by one. When nothing is left, stop.",
+     "code": "def max_profit_two(prices):\n    def f(day, holding, left):\n        if day == len(prices) or left == 0:\n            return 0\n        wait = f(day + 1, holding, left)\n        if holding:\n            act = prices[day] + f(day + 1, False, left - 1)\n        else:\n            act = -prices[day] + f(day + 1, True, left)\n        return max(wait, act)\n\n    return f(0, False, 2)",
+     "time": "O(n⁴)",
+     "space": "O(n)",
+     "why": "This looks like `2ⁿ`, but the limit holds it back. A plan is a choice of at most 4 trading days (buy, sell, buy, sell) out of `n`, and there are about `n⁴ / 24` ways to choose 4 days. The number of calls grows in the same way, so the time is `O(n⁴)`. The stack has one call per day.",
+     "test": "assert max_profit_two([3, 8, 5, 10, 1, 4]) == 10\nassert max_profit_two([1, 2, 3, 4]) == 3\nassert max_profit_two([6, 5, 2]) == 0\nassert max_profit_two([]) == 0\nassert max_profit_two([5]) == 0\nassert max_profit_two([2, 7]) == 5\nassert max_profit_two([1, 5, 2, 6, 3, 7]) == 9\nassert max_profit_two([4, 4, 4, 4]) == 0\nassert max_profit_two([2, 1, 9, 3, 8, 0, 4]) == 13\nassert max_profit_two([1, 9] * 6) == 16\n\nimport random\n\ndef _brute(a, start, left, fee, gap):\n    # Try every buy day i and sell day j, then continue after j.\n    best = 0\n    if left == 0:\n        return 0\n    for i in range(start, len(a)):\n        for j in range(i + 1, len(a)):\n            rest = _brute(a, j + gap, left - 1, fee, gap)\n            best = max(best, a[j] - a[i] - fee + rest)\n    return best\n\n_rng = random.Random(1)\n\nfor _ in range(60):\n    _a = [_rng.randint(0, 20) for _ in range(_rng.randint(0, 9))]\n    assert max_profit_two(_a) == _brute(_a, 0, 2, 0, 0), _a"
+    },
+    {
+     "name": "Memoised recursion",
+     "idea": "For each day there are at most 2 values of `holding` and 2 useful values of `left`. Cache them.",
+     "code": "from functools import lru_cache\n\ndef max_profit_two(prices):\n    @lru_cache(maxsize=None)\n    def f(day, holding, left):\n        if day == len(prices) or left == 0:\n            return 0\n        wait = f(day + 1, holding, left)\n        if holding:\n            act = prices[day] + f(day + 1, False, left - 1)\n        else:\n            act = -prices[day] + f(day + 1, True, left)\n        return max(wait, act)\n\n    return f(0, False, 2)",
+     "time": "O(n)",
+     "space": "O(n)",
+     "why": "Four useful states per day (plus the finished ones, which return at once) and two look-ups each: `O(n)`. The cache and the call stack grow with `n`.",
+     "test": "assert max_profit_two([3, 8, 5, 10, 1, 4]) == 10\nassert max_profit_two([1, 2, 3, 4]) == 3\nassert max_profit_two([6, 5, 2]) == 0\nassert max_profit_two([]) == 0\nassert max_profit_two([5]) == 0\nassert max_profit_two([2, 7]) == 5\nassert max_profit_two([1, 5, 2, 6, 3, 7]) == 9\nassert max_profit_two([4, 4, 4, 4]) == 0\nassert max_profit_two([2, 1, 9, 3, 8, 0, 4]) == 13\nassert max_profit_two([1, 9] * 6) == 16\n\nimport random\n\ndef _brute(a, start, left, fee, gap):\n    # Try every buy day i and sell day j, then continue after j.\n    best = 0\n    if left == 0:\n        return 0\n    for i in range(start, len(a)):\n        for j in range(i + 1, len(a)):\n            rest = _brute(a, j + gap, left - 1, fee, gap)\n            best = max(best, a[j] - a[i] - fee + rest)\n    return best\n\n_rng = random.Random(1)\n\nfor _ in range(60):\n    _a = [_rng.randint(0, 20) for _ in range(_rng.randint(0, 9))]\n    assert max_profit_two(_a) == _brute(_a, 0, 2, 0, 0), _a"
+    },
+    {
+     "name": "Split the days in two",
+     "idea": "Two transactions do not overlap, so some day separates them. `left[i]` is the best single transaction within days 0 to `i`. Then walk from the right, keeping the highest price to come and the best single transaction from day `i` on, and add the two halves.",
+     "code": "def max_profit_two(prices):\n    n = len(prices)\n    left = [0] * n\n    cheapest = float(\"inf\")\n    for i in range(n):\n        cheapest = min(cheapest, prices[i])\n        today = prices[i] - cheapest\n        left[i] = max(left[i - 1] if i else 0, today)\n    best = right = 0\n    highest = float(\"-inf\")\n    for i in range(n - 1, -1, -1):\n        highest = max(highest, prices[i])\n        right = max(right, highest - prices[i])\n        best = max(best, left[i] + right)\n    return best",
+     "time": "O(n)",
+     "space": "O(n)",
+     "why": "Two passes of `n` steps: `O(n)` time. The list `left` holds `n` numbers, so the space is still `O(n)`, but there is no recursion. Both halves may use day `i`, which is fine because selling and buying on the same day is allowed.",
+     "test": "assert max_profit_two([3, 8, 5, 10, 1, 4]) == 10\nassert max_profit_two([1, 2, 3, 4]) == 3\nassert max_profit_two([6, 5, 2]) == 0\nassert max_profit_two([]) == 0\nassert max_profit_two([5]) == 0\nassert max_profit_two([2, 7]) == 5\nassert max_profit_two([1, 5, 2, 6, 3, 7]) == 9\nassert max_profit_two([4, 4, 4, 4]) == 0\nassert max_profit_two([2, 1, 9, 3, 8, 0, 4]) == 13\nassert max_profit_two([1, 9] * 6) == 16\n\nimport random\n\ndef _brute(a, start, left, fee, gap):\n    # Try every buy day i and sell day j, then continue after j.\n    best = 0\n    if left == 0:\n        return 0\n    for i in range(start, len(a)):\n        for j in range(i + 1, len(a)):\n            rest = _brute(a, j + gap, left - 1, fee, gap)\n            best = max(best, a[j] - a[i] - fee + rest)\n    return best\n\n_rng = random.Random(1)\n\nfor _ in range(60):\n    _a = [_rng.randint(0, 20) for _ in range(_rng.randint(0, 9))]\n    assert max_profit_two(_a) == _brute(_a, 0, 2, 0, 0), _a"
+    },
+    {
+     "name": "Four variables",
+     "idea": "Keep one number for each box in the chain: the most money after buying once, selling once, buying twice and selling twice. Each box is fed by staying put or by the box before it.",
+     "code": "def max_profit_two(prices):\n    buy1 = buy2 = float(\"-inf\")\n    sell1 = sell2 = 0\n    for p in prices:\n        buy1 = max(buy1, -p)\n        sell1 = max(sell1, buy1 + p)\n        buy2 = max(buy2, sell1 - p)\n        sell2 = max(sell2, buy2 + p)\n    return sell2",
+     "time": "O(n)",
+     "space": "O(1)",
+     "why": "Four comparisons per day is `O(n)`, and four numbers is `O(1)` space, with no list and no recursion. A box may use a value that was updated today, because trading twice at one price changes nothing. That also lets `sell2` cover the case of a single transaction: the second one is bought and sold on the same day for 0.",
+     "test": "assert max_profit_two([3, 8, 5, 10, 1, 4]) == 10\nassert max_profit_two([1, 2, 3, 4]) == 3\nassert max_profit_two([6, 5, 2]) == 0\nassert max_profit_two([]) == 0\nassert max_profit_two([5]) == 0\nassert max_profit_two([2, 7]) == 5\nassert max_profit_two([1, 5, 2, 6, 3, 7]) == 9\nassert max_profit_two([4, 4, 4, 4]) == 0\nassert max_profit_two([2, 1, 9, 3, 8, 0, 4]) == 13\nassert max_profit_two([1, 9] * 6) == 16\n\nimport random\n\ndef _brute(a, start, left, fee, gap):\n    # Try every buy day i and sell day j, then continue after j.\n    best = 0\n    if left == 0:\n        return 0\n    for i in range(start, len(a)):\n        for j in range(i + 1, len(a)):\n            rest = _brute(a, j + gap, left - 1, fee, gap)\n            best = max(best, a[j] - a[i] - fee + rest)\n    return best\n\n_rng = random.Random(1)\n\nfor _ in range(60):\n    _a = [_rng.randint(0, 20) for _ in range(_rng.randint(0, 9))]\n    assert max_profit_two(_a) == _brute(_a, 0, 2, 0, 0), _a"
+    }
+   ],
+   "takeaway": "A small limit becomes a short chain of states, each one fed by the state before it.",
+   "bench": "def bench(n):\n    \"\"\"n: number of days\"\"\"\n    a = [random.randint(0, 1000) for _ in range(n)]\n    up = list(range(n))\n    return [lambda: max_profit_two(a), lambda: max_profit_two(up)]"
+  },
+  {
+   "t": "drill",
+   "lvl": "hard",
+   "title": "Best time to buy and sell stock IV",
+   "tag": "limit of k",
+   "stmt": "`prices[i]` is the price of a share on day `i`. You may make **at most** `k` transactions, holding at most one share at a time. Selling and buying on the same day is allowed. Write `max_profit_k(prices, k)` that returns the largest possible total profit, or 0 if no trade helps. `prices` may be empty, `k >= 0`, and `k` may be far larger than the number of days `n`.",
+   "ex": "prices = [3, 8, 5, 10, 6], k = 1  ->  7   (3 to 10)\nprices = [3, 8, 5, 10, 6], k = 2  ->  10\nprices = [1, 5, 2, 6, 3, 7], k = 1000000000  ->  12",
+   "hint": "Take the chain of states from the two-transaction problem and make it `k` links long. Then ask how many transactions `n` days can ever need.",
+   "approaches": [
+    {
+     "name": "Plain recursion",
+     "idea": "The same three-part state as before: the day, whether you are holding, and how many transactions are left.",
+     "code": "def max_profit_k(prices, k):\n    def f(day, holding, left):\n        if day == len(prices) or left == 0:\n            return 0\n        wait = f(day + 1, holding, left)\n        if holding:\n            act = prices[day] + f(day + 1, False, left - 1)\n        else:\n            act = -prices[day] + f(day + 1, True, left)\n        return max(wait, act)\n\n    return f(0, False, k)",
+     "time": "O(2ⁿ)",
+     "space": "O(n)",
+     "why": "When `k` is at least about `n / 2` the limit never cuts anything off, so both choices are open on every day and there are about `2ⁿ` calls. (A small `k` makes far fewer.) The stack has one call per day.",
+     "test": "assert max_profit_k([3, 8, 5, 10, 6], 1) == 7\nassert max_profit_k([3, 8, 5, 10, 6], 2) == 10\nassert max_profit_k([1, 5, 2, 6, 3, 7], 1000000000) == 12\nassert max_profit_k([3, 8, 5, 10, 6], 0) == 0\nassert max_profit_k([], 3) == 0\nassert max_profit_k([4], 3) == 0\nassert max_profit_k([4, 9], 1) == 5\nassert max_profit_k([9, 4, 1], 2) == 0\nassert max_profit_k([1, 5, 2, 6, 3, 7], 2) == 9\nassert max_profit_k([1, 5, 2, 6, 3, 7], 3) == 12\nassert max_profit_k([1, 9] * 6, 4) == 32\n\nimport random\n\ndef _brute(a, start, left, fee, gap):\n    # Try every buy day i and sell day j, then continue after j.\n    best = 0\n    if left == 0:\n        return 0\n    for i in range(start, len(a)):\n        for j in range(i + 1, len(a)):\n            rest = _brute(a, j + gap, left - 1, fee, gap)\n            best = max(best, a[j] - a[i] - fee + rest)\n    return best\n\n_rng = random.Random(1)\n\nfor _ in range(80):\n    _a = [_rng.randint(0, 20) for _ in range(_rng.randint(0, 8))]\n    _k = _rng.randint(0, 5)\n    assert max_profit_k(_a, _k) == _brute(_a, 0, _k, 0, 0), (_a, _k)"
+    },
+    {
+     "name": "Table of days and transactions",
+     "idea": "Let `free[i][t]` be the most money after the first `i` days with at most `t` finished transactions and no share in hand, and `hold[i][t]` the most while holding the `t`-th share. Each cell comes from the day before. First cut `k` down to `n // 2`, since more can never be used.",
+     "code": "def max_profit_k(prices, k):\n    n = len(prices)\n    k = min(k, n // 2)\n    none = float(\"-inf\")\n    free = [[0] * (k + 1) for _ in range(n + 1)]\n    hold = [[none] * (k + 1) for _ in range(n + 1)]\n    for i, p in enumerate(prices, 1):\n        for t in range(1, k + 1):\n            hold[i][t] = max(hold[i - 1][t],\n                             free[i - 1][t - 1] - p)\n            free[i][t] = max(free[i - 1][t],\n                             hold[i - 1][t] + p)\n    return free[n][k]",
+     "time": "O(n·k)",
+     "space": "O(n·k)",
+     "why": "There are two cells for each day and each `t`, and each compares two earlier ones: `O(n·k)` time, with `k` read as `min(k, n // 2)`. Both tables are stored in full, so the space is `O(n·k)` as well. Every state is settled once instead of once per plan.",
+     "test": "assert max_profit_k([3, 8, 5, 10, 6], 1) == 7\nassert max_profit_k([3, 8, 5, 10, 6], 2) == 10\nassert max_profit_k([1, 5, 2, 6, 3, 7], 1000000000) == 12\nassert max_profit_k([3, 8, 5, 10, 6], 0) == 0\nassert max_profit_k([], 3) == 0\nassert max_profit_k([4], 3) == 0\nassert max_profit_k([4, 9], 1) == 5\nassert max_profit_k([9, 4, 1], 2) == 0\nassert max_profit_k([1, 5, 2, 6, 3, 7], 2) == 9\nassert max_profit_k([1, 5, 2, 6, 3, 7], 3) == 12\nassert max_profit_k([1, 9] * 6, 4) == 32\n\nimport random\n\ndef _brute(a, start, left, fee, gap):\n    # Try every buy day i and sell day j, then continue after j.\n    best = 0\n    if left == 0:\n        return 0\n    for i in range(start, len(a)):\n        for j in range(i + 1, len(a)):\n            rest = _brute(a, j + gap, left - 1, fee, gap)\n            best = max(best, a[j] - a[i] - fee + rest)\n    return best\n\n_rng = random.Random(1)\n\nfor _ in range(80):\n    _a = [_rng.randint(0, 20) for _ in range(_rng.randint(0, 8))]\n    _k = _rng.randint(0, 5)\n    assert max_profit_k(_a, _k) == _brute(_a, 0, _k, 0, 0), (_a, _k)"
+    },
+    {
+     "name": "Two lists",
+     "idea": "Today's row reads only yesterday's row, so keep one list for `free` and one for `hold` and update them in place. Using a value already updated today is harmless, because selling and buying back at the same price changes nothing.",
+     "code": "def max_profit_k(prices, k):\n    k = min(k, len(prices) // 2)     # more can never be used\n    free = [0] * (k + 1)\n    hold = [float(\"-inf\")] * (k + 1)\n    for p in prices:\n        for t in range(1, k + 1):\n            hold[t] = max(hold[t], free[t - 1] - p)\n            free[t] = max(free[t], hold[t] + p)\n    return free[k]",
+     "time": "O(n·k)",
+     "space": "O(k)",
+     "why": "The same two comparisons for each day and each `t`, so `O(n·k)` time, where `k` is at most `n // 2` after the first line. Only two lists of `k + 1` numbers remain, so the space no longer depends on the number of days. Without the first line, a huge `k` would waste time and memory on transactions that cannot happen. (Cleverer methods that merge price rises can reach `O(n log n)`, but this is the answer normally expected.)",
+     "test": "assert max_profit_k([3, 8, 5, 10, 6], 1) == 7\nassert max_profit_k([3, 8, 5, 10, 6], 2) == 10\nassert max_profit_k([1, 5, 2, 6, 3, 7], 1000000000) == 12\nassert max_profit_k([3, 8, 5, 10, 6], 0) == 0\nassert max_profit_k([], 3) == 0\nassert max_profit_k([4], 3) == 0\nassert max_profit_k([4, 9], 1) == 5\nassert max_profit_k([9, 4, 1], 2) == 0\nassert max_profit_k([1, 5, 2, 6, 3, 7], 2) == 9\nassert max_profit_k([1, 5, 2, 6, 3, 7], 3) == 12\nassert max_profit_k([1, 9] * 6, 4) == 32\n\nimport random\n\ndef _brute(a, start, left, fee, gap):\n    # Try every buy day i and sell day j, then continue after j.\n    best = 0\n    if left == 0:\n        return 0\n    for i in range(start, len(a)):\n        for j in range(i + 1, len(a)):\n            rest = _brute(a, j + gap, left - 1, fee, gap)\n            best = max(best, a[j] - a[i] - fee + rest)\n    return best\n\n_rng = random.Random(1)\n\nfor _ in range(80):\n    _a = [_rng.randint(0, 20) for _ in range(_rng.randint(0, 8))]\n    _k = _rng.randint(0, 5)\n    assert max_profit_k(_a, _k) == _brute(_a, 0, _k, 0, 0), (_a, _k)"
+    }
+   ],
+   "takeaway": "A limit adds one dimension to the state, and a limit bigger than the data can use should be cut down first.",
+   "bench": "def bench(n, k):\n    \"\"\"n: number of days, k: transactions allowed (at most half of n)\"\"\"\n    if k > n // 2:\n        return None\n    prices = [random.randint(0, 1000) for _ in range(n)]\n    return lambda: max_profit_k(prices, k)"
+  },
+  {
+   "t": "drill",
+   "lvl": "medium",
+   "title": "Best time to buy and sell stock with transaction fees",
+   "tag": "state machine",
+   "stmt": "`prices[i]` is the price of a share on day `i`. You may make as many transactions as you like, holding at most one share at a time, but each transaction (one buy and its sell together) costs a fixed `fee`. Write `max_profit_fee(prices, fee)` that returns the largest possible total profit after fees, or 0 if no trade helps. `prices` may be empty and `fee >= 0`.",
+   "ex": "prices = [1, 3, 2, 5], fee = 2  ->  2   (1 to 5, one fee)\nprices = [1, 6, 2, 8], fee = 1  ->  9   (1 to 6, then 2 to 8)\nprices = [1, 4, 6], fee = 9  ->  0",
+   "hint": "A fee does not change what you may do next, only what one of the moves is worth. Which arrow in the two-box drawing would you change?",
+   "approaches": [
+    {
+     "name": "Plain recursion",
+     "idea": "The unlimited recursion again, with the state `(day, holding)`. Subtract the fee when you sell, so each finished transaction pays it exactly once.",
+     "code": "def max_profit_fee(prices, fee):\n    def f(day, holding):\n        if day == len(prices):\n            return 0\n        wait = f(day + 1, holding)\n        if holding:\n            act = prices[day] - fee + f(day + 1, False)\n        else:\n            act = -prices[day] + f(day + 1, True)\n        return max(wait, act)\n\n    return f(0, False)",
+     "time": "O(2ⁿ)",
+     "space": "O(n)",
+     "why": "Two choices on each of `n` days makes `O(2ⁿ)` calls. The stack has one call per day.",
+     "test": "assert max_profit_fee([1, 3, 2, 5], 2) == 2\nassert max_profit_fee([1, 6, 2, 8], 1) == 9\nassert max_profit_fee([1, 4, 6], 9) == 0\nassert max_profit_fee([], 1) == 0\nassert max_profit_fee([5], 0) == 0\nassert max_profit_fee([1, 3], 2) == 0\nassert max_profit_fee([1, 2, 3, 4], 0) == 3\nassert max_profit_fee([1, 2, 3, 4], 1) == 2\nassert max_profit_fee([5, 4, 3], 1) == 0\nassert max_profit_fee([1, 9] * 6, 3) == 30\n\nimport random\n\ndef _brute(a, start, left, fee, gap):\n    # Try every buy day i and sell day j, then continue after j.\n    best = 0\n    if left == 0:\n        return 0\n    for i in range(start, len(a)):\n        for j in range(i + 1, len(a)):\n            rest = _brute(a, j + gap, left - 1, fee, gap)\n            best = max(best, a[j] - a[i] - fee + rest)\n    return best\n\n_rng = random.Random(1)\n\nfor _ in range(80):\n    _a = [_rng.randint(0, 20) for _ in range(_rng.randint(0, 8))]\n    _f = _rng.randint(0, 6)\n    assert max_profit_fee(_a, _f) == _brute(_a, 0, 99, _f, 0), (_a, _f)"
+    },
+    {
+     "name": "Table by day",
+     "idea": "Go forwards with two lists. `free[i]` and `hold[i]` are the most money after the first `i` days without and with a share. Each is the better of doing nothing and making the one move that leads there.",
+     "code": "def max_profit_fee(prices, fee):\n    n = len(prices)\n    free = [0] * (n + 1)\n    hold = [float(\"-inf\")] * (n + 1)\n    for i, p in enumerate(prices, 1):\n        free[i] = max(free[i - 1], hold[i - 1] + p - fee)\n        hold[i] = max(hold[i - 1], free[i - 1] - p)\n    return free[n]",
+     "time": "O(n)",
+     "space": "O(n)",
+     "why": "Two states per day, each filled once with one comparison: `O(n)` time instead of exponential. The two lists hold `n + 1` numbers each.",
+     "test": "assert max_profit_fee([1, 3, 2, 5], 2) == 2\nassert max_profit_fee([1, 6, 2, 8], 1) == 9\nassert max_profit_fee([1, 4, 6], 9) == 0\nassert max_profit_fee([], 1) == 0\nassert max_profit_fee([5], 0) == 0\nassert max_profit_fee([1, 3], 2) == 0\nassert max_profit_fee([1, 2, 3, 4], 0) == 3\nassert max_profit_fee([1, 2, 3, 4], 1) == 2\nassert max_profit_fee([5, 4, 3], 1) == 0\nassert max_profit_fee([1, 9] * 6, 3) == 30\n\nimport random\n\ndef _brute(a, start, left, fee, gap):\n    # Try every buy day i and sell day j, then continue after j.\n    best = 0\n    if left == 0:\n        return 0\n    for i in range(start, len(a)):\n        for j in range(i + 1, len(a)):\n            rest = _brute(a, j + gap, left - 1, fee, gap)\n            best = max(best, a[j] - a[i] - fee + rest)\n    return best\n\n_rng = random.Random(1)\n\nfor _ in range(80):\n    _a = [_rng.randint(0, 20) for _ in range(_rng.randint(0, 8))]\n    _f = _rng.randint(0, 6)\n    assert max_profit_fee(_a, _f) == _brute(_a, 0, 99, _f, 0), (_a, _f)"
+    },
+    {
+     "name": "Two variables",
+     "idea": "Each day reads only the day before, so two numbers are enough.",
+     "code": "def max_profit_fee(prices, fee):\n    free, hold = 0, float(\"-inf\")\n    for p in prices:\n        free, hold = (max(free, hold + p - fee),\n                      max(hold, free - p))\n    return free",
+     "time": "O(n)",
+     "space": "O(1)",
+     "why": "The same two comparisons per day, so `O(n)` time. Two variables replace the two lists, so the extra space is `O(1)`. `free` never drops below its starting value 0, so when the fee is too high for any trade the answer is 0 by itself.",
+     "test": "assert max_profit_fee([1, 3, 2, 5], 2) == 2\nassert max_profit_fee([1, 6, 2, 8], 1) == 9\nassert max_profit_fee([1, 4, 6], 9) == 0\nassert max_profit_fee([], 1) == 0\nassert max_profit_fee([5], 0) == 0\nassert max_profit_fee([1, 3], 2) == 0\nassert max_profit_fee([1, 2, 3, 4], 0) == 3\nassert max_profit_fee([1, 2, 3, 4], 1) == 2\nassert max_profit_fee([5, 4, 3], 1) == 0\nassert max_profit_fee([1, 9] * 6, 3) == 30\n\nimport random\n\ndef _brute(a, start, left, fee, gap):\n    # Try every buy day i and sell day j, then continue after j.\n    best = 0\n    if left == 0:\n        return 0\n    for i in range(start, len(a)):\n        for j in range(i + 1, len(a)):\n            rest = _brute(a, j + gap, left - 1, fee, gap)\n            best = max(best, a[j] - a[i] - fee + rest)\n    return best\n\n_rng = random.Random(1)\n\nfor _ in range(80):\n    _a = [_rng.randint(0, 20) for _ in range(_rng.randint(0, 8))]\n    _f = _rng.randint(0, 6)\n    assert max_profit_fee(_a, _f) == _brute(_a, 0, 99, _f, 0), (_a, _f)"
+    }
+   ],
+   "takeaway": "A cost on a move changes an arrow, not the set of states.",
+   "bench": "def bench(n):\n    \"\"\"n: number of days\"\"\"\n    prices = [random.randint(0, 1000) for _ in range(n)]\n    return lambda: max_profit_fee(prices, 50)"
+  },
+  {
+   "t": "drill",
+   "lvl": "medium",
+   "title": "Best time to buy and sell stock with cooldown",
+   "tag": "state machine",
+   "stmt": "`prices[i]` is the price of a share on day `i`. You may make as many transactions as you like, holding at most one share at a time, but after selling you must wait one full day: if you sell on day `i`, you cannot buy on day `i` or on day `i + 1`. Write `max_profit_cooldown(prices)` that returns the largest possible total profit, or 0 if no trade helps. `prices` may be empty.",
+   "ex": "prices = [1, 4, 6, 2, 7]  ->  8   (1 to 4, wait, 2 to 7)\nprices = [1, 2, 3, 0, 2]  ->  3   (1 to 2, wait, 0 to 2)\nprices = [5, 3, 1]  ->  0",
+   "hint": "\"Not holding a share\" now covers two situations with different rules for tomorrow. Split it.",
+   "approaches": [
+    {
+     "name": "Plain recursion",
+     "idea": "Use the state `(day, holding)`. When you sell on `day`, the next day on which you can do anything is `day + 2`, so jump there. That can go one past the end, so the base case checks for `day` at or beyond the last day.",
+     "code": "def max_profit_cooldown(prices):\n    def f(day, holding):\n        if day >= len(prices):\n            return 0\n        wait = f(day + 1, holding)\n        if holding:\n            act = prices[day] + f(day + 2, False)\n        else:\n            act = -prices[day] + f(day + 1, True)\n        return max(wait, act)\n\n    return f(0, False)",
+     "time": "O(2ⁿ)",
+     "space": "O(n)",
+     "why": "At most two calls per day over `n` days, so `O(2ⁿ)` is an upper bound (skipping a day after a sale brings the real growth down to about `1.75ⁿ`, which is still exponential). The stack is at most about `n` calls deep.",
+     "test": "assert max_profit_cooldown([1, 4, 6, 2, 7]) == 8\nassert max_profit_cooldown([1, 2, 3, 0, 2]) == 3\nassert max_profit_cooldown([5, 3, 1]) == 0\nassert max_profit_cooldown([]) == 0\nassert max_profit_cooldown([4]) == 0\nassert max_profit_cooldown([1, 5]) == 4\nassert max_profit_cooldown([2, 2, 2]) == 0\nassert max_profit_cooldown([1, 2, 3, 4]) == 3\nassert max_profit_cooldown([1, 9, 1, 9]) == 8\nassert max_profit_cooldown([1, 9, 5, 1, 9]) == 16\nassert max_profit_cooldown([6, 1, 3, 2, 4, 7]) == 6\n\nimport random\n\ndef _brute(a, start, left, fee, gap):\n    # Try every buy day i and sell day j, then continue after j.\n    best = 0\n    if left == 0:\n        return 0\n    for i in range(start, len(a)):\n        for j in range(i + 1, len(a)):\n            rest = _brute(a, j + gap, left - 1, fee, gap)\n            best = max(best, a[j] - a[i] - fee + rest)\n    return best\n\n_rng = random.Random(1)\n\nfor _ in range(80):\n    _a = [_rng.randint(0, 20) for _ in range(_rng.randint(0, 9))]\n    assert max_profit_cooldown(_a) == _brute(_a, 0, 99, 0, 2), _a"
+    },
+    {
+     "name": "Table by day",
+     "idea": "Go forwards. To buy on day `i` you must have been free at the end of day `i - 2`, so that any sale is at least two days old. In the code the lists are shifted by one: `free[i]` is the value after the first `i` days. That makes day `i - 2` into `free[i - 2]` when today is the `i`-th day.",
+     "code": "def max_profit_cooldown(prices):\n    n = len(prices)\n    free = [0] * (n + 1)\n    hold = [float(\"-inf\")] * (n + 1)\n    for i, p in enumerate(prices, 1):\n        free[i] = max(free[i - 1], hold[i - 1] + p)\n        rested = free[i - 2] if i >= 2 else 0\n        hold[i] = max(hold[i - 1], rested - p)\n    return free[n]",
+     "time": "O(n)",
+     "space": "O(n)",
+     "why": "Two states per day with constant work each gives `O(n)` time. The lists hold `n + 1` numbers each. The waiting day costs nothing extra: it only changes which earlier cell is read.",
+     "test": "assert max_profit_cooldown([1, 4, 6, 2, 7]) == 8\nassert max_profit_cooldown([1, 2, 3, 0, 2]) == 3\nassert max_profit_cooldown([5, 3, 1]) == 0\nassert max_profit_cooldown([]) == 0\nassert max_profit_cooldown([4]) == 0\nassert max_profit_cooldown([1, 5]) == 4\nassert max_profit_cooldown([2, 2, 2]) == 0\nassert max_profit_cooldown([1, 2, 3, 4]) == 3\nassert max_profit_cooldown([1, 9, 1, 9]) == 8\nassert max_profit_cooldown([1, 9, 5, 1, 9]) == 16\nassert max_profit_cooldown([6, 1, 3, 2, 4, 7]) == 6\n\nimport random\n\ndef _brute(a, start, left, fee, gap):\n    # Try every buy day i and sell day j, then continue after j.\n    best = 0\n    if left == 0:\n        return 0\n    for i in range(start, len(a)):\n        for j in range(i + 1, len(a)):\n            rest = _brute(a, j + gap, left - 1, fee, gap)\n            best = max(best, a[j] - a[i] - fee + rest)\n    return best\n\n_rng = random.Random(1)\n\nfor _ in range(80):\n    _a = [_rng.randint(0, 20) for _ in range(_rng.randint(0, 9))]\n    assert max_profit_cooldown(_a) == _brute(_a, 0, 99, 0, 2), _a"
+    },
+    {
+     "name": "Three variables",
+     "idea": "Use the three boxes of the drawing: rested (free to buy), holding, and sold today. Update all three at once from yesterday's values. You can only enter `hold` from `rested`, which is what forces the waiting day.",
+     "code": "def max_profit_cooldown(prices):\n    rested, hold, sold = 0, float(\"-inf\"), float(\"-inf\")\n    for p in prices:\n        rested, hold, sold = (max(rested, sold),\n                              max(hold, rested - p),\n                              hold + p)\n    return max(rested, sold)",
+     "time": "O(n)",
+     "space": "O(1)",
+     "why": "Three small updates per day is `O(n)`, and three numbers replace the lists, so the space is `O(1)`. The answer looks at both boxes without a share, because the last sale may be on the very last day. For an empty list, `rested` is still 0.",
+     "test": "assert max_profit_cooldown([1, 4, 6, 2, 7]) == 8\nassert max_profit_cooldown([1, 2, 3, 0, 2]) == 3\nassert max_profit_cooldown([5, 3, 1]) == 0\nassert max_profit_cooldown([]) == 0\nassert max_profit_cooldown([4]) == 0\nassert max_profit_cooldown([1, 5]) == 4\nassert max_profit_cooldown([2, 2, 2]) == 0\nassert max_profit_cooldown([1, 2, 3, 4]) == 3\nassert max_profit_cooldown([1, 9, 1, 9]) == 8\nassert max_profit_cooldown([1, 9, 5, 1, 9]) == 16\nassert max_profit_cooldown([6, 1, 3, 2, 4, 7]) == 6\n\nimport random\n\ndef _brute(a, start, left, fee, gap):\n    # Try every buy day i and sell day j, then continue after j.\n    best = 0\n    if left == 0:\n        return 0\n    for i in range(start, len(a)):\n        for j in range(i + 1, len(a)):\n            rest = _brute(a, j + gap, left - 1, fee, gap)\n            best = max(best, a[j] - a[i] - fee + rest)\n    return best\n\n_rng = random.Random(1)\n\nfor _ in range(80):\n    _a = [_rng.randint(0, 20) for _ in range(_rng.randint(0, 9))]\n    assert max_profit_cooldown(_a) == _brute(_a, 0, 99, 0, 2), _a"
+    }
+   ],
+   "takeaway": "If two situations allow different next moves, they must be different states.",
+   "bench": "def bench(n):\n    \"\"\"n: number of days\"\"\"\n    prices = [random.randint(0, 1000) for _ in range(n)]\n    return lambda: max_profit_cooldown(prices)"
+  }
+ ]
+}

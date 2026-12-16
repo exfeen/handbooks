@@ -470,7 +470,8 @@
           "test": "assert combination_sum([2, 3, 6, 7], 7) == [[2, 2, 3], [7]]\nassert combination_sum([2, 3, 5], 8) == [\n    [2, 2, 2, 2], [2, 3, 3], [3, 5]]\nassert combination_sum([7, 3, 2, 6], 7) == [[2, 2, 3], [7]]\nassert combination_sum([2], 1) == []\nassert combination_sum([], 5) == []\nassert combination_sum([1], 3) == [[1, 1, 1]]\nassert combination_sum([5, 10], 10) == [[5, 5], [10]]\nassert len(combination_sum([2, 3, 5, 7], 30)) == 45"
         }
       ],
-      "takeaway": "Staying at index `i` after picking is all it takes to allow reuse."
+      "takeaway": "Staying at index `i` after picking is all it takes to allow reuse.",
+      "bench": "def bench(L):\n    \"\"\"L: most numbers that fit in one combination, with L candidates to choose from\"\"\"\n    cands = [1000 * L + i for i in range(L)]\n    return lambda: combination_sum(cands, 1000 * L * L + L - 1)"
     },
     {
       "t": "drill",
@@ -500,7 +501,8 @@
           "test": "assert combination_sum2([10, 1, 2, 7, 6, 1, 5], 8) == [\n    [1, 1, 6], [1, 2, 5], [1, 7], [2, 6]]\nassert combination_sum2([2, 5, 2, 1, 2], 5) == [\n    [1, 2, 2], [5]]\nassert combination_sum2([4], 3) == []\nassert combination_sum2([3], 3) == [[3]]\nassert combination_sum2([], 3) == []\nassert combination_sum2([1, 1, 1, 1], 2) == [[1, 1]]\nassert combination_sum2([2, 2, 2], 6) == [[2, 2, 2]]\nassert combination_sum2([1] * 30, 30) == [[1] * 30]"
         }
       ],
-      "takeaway": "Duplicates are removed by not trying the same value twice in one loop, not by cleaning up afterwards."
+      "takeaway": "Duplicates are removed by not trying the same value twice in one loop, not by cleaning up afterwards.",
+      "bench": "def bench(n):\n    \"\"\"n: length of cands (all different, no combination reaches the target)\"\"\"\n    cands = [1000 + i for i in range(n)]\n    return lambda: combination_sum2(cands, 10 ** 6)"
     },
     {
       "t": "drill",
@@ -539,7 +541,8 @@
           "test": "assert subset_sums([2, 3]) == [0, 2, 3, 5]\nassert subset_sums([]) == [0]\nassert subset_sums([5]) == [0, 5]\nassert subset_sums([1, 1]) == [0, 1, 1, 2]\nassert subset_sums([-1, 2]) == [-1, 0, 1, 2]\nassert subset_sums([3, 1, 2]) == [0, 1, 2, 3, 3, 4, 5, 6]\nassert len(subset_sums(list(range(10)))) == 1024\nassert subset_sums([-3, -3]) == [-6, -3, -3, 0]"
         }
       ],
-      "takeaway": "When the output itself has `2^n` items, aim to spend `O(1)` per item, and avoid a final sort if the order can be kept along the way."
+      "takeaway": "When the output itself has `2^n` items, aim to spend `O(1)` per item, and avoid a final sort if the order can be kept along the way.",
+      "bench": "def bench(n):\n    \"\"\"n: length of nums\"\"\"\n    nums = random.sample(range(1, 1000), n)\n    return lambda: subset_sums(nums)"
     },
     {
       "t": "drill",
@@ -569,7 +572,8 @@
           "test": "assert subsets_with_dup([1, 2, 2]) == [\n    [], [1], [1, 2], [1, 2, 2], [2], [2, 2]]\nassert subsets_with_dup([0]) == [[], [0]]\nassert subsets_with_dup([]) == [[]]\nassert subsets_with_dup([2, 2, 2]) == [\n    [], [2], [2, 2], [2, 2, 2]]\nassert subsets_with_dup([2, 1, 2]) == [\n    [], [1], [1, 2], [1, 2, 2], [2], [2, 2]]\nassert subsets_with_dup([-1, 1]) == [[], [-1], [-1, 1], [1]]\nassert len(subsets_with_dup([4, 4, 4, 1, 4])) == 10\nassert len(subsets_with_dup([7] * 40)) == 41"
         }
       ],
-      "takeaway": "Skip a value that was already tried for the same slot, and duplicates never appear."
+      "takeaway": "Skip a value that was already tried for the same slot, and duplicates never appear.",
+      "bench": "def bench(n):\n    \"\"\"n: length of nums (all different)\"\"\"\n    nums = list(range(1, n + 1))\n    return lambda: subsets_with_dup(nums)"
     },
     {
       "t": "drill",
@@ -599,7 +603,8 @@
           "test": "assert combination_sum3(3, 7) == [[1, 2, 4]]\nassert combination_sum3(3, 9) == [\n    [1, 2, 6], [1, 3, 5], [2, 3, 4]]\nassert combination_sum3(4, 1) == []\nassert combination_sum3(1, 9) == [[9]]\nassert combination_sum3(1, 10) == []\nassert combination_sum3(9, 45) == [list(range(1, 10))]\nassert combination_sum3(2, 18) == []\nassert len(combination_sum3(4, 20)) == 12"
         }
       ],
-      "takeaway": "A fixed answer size is a depth limit: stop at depth `k` whether or not the sum matched."
+      "takeaway": "A fixed answer size is a depth limit: stop at depth `k` whether or not the sum matched.",
+      "bench": "def bench(n):\n    \"\"\"n: the target sum, with k = 4 (only the numbers 1 to 9 exist, so the work soon stops growing)\"\"\"\n    return lambda: combination_sum3(4, n)"
     },
     {
       "t": "drill",
@@ -629,7 +634,8 @@
           "test": "assert sorted(letter_combos(\"23\")) == [\n    \"ad\", \"ae\", \"af\", \"bd\", \"be\", \"bf\", \"cd\", \"ce\", \"cf\"]\nassert letter_combos(\"\") == []\nassert sorted(letter_combos(\"2\")) == [\"a\", \"b\", \"c\"]\nassert sorted(letter_combos(\"7\")) == [\"p\", \"q\", \"r\", \"s\"]\nassert sorted(letter_combos(\"22\")) == [\n    \"aa\", \"ab\", \"ac\", \"ba\", \"bb\", \"bc\", \"ca\", \"cb\", \"cc\"]\nassert len(letter_combos(\"79\")) == 16\nassert len(letter_combos(\"234\")) == 27\nassert \"gmw\" not in letter_combos(\"234\")\nassert \"dgw\" not in letter_combos(\"234\")\nassert \"adg\" in letter_combos(\"234\")"
         }
       ],
-      "takeaway": "When every leaf is an answer, backtracking cannot beat the output size; its gain is in memory."
+      "takeaway": "When every leaf is an answer, backtracking cannot beat the output size; its gain is in memory.",
+      "bench": "def bench(n):\n    \"\"\"n: number of digits (all 7, which has four letters)\"\"\"\n    digits = \"7\" * n\n    return lambda: letter_combos(digits)"
     },
     {
       "t": "drill",
@@ -668,7 +674,8 @@
           "test": "def norm(parts):\n    return sorted(parts)\n\nassert norm(partition(\"aab\")) == [[\"a\", \"a\", \"b\"], [\"aa\", \"b\"]]\nassert norm(partition(\"a\")) == [[\"a\"]]\nassert norm(partition(\"\")) == [[]]\nassert norm(partition(\"ab\")) == [[\"a\", \"b\"]]\nassert norm(partition(\"aaa\")) == [\n    [\"a\", \"a\", \"a\"], [\"a\", \"aa\"], [\"aa\", \"a\"], [\"aaa\"]]\nassert norm(partition(\"abba\")) == [\n    [\"a\", \"b\", \"b\", \"a\"], [\"a\", \"bb\", \"a\"], [\"abba\"]]\nassert len(partition(\"a\" * 10)) == 512\nassert [\"racecar\"] in partition(\"racecar\")"
         }
       ],
-      "takeaway": "Choose where each piece ends, and prune as soon as a piece fails the rule."
+      "takeaway": "Choose where each piece ends, and prune as soon as a piece fails the rule.",
+      "bench": "def bench(n):\n    \"\"\"n: length of s (all letters the same)\"\"\"\n    s = \"a\" * n\n    return lambda: partition(s)"
     },
     {
       "t": "drill",
@@ -698,7 +705,8 @@
           "test": "board = [list(\"ABCE\"), list(\"SFCS\"), list(\"ADEE\")]\nbefore = [row[:] for row in board]\nassert exist(board, \"ABCCED\") is True\nassert exist(board, \"SEE\") is True\nassert exist(board, \"ABCB\") is False\nassert board == before\nassert exist([[\"a\"]], \"a\") is True\nassert exist([[\"a\"]], \"aa\") is False\nassert exist([], \"a\") is False\nassert exist([[\"a\"]], \"\") is True\nassert exist([list(\"ab\"), list(\"cd\")], \"abdc\") is True\nassert exist([list(\"ab\"), list(\"cd\")], \"ad\") is False\nassert exist([list(\"aaaa\") for _ in range(3)],\n             \"a\" * 13) is False"
         }
       ],
-      "takeaway": "Mark a cell before exploring from it and unmark it afterwards, on every way out of the call."
+      "takeaway": "Mark a cell before exploring from it and unmark it afterwards, on every way out of the call.",
+      "bench": "def bench(L):\n    \"\"\"L: length of the word, in a 9 by 9 grid (81 possible starts)\"\"\"\n    board = [[\"a\"] * 9 for _ in range(9)]\n    # the last letter is in a corner that no \"a\" touches\n    board[0][0] = \"b\"\n    board[0][1] = board[1][0] = \"c\"\n    return lambda: exist(board, \"a\" * (L - 1) + \"b\")"
     },
     {
       "t": "drill",
@@ -728,7 +736,8 @@
           "test": "assert sorted(solve_queens(4)) == [\n    [\"..Q.\", \"Q...\", \"...Q\", \".Q..\"],\n    [\".Q..\", \"...Q\", \"Q...\", \"..Q.\"]]\nassert solve_queens(1) == [[\"Q\"]]\nassert solve_queens(2) == []\nassert solve_queens(3) == []\nassert len(solve_queens(5)) == 10\nassert len(solve_queens(6)) == 4\nfor board in solve_queens(6):\n    cols = [row.index(\"Q\") for row in board]\n    assert sorted(cols) == list(range(6))\n    assert len({r - c for r, c in enumerate(cols)}) == 6\n    assert len({r + c for r, c in enumerate(cols)}) == 6"
         }
       ],
-      "takeaway": "Encode each rule as a set of taken lines so every check is one lookup, and check as soon as a queen is placed."
+      "takeaway": "Encode each rule as a set of taken lines so every check is one lookup, and check as soon as a queen is placed.",
+      "bench": "def bench(n):\n    \"\"\"n: side of the board, and number of queens\"\"\"\n    return lambda: solve_queens(n)"
     },
     {
       "t": "drill",
@@ -744,8 +753,8 @@
           "idea": "Keep a separate `seen` grid. From each cell, mark it, try all four moves (checking bounds, openness and `seen`), adding the letter to the path, then unmark. Record the path on reaching the end, and sort all paths at the end.",
           "code": "MOVES = [(\"U\", -1, 0), (\"R\", 0, 1),\n         (\"D\", 1, 0), (\"L\", 0, -1)]\n\ndef rat_paths(maze):\n    n = len(maze)\n    if maze[0][0] == 0 or maze[n - 1][n - 1] == 0:\n        return []\n    seen = [[False] * n for _ in range(n)]\n    out = []\n\n    def go(r, c, path):\n        if r == n - 1 and c == n - 1:\n            out.append(path)\n            return\n        seen[r][c] = True\n        for ch, dr, dc in MOVES:\n            nr, nc = r + dr, c + dc\n            if (0 <= nr < n and 0 <= nc < n\n                    and maze[nr][nc] == 1\n                    and not seen[nr][nc]):\n                go(nr, nc, path + ch)\n        seen[r][c] = False\n\n    go(0, 0, \"\")\n    return sorted(out)",
           "time": "O(3^(n²) · n²)",
-          "space": "O(n²)",
-          "why": "A path can be up to `n²` cells long, and after the first move each step has at most 3 new directions (the fourth leads back), so `3^(n²)` is a loose upper bound on the number of paths tried. Each recursive call builds a new path string of length up to `n²`. The final sort adds `P · log P` comparisons for `P` paths, each up to `n²` letters. The `seen` grid takes `n²` space and the stack is up to `n²` deep.",
+          "space": "O(n⁴)",
+          "why": "A path can be up to `n²` cells long, and after the first move each step has at most 3 new directions (the fourth leads back), so `3^(n²)` is a loose upper bound on the number of paths tried. Each recursive call builds a new path string of length up to `n²`. The final sort adds `P · log P` comparisons for `P` paths, each up to `n²` letters. The `seen` grid takes `n²` space. The stack is up to `n²` deep and each waiting call keeps its own path string of up to `n²` letters, so together they can hold `O(n⁴)` characters, not counting the output.",
           "test": "maze = [[1, 0, 0, 0],\n        [1, 1, 0, 1],\n        [1, 1, 0, 0],\n        [0, 1, 1, 1]]\nbefore = [row[:] for row in maze]\nassert rat_paths(maze) == [\"DDRDRR\", \"DRDDRR\"]\nassert maze == before\nassert rat_paths([[1, 1], [1, 1]]) == [\"DR\", \"RD\"]\nassert rat_paths([[0, 1], [1, 1]]) == []\nassert rat_paths([[1, 1], [1, 0]]) == []\nassert rat_paths([[1]]) == [\"\"]\nassert rat_paths([[0]]) == []\nassert len(rat_paths([[1] * 3 for _ in range(3)])) == 12\nassert rat_paths([[1, 1, 1], [0, 0, 1], [1, 1, 1]]) == [\"RRDD\"]"
         },
         {
@@ -754,11 +763,12 @@
           "code": "MOVES = [(\"D\", 1, 0), (\"L\", 0, -1),\n         (\"R\", 0, 1), (\"U\", -1, 0)]\n\ndef rat_paths(maze):\n    n = len(maze)\n    if maze[0][0] == 0 or maze[n - 1][n - 1] == 0:\n        return []\n    out, path = [], []\n\n    def go(r, c):\n        if r == n - 1 and c == n - 1:\n            out.append(\"\".join(path))\n            return\n        maze[r][c] = 0                    # mark\n        for ch, dr, dc in MOVES:\n            nr, nc = r + dr, c + dc\n            if (0 <= nr < n and 0 <= nc < n\n                    and maze[nr][nc] == 1):\n                path.append(ch)\n                go(nr, nc)\n                path.pop()\n        maze[r][c] = 1                    # unmark\n\n    go(0, 0)\n    return out",
           "time": "O(3^(n²) · n²)",
           "space": "O(n²)",
-          "why": "The search tree is the same size, so the worst-case bound does not change. The savings are in the constant work: one shared path list instead of a new string on every call (a string is only built, in `O(n²)`, when a path is complete), no `seen` grid, and no final sort. The stack can still be `n²` deep, because a path may wind through every cell.",
+          "why": "The search tree is the same size, so the worst-case time bound does not change. The savings are in the work per step and in the space: one shared path list instead of a new string on every call (a string is only built, in `O(n²)`, when a path is complete), no `seen` grid, and no final sort. The stack can still be `n²` deep, because a path may wind through every cell, so the stack and the path take `O(n²)`.",
           "test": "maze = [[1, 0, 0, 0],\n        [1, 1, 0, 1],\n        [1, 1, 0, 0],\n        [0, 1, 1, 1]]\nbefore = [row[:] for row in maze]\nassert rat_paths(maze) == [\"DDRDRR\", \"DRDDRR\"]\nassert maze == before\nassert rat_paths([[1, 1], [1, 1]]) == [\"DR\", \"RD\"]\nassert rat_paths([[0, 1], [1, 1]]) == []\nassert rat_paths([[1, 1], [1, 0]]) == []\nassert rat_paths([[1]]) == [\"\"]\nassert rat_paths([[0]]) == []\nassert len(rat_paths([[1] * 3 for _ in range(3)])) == 12\nassert rat_paths([[1, 1, 1], [0, 0, 1], [1, 1, 1]]) == [\"RRDD\"]"
         }
       ],
-      "takeaway": "Trying choices in sorted order makes a depth-first search produce sorted answers for free."
+      "takeaway": "Trying choices in sorted order makes a depth-first search produce sorted answers for free.",
+      "bench": "def bench(n):\n    \"\"\"n: side of the maze (only the top two rows and the last two columns are open, so this is far from the worst maze)\"\"\"\n    maze = [[1 if r < 2 or c > n - 3 else 0 for c in range(n)] for r in range(n)]\n    return lambda: rat_paths(maze)"
     },
     {
       "t": "drill",
@@ -788,7 +798,8 @@
           "test": "tri = [(0, 1), (1, 2), (2, 0)]\nassert can_colour(3, tri, 2) is False\nassert can_colour(3, tri, 3) is True\nsquare = [(0, 1), (1, 2), (2, 3), (3, 0)]\nassert can_colour(4, square, 2) is True\nfive = [(i, (i + 1) % 5) for i in range(5)]\nassert can_colour(5, five, 2) is False\nassert can_colour(5, five, 3) is True\nk4 = [(a, b) for a in range(4) for b in range(a + 1, 4)]\nassert can_colour(4, k4, 3) is False\nassert can_colour(4, k4, 4) is True\nassert can_colour(3, [], 1) is True\nassert can_colour(0, [], 0) is True\nassert can_colour(1, [], 0) is False"
         }
       ],
-      "takeaway": "Check each constraint as soon as both of its ends are decided, not after the whole assignment is built."
+      "takeaway": "Check each constraint as soon as both of its ends are decided, not after the whole assignment is built.",
+      "bench": "def bench(n):\n    \"\"\"n: number of vertices, with m = 3 colours (the last four are all joined, so no colouring works)\"\"\"\n    last = range(max(0, n - 4), n)\n    edges = [(a, b) for a in last for b in last if a < b]\n    return lambda: can_colour(n, edges, 3)"
     },
     {
       "t": "drill",
@@ -827,7 +838,8 @@
           "test": "def grid(rows):\n    return [list(r) for r in rows]\n\ndef valid(b):\n    full = set(\"123456789\")\n    for i in range(9):\n        if set(b[i]) != full:\n            return False\n        if {b[r][i] for r in range(9)} != full:\n            return False\n        br, bc = (i // 3) * 3, (i % 3) * 3\n        box = {b[br + x][bc + y]\n               for x in range(3) for y in range(3)}\n        if box != full:\n            return False\n    return True\n\npuzzle = [\".......19\", \"..932.5..\", \"57...92.6\",\n          \".27......\", \"64.28....\", \"..1.63..7\",\n          \"7..8.5..4\", \"1.....7.2\", \".9..72...\"]\nanswer = [\"236758419\", \"419326578\", \"578149236\",\n          \"827591643\", \"643287951\", \"951463827\",\n          \"762815394\", \"185934762\", \"394672185\"]\nb = grid(puzzle)\nassert solve_sudoku(b) is None          # works in place\nassert b == grid(answer)\nassert valid(b)\n\ndone = grid(answer)\nsolve_sudoku(done)\nassert done == grid(answer)             # already solved\n\none = grid(answer)\none[4][4] = \".\"\nsolve_sudoku(one)\nassert one == grid(answer)\n\nrow = grid(answer)\nrow[8] = list(\".........\")\nsolve_sudoku(row)\nassert row == grid(answer)"
         }
       ],
-      "takeaway": "Make each check cheap with sets, then make the tree small by deciding the most constrained choice first."
+      "takeaway": "Make each check cheap with sets, then make the tree small by deciding the most constrained choice first.",
+      "bench": "def bench(e):\n    \"\"\"e: number of empty cells, in an ordinary solvable board (hard boards cost far more)\"\"\"\n    if e > 64:\n        return None\n    full = [[str((r * 3 + r // 3 + c) % 9 + 1) for c in range(9)] for r in range(9)]\n    for i in random.sample(range(81), e):\n        full[i // 9][i % 9] = \".\"\n    return lambda: solve_sudoku(full)"
     },
     {
       "t": "drill",
@@ -852,12 +864,13 @@
           "idea": "Choose the next operand `num[i..j]` (stop growing it if it starts with `0`), then try it with `+`, `-` and `*`. Carry `value` (the result so far) and `last` (the last operand added, with its sign). For `*x`, the new value is `value - last + last * x` and the new last is `last * x`. At the end of the string, keep the expression if `value == target`.",
           "code": "def add_operators(num, target):\n    out = []\n\n    def go(i, expr, value, last):\n        if i == len(num):\n            if value == target:\n                out.append(expr)\n            return\n        for j in range(i, len(num)):\n            if j > i and num[i] == \"0\":\n                break                 # no \"05\"\n            s = num[i:j + 1]\n            x = int(s)\n            if i == 0:\n                go(j + 1, s, x, x)    # first operand\n                continue\n            go(j + 1, expr + \"+\" + s, value + x, x)\n            go(j + 1, expr + \"-\" + s, value - x, -x)\n            go(j + 1, expr + \"*\" + s,\n               value - last + last * x, last * x)\n\n    if num:\n        go(0, \"\", 0, 0)\n    return out",
           "time": "O(4^n · n)",
-          "space": "O(n)",
-          "why": "The tree still covers every way to split and join the digits, about `4^(n-1)` leaves, and each call builds a new expression string of up to `2n` characters, so the worst case is unchanged. What disappears is the separate evaluation: the value of every expression is known the moment it is complete, computed in `O(1)` per step from its parent's value. Leading-zero operands are never built, so whole subtrees are skipped. The stack is at most `n` deep.",
+          "space": "O(n²)",
+          "why": "The tree still covers every way to split and join the digits, about `4^(n-1)` leaves, and each call builds a new expression string of up to `2n` characters, so the worst case is unchanged. What disappears is the separate evaluation: the value of every expression is known the moment it is complete, computed in `O(1)` per step from its parent's value. Leading-zero operands are never built, so whole subtrees are skipped. The stack is at most `n` deep, but each waiting call keeps its own expression string, so the extra space is `O(n²)`, apart from the output.",
           "test": "assert sorted(add_operators(\"123\", 6)) == [\"1*2*3\", \"1+2+3\"]\nassert sorted(add_operators(\"232\", 8)) == [\"2*3+2\", \"2+3*2\"]\nassert sorted(add_operators(\"105\", 5)) == [\"1*0+5\", \"10-5\"]\nassert sorted(add_operators(\"00\", 0)) == [\"0*0\", \"0+0\", \"0-0\"]\nassert add_operators(\"1\", 1) == [\"1\"]\nassert add_operators(\"10\", 10) == [\"10\"]\nassert add_operators(\"\", 5) == []\nassert add_operators(\"99\", -81) == []\nassert sorted(add_operators(\"1000\", 0)) == [\n    \"1*0*0*0\", \"1*0*0+0\", \"1*0*0-0\", \"1*0+0*0\",\n    \"1*0+0+0\", \"1*0+0-0\", \"1*0-0*0\", \"1*0-0+0\",\n    \"1*0-0-0\", \"10*0*0\", \"10*0+0\", \"10*0-0\",\n    \"100*0\"]\nassert \"12-3*4\" in add_operators(\"1234\", 0)\nassert add_operators(\"3456237\", 9191) == []"
         }
       ],
-      "takeaway": "Carry exactly the state you need (value and last operand) so each step updates the answer in constant time."
+      "takeaway": "Carry exactly the state you need (value and last operand) so each step updates the answer in constant time.",
+      "bench": "def bench(n):\n    \"\"\"n: number of digits (no expression reaches the target)\"\"\"\n    num = \"\".join(random.choice(\"123456789\") for _ in range(n))\n    return lambda: add_operators(num, 10 ** 30)"
     }
   ]
 }

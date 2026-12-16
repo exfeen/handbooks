@@ -788,7 +788,8 @@
           "test": "assert majority([3, 2, 3]) == 3\nassert majority([7]) == 7\nassert majority([2, 2, 1, 1, 1, 2, 2]) == 2\nassert majority([4, 4, 4, 4]) == 4\nassert majority([-1, 5, -1]) == -1\nassert majority([1, 9, 9, 1, 9]) == 9"
         }
       ],
-      "takeaway": "When one value outnumbers all others combined, cancelling pairs finds it with no extra memory."
+      "takeaway": "When one value outnumbers all others combined, cancelling pairs finds it with no extra memory.",
+      "bench": "def bench(n):\n    \"\"\"n: length of nums\"\"\"\n    # the majority value comes last, after n/2 different ones\n    k = (n - 1) // 2\n    nums = list(range(1, k + 1)) + [0] * (n - k)\n    return lambda: majority(nums)"
     },
     {
       "t": "drill",
@@ -818,7 +819,8 @@
           "test": "assert leaders([16, 17, 4, 3, 5, 2]) == [17, 5, 2]\nassert leaders([]) == []\nassert leaders([9]) == [9]\nassert leaders([5, 5, 5]) == [5]\nassert leaders([1, 2, 3]) == [3]\nassert leaders([3, 2, 1]) == [3, 2, 1]\nassert leaders([-1, -5, -3]) == [-1, -3]"
         }
       ],
-      "takeaway": "When a question is about everything to the right, scan from the right and carry a running summary."
+      "takeaway": "When a question is about everything to the right, scan from the right and carry a running summary.",
+      "bench": "def bench(n):\n    \"\"\"n: length of nums (falling, with the biggest value last)\"\"\"\n    nums = list(range(n, 1, -1)) + [2 * n]\n    return lambda: leaders(nums)"
     },
     {
       "t": "drill",
@@ -848,7 +850,8 @@
           "test": "assert rearrange([3, 1, -2, -5, 2, -4]) == [3, -2, 1, -5, 2, -4]\nassert rearrange([]) == []\nassert rearrange([-1, 1]) == [1, -1]\nassert rearrange([-3, -2, 4, 5]) == [4, -3, 5, -2]\nassert rearrange([2, 2, -2, -2]) == [2, -2, 2, -2]"
         }
       ],
-      "takeaway": "When you know where the k-th item of each kind must go, write it straight there."
+      "takeaway": "When you know where the k-th item of each kind must go, write it straight there.",
+      "bench": "def bench(n):\n    \"\"\"n: length of nums\"\"\"\n    nums = [i + 1 for i in range(n // 2)] + [-i - 1 for i in range(n // 2)]\n    random.shuffle(nums)\n    return lambda: rearrange(nums)"
     },
     {
       "t": "drill",
@@ -878,7 +881,8 @@
           "test": "m = [[1, 2, 3], [4, 5, 6], [7, 8, 9]]\nassert spiral(m) == [1, 2, 3, 6, 9, 8, 7, 4, 5]\nm = [[1, 2, 3, 4], [5, 6, 7, 8], [9, 10, 11, 12]]\nassert spiral(m) == [1, 2, 3, 4, 8, 12, 11, 10, 9, 5, 6, 7]\nassert spiral([[1, 2, 3]]) == [1, 2, 3]\nassert spiral([[1], [2], [3]]) == [1, 2, 3]\nassert spiral([]) == []\nassert spiral([[]]) == []\nassert spiral([[7]]) == [7]\nm = [[1, 2], [3, 4], [5, 6]]\nassert spiral(m) == [1, 2, 4, 6, 5, 3]"
         }
       ],
-      "takeaway": "Four shrinking limits describe the unvisited part of a matrix with no extra grid."
+      "takeaway": "Four shrinking limits describe the unvisited part of a matrix with no extra grid.",
+      "bench": "def bench(m, n):\n    \"\"\"m: number of rows, n: number of columns\"\"\"\n    mat = [[r * n + c for c in range(n)] for r in range(m)]\n    return lambda: spiral(mat)"
     },
     {
       "t": "drill",
@@ -908,7 +912,8 @@
           "test": "import math\nassert pascal_value(1, 1) == 1\nassert pascal_value(5, 3) == 6\nassert pascal_value(6, 2) == 5\nassert pascal_value(6, 6) == 1\nassert pascal_value(30, 15) == math.comb(29, 14)\nfor r in range(1, 12):\n    for c in range(1, r + 1):\n        assert pascal_value(r, c) == math.comb(r - 1, c - 1)"
         }
       ],
-      "takeaway": "One value of Pascal's triangle is a single nCr, and nCr is a short multiply-then-divide loop."
+      "takeaway": "One value of Pascal's triangle is a single nCr, and nCr is a short multiply-then-divide loop.",
+      "bench": "def bench(r):\n    \"\"\"r: the row, with c in the middle of it (so min(c, r - c) is r/2)\"\"\"\n    return lambda: pascal_value(r, (r + 1) // 2)"
     },
     {
       "t": "drill",
@@ -938,7 +943,8 @@
           "test": "assert pascal_row(1) == [1]\nassert pascal_row(2) == [1, 1]\nassert pascal_row(5) == [1, 4, 6, 4, 1]\nassert pascal_row(7) == [1, 6, 15, 20, 15, 6, 1]\nassert pascal_row(0) == []\nassert sum(pascal_row(21)) == 2 ** 20"
         }
       ],
-      "takeaway": "Neighbouring nCr values differ by one simple factor, so a whole row costs O(n)."
+      "takeaway": "Neighbouring nCr values differ by one simple factor, so a whole row costs O(n).",
+      "bench": "def bench(n):\n    \"\"\"n: the row number\"\"\"\n    return lambda: pascal_row(n)"
     },
     {
       "t": "drill",
@@ -968,7 +974,8 @@
           "test": "assert pascal(1) == [[1]]\nassert pascal(0) == []\nassert pascal(2) == [[1], [1, 1]]\nassert pascal(5) == [[1], [1, 1], [1, 2, 1],\n                     [1, 3, 3, 1], [1, 4, 6, 4, 1]]\nassert pascal(10)[-1] == [1, 9, 36, 84, 126,\n                          126, 84, 36, 9, 1]"
         }
       ],
-      "takeaway": "When you need all the rows, the addition rule beats any formula."
+      "takeaway": "When you need all the rows, the addition rule beats any formula.",
+      "bench": "def bench(n):\n    \"\"\"n: number of rows\"\"\"\n    return lambda: pascal(n)"
     },
     {
       "t": "drill",
@@ -998,7 +1005,8 @@
           "test": "m = [[1, 2, 3], [4, 5, 6], [7, 8, 9]]\nassert rotate(m) is None\nassert m == [[7, 4, 1], [8, 5, 2], [9, 6, 3]]\nm = [[1, 2], [3, 4]]\nrotate(m)\nassert m == [[3, 1], [4, 2]]\nm = [[5]]\nrotate(m)\nassert m == [[5]]\nm = []\nrotate(m)\nassert m == []\nm = [[i * 4 + j for j in range(4)] for i in range(4)]\norig = [row[:] for row in m]\nfor _ in range(4):\n    rotate(m)\nassert m == orig"
         }
       ],
-      "takeaway": "A rotation is a transpose plus a reflection, and both can be done with swaps in place."
+      "takeaway": "A rotation is a transpose plus a reflection, and both can be done with swaps in place.",
+      "bench": "def bench(n):\n    \"\"\"n: side of the square matrix\"\"\"\n    m = [[r * n + c for c in range(n)] for r in range(n)]\n    return lambda: rotate(m)"
     },
     {
       "t": "drill",
@@ -1037,7 +1045,8 @@
           "test": "m = [[1, 1, 1], [1, 0, 1], [1, 1, 1]]\nassert set_zeroes(m) is None\nassert m == [[1, 0, 1], [0, 0, 0], [1, 0, 1]]\nm = [[0, 1, 2, 0], [3, 4, 5, 2], [1, 3, 1, 5]]\nset_zeroes(m)\nassert m == [[0, 0, 0, 0], [0, 4, 5, 0], [0, 3, 1, 0]]\nm = [[1, 2], [3, 4]]\nset_zeroes(m)\nassert m == [[1, 2], [3, 4]]\nm = [[0]]\nset_zeroes(m)\nassert m == [[0]]\nm = []\nset_zeroes(m)\nassert m == []\nm = [[1, 0, 3]]\nset_zeroes(m)\nassert m == [[0, 0, 0]]\nm = [[1], [0], [2]]\nset_zeroes(m)\nassert m == [[0], [0], [0]]\nm = [[1, 2, 3], [4, 5, 6], [7, 8, 0]]\nset_zeroes(m)\nassert m == [[1, 2, 0], [4, 5, 0], [0, 0, 0]]"
         }
       ],
-      "takeaway": "Gather the decisions first and act second; spare rows inside the data can store those decisions for free."
+      "takeaway": "Gather the decisions first and act second; spare rows inside the data can store those decisions for free.",
+      "bench": "def bench(m, n):\n    \"\"\"m: number of rows, n: number of columns (every cell is 0)\"\"\"\n    grid = [[0] * n for _ in range(m)]\n    return lambda: set_zeroes(grid)"
     },
     {
       "t": "drill",
@@ -1067,7 +1076,8 @@
           "test": "assert two_sum([2, 7, 11, 15], 9) == [0, 1]\nassert two_sum([3, 2, 4], 6) == [1, 2]\nassert two_sum([3, 3], 6) == [0, 1]\nassert two_sum([1, 2, 3], 7) == [-1, -1]\nassert two_sum([], 5) == [-1, -1]\nassert two_sum([5], 10) == [-1, -1]\nassert two_sum([-3, 4, 3, 90], 0) == [0, 2]\nassert two_sum([1, 5, 1, 5], 6) == [0, 1]\nassert two_sum([4, 1, 2, 4, 3], 5) == [0, 1]\nassert two_sum([2, 2, 2], 4) == [0, 1]"
         }
       ],
-      "takeaway": "Turn \"find a partner\" into \"look it up\": a dict answers in O(1) what a loop answers in O(n)."
+      "takeaway": "Turn \"find a partner\" into \"look it up\": a dict answers in O(1) what a loop answers in O(n).",
+      "bench": "def bench(n):\n    \"\"\"n: length of nums (no pair reaches the target)\"\"\"\n    nums = random.sample(range(10 * n), n)\n    return lambda: two_sum(nums, 100 * n)"
     },
     {
       "t": "note",
@@ -1111,7 +1121,8 @@
           "test": "assert three_sum([-1, 0, 1, 2, -1, -4]) == [[-1, -1, 2], [-1, 0, 1]]\nassert three_sum([0, 1, 1]) == []\nassert three_sum([0, 0, 0, 0]) == [[0, 0, 0]]\nassert three_sum([]) == []\nassert three_sum([1, -1]) == []\nassert three_sum([-2, 0, 1, 1, 2]) == [[-2, 0, 2], [-2, 1, 1]]\nassert three_sum([3, -2, 1, 0, -1, 2, -3]) == [\n    [-3, 0, 3], [-3, 1, 2], [-2, -1, 3],\n    [-2, 0, 2], [-1, 0, 1]]"
         }
       ],
-      "takeaway": "Sort, fix one number, and a k-sum problem becomes a (k - 1)-sum problem; sorted order makes duplicates easy to skip."
+      "takeaway": "Sort, fix one number, and a k-sum problem becomes a (k - 1)-sum problem; sorted order makes duplicates easy to skip.",
+      "bench": "def bench(n):\n    \"\"\"n: length of nums (almost no triplet adds up to 0)\"\"\"\n    nums = random.sample(range(-10 ** 9, 10 ** 9), n)\n    return lambda: three_sum(nums)"
     },
     {
       "t": "drill",
@@ -1150,7 +1161,8 @@
           "test": "assert four_sum([1, 0, -1, 0, -2, 2], 0) == [\n    [-2, -1, 1, 2], [-2, 0, 0, 2], [-1, 0, 0, 1]]\nassert four_sum([2, 2, 2, 2, 2], 8) == [[2, 2, 2, 2]]\nassert four_sum([], 0) == []\nassert four_sum([1, 2, 3], 6) == []\nassert four_sum([1, 1, 1, 1], 5) == []\nassert four_sum([-3, -1, 0, 2, 4, 5], 2) == [\n    [-3, -1, 2, 4]]\nbig = 10 ** 9\nassert four_sum([big] * 4, 4 * big) == [[big] * 4]"
         }
       ],
-      "takeaway": "Each extra number in k-sum costs one more loop; the two-pointer walk always handles the last two."
+      "takeaway": "Each extra number in k-sum costs one more loop; the two-pointer walk always handles the last two.",
+      "bench": "def bench(n):\n    \"\"\"n: length of nums (almost no quadruplet reaches the target)\"\"\"\n    nums = random.sample(range(-10 ** 9, 10 ** 9), n)\n    return lambda: four_sum(nums, 1)"
     },
     {
       "t": "note",
@@ -1194,7 +1206,8 @@
           "test": "a = [2, 0, 2, 1, 1, 0]\nassert sort_colours(a) is None\nassert a == [0, 0, 1, 1, 2, 2]\na = []\nsort_colours(a)\nassert a == []\na = [1]\nsort_colours(a)\nassert a == [1]\na = [2, 2, 2]\nsort_colours(a)\nassert a == [2, 2, 2]\na = [2, 1, 0]\nsort_colours(a)\nassert a == [0, 1, 2]\na = [0, 1, 2, 0, 1, 2]\nsort_colours(a)\nassert a == [0, 0, 1, 1, 2, 2]\na = [1, 0, 2, 0, 1, 2, 2, 0, 1, 0]\nsort_colours(a)\nassert a == sorted([1, 0, 2, 0, 1, 2, 2, 0, 1, 0])"
         }
       ],
-      "takeaway": "Three pointers and a clear invariant sort three kinds of value in one pass."
+      "takeaway": "Three pointers and a clear invariant sort three kinds of value in one pass.",
+      "bench": "def bench(n):\n    \"\"\"n: length of nums\"\"\"\n    nums = [random.randrange(3) for _ in range(n)]\n    twos = [2] * n\n    return [lambda: sort_colours(nums), lambda: sort_colours(twos)]"
     },
     {
       "t": "drill",
@@ -1233,7 +1246,8 @@
           "test": "assert max_subarray([-2, 1, -3, 4, -1, 2, 1, -5, 4]) == 6\nassert max_subarray([5]) == 5\nassert max_subarray([-3, -1, -2]) == -1\nassert max_subarray([1, 2, 3]) == 6\nassert max_subarray([0, 0, 0]) == 0\nassert max_subarray([5, -9, 6]) == 6\nassert max_subarray([2, -1, 2]) == 3"
         }
       ],
-      "takeaway": "A negative running sum can only hurt what follows, so drop it and start again."
+      "takeaway": "A negative running sum can only hurt what follows, so drop it and start again.",
+      "bench": "def bench(n):\n    \"\"\"n: length of nums\"\"\"\n    nums = [random.randint(-50, 50) for _ in range(n)]\n    return lambda: max_subarray(nums)"
     },
     {
       "t": "note",
@@ -1263,12 +1277,13 @@
           "idea": "From the right, find the pivot `i` with `a[i] < a[i + 1]`. From the right, find the first `a[j] > a[i]` and swap them. Reverse everything after `i`. If no pivot exists, `i` is `-1` and the reverse flips the whole list, which gives the wrap-around.",
           "code": "def next_permutation(nums):\n    i = len(nums) - 2\n    while i >= 0 and nums[i] >= nums[i + 1]:\n        i -= 1\n    if i >= 0:\n        j = len(nums) - 1\n        while nums[j] <= nums[i]:\n            j -= 1\n        nums[i], nums[j] = nums[j], nums[i]\n    nums[i + 1:] = reversed(nums[i + 1:])",
           "time": "O(n)",
-          "space": "O(1)",
-          "why": "Finding the pivot, finding `j` and reversing the tail are each at most one pass over `n` items. Instead of listing orderings, it builds the next one directly from the shape of the list. The slice reverse makes a short temporary copy; a two-pointer swap loop avoids even that.",
+          "space": "O(n)",
+          "why": "Finding the pivot, finding `j` and reversing the tail are each at most one pass over `n` items. Instead of listing orderings, it builds the next one directly from the shape of the list. The slice `nums[i + 1:]` makes a temporary copy of the tail, which can be almost the whole list, so the extra space is `O(n)`. Swapping the tail's ends with two pointers avoids the copy and brings it down to `O(1)`.",
           "test": "a = [1, 2, 3]\nassert next_permutation(a) is None\nassert a == [1, 3, 2]\na = [3, 2, 1]\nnext_permutation(a)\nassert a == [1, 2, 3]\na = [1, 1, 5]\nnext_permutation(a)\nassert a == [1, 5, 1]\na = [1, 5, 1]\nnext_permutation(a)\nassert a == [5, 1, 1]\na = [1, 3, 5, 4, 2]\nnext_permutation(a)\nassert a == [1, 4, 2, 3, 5]\na = [7]\nnext_permutation(a)\nassert a == [7]\na = []\nnext_permutation(a)\nassert a == []\na = [2, 2]\nnext_permutation(a)\nassert a == [2, 2]"
         }
       ],
-      "takeaway": "The next permutation changes the list as far right as possible: grow the pivot by the smallest step and make the tail as small as it can be."
+      "takeaway": "The next permutation changes the list as far right as possible: grow the pivot by the smallest step and make the tail as small as it can be.",
+      "bench": "def bench(n):\n    \"\"\"n: length of nums (everything after the first item is falling)\"\"\"\n    nums = [1] + list(range(n, 1, -1))\n    return lambda: next_permutation(nums)"
     }
   ]
 }

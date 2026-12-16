@@ -1,0 +1,969 @@
+{
+ "id": "sheet-graphs",
+ "title": "Graphs: theory and traversals",
+ "blurb": "Nodes, edges, storing a graph, BFS and DFS, connected components, grids as graphs and multi-source search.",
+ "blocks": [
+  {
+   "t": "p",
+   "x": "A **graph** is a set of things and the connections between them: people and friendships, towns and roads, web pages and links, squares of a board and the moves between them. It is the most general structure in this book. Linked lists and trees are graphs with extra rules, and many problems that never mention a graph become easy once you see one. This section starts from zero: the words, how to store a graph in Python, the two ways to walk through one (breadth-first and depth-first), and then grids, which are graphs in disguise. You should be comfortable with lists, sets, `deque`, recursion, and the level order and depth-first walks from the binary tree section."
+  },
+  {
+   "t": "p",
+   "x": "Throughout, `V` is the number of nodes and `E` is the number of edges. For a grid, `R` is the number of rows and `C` the number of columns."
+  },
+  {
+   "t": "h",
+   "x": "Nodes and edges: what a graph is"
+  },
+  {
+   "t": "p",
+   "x": "Each thing in a graph is a **node** (also called a **vertex**), and each connection is an **edge** that joins two nodes. In code we number the nodes `0` to `V - 1`, so an edge is just a pair of numbers. Two nodes joined by an edge are **neighbours**. Here is the graph used in most of this section. It has 6 nodes and 6 edges:"
+  },
+  {
+   "t": "code",
+   "x": "0 --- 1 --- 3\n|     |     |\n2 --- 4     5\n\nedges: (0,1) (0,2) (1,3) (1,4) (2,4) (3,5)"
+  },
+  {
+   "t": "p",
+   "x": "The drawing is only for us. Where a node sits on the page means nothing; only the list of edges matters. Move node 5 to the far left and it is still the same graph, as long as it stays joined to 3."
+  },
+  {
+   "t": "ul",
+   "x": [
+    "**Undirected** graph: an edge works both ways. If 0 is a neighbour of 1, then 1 is a neighbour of 0. Friendship is like this.",
+    "**Directed** graph: each edge has a direction, drawn as an arrow. `0 -> 1` lets you go from 0 to 1 but not back. Following someone online is like this.",
+    "**Weighted** graph: each edge carries a number, its **weight**, such as a distance or a price. Without weights, every edge counts the same."
+   ]
+  },
+  {
+   "t": "p",
+   "x": "The **degree** of a node is how many edges touch it. In the picture, node 1 has degree 3 and node 5 has degree 1. Add up the degrees of all the nodes and you always get `2E`, because every edge is counted once at each of its two ends. Remember that fact: it explains the cost of every walk in this section. In a directed graph we count two things: the **in-degree** (arrows coming in) and the **out-degree** (arrows going out)."
+  },
+  {
+   "t": "code",
+   "x": "edges = [(0, 1), (0, 2), (1, 3), (1, 4), (2, 4), (3, 5)]\nV = 6\n\ndegree = [0] * V\nfor u, v in edges:\n    degree[u] += 1\n    degree[v] += 1\n\nprint(degree)\nprint(sum(degree), 2 * len(edges))",
+   "out": "[2, 3, 2, 2, 2, 1]\n12 12",
+   "cap": "Each edge adds one to the degree at both ends, so the sum is twice the number of edges."
+  },
+  {
+   "t": "p",
+   "x": "**How many edges can there be?** In this section a graph has no edge from a node to itself (a **self-loop**) and no repeated edge, unless a problem says otherwise. Then each of the `V` nodes can be joined to at most `V - 1` others. That counts every edge twice in an undirected graph, so the maximum is `V(V - 1) / 2`. A directed graph can have an arrow each way, so its maximum is `V(V - 1)`. A graph close to the maximum is **dense**; one with only a few edges per node is **sparse**. Most real graphs are sparse."
+  },
+  {
+   "t": "table",
+   "head": [
+    "Nodes V",
+    "Most edges, undirected",
+    "Edges in a sparse graph, about 3 per node"
+   ],
+   "rows": [
+    [
+     "6",
+     "15",
+     "18 is too many, so at most 15"
+    ],
+    [
+     "1,000",
+     "499,500",
+     "3,000"
+    ],
+    [
+     "100,000",
+     "4,999,950,000",
+     "300,000"
+    ]
+   ]
+  },
+  {
+   "t": "h",
+   "x": "Paths, cycles, connected graphs and trees"
+  },
+  {
+   "t": "p",
+   "x": "A **path** is a walk along edges that never visits a node twice. In the picture, `0, 1, 3, 5` is a path with 3 edges, so its **length** is 3. A **cycle** is a path that comes back to where it started using at least 3 nodes and no edge twice: `0, 1, 4, 2` and back to `0`."
+  },
+  {
+   "t": "p",
+   "x": "An undirected graph is **connected** if there is a path between every pair of nodes. If it is not, it falls apart into separate pieces, called **connected components**. This graph has three components, and a node with no edges at all is a component by itself:"
+  },
+  {
+   "t": "code",
+   "x": "0 --- 1      3 --- 4      5\n|\n2\n\ncomponents: {0, 1, 2}   {3, 4}   {5}"
+  },
+  {
+   "t": "p",
+   "x": "**A tree is a graph too.** A tree is an undirected graph that is connected and has no cycle. It always has exactly `V - 1` edges: start with one node, and each new node needs one edge to join it on. One edge fewer and some node is cut off; one edge more and there is a cycle. The trees of the earlier sections are this kind of graph with one node picked as the root. That is why walking a tree needed no extra care, while walking a graph does: in a tree there is only one way to reach each node, in a graph there can be many, and you can even go round in circles."
+  },
+  {
+   "t": "table",
+   "head": [
+    "Tree",
+    "Graph"
+   ],
+   "rows": [
+    [
+     "one path between any two nodes",
+     "none, one or many paths"
+    ],
+    [
+     "no cycles",
+     "cycles are allowed"
+    ],
+    [
+     "always in one piece",
+     "may be in several pieces"
+    ],
+    [
+     "exactly V - 1 edges",
+     "from 0 to V(V - 1) / 2 edges"
+    ],
+    [
+     "walk from the root, no record needed",
+     "start anywhere, keep a record of visited nodes"
+    ]
+   ]
+  },
+  {
+   "t": "h",
+   "x": "Storing a graph: adjacency list or matrix"
+  },
+  {
+   "t": "p",
+   "x": "Problems usually hand you an **edge list**: a list of pairs. It is compact, but it is slow to answer the question every walk asks over and over: who are the neighbours of this node? You would have to read all `E` edges each time. So the first step is nearly always to turn the edge list into one of two better shapes."
+  },
+  {
+   "t": "p",
+   "x": "An **adjacency list** keeps one list per node, holding its neighbours. An **adjacency matrix** is a `V` by `V` table where `matrix[u][v]` is 1 if there is an edge from `u` to `v`, and 0 if not."
+  },
+  {
+   "t": "code",
+   "x": "def build_adj(V, edges, directed=False):\n    adj = [[] for _ in range(V)]\n    for u, v in edges:\n        adj[u].append(v)\n        if not directed:\n            adj[v].append(u)      # the edge works both ways\n    return adj\n\ndef build_matrix(V, edges, directed=False):\n    matrix = [[0] * V for _ in range(V)]\n    for u, v in edges:\n        matrix[u][v] = 1\n        if not directed:\n            matrix[v][u] = 1\n    return matrix\n\nedges = [(0, 1), (0, 2), (1, 3), (1, 4), (2, 4), (3, 5)]\n\nfor node, nbs in enumerate(build_adj(6, edges)):\n    print(node, nbs)\nprint()\nfor row in build_matrix(6, edges):\n    print(row)",
+   "out": "0 [1, 2]\n1 [0, 3, 4]\n2 [0, 4]\n3 [1, 5]\n4 [1, 2]\n5 [3]\n\n[0, 1, 1, 0, 0, 0]\n[1, 0, 0, 1, 1, 0]\n[1, 0, 0, 0, 1, 0]\n[0, 1, 0, 0, 0, 1]\n[0, 1, 1, 0, 0, 0]\n[0, 0, 0, 1, 0, 0]",
+   "cap": "The same graph in both shapes. In an undirected graph the matrix is a mirror image across its diagonal."
+  },
+  {
+   "t": "table",
+   "head": [
+    "",
+    "Adjacency list",
+    "Adjacency matrix"
+   ],
+   "rows": [
+    [
+     "Memory",
+     "`O(V + E)`",
+     "`O(V²)`"
+    ],
+    [
+     "Build from an edge list",
+     "`O(V + E)`",
+     "`O(V² + E)`"
+    ],
+    [
+     "Is there an edge u to v?",
+     "`O(degree of u)`",
+     "`O(1)`"
+    ],
+    [
+     "List the neighbours of u",
+     "`O(degree of u)`",
+     "`O(V)`"
+    ],
+    [
+     "Walk the whole graph",
+     "`O(V + E)`",
+     "`O(V²)`"
+    ]
+   ]
+  },
+  {
+   "t": "p",
+   "x": "With 100,000 nodes and 300,000 edges the list holds 600,000 numbers, while the matrix would need 10,000,000,000 cells. So the adjacency list is the default. Use a matrix when the graph is small or dense, or when you are given one. For a weighted graph, store pairs `(neighbour, weight)` in the list, or the weight itself in the matrix."
+  },
+  {
+   "t": "note",
+   "k": "gotcha",
+   "x": "Write `[[] for _ in range(V)]`, never `[[]] * V`. The second one makes `V` references to the **same** list, so adding a neighbour to one node adds it to all of them. And for an undirected graph, do not forget to add the edge in both directions."
+  },
+  {
+   "t": "note",
+   "k": "tip",
+   "x": "If the nodes are not numbers from `0` to `V - 1` but names or pairs, use `defaultdict(list)` from `collections`: `adj[name].append(other)` works without any setup. A `set` then plays the part of the visited list."
+  },
+  {
+   "t": "h",
+   "x": "Breadth-first search"
+  },
+  {
+   "t": "p",
+   "x": "**Breadth-first search** (BFS) explores a graph in rings. First the start node, then all its neighbours, then all of their neighbours, and so on. It is the level order walk from the tree section, with one addition: a record of the nodes already **visited**, because in a graph the same node can be reached in several ways."
+  },
+  {
+   "t": "ul",
+   "x": [
+    "Put the start node in a queue and mark it visited.",
+    "Take the node at the front of the queue. This is the moment it is processed.",
+    "For each neighbour that is not visited yet: mark it and add it at the back.",
+    "Repeat from step 2 until the queue is empty."
+   ],
+   "ord": true
+  },
+  {
+   "t": "p",
+   "x": "Here is the walk from node 0 on our graph. The neighbours are tried in the order of the adjacency list printed above:"
+  },
+  {
+   "t": "table",
+   "head": [
+    "Take",
+    "Unvisited neighbours",
+    "Queue afterwards"
+   ],
+   "rows": [
+    [
+     "0",
+     "1, 2",
+     "1, 2"
+    ],
+    [
+     "1",
+     "3, 4",
+     "2, 3, 4"
+    ],
+    [
+     "2",
+     "none (0 and 4 are visited)",
+     "3, 4"
+    ],
+    [
+     "3",
+     "5",
+     "4, 5"
+    ],
+    [
+     "4",
+     "none",
+     "5"
+    ],
+    [
+     "5",
+     "none",
+     "empty"
+    ]
+   ]
+  },
+  {
+   "t": "code",
+   "x": "from collections import deque\n\ndef bfs(adj, start):\n    seen = [False] * len(adj)\n    dist = [-1] * len(adj)\n    seen[start] = True\n    dist[start] = 0\n    queue = deque([start])\n    order = []\n    while queue:\n        node = queue.popleft()\n        order.append(node)\n        for nb in adj[node]:\n            if not seen[nb]:\n                seen[nb] = True       # mark when adding\n                dist[nb] = dist[node] + 1\n                queue.append(nb)\n    return order, dist\n\nadj = [[1, 2], [0, 3, 4], [0, 4], [1, 5], [1, 2], [3]]\norder, dist = bfs(adj, 0)\nprint(order)\nprint(dist)",
+   "out": "[0, 1, 2, 3, 4, 5]\n[0, 1, 1, 2, 2, 3]",
+   "cap": "The order of the visits, and how many edges away from node 0 each node is."
+  },
+  {
+   "t": "p",
+   "x": "Because a queue is first in, first out, nodes leave it in order of distance: everything 1 edge away comes out before anything 2 edges away. So the first time BFS reaches a node, it has done so by a path with the **fewest edges**. That is the great strength of BFS, and the grid problems below depend on it."
+  },
+  {
+   "t": "p",
+   "x": "One start reaches only its own component. To visit a graph that may be in several pieces, loop over all the nodes and start a new BFS from each one that is still unvisited."
+  },
+  {
+   "t": "h",
+   "x": "Depth-first search, recursive and with your own stack"
+  },
+  {
+   "t": "p",
+   "x": "**Depth-first search** (DFS) does the opposite: it follows one route as far as it can, and only when it is stuck does it go back to the last node that still has an unvisited neighbour. It is the preorder walk of a tree, again with a visited record. Recursion does the going back for you: when a call ends, you are back at the node that made it."
+  },
+  {
+   "t": "code",
+   "x": "0 --- 1 --- 3        0 -> 1 -> 3 -> 5   stuck, back to 3, back to 1\n|     |     |             1 -> 4 -> 2   stuck, back all the way to 0\n2 --- 4     5\n                     order: 0, 1, 3, 5, 4, 2"
+  },
+  {
+   "t": "code",
+   "x": "def dfs(adj, node, seen, order):\n    seen[node] = True\n    order.append(node)\n    for nb in adj[node]:\n        if not seen[nb]:\n            dfs(adj, nb, seen, order)\n    return order\n\nadj = [[1, 2], [0, 3, 4], [0, 4], [1, 5], [1, 2], [3]]\nprint(dfs(adj, 0, [False] * 6, []))",
+   "out": "[0, 1, 3, 5, 4, 2]"
+  },
+  {
+   "t": "p",
+   "x": "Node 2 is a neighbour of 0, yet it is visited last. When the call for node 0 finally looks at 2, it has already been reached through 4."
+  },
+  {
+   "t": "p",
+   "x": "**The recursion limit.** Python stops a chain of calls that gets too deep, by default at about 1000, and raises `RecursionError`. In a tree the depth is the height, which is often small. In a graph the depth can be as large as `V`: think of a long line of nodes. So a recursive DFS that passes every small test can crash on a big input."
+  },
+  {
+   "t": "code",
+   "x": "def dfs(adj, node, seen):\n    seen[node] = True\n    for nb in adj[node]:\n        if not seen[nb]:\n            dfs(adj, nb, seen)\n\ndef line(V):                     # 0 - 1 - 2 - ... - V-1\n    return [[w for w in (v - 1, v + 1) if 0 <= w < V]\n            for v in range(V)]\n\nfor V in [500, 5000]:\n    try:\n        dfs(line(V), 0, [False] * V)\n        print(V, \"fine\")\n    except RecursionError:\n        print(V, \"RecursionError\")",
+   "out": "500 fine\n5000 RecursionError"
+  },
+  {
+   "t": "p",
+   "x": "There are two ways out. `sys.setrecursionlimit(10 ** 6)` raises the limit, which is quick but uses more memory per node. The sturdier way is to keep the stack yourself, in an ordinary list. There are two versions worth knowing."
+  },
+  {
+   "t": "p",
+   "x": "**Version 1: a stack of nodes.** Pop a node; if it is already visited, skip it; otherwise visit it and push its neighbours. Push them in reverse, so that the first neighbour ends up on top and is taken next, as in the recursion. A node may be pushed several times before it is first popped, so here the check happens when it is popped."
+  },
+  {
+   "t": "p",
+   "x": "**Version 2: a stack of iterators.** An **iterator** is a bookmark in a list: `iter(nbs)` makes one, and a `for` loop over it continues from where it stopped last time. Keep one bookmark per node on the current route. This copies what the recursion does, exactly: take the next unvisited neighbour and go into it, or pop when there is none left."
+  },
+  {
+   "t": "code",
+   "x": "def dfs_nodes(adj, start):\n    seen = [False] * len(adj)\n    order, stack = [], [start]\n    while stack:\n        node = stack.pop()\n        if seen[node]:\n            continue\n        seen[node] = True\n        order.append(node)\n        for nb in reversed(adj[node]):\n            if not seen[nb]:\n                stack.append(nb)\n    return order\n\ndef dfs_iters(adj, start):\n    seen = [False] * len(adj)\n    seen[start] = True\n    order, stack = [start], [iter(adj[start])]\n    while stack:\n        for nb in stack[-1]:       # carry on from the bookmark\n            if not seen[nb]:\n                seen[nb] = True\n                order.append(nb)\n                stack.append(iter(adj[nb]))\n                break              # go into nb first\n        else:\n            stack.pop()            # no neighbour left: go back\n    return order\n\nadj = [[1, 2], [0, 3, 4], [0, 4], [1, 5], [1, 2], [3]]\nprint(dfs_nodes(adj, 0))\nprint(dfs_iters(adj, 0))",
+   "out": "[0, 1, 3, 5, 4, 2]\n[0, 1, 3, 5, 4, 2]",
+   "cap": "Both give the same order as the recursion. The else of a for loop runs only when the loop ended without a break."
+  },
+  {
+   "t": "table",
+   "head": [
+    "",
+    "BFS",
+    "DFS"
+   ],
+   "rows": [
+    [
+     "Keeps waiting nodes in",
+     "a queue",
+     "a stack, or the call stack"
+    ],
+    [
+     "Order",
+     "nearest first, ring by ring",
+     "one route to its end, then back"
+    ],
+    [
+     "Finds fewest-edge paths",
+     "yes",
+     "no"
+    ],
+    [
+     "Good for",
+     "distances, spreading, levels",
+     "exploring a region, cycles, orderings"
+    ],
+    [
+     "Memory, worst case",
+     "`O(V)`",
+     "`O(V)`, or `O(V + E)` for version 1"
+    ]
+   ]
+  },
+  {
+   "t": "p",
+   "x": "If a problem only asks what can be reached, either one works. If it asks for the fewest steps, use BFS."
+  },
+  {
+   "t": "h",
+   "x": "Visited: why you need it and when to mark"
+  },
+  {
+   "t": "p",
+   "x": "Without a visited record, the walk from 0 goes to 1, and 1 has 0 as a neighbour, so it goes back to 0, then to 1, and never stops. Even in a directed graph with no cycle at all, skipping the record can be a disaster: a node that can be reached by a thousand routes would be explored a thousand times."
+  },
+  {
+   "t": "p",
+   "x": "**When** to mark matters as much. In BFS, mark a node at the moment you **add** it to the queue, not when you take it out. Between those two moments other nodes may look at it, see it unmarked, and add it again."
+  },
+  {
+   "t": "guess",
+   "code": "from collections import deque\n\ndef late_bfs(adj, start):\n    seen = set()\n    queue, order = deque([start]), []\n    while queue:\n        node = queue.popleft()\n        seen.add(node)            # marked too late\n        order.append(node)\n        for nb in adj[node]:\n            if nb not in seen:\n                queue.append(nb)\n    return order\n\n# 0 is joined to 1 and 2, and both of those to 3\nadj = [[1, 2], [0, 3], [0, 3], [1, 2]]\nprint(late_bfs(adj, 0))",
+   "out": "[0, 1, 2, 3, 3]",
+   "why": "Node 1 adds 3 to the queue. Then node 2 looks at 3, which is still waiting and so not marked, and adds it again. Node 3 is processed twice. In a graph made of many such diamonds in a row, the number of copies doubles at each one, so the late mark can turn a fast walk into an endless one. Mark when adding and every node enters the queue once."
+  },
+  {
+   "t": "note",
+   "k": "tip",
+   "x": "One rule covers every version: either mark when you add, or check when you take out. The stack of nodes in the last topic does the second, so it is correct, but its stack can hold up to one entry per edge end instead of one per node."
+  },
+  {
+   "t": "h",
+   "x": "Why a traversal costs O(V + E)"
+  },
+  {
+   "t": "p",
+   "x": "The code has a `for` loop inside a `while` loop, so it is tempting to say `O(V²)` or `O(V·E)`. Count the work instead of the loops:"
+  },
+  {
+   "t": "ul",
+   "x": [
+    "Each node is marked once, so it enters the queue once and leaves it once: `O(V)` in total.",
+    "When a node is taken out, its neighbour list is read once. All those lists together have `2E` entries (the sum of the degrees): `O(E)` in total."
+   ]
+  },
+  {
+   "t": "p",
+   "x": "So the whole walk costs `O(V + E)`: the parts are **added**, not multiplied. Neither letter can be dropped. A graph with no edges still has `V` nodes to visit, and a dense graph has far more edges than nodes. In a dense graph `E` is close to `V²/2`, so `O(V + E)` becomes `O(V²)` there."
+  },
+  {
+   "t": "code",
+   "x": "from collections import deque\n\ndef count_work(adj):\n    V = len(adj)\n    seen = [False] * V\n    taken = looks = 0\n    for start in range(V):\n        if seen[start]:\n            continue\n        seen[start] = True\n        queue = deque([start])\n        while queue:\n            node = queue.popleft()\n            taken += 1\n            for nb in adj[node]:\n                looks += 1\n                if not seen[nb]:\n                    seen[nb] = True\n                    queue.append(nb)\n    return taken, looks\n\ndef ring(V):        # every node joined to the next\n    return [[(v - 1) % V, (v + 1) % V] for v in range(V)]\n\ndef full(V):        # every node joined to every other\n    return [[w for w in range(V) if w != v]\n            for v in range(V)]\n\nfor name, adj in [(\"ring\", ring(100)), (\"full\", full(100))]:\n    E = sum(len(a) for a in adj) // 2\n    print(name, \"V\", len(adj), \"E\", E, count_work(adj))",
+   "out": "ring V 100 E 100 (100, 200)\nfull V 100 E 4950 (100, 9900)",
+   "cap": "Nodes taken out is always V, neighbours looked at is always 2E, whatever the shape."
+  },
+  {
+   "t": "note",
+   "k": "perf",
+   "x": "With an adjacency matrix, finding the neighbours of one node means reading a whole row of `V` cells, so the walk costs `O(V²)` however few edges there are. The extra memory of the walk itself is `O(V)`: the visited record and the queue or stack."
+  },
+  {
+   "t": "h",
+   "x": "Connected components"
+  },
+  {
+   "t": "p",
+   "x": "To find the components of an undirected graph, use the restart loop. Go through the nodes in order. When you meet one that is not visited, it belongs to a component nobody has touched yet, so count one more component and walk from it. That walk visits the whole component and nothing else: everything in it can be reached, and nothing outside it can."
+  },
+  {
+   "t": "code",
+   "x": "def label_components(adj):\n    label = [-1] * len(adj)       # -1 means not visited\n    count = 0\n    for start in range(len(adj)):\n        if label[start] != -1:\n            continue\n        label[start] = count\n        stack = [start]\n        while stack:\n            node = stack.pop()\n            for nb in adj[node]:\n                if label[nb] == -1:\n                    label[nb] = count\n                    stack.append(nb)\n        count += 1\n    return count, label\n\n# 0-1, 0-2, 3-4 and 5 alone\nadj = [[1, 2], [0], [0], [4], [3], []]\nprint(label_components(adj))",
+   "out": "(3, [0, 0, 0, 1, 1, 2])",
+   "cap": "The label doubles as the visited mark: no separate list is needed."
+  },
+  {
+   "t": "p",
+   "x": "There is a loop over all nodes and a walk inside it, but each node is still visited once and each neighbour list read once, over **all** the walks together. The total stays `O(V + E)`. Once the labels are ready, two nodes are connected exactly when their labels are equal, which is a constant-time check."
+  },
+  {
+   "t": "note",
+   "k": "why",
+   "x": "The order of a stack-based walk like this one is not the same as recursive DFS, because it marks nodes when adding them. For counting and labelling that does not matter: only **which** nodes are reached matters, not when.",
+   "title": "Does the order matter?"
+  },
+  {
+   "t": "h",
+   "x": "Grids as graphs"
+  },
+  {
+   "t": "p",
+   "x": "A grid of `R` rows and `C` columns is a graph without an edge list. Each cell `(r, c)` is a node, and its neighbours are the cells next to it. You never build the edges; you work them out when you need them, by adding a small step to the row and the column. Such a graph is called **implicit**."
+  },
+  {
+   "t": "code",
+   "x": "4 directions            8 directions\n\n       up               up-left    up    up-right\nleft  (r,c)  right      left      (r,c)     right\n      down              down-left down down-right\n\n(-1,0) (1,0) (0,-1) (0,1)      add (-1,-1) (-1,1) (1,-1) (1,1)"
+  },
+  {
+   "t": "code",
+   "x": "DIR4 = [(-1, 0), (1, 0), (0, -1), (0, 1)]\nDIR8 = [(dr, dc) for dr in (-1, 0, 1)\n        for dc in (-1, 0, 1) if (dr, dc) != (0, 0)]\n\ndef neighbours(R, C, r, c, steps):\n    out = []\n    for dr, dc in steps:\n        nr, nc = r + dr, c + dc\n        if 0 <= nr < R and 0 <= nc < C:    # inside the grid\n            out.append((nr, nc))\n    return out\n\nprint(neighbours(3, 4, 0, 0, DIR4))\nprint(neighbours(3, 4, 1, 1, DIR4))\nprint(len(DIR8), len(neighbours(3, 4, 0, 0, DIR8)))",
+   "out": "[(1, 0), (0, 1)]\n[(0, 1), (2, 1), (1, 0), (1, 2)]\n8 3",
+   "cap": "A corner cell has 2 neighbours in 4 directions and 3 in 8 directions."
+  },
+  {
+   "t": "p",
+   "x": "The bounds check comes **before** you read the cell. Forgetting the upper limit gives an `IndexError`, which at least tells you. Forgetting the lower limit is worse, because Python accepts negative indexes."
+  },
+  {
+   "t": "guess",
+   "code": "grid = [[1, 0, 0],\n        [0, 0, 0],\n        [1, 0, 0]]\n\nr, c = 0, 0\nfor dr, dc in [(-1, 0), (0, -1)]:\n    nr, nc = r + dr, c + dc\n    print((nr, nc), grid[nr][nc])",
+   "out": "(-1, 0) 1\n(0, -1) 0",
+   "why": "Both cells are outside the grid, yet nothing fails. `grid[-1]` is the **last** row, so the cell above the top row reads as the bottom row and holds 1. The code would glue the top edge to the bottom edge without any error. Always test `0 <= nr` as well as `nr < R`."
+  },
+  {
+   "t": "p",
+   "x": "A group of land cells joined together is an **island**: a connected component of the grid graph, where only land cells are nodes. So counting islands is counting components. Here it is with a visited table and a queue:"
+  },
+  {
+   "t": "code",
+   "x": "from collections import deque\n\ndef islands(grid, steps):\n    R, C = len(grid), len(grid[0])\n    seen = [[False] * C for _ in range(R)]\n    sizes = []\n    for r in range(R):\n        for c in range(C):\n            if grid[r][c] == 0 or seen[r][c]:\n                continue\n            seen[r][c] = True\n            queue, size = deque([(r, c)]), 0\n            while queue:\n                x, y = queue.popleft()\n                size += 1\n                for dr, dc in steps:\n                    nx, ny = x + dr, y + dc\n                    if (0 <= nx < R and 0 <= ny < C\n                            and grid[nx][ny] == 1\n                            and not seen[nx][ny]):\n                        seen[nx][ny] = True\n                        queue.append((nx, ny))\n            sizes.append(size)\n    return sizes\n\nDIR4 = [(-1, 0), (1, 0), (0, -1), (0, 1)]\nDIR8 = DIR4 + [(-1, -1), (-1, 1), (1, -1), (1, 1)]\ngrid = [[1, 1, 0, 0],\n        [0, 0, 1, 0],\n        [0, 0, 1, 0],\n        [1, 0, 0, 0]]\nprint(islands(grid, DIR4))\nprint(islands(grid, DIR8))",
+   "out": "[2, 2, 1]\n[4, 1]",
+   "cap": "Sizes of the islands. With diagonals allowed, (0, 1) touches (1, 2) and two islands become one."
+  },
+  {
+   "t": "p",
+   "x": "**Cost.** There are `V = R·C` nodes, and each has at most 4 (or 8) neighbours, so there are at most a constant times `R·C` edges. `O(V + E)` is therefore `O(R·C)`. The visited table and the queue take `O(R·C)` memory. A recursive DFS on a grid can go `R·C` calls deep, for example when every cell is land, so a 40 by 40 grid of land is already enough to pass the default limit."
+  },
+  {
+   "t": "note",
+   "k": "ask",
+   "x": "In an interview, ask two things before writing a grid search. Do diagonals count? And may I change the grid? If you may, you can mark a visited cell by overwriting it (turn land into water) and save the visited table."
+  },
+  {
+   "t": "h",
+   "x": "Multi-source BFS"
+  },
+  {
+   "t": "p",
+   "x": "Sometimes many cells start at once: several fires spread through a forest, or you want the distance from every cell to the **nearest** shop. Running one BFS per source would repeat most of the work. Instead, put **all** the sources in the queue at the beginning, each with distance 0, and run a single BFS."
+  },
+  {
+   "t": "p",
+   "x": "Why is that right? Imagine one extra node joined to every source. A BFS from it reaches all the sources in its first ring, then everything 1 step from any source, then everything 2 steps from any source. Starting with all the sources in the queue is the same walk with the extra node left out. So the first time a cell is reached, it is reached from its nearest source."
+  },
+  {
+   "t": "code",
+   "x": "sources S        distances\nS . . .          0 1 2 2\n. . . .          1 2 2 1\n. . . S          2 2 1 0"
+  },
+  {
+   "t": "code",
+   "x": "from collections import deque\n\ndef spread(R, C, sources):\n    dist = [[-1] * C for _ in range(R)]\n    queue = deque()\n    for r, c in sources:\n        dist[r][c] = 0\n        queue.append((r, c))\n    while queue:\n        r, c = queue.popleft()\n        for dr, dc in [(-1, 0), (1, 0), (0, -1), (0, 1)]:\n            nr, nc = r + dr, c + dc\n            if (0 <= nr < R and 0 <= nc < C\n                    and dist[nr][nc] == -1):\n                dist[nr][nc] = dist[r][c] + 1\n                queue.append((nr, nc))\n    return dist\n\nfor row in spread(3, 4, [(0, 0), (2, 3)]):\n    print(row)",
+   "out": "[0, 1, 2, 2]\n[1, 2, 2, 1]\n[2, 2, 1, 0]",
+   "cap": "One BFS with two starting cells."
+  },
+  {
+   "t": "p",
+   "x": "Every cell still enters the queue at most once, so the cost is `O(R·C)`, no matter how many sources there are. If the question is how long the spreading takes, the answer is the largest distance given out. If it is whether everything is reached, look for cells that still hold -1."
+  },
+  {
+   "t": "h",
+   "x": "Working inwards from the border"
+  },
+  {
+   "t": "p",
+   "x": "Some grid questions ask which regions are **closed in**: land from which you cannot walk off the edge of the grid, or cells completely surrounded by others. Checking each region on its own works, but you must explore the whole region before you know whether it touches the border anywhere."
+  },
+  {
+   "t": "p",
+   "x": "It is easier to ask the opposite question. A region is **not** closed in exactly when it contains a border cell. So start from the border: put every border cell of the right kind in the queue or stack, run one multi-source search inwards (BFS or DFS, since only reaching matters), and mark everything reached. Whatever is left unmarked is closed in."
+  },
+  {
+   "t": "code",
+   "x": "def open_cells(rows):\n    R, C = len(rows), len(rows[0])\n    seen = [[False] * C for _ in range(R)]\n    stack = []\n    for r in range(R):\n        for c in range(C):\n            on_border = r in (0, R - 1) or c in (0, C - 1)\n            if on_border and rows[r][c] == \"#\":\n                seen[r][c] = True\n                stack.append((r, c))\n    while stack:\n        r, c = stack.pop()\n        for dr, dc in [(-1, 0), (1, 0), (0, -1), (0, 1)]:\n            nr, nc = r + dr, c + dc\n            if (0 <= nr < R and 0 <= nc < C\n                    and rows[nr][nc] == \"#\"\n                    and not seen[nr][nc]):\n                seen[nr][nc] = True\n                stack.append((nr, nc))\n    return seen\n\nrows = [\"..#...\",\n        \"..##..\",\n        \".#....\",\n        \".##.#.\",\n        \"......\"]\nseen = open_cells(rows)\nfor r, row in enumerate(rows):\n    print(\"\".join(\"o\" if seen[r][c] else\n                  \"X\" if ch == \"#\" else \".\"\n                  for c, ch in enumerate(row)))",
+   "out": "..o...\n..oo..\n.X....\n.XX.X.\n......",
+   "cap": "o marks land joined to the border, X marks land that is closed in."
+  },
+  {
+   "t": "p",
+   "x": "This is a useful habit well beyond grids: when it is hard to find the things that cannot reach a goal, start **from the goal**, find everything that can, and take the rest."
+  },
+  {
+   "t": "h",
+   "x": "Recording the shape of an island"
+  },
+  {
+   "t": "p",
+   "x": "To compare two islands you need a description of their shape that does not depend on where they are. Two good ones exist."
+  },
+  {
+   "t": "p",
+   "x": "**Offsets.** Pick one cell of the island as its **anchor** and write every cell as its distance from the anchor: `(r - r0, c - c0)`. Slide the island somewhere else and the offsets stay the same. The anchor must be chosen by a rule that does not depend on the position. The first cell you meet when reading the grid row by row is perfect: it is the leftmost cell of the island's top row, whatever the place."
+  },
+  {
+   "t": "p",
+   "x": "If both islands are explored by the same code, with the directions tried in the same order, then equal shapes give the same offsets **in the same order**. So the list of offsets, turned into a tuple, can go straight into a set, with no sorting."
+  },
+  {
+   "t": "code",
+   "x": "def shape(cells, r0, c0):\n    # cells: a set of land; returns offsets in visiting order\n    seen = {(r0, c0)}\n    queue = [(r0, c0)]\n    for r, c in queue:            # the list grows as we read it\n        for dr, dc in [(0, 1), (1, 0), (0, -1), (-1, 0)]:\n            nxt = (r + dr, c + dc)\n            if nxt in cells and nxt not in seen:\n                seen.add(nxt)\n                queue.append(nxt)\n    return tuple((r - r0, c - c0) for r, c in queue)\n\na = {(0, 0), (0, 1), (1, 1)}\nb = {(5, 7), (5, 8), (6, 8)}\nc = {(0, 0), (0, 1), (1, 0)}\nprint(shape(a, 0, 0))\nprint(shape(b, 5, 7) == shape(a, 0, 0))\nprint(shape(c, 0, 0) == shape(a, 0, 0))",
+   "out": "((0, 0), (0, 1), (1, 1))\nTrue\nFalse",
+   "cap": "a and b are the same shape in different places. c is a different shape."
+  },
+  {
+   "t": "p",
+   "x": "**A string of moves.** Run a DFS and write a letter for every step: R, D, L or U. This also ignores the position, but there is a trap: you must also write a letter when you go **back**."
+  },
+  {
+   "t": "guess",
+   "code": "def moves(cells, start, mark_back):\n    seen, out = {start}, []\n\n    def dfs(r, c):\n        for name, dr, dc in [(\"R\", 0, 1), (\"D\", 1, 0),\n                             (\"L\", 0, -1), (\"U\", -1, 0)]:\n            nxt = (r + dr, c + dc)\n            if nxt in cells and nxt not in seen:\n                seen.add(nxt)\n                out.append(name)\n                dfs(*nxt)\n                if mark_back:\n                    out.append(\"b\")\n\n    dfs(*start)\n    return \"\".join(out)\n\nhook = {(0, 0), (0, 1), (1, 1)}\ncorner = {(0, 0), (0, 1), (1, 0)}\nprint(moves(hook, (0, 0), False), moves(corner, (0, 0), False))\nprint(moves(hook, (0, 0), True), moves(corner, (0, 0), True))",
+   "out": "RD RD\nRDbb RbDb",
+   "why": "Without back marks both shapes read `RD`. In the hook, D happens from the second cell; in the corner, the walk goes back to the first cell and D happens from there. The `b` records that return, so the strings differ: `RDbb` against `RbDb`."
+  },
+  {
+   "t": "p",
+   "x": "Now practise. For each problem, say first what the nodes are, what the edges are, and where the walk starts: from one node, from every unvisited node, from many sources at once, or from the border. The code is then nearly always one of the walks above. In the grid problems, read carefully whether diagonal neighbours count."
+  },
+  {
+   "t": "drill",
+   "lvl": "easy",
+   "title": "Breadth-first traversal of a graph",
+   "tag": "bfs",
+   "stmt": "An undirected graph with `V` nodes numbered `0` to `V - 1` is given as an adjacency list `adj`, where `adj[u]` lists the neighbours of `u`. Write `bfs_order(adj)` that returns all the nodes in the order a breadth-first search visits them. Start from node 0 and look at neighbours in the order they appear in `adj`. If nodes are still unvisited when the search ends, start again from the smallest of them, until every node has been visited. An empty graph gives `[]`.",
+   "ex": "adj = [[1, 2], [0, 3], [0], [1]]  ->  [0, 1, 2, 3]\nadj = [[2], [3], [0], [1]]  ->  [0, 2, 1, 3]\nadj = []  ->  []",
+   "hint": "Which structure gives back the node that has been waiting longest? And when exactly should a node be marked, so that it can never be added twice?",
+   "approaches": [
+    {
+     "name": "Plain lists only",
+     "idea": "Do it with nothing but lists. One list is the queue: take from the front with `pop(0)`. Another list remembers the visited nodes, and `nb not in seen` asks whether a node is in it.",
+     "code": "def bfs_order(adj):\n    order, seen = [], []\n    for start in range(len(adj)):\n        if start in seen:\n            continue\n        seen.append(start)\n        queue = [start]\n        while queue:\n            node = queue.pop(0)        # shifts the rest\n            order.append(node)\n            for nb in adj[node]:\n                if nb not in seen:     # scans the list\n                    seen.append(nb)\n                    queue.append(nb)\n    return order",
+     "time": "O(V·(V + E))",
+     "space": "O(V)",
+     "why": "The walk itself takes out `V` nodes and looks at `2E` neighbours, but every look scans the `seen` list, up to `V` items, and every `pop(0)` shifts up to `V` items. So each of the `V + 2E` steps can cost `O(V)`. The three lists hold at most `V` nodes each.",
+     "test": "import random\n\ndef _rand_adj(rng, V, E):\n    pairs = [(u, v) for u in range(V) for v in range(u + 1, V)]\n    adj = [[] for _ in range(V)]\n    for u, v in rng.sample(pairs, min(E, len(pairs))):\n        adj[u].append(v)\n        adj[v].append(u)\n    return adj\n\nassert bfs_order([[1, 2], [0, 3], [0], [1]]) == [0, 1, 2, 3]\nassert bfs_order([[2], [3], [0], [1]]) == [0, 2, 1, 3]\nassert bfs_order([]) == []\nassert bfs_order([[]]) == [0]\nassert bfs_order([[], [], []]) == [0, 1, 2]\nassert bfs_order([[1, 2], [0, 3, 4], [0, 4], [1, 5], [1, 2], [3]]) == [0, 1, 2, 3, 4, 5]\nassert bfs_order([[2, 1], [0, 3], [0, 4], [1], [2]]) == [0, 2, 1, 4, 3]\nassert bfs_order([[1, 2, 3], [0, 2, 3], [0, 1, 3], [0, 1, 2]]) == [0, 1, 2, 3]\n\ndef _slow(adj):\n    out = []\n    while len(out) < len(adj):\n        layer = [min(set(range(len(adj))) - set(out))]\n        while layer:\n            out += layer\n            nxt = []\n            for u in layer:\n                nxt += [v for v in adj[u] if v not in out and v not in nxt]\n            layer = nxt\n    return out\n\n_rng = random.Random(1)\nfor _ in range(150):\n    V = _rng.randint(1, 12)\n    adj = _rand_adj(_rng, V, _rng.randint(0, 2 * V))\n    copy = [list(a) for a in adj]\n    assert bfs_order(adj) == _slow(adj), adj\n    assert adj == copy\nbig = _rand_adj(_rng, 120, 400)\nassert bfs_order(big) == _slow(big)"
+    },
+    {
+     "name": "Queue and visited table",
+     "idea": "Keep the same walk and replace the two slow parts. A `deque` removes from the front in constant time, and a list of booleans indexed by node answers the visited question in constant time.",
+     "code": "from collections import deque\n\ndef bfs_order(adj):\n    seen = [False] * len(adj)\n    order = []\n    for start in range(len(adj)):\n        if seen[start]:\n            continue\n        seen[start] = True\n        queue = deque([start])\n        while queue:\n            node = queue.popleft()\n            order.append(node)\n            for nb in adj[node]:\n                if not seen[nb]:\n                    seen[nb] = True    # mark when adding\n                    queue.append(nb)\n    return order",
+     "time": "O(V + E)",
+     "space": "O(V)",
+     "why": "Each node is marked once, so it is added and removed once: `O(V)`. Each neighbour list is read once, and together they hold `2E` entries: `O(E)`. Every one of those steps is now constant time, which is what removed the factor `V`. The table, the queue and the output hold at most `V` items each.",
+     "test": "import random\n\ndef _rand_adj(rng, V, E):\n    pairs = [(u, v) for u in range(V) for v in range(u + 1, V)]\n    adj = [[] for _ in range(V)]\n    for u, v in rng.sample(pairs, min(E, len(pairs))):\n        adj[u].append(v)\n        adj[v].append(u)\n    return adj\n\nassert bfs_order([[1, 2], [0, 3], [0], [1]]) == [0, 1, 2, 3]\nassert bfs_order([[2], [3], [0], [1]]) == [0, 2, 1, 3]\nassert bfs_order([]) == []\nassert bfs_order([[]]) == [0]\nassert bfs_order([[], [], []]) == [0, 1, 2]\nassert bfs_order([[1, 2], [0, 3, 4], [0, 4], [1, 5], [1, 2], [3]]) == [0, 1, 2, 3, 4, 5]\nassert bfs_order([[2, 1], [0, 3], [0, 4], [1], [2]]) == [0, 2, 1, 4, 3]\nassert bfs_order([[1, 2, 3], [0, 2, 3], [0, 1, 3], [0, 1, 2]]) == [0, 1, 2, 3]\n\ndef _slow(adj):\n    out = []\n    while len(out) < len(adj):\n        layer = [min(set(range(len(adj))) - set(out))]\n        while layer:\n            out += layer\n            nxt = []\n            for u in layer:\n                nxt += [v for v in adj[u] if v not in out and v not in nxt]\n            layer = nxt\n    return out\n\n_rng = random.Random(1)\nfor _ in range(150):\n    V = _rng.randint(1, 12)\n    adj = _rand_adj(_rng, V, _rng.randint(0, 2 * V))\n    copy = [list(a) for a in adj]\n    assert bfs_order(adj) == _slow(adj), adj\n    assert adj == copy\nbig = _rand_adj(_rng, 120, 400)\nassert bfs_order(big) == _slow(big)"
+    }
+   ],
+   "takeaway": "BFS is a queue plus a visited record, and marking a node when it is added keeps the work at one visit per node and one look per edge end.",
+   "bench": "def bench(V, E):\n    \"\"\"V: number of nodes, E: number of edges\"\"\"\n    if E > V * (V - 1) // 2:\n        return None\n\n    def case(V, edges):\n        adj = [[] for _ in range(V)]\n        for u, v in edges:\n            adj[u].append(v)\n            adj[v].append(u)\n        return lambda: bfs_order(adj)\n\n    def cluster(V, E):          # all edges among the last k nodes\n        k = 2\n        while k * (k - 1) // 2 < E:\n            k += 1\n        return [[i, i + gap] for gap in range(1, k)\n                for i in range(V - k, V - gap)][:E]\n\n    # half the size: a long path listed from its far end, then the\n    # edges that are left over, packed among its last nodes\n    half = V // 2\n    e = min(E // 2, half * (half - 1) // 2)\n    line = [[i, i + 1] for i in range(min(e, half - 1))][::-1]\n    if e > len(line):\n        have = set(map(tuple, line))\n        k = 2\n        while k * (k - 1) // 2 - (k - 1) < e - len(line):\n            k += 1\n        line += [p for p in cluster(half, k * (k - 1) // 2)\n                 if tuple(p) not in have][:e - len(line)]\n    return [case(V, cluster(V, E)), case(half, line)]"
+  },
+  {
+   "t": "drill",
+   "lvl": "easy",
+   "title": "Depth-first traversal of a graph",
+   "tag": "dfs",
+   "stmt": "An undirected graph with `V` nodes numbered `0` to `V - 1` is given as an adjacency list `adj`. Write `dfs_order(adj)` that returns all the nodes in the order a recursive depth-first search would first visit them. Start from node 0, and from each node go into its unvisited neighbours in the order they appear in `adj`. If nodes are still unvisited when the search ends, start again from the smallest of them. An empty graph gives `[]`.",
+   "ex": "adj = [[1, 2], [0, 3], [0], [1]]  ->  [0, 1, 3, 2]\nadj = [[2], [3], [0], [1]]  ->  [0, 2, 1, 3]\nadj = []  ->  []",
+   "hint": "Write it with recursion first. Then ask what each waiting call still has to remember, and keep exactly that on a stack of your own.",
+   "approaches": [
+    {
+     "name": "Recursion",
+     "idea": "Visit the node, then call the same function on each neighbour that is not visited. When a call finishes, Python returns to the node before it, which carries on with its next neighbour.",
+     "code": "def dfs_order(adj):\n    seen = [False] * len(adj)\n    order = []\n\n    def visit(node):\n        seen[node] = True\n        order.append(node)\n        for nb in adj[node]:\n            if not seen[nb]:\n                visit(nb)\n\n    for start in range(len(adj)):\n        if not seen[start]:\n            visit(start)\n    return order",
+     "time": "O(V + E)",
+     "space": "O(V)",
+     "why": "Each node is visited once and its neighbour list is read once, `2E` entries in all. The visited table takes `O(V)`, and the call stack can be `V` calls deep when the graph is one long line. That depth is the weak point: Python raises `RecursionError` at about 1000 calls unless the limit is raised.",
+     "test": "import random\n\ndef _rand_adj(rng, V, E):\n    pairs = [(u, v) for u in range(V) for v in range(u + 1, V)]\n    adj = [[] for _ in range(V)]\n    for u, v in rng.sample(pairs, min(E, len(pairs))):\n        adj[u].append(v)\n        adj[v].append(u)\n    return adj\n\nassert dfs_order([[1, 2], [0, 3], [0], [1]]) == [0, 1, 3, 2]\nassert dfs_order([[2], [3], [0], [1]]) == [0, 2, 1, 3]\nassert dfs_order([]) == []\nassert dfs_order([[]]) == [0]\nassert dfs_order([[], [], []]) == [0, 1, 2]\nassert dfs_order([[1, 2], [0, 3, 4], [0, 4], [1, 5], [1, 2], [3]]) == [0, 1, 3, 5, 4, 2]\nassert dfs_order([[2, 1], [0, 2], [0, 1]]) == [0, 2, 1]\nassert dfs_order([[3, 1, 2], [0, 2, 3], [0, 1, 3], [0, 1, 2]]) == [0, 3, 1, 2]\n\ndef _slow(adj):\n    out = []\n    def go(u):\n        if u not in out:\n            out.append(u)\n            for v in adj[u]:\n                go(v)\n    for u in range(len(adj)):\n        go(u)\n    return out\n\n_rng = random.Random(1)\nfor _ in range(150):\n    V = _rng.randint(1, 12)\n    adj = _rand_adj(_rng, V, _rng.randint(0, 2 * V))\n    copy = [list(a) for a in adj]\n    assert dfs_order(adj) == _slow(adj), adj\n    assert adj == copy\nbig = _rand_adj(_rng, 120, 400)\nassert dfs_order(big) == _slow(big)"
+    },
+    {
+     "name": "Stack of nodes",
+     "idea": "Keep the waiting nodes in a list. Pop one, skip it if it was visited in the meantime, otherwise visit it and push its unvisited neighbours in reverse order, so that the first neighbour is on top.",
+     "code": "def dfs_order(adj):\n    seen = [False] * len(adj)\n    order = []\n    for start in range(len(adj)):\n        stack = [start]\n        while stack:\n            node = stack.pop()\n            if seen[node]:\n                continue            # an old copy\n            seen[node] = True\n            order.append(node)\n            for nb in reversed(adj[node]):\n                if not seen[nb]:\n                    stack.append(nb)\n    return order",
+     "time": "O(V + E)",
+     "space": "O(V + E)",
+     "why": "A node's neighbours are pushed only on its first visit, so there are at most `V + 2E` pushes and the same number of pops. There is no recursion, so a long line is no problem. The price is memory: a node can be on the stack several times, once for each neighbour that saw it unvisited, so in a dense graph the stack grows towards `E` entries.",
+     "test": "import random\n\ndef _rand_adj(rng, V, E):\n    pairs = [(u, v) for u in range(V) for v in range(u + 1, V)]\n    adj = [[] for _ in range(V)]\n    for u, v in rng.sample(pairs, min(E, len(pairs))):\n        adj[u].append(v)\n        adj[v].append(u)\n    return adj\n\nassert dfs_order([[1, 2], [0, 3], [0], [1]]) == [0, 1, 3, 2]\nassert dfs_order([[2], [3], [0], [1]]) == [0, 2, 1, 3]\nassert dfs_order([]) == []\nassert dfs_order([[]]) == [0]\nassert dfs_order([[], [], []]) == [0, 1, 2]\nassert dfs_order([[1, 2], [0, 3, 4], [0, 4], [1, 5], [1, 2], [3]]) == [0, 1, 3, 5, 4, 2]\nassert dfs_order([[2, 1], [0, 2], [0, 1]]) == [0, 2, 1]\nassert dfs_order([[3, 1, 2], [0, 2, 3], [0, 1, 3], [0, 1, 2]]) == [0, 3, 1, 2]\n\ndef _slow(adj):\n    out = []\n    def go(u):\n        if u not in out:\n            out.append(u)\n            for v in adj[u]:\n                go(v)\n    for u in range(len(adj)):\n        go(u)\n    return out\n\n_rng = random.Random(1)\nfor _ in range(150):\n    V = _rng.randint(1, 12)\n    adj = _rand_adj(_rng, V, _rng.randint(0, 2 * V))\n    copy = [list(a) for a in adj]\n    assert dfs_order(adj) == _slow(adj), adj\n    assert adj == copy\nbig = _rand_adj(_rng, 120, 400)\nassert dfs_order(big) == _slow(big)"
+    },
+    {
+     "name": "Stack of iterators",
+     "idea": "Copy what the recursion really keeps: for each node on the current route, how far it has got through its neighbour list. An iterator is exactly that bookmark. Go into the next unvisited neighbour, or pop when the list is used up.",
+     "code": "def dfs_order(adj):\n    seen = [False] * len(adj)\n    order = []\n    for start in range(len(adj)):\n        if seen[start]:\n            continue\n        seen[start] = True\n        order.append(start)\n        stack = [iter(adj[start])]\n        while stack:\n            for nb in stack[-1]:       # resume the list\n                if not seen[nb]:\n                    seen[nb] = True\n                    order.append(nb)\n                    stack.append(iter(adj[nb]))\n                    break              # go deeper\n            else:\n                stack.pop()            # list used up\n    return order",
+     "time": "O(V + E)",
+     "space": "O(V)",
+     "why": "The iterators never restart, so each neighbour list is still read once: `O(V + E)`. Each node is marked before it is pushed, so it is on the stack at most once and the stack holds at most `V` iterators. It has the low memory of the recursion without its depth limit.",
+     "test": "import random\n\ndef _rand_adj(rng, V, E):\n    pairs = [(u, v) for u in range(V) for v in range(u + 1, V)]\n    adj = [[] for _ in range(V)]\n    for u, v in rng.sample(pairs, min(E, len(pairs))):\n        adj[u].append(v)\n        adj[v].append(u)\n    return adj\n\nassert dfs_order([[1, 2], [0, 3], [0], [1]]) == [0, 1, 3, 2]\nassert dfs_order([[2], [3], [0], [1]]) == [0, 2, 1, 3]\nassert dfs_order([]) == []\nassert dfs_order([[]]) == [0]\nassert dfs_order([[], [], []]) == [0, 1, 2]\nassert dfs_order([[1, 2], [0, 3, 4], [0, 4], [1, 5], [1, 2], [3]]) == [0, 1, 3, 5, 4, 2]\nassert dfs_order([[2, 1], [0, 2], [0, 1]]) == [0, 2, 1]\nassert dfs_order([[3, 1, 2], [0, 2, 3], [0, 1, 3], [0, 1, 2]]) == [0, 3, 1, 2]\n\ndef _slow(adj):\n    out = []\n    def go(u):\n        if u not in out:\n            out.append(u)\n            for v in adj[u]:\n                go(v)\n    for u in range(len(adj)):\n        go(u)\n    return out\n\n_rng = random.Random(1)\nfor _ in range(150):\n    V = _rng.randint(1, 12)\n    adj = _rand_adj(_rng, V, _rng.randint(0, 2 * V))\n    copy = [list(a) for a in adj]\n    assert dfs_order(adj) == _slow(adj), adj\n    assert adj == copy\nbig = _rand_adj(_rng, 120, 400)\nassert dfs_order(big) == _slow(big)"
+    }
+   ],
+   "takeaway": "DFS is the same walk as BFS with a stack in place of the queue, and the call stack can always be swapped for a list of your own.",
+   "bench": "def bench(V, E):\n    \"\"\"V: number of nodes, E: number of edges\"\"\"\n    if E > V * (V - 1) // 2:\n        return None\n\n    def case(V, edges):\n        adj = [[] for _ in range(V)]\n        for u, v in edges:\n            adj[u].append(v)\n            adj[v].append(u)\n        return lambda: dfs_order(adj)\n\n    def cluster(V, E):          # all edges among the last k nodes\n        k = 2\n        while k * (k - 1) // 2 < E:\n            k += 1\n        return [[i, i + gap] for gap in range(1, k)\n                for i in range(V - k, V - gap)][:E]\n\n    # half the size: a long path listed from its far end, then the\n    # edges that are left over, packed among its last nodes\n    half = V // 2\n    e = min(E // 2, half * (half - 1) // 2)\n    line = [[i, i + 1] for i in range(min(e, half - 1))][::-1]\n    if e > len(line):\n        have = set(map(tuple, line))\n        k = 2\n        while k * (k - 1) // 2 - (k - 1) < e - len(line):\n            k += 1\n        line += [p for p in cluster(half, k * (k - 1) // 2)\n                 if tuple(p) not in have][:e - len(line)]\n    # when there are enough edges, also one line through all the nodes\n    full = [[i, i + 1] for i in range(V - 1)] if E >= V else line\n    return [case(V, cluster(V, E)), case(half, line), case(V, full)]"
+  },
+  {
+   "t": "drill",
+   "lvl": "easy",
+   "title": "Connected components in a graph",
+   "tag": "components",
+   "stmt": "An undirected graph has `V` nodes numbered `0` to `V - 1` and a list `edges` of pairs `[u, v]`. Write `components(V, edges)` that returns its connected components as a list of lists. The nodes inside each component are in increasing order, and the components are ordered by their smallest node. A node without edges is a component by itself. There are no self-loops and no repeated edges, and `V` may be 0.",
+   "ex": "V = 6, edges = [[0, 1], [0, 2], [3, 4]]  ->  [[0, 1, 2], [3, 4], [5]]\nV = 3, edges = []  ->  [[0], [1], [2]]\nV = 4, edges = [[2, 3], [1, 2], [0, 3]]  ->  [[0, 1, 2, 3]]",
+   "hint": "Walk from node 0 and you have the whole component of 0. Which node should you start from next? For the sorted output, label the nodes first and collect them afterwards.",
+   "approaches": [
+    {
+     "name": "Spread the smallest label",
+     "idea": "Give each node its own number as a label. Go through the edges again and again, and whenever the two ends disagree, give both the smaller label. When a full pass changes nothing, every node in a component carries the number of its smallest node.",
+     "code": "def components(V, edges):\n    label = list(range(V))\n    changed = True\n    while changed:\n        changed = False\n        for u, v in edges:\n            if label[u] != label[v]:\n                low = min(label[u], label[v])\n                label[u] = label[v] = low\n                changed = True\n    groups = [[] for _ in range(V)]\n    for v in range(V):\n        groups[label[v]].append(v)\n    return [g for g in groups if g]",
+     "time": "O(V·E)",
+     "space": "O(V)",
+     "why": "In each pass the smallest label moves at least one edge further along its component, so there are at most `V` passes, and each reads all `E` edges. A line whose edges are listed in reverse order really does need about `V` passes. Setting up the labels and groups adds only `O(V)`. The labels and the output are all that is stored.",
+     "test": "import random\n\nassert components(6, [[0, 1], [0, 2], [3, 4]]) == [[0, 1, 2], [3, 4], [5]]\nassert components(3, []) == [[0], [1], [2]]\nassert components(4, [[2, 3], [1, 2], [0, 3]]) == [[0, 1, 2, 3]]\nassert components(0, []) == []\nassert components(1, []) == [[0]]\nassert components(5, [[4, 0], [3, 1]]) == [[0, 4], [1, 3], [2]]\nassert components(4, [[0, 1], [1, 2], [2, 0]]) == [[0, 1, 2], [3]]\n\ndef _slow(V, edges):\n    sets = [{v} for v in range(V)]\n    for u, v in edges:\n        a = next(s for s in sets if u in s)\n        b = next(s for s in sets if v in s)\n        if a is not b:\n            sets.remove(b)\n            a |= b\n    return sorted(sorted(s) for s in sets)\n\n_rng = random.Random(1)\nfor _ in range(200):\n    V = _rng.randint(1, 14)\n    pairs = [[u, v] for u in range(V) for v in range(V) if u < v]\n    edges = _rng.sample(pairs, min(len(pairs), _rng.randint(0, V)))\n    edges = [e if _rng.random() < 0.5 else e[::-1] for e in edges]\n    assert components(V, edges) == _slow(V, edges), (V, edges)\nline = [[i, i + 1] for i in range(199)][::-1]\nassert components(200, line) == [list(range(200))]\nassert components(201, line) == [list(range(200)), [200]]"
+    },
+    {
+     "name": "Walk and label",
+     "idea": "Build the adjacency list. Go through the nodes in order; each one that has no label yet starts a new component, and a walk from it labels everything it can reach. Then read the labels from node 0 upwards and drop each node into its group, which keeps the groups sorted for free.",
+     "code": "def components(V, edges):\n    adj = [[] for _ in range(V)]\n    for u, v in edges:\n        adj[u].append(v)\n        adj[v].append(u)\n    label = [-1] * V                 # -1: not visited\n    count = 0\n    for start in range(V):\n        if label[start] != -1:\n            continue\n        label[start] = count\n        stack = [start]\n        while stack:\n            node = stack.pop()\n            for nb in adj[node]:\n                if label[nb] == -1:\n                    label[nb] = count\n                    stack.append(nb)\n        count += 1\n    groups = [[] for _ in range(count)]\n    for v in range(V):\n        groups[label[v]].append(v)\n    return groups",
+     "time": "O(V + E)",
+     "space": "O(V + E)",
+     "why": "Building the list costs `O(V + E)`. Over all the walks together, each node is labelled once and each neighbour list read once, so that is `O(V + E)` as well, and grouping is one more pass over the nodes. The gain comes from following edges outwards instead of rereading all of them. The adjacency list is the main memory, with one list per node and two entries per edge.",
+     "test": "import random\n\nassert components(6, [[0, 1], [0, 2], [3, 4]]) == [[0, 1, 2], [3, 4], [5]]\nassert components(3, []) == [[0], [1], [2]]\nassert components(4, [[2, 3], [1, 2], [0, 3]]) == [[0, 1, 2, 3]]\nassert components(0, []) == []\nassert components(1, []) == [[0]]\nassert components(5, [[4, 0], [3, 1]]) == [[0, 4], [1, 3], [2]]\nassert components(4, [[0, 1], [1, 2], [2, 0]]) == [[0, 1, 2], [3]]\n\ndef _slow(V, edges):\n    sets = [{v} for v in range(V)]\n    for u, v in edges:\n        a = next(s for s in sets if u in s)\n        b = next(s for s in sets if v in s)\n        if a is not b:\n            sets.remove(b)\n            a |= b\n    return sorted(sorted(s) for s in sets)\n\n_rng = random.Random(1)\nfor _ in range(200):\n    V = _rng.randint(1, 14)\n    pairs = [[u, v] for u in range(V) for v in range(V) if u < v]\n    edges = _rng.sample(pairs, min(len(pairs), _rng.randint(0, V)))\n    edges = [e if _rng.random() < 0.5 else e[::-1] for e in edges]\n    assert components(V, edges) == _slow(V, edges), (V, edges)\nline = [[i, i + 1] for i in range(199)][::-1]\nassert components(200, line) == [list(range(200))]\nassert components(201, line) == [list(range(200)), [200]]"
+    }
+   ],
+   "takeaway": "One walk per unvisited node finds the components, and a label per node makes grouping and same-component checks easy.",
+   "bench": "def bench(V, E):\n    \"\"\"V: number of nodes, E: number of edges\"\"\"\n    if E > V * (V - 1) // 2:\n        return None\n\n    def case(V, edges):\n        return lambda: components(V, edges)\n\n    def cluster(V, E):          # all edges among the last k nodes\n        k = 2\n        while k * (k - 1) // 2 < E:\n            k += 1\n        return [[i, i + gap] for gap in range(1, k)\n                for i in range(V - k, V - gap)][:E]\n\n    # half the size: a long path listed from its far end, then the\n    # edges that are left over, packed among its last nodes\n    half = V // 2\n    e = min(E // 2, half * (half - 1) // 2)\n    line = [[i, i + 1] for i in range(min(e, half - 1))][::-1]\n    if e > len(line):\n        have = set(map(tuple, line))\n        k = 2\n        while k * (k - 1) // 2 - (k - 1) < e - len(line):\n            k += 1\n        line += [p for p in cluster(half, k * (k - 1) // 2)\n                 if tuple(p) not in have][:e - len(line)]\n    return [case(V, cluster(V, E)), case(half, line)]"
+  },
+  {
+   "t": "drill",
+   "lvl": "easy",
+   "title": "Number of provinces",
+   "tag": "adjacency matrix",
+   "stmt": "There are `n` cities. `matrix[i][j]` is 1 if cities `i` and `j` are joined by a direct road and 0 if not; `matrix[i][i]` is always 1, and `matrix[i][j]` always equals `matrix[j][i]`. A **province** is a group of cities that can all reach each other by road, directly or through other cities, and that no city outside can reach. Write `count_provinces(matrix)` that returns the number of provinces. `n` is at least 1.",
+   "ex": "matrix = [[1, 1, 0], [1, 1, 0], [0, 0, 1]]  ->  2\nmatrix = [[1, 0, 0], [0, 1, 0], [0, 0, 1]]  ->  3\nmatrix = [[1, 1, 0], [1, 1, 1], [0, 1, 1]]  ->  1",
+   "hint": "A province is a connected component. Row `i` of the matrix already tells you the neighbours of `i`; do you need to convert it into anything?",
+   "approaches": [
+    {
+     "name": "Spread the smallest label",
+     "idea": "Label each city with its own number. Sweep the whole matrix, and let each city take over a smaller label from any city it has a road to. Repeat until a sweep changes nothing. The cities that still carry their own number are the smallest of their provinces, so count them.",
+     "code": "def count_provinces(matrix):\n    n = len(matrix)\n    label = list(range(n))\n    changed = True\n    while changed:\n        changed = False\n        for i in range(n):\n            for j in range(n):\n                if matrix[i][j] and label[j] < label[i]:\n                    label[i] = label[j]\n                    changed = True\n    return sum(label[i] == i for i in range(n))",
+     "time": "O(n³)",
+     "space": "O(n)",
+     "why": "One sweep reads all `n²` cells, and the smallest label of a province may move only one city further per sweep, so there can be about `n` sweeps. Only the `n` labels are stored.",
+     "test": "import random\n\nassert count_provinces([[1, 1, 0], [1, 1, 0], [0, 0, 1]]) == 2\nassert count_provinces([[1, 0, 0], [0, 1, 0], [0, 0, 1]]) == 3\nassert count_provinces([[1, 1, 0], [1, 1, 1], [0, 1, 1]]) == 1\nassert count_provinces([[1]]) == 1\nassert count_provinces([[1, 1], [1, 1]]) == 1\nassert count_provinces([[1, 0, 0, 1], [0, 1, 1, 0], [0, 1, 1, 0], [1, 0, 0, 1]]) == 2\n\ndef _matrix(n, edges):\n    m = [[int(i == j) for j in range(n)] for i in range(n)]\n    for u, v in edges:\n        m[u][v] = m[v][u] = 1\n    return m\n\ndef _slow(m):\n    sets = [{v} for v in range(len(m))]\n    for u in range(len(m)):\n        for v in range(u):\n            if m[u][v]:\n                a = next(s for s in sets if u in s)\n                b = next(s for s in sets if v in s)\n                if a is not b:\n                    sets.remove(b)\n                    a |= b\n    return len(sets)\n\n_rng = random.Random(1)\nfor _ in range(150):\n    n = _rng.randint(1, 12)\n    edges = [(_rng.randrange(n), _rng.randrange(n)) for _ in range(_rng.randint(0, n))]\n    m = _matrix(n, edges)\n    copy = [row[:] for row in m]\n    assert count_provinces(m) == _slow(m), m\n    assert m == copy\nn = 50\nhard = _matrix(n, [(0, n - 1)] + [(i, i + 1) for i in range(1, n - 1)])\nassert count_provinces(hard) == 1"
+    },
+    {
+     "name": "Convert to an adjacency list",
+     "idea": "Turn each row into a list of neighbours, then count components with the usual walk: every unvisited city starts a new province.",
+     "code": "def count_provinces(matrix):\n    n = len(matrix)\n    adj = [[j for j in range(n) if matrix[i][j]]\n           for i in range(n)]\n    seen = [False] * n\n    count = 0\n    for start in range(n):\n        if seen[start]:\n            continue\n        count += 1\n        seen[start] = True\n        stack = [start]\n        while stack:\n            city = stack.pop()\n            for nb in adj[city]:\n                if not seen[nb]:\n                    seen[nb] = True\n                    stack.append(nb)\n    return count",
+     "time": "O(n²)",
+     "space": "O(n²)",
+     "why": "Reading the matrix to build the lists costs `n²`. The walk is `O(V + E)`, and `E` is at most about `n²/2`, so it adds no more than that. Each city is now explored once instead of once per sweep. If every pair of cities has a road, the lists hold `n²` entries.",
+     "test": "import random\n\nassert count_provinces([[1, 1, 0], [1, 1, 0], [0, 0, 1]]) == 2\nassert count_provinces([[1, 0, 0], [0, 1, 0], [0, 0, 1]]) == 3\nassert count_provinces([[1, 1, 0], [1, 1, 1], [0, 1, 1]]) == 1\nassert count_provinces([[1]]) == 1\nassert count_provinces([[1, 1], [1, 1]]) == 1\nassert count_provinces([[1, 0, 0, 1], [0, 1, 1, 0], [0, 1, 1, 0], [1, 0, 0, 1]]) == 2\n\ndef _matrix(n, edges):\n    m = [[int(i == j) for j in range(n)] for i in range(n)]\n    for u, v in edges:\n        m[u][v] = m[v][u] = 1\n    return m\n\ndef _slow(m):\n    sets = [{v} for v in range(len(m))]\n    for u in range(len(m)):\n        for v in range(u):\n            if m[u][v]:\n                a = next(s for s in sets if u in s)\n                b = next(s for s in sets if v in s)\n                if a is not b:\n                    sets.remove(b)\n                    a |= b\n    return len(sets)\n\n_rng = random.Random(1)\nfor _ in range(150):\n    n = _rng.randint(1, 12)\n    edges = [(_rng.randrange(n), _rng.randrange(n)) for _ in range(_rng.randint(0, n))]\n    m = _matrix(n, edges)\n    copy = [row[:] for row in m]\n    assert count_provinces(m) == _slow(m), m\n    assert m == copy\nn = 50\nhard = _matrix(n, [(0, n - 1)] + [(i, i + 1) for i in range(1, n - 1)])\nassert count_provinces(hard) == 1"
+    },
+    {
+     "name": "Walk the matrix directly",
+     "idea": "The row `matrix[city]` already is the list of neighbours, written as zeros and ones. Scan it when the city is taken off the stack and skip the conversion.",
+     "code": "def count_provinces(matrix):\n    n = len(matrix)\n    seen = [False] * n\n    count = 0\n    for start in range(n):\n        if seen[start]:\n            continue\n        count += 1                  # a new province\n        seen[start] = True\n        stack = [start]\n        while stack:\n            city = stack.pop()\n            for nb in range(n):\n                if matrix[city][nb] and not seen[nb]:\n                    seen[nb] = True\n                    stack.append(nb)\n    return count",
+     "time": "O(n²)",
+     "space": "O(n)",
+     "why": "Each city is taken off the stack once and its row of `n` cells is read once: `n²` steps. You cannot do better in general, because any cell you skip might be the road that joins two provinces. Only the visited list and the stack are kept, at most `n` items each, so the copy of the graph is gone.",
+     "test": "import random\n\nassert count_provinces([[1, 1, 0], [1, 1, 0], [0, 0, 1]]) == 2\nassert count_provinces([[1, 0, 0], [0, 1, 0], [0, 0, 1]]) == 3\nassert count_provinces([[1, 1, 0], [1, 1, 1], [0, 1, 1]]) == 1\nassert count_provinces([[1]]) == 1\nassert count_provinces([[1, 1], [1, 1]]) == 1\nassert count_provinces([[1, 0, 0, 1], [0, 1, 1, 0], [0, 1, 1, 0], [1, 0, 0, 1]]) == 2\n\ndef _matrix(n, edges):\n    m = [[int(i == j) for j in range(n)] for i in range(n)]\n    for u, v in edges:\n        m[u][v] = m[v][u] = 1\n    return m\n\ndef _slow(m):\n    sets = [{v} for v in range(len(m))]\n    for u in range(len(m)):\n        for v in range(u):\n            if m[u][v]:\n                a = next(s for s in sets if u in s)\n                b = next(s for s in sets if v in s)\n                if a is not b:\n                    sets.remove(b)\n                    a |= b\n    return len(sets)\n\n_rng = random.Random(1)\nfor _ in range(150):\n    n = _rng.randint(1, 12)\n    edges = [(_rng.randrange(n), _rng.randrange(n)) for _ in range(_rng.randint(0, n))]\n    m = _matrix(n, edges)\n    copy = [row[:] for row in m]\n    assert count_provinces(m) == _slow(m), m\n    assert m == copy\nn = 50\nhard = _matrix(n, [(0, n - 1)] + [(i, i + 1) for i in range(1, n - 1)])\nassert count_provinces(hard) == 1"
+    }
+   ],
+   "takeaway": "With a matrix, the neighbours of a node are a row scan, so any full walk costs the whole `n` by `n` table.",
+   "bench": "def bench(n):\n    \"\"\"n: number of cities (the matrix has n rows and n columns)\"\"\"\n    matrix = [[0] * n for _ in range(n)]\n    for i in range(n):\n        matrix[i][i] = 1\n    # one long line of roads: 0, n-1, n-2, ..., 1\n    line = [(0, n - 1)] + [(i, i + 1) for i in range(1, n - 1)]\n    for u, v in line:\n        matrix[u][v] = matrix[v][u] = 1\n    full = [[1] * n for _ in range(n)]\n    return [lambda: count_provinces(matrix),\n            lambda: count_provinces(full)]"
+  },
+  {
+   "t": "drill",
+   "lvl": "medium",
+   "title": "Number of islands",
+   "tag": "grid components",
+   "stmt": "`grid` is a list of `R` rows with `C` cells each; 1 is land and 0 is water. An **island** is a group of land cells joined to each other in any of **8 directions**: up, down, left, right and the four diagonals. Write `count_islands(grid)` that returns the number of islands. The grid may be empty (`[]`), which gives 0. Do not change `grid`.",
+   "ex": "grid = [[1, 1, 0], [0, 0, 1], [0, 0, 0]]  ->  1\ngrid = [[1, 0, 1], [0, 0, 0], [1, 0, 1]]  ->  4\ngrid = [[0, 0], [0, 0]]  ->  0",
+   "hint": "What are the nodes of this graph, and what are the components? Each unvisited land cell you meet starts a new island; make sure you never start twice in the same one.",
+   "approaches": [
+    {
+     "name": "Spread the smallest number",
+     "idea": "Number every land cell. Sweep the grid again and again, letting each land cell take the smallest number among itself and its neighbours, until a sweep changes nothing. Then each island shares one number, the one its first cell started with, so count the cells that kept their own.",
+     "code": "def count_islands(grid):\n    R = len(grid)\n    C = len(grid[0]) if grid else 0\n    num = [[r * C + c for c in range(C)] for r in range(R)]\n    steps = [(dr, dc) for dr in (-1, 0, 1)\n             for dc in (-1, 0, 1) if (dr, dc) != (0, 0)]\n    changed = True\n    while changed:\n        changed = False\n        for r in range(R):\n            for c in range(C):\n                if grid[r][c] == 0:\n                    continue\n                for dr, dc in steps:\n                    x, y = r + dr, c + dc\n                    if (0 <= x < R and 0 <= y < C\n                            and grid[x][y] == 1\n                            and num[x][y] < num[r][c]):\n                        num[r][c] = num[x][y]\n                        changed = True\n    return sum(grid[r][c] == 1 and num[r][c] == r * C + c\n               for r in range(R) for c in range(C))",
+     "time": "O(R²·C²)",
+     "space": "O(R·C)",
+     "why": "A sweep looks at all `R·C` cells and up to 8 neighbours of each. The smallest number may move only one cell per sweep against the reading direction, and a winding island can be a constant fraction of `R·C` cells long, so there can be that many sweeps. The table of numbers takes `O(R·C)`.",
+     "test": "import random\n\nassert count_islands([[1, 1, 0], [0, 0, 1], [0, 0, 0]]) == 1\nassert count_islands([[1, 0, 1], [0, 0, 0], [1, 0, 1]]) == 4\nassert count_islands([[0, 0], [0, 0]]) == 0\nassert count_islands([]) == 0\nassert count_islands([[1]]) == 1\nassert count_islands([[0]]) == 0\nassert count_islands([[1, 0, 1, 0, 1]]) == 3\nassert count_islands([[1], [1], [0], [1]]) == 2\nassert count_islands([[0, 1], [1, 0]]) == 1\nassert count_islands([[1, 0, 0, 1], [0, 1, 1, 0], [1, 0, 0, 1]]) == 1\nassert count_islands([[1] * 12 for _ in range(12)]) == 1\n\ndef _slow(grid):\n    cells = {(r, c) for r, row in enumerate(grid) for c, x in enumerate(row) if x}\n    count = 0\n    while cells:\n        group = {cells.pop()}\n        while True:\n            more = {(r, c) for r, c in cells\n                    if any(abs(r - a) <= 1 and abs(c - b) <= 1 for a, b in group)}\n            if not more:\n                break\n            cells -= more\n            group |= more\n        count += 1\n    return count\n\n_rng = random.Random(1)\nfor _ in range(120):\n    R, C = _rng.randint(1, 7), _rng.randint(1, 7)\n    p = _rng.choice([0.2, 0.35, 0.6])\n    grid = [[int(_rng.random() < p) for _ in range(C)] for _ in range(R)]\n    copy = [row[:] for row in grid]\n    assert count_islands(grid) == _slow(grid), grid\n    assert grid == copy"
+    },
+    {
+     "name": "Recursive DFS",
+     "idea": "Read the grid cell by cell. When you meet land that is not visited, count one island and sink yourself into it: a recursive function marks the cell and calls itself on each of the 8 neighbours.",
+     "code": "def count_islands(grid):\n    R = len(grid)\n    C = len(grid[0]) if grid else 0\n    seen = [[False] * C for _ in range(R)]\n\n    def explore(r, c):\n        if not (0 <= r < R and 0 <= c < C):\n            return                    # outside\n        if grid[r][c] == 0 or seen[r][c]:\n            return\n        seen[r][c] = True\n        for dr in (-1, 0, 1):\n            for dc in (-1, 0, 1):\n                explore(r + dr, c + dc)\n\n    count = 0\n    for r in range(R):\n        for c in range(C):\n            if grid[r][c] == 1 and not seen[r][c]:\n                count += 1\n                explore(r, c)\n    return count",
+     "time": "O(R·C)",
+     "space": "O(R·C)",
+     "why": "Each land cell is explored once and makes a fixed number of calls, so all the walks together cost `O(R·C)`, plus one reading of the grid. Following the land outwards replaces the repeated sweeps. The visited table takes `O(R·C)`, and the recursion can be just as deep when the land is one big island: a 40 by 40 block of land is enough to raise `RecursionError`.",
+     "test": "import random\n\nassert count_islands([[1, 1, 0], [0, 0, 1], [0, 0, 0]]) == 1\nassert count_islands([[1, 0, 1], [0, 0, 0], [1, 0, 1]]) == 4\nassert count_islands([[0, 0], [0, 0]]) == 0\nassert count_islands([]) == 0\nassert count_islands([[1]]) == 1\nassert count_islands([[0]]) == 0\nassert count_islands([[1, 0, 1, 0, 1]]) == 3\nassert count_islands([[1], [1], [0], [1]]) == 2\nassert count_islands([[0, 1], [1, 0]]) == 1\nassert count_islands([[1, 0, 0, 1], [0, 1, 1, 0], [1, 0, 0, 1]]) == 1\nassert count_islands([[1] * 12 for _ in range(12)]) == 1\n\ndef _slow(grid):\n    cells = {(r, c) for r, row in enumerate(grid) for c, x in enumerate(row) if x}\n    count = 0\n    while cells:\n        group = {cells.pop()}\n        while True:\n            more = {(r, c) for r, c in cells\n                    if any(abs(r - a) <= 1 and abs(c - b) <= 1 for a, b in group)}\n            if not more:\n                break\n            cells -= more\n            group |= more\n        count += 1\n    return count\n\n_rng = random.Random(1)\nfor _ in range(120):\n    R, C = _rng.randint(1, 7), _rng.randint(1, 7)\n    p = _rng.choice([0.2, 0.35, 0.6])\n    grid = [[int(_rng.random() < p) for _ in range(C)] for _ in range(R)]\n    copy = [row[:] for row in grid]\n    assert count_islands(grid) == _slow(grid), grid\n    assert grid == copy"
+    },
+    {
+     "name": "BFS with a queue",
+     "idea": "The same plan, with the waiting cells in a queue instead of on the call stack. Mark each cell when it is added.",
+     "code": "from collections import deque\n\ndef count_islands(grid):\n    R = len(grid)\n    C = len(grid[0]) if grid else 0\n    seen = [[False] * C for _ in range(R)]\n    steps = [(dr, dc) for dr in (-1, 0, 1)\n             for dc in (-1, 0, 1) if (dr, dc) != (0, 0)]\n    count = 0\n    for r in range(R):\n        for c in range(C):\n            if grid[r][c] == 0 or seen[r][c]:\n                continue\n            count += 1                # a new island\n            seen[r][c] = True\n            queue = deque([(r, c)])\n            while queue:\n                x, y = queue.popleft()\n                for dr, dc in steps:\n                    i, j = x + dr, y + dc\n                    if (0 <= i < R and 0 <= j < C\n                            and grid[i][j] == 1\n                            and not seen[i][j]):\n                        seen[i][j] = True\n                        queue.append((i, j))\n    return count",
+     "time": "O(R·C)",
+     "space": "O(R·C)",
+     "why": "Each cell enters the queue at most once and looks at 8 neighbours, so the time is `O(R·C)`, the same as the recursion. The visited table takes `O(R·C)`. The queue lives in ordinary memory, so there is no depth limit, whatever the size of the island.",
+     "test": "import random\n\nassert count_islands([[1, 1, 0], [0, 0, 1], [0, 0, 0]]) == 1\nassert count_islands([[1, 0, 1], [0, 0, 0], [1, 0, 1]]) == 4\nassert count_islands([[0, 0], [0, 0]]) == 0\nassert count_islands([]) == 0\nassert count_islands([[1]]) == 1\nassert count_islands([[0]]) == 0\nassert count_islands([[1, 0, 1, 0, 1]]) == 3\nassert count_islands([[1], [1], [0], [1]]) == 2\nassert count_islands([[0, 1], [1, 0]]) == 1\nassert count_islands([[1, 0, 0, 1], [0, 1, 1, 0], [1, 0, 0, 1]]) == 1\nassert count_islands([[1] * 12 for _ in range(12)]) == 1\n\ndef _slow(grid):\n    cells = {(r, c) for r, row in enumerate(grid) for c, x in enumerate(row) if x}\n    count = 0\n    while cells:\n        group = {cells.pop()}\n        while True:\n            more = {(r, c) for r, c in cells\n                    if any(abs(r - a) <= 1 and abs(c - b) <= 1 for a, b in group)}\n            if not more:\n                break\n            cells -= more\n            group |= more\n        count += 1\n    return count\n\n_rng = random.Random(1)\nfor _ in range(120):\n    R, C = _rng.randint(1, 7), _rng.randint(1, 7)\n    p = _rng.choice([0.2, 0.35, 0.6])\n    grid = [[int(_rng.random() < p) for _ in range(C)] for _ in range(R)]\n    copy = [row[:] for row in grid]\n    assert count_islands(grid) == _slow(grid), grid\n    assert grid == copy"
+    }
+   ],
+   "takeaway": "An island count is a component count on an implicit graph; 4 or 8 directions is only a change to the list of steps.",
+   "bench": "def bench(n):\n    \"\"\"n: number of cells in the grid (rows × columns)\"\"\"\n    R = 2 ** (n.bit_length() // 2)\n    C = max(1, n // R)\n    # a snake: full rows joined at alternating ends\n    snake = [[int(r % 2 == 0)] * C for r in range(R)]\n    for r in range(1, R, 2):\n        snake[r][C - 1 if r % 4 == 1 else 0] = 1\n\n    full = [[1] * C for _ in range(R)]\n    return [lambda: count_islands(snake), lambda: count_islands(full)]"
+  },
+  {
+   "t": "drill",
+   "lvl": "easy",
+   "title": "Flood fill algorithm",
+   "tag": "grid bfs",
+   "stmt": "`image` is a list of `R` rows with `C` numbers each, where each number is a colour. Write `flood_fill(image, sr, sc, color)` that returns a **new** image in which the area around the cell `(sr, sc)` has been painted with `color`, like the paint bucket in a drawing program. The area is every cell that can be reached from `(sr, sc)` by moving up, down, left or right through cells with the same original colour as `(sr, sc)`. `color` may equal the original colour; then nothing changes. The image has at least one cell, `(sr, sc)` is inside it, and `image` itself must not be changed.",
+   "ex": "image = [[1, 1, 1], [1, 1, 0], [1, 0, 1]], sr = 1, sc = 1, color = 2  ->  [[2, 2, 2], [2, 2, 0], [2, 0, 1]]\nimage = [[0, 0], [0, 1]], sr = 1, sc = 1, color = 7  ->  [[0, 0], [0, 7]]\nimage = [[3, 3]], sr = 0, sc = 0, color = 3  ->  [[3, 3]]",
+   "hint": "Painting a cell can also serve as the visited mark. In which one case does that break, and how do you deal with it before you start?",
+   "approaches": [
+    {
+     "name": "Sweep until nothing changes",
+     "idea": "Keep a table of cells known to be in the area, starting with just `(sr, sc)`. Sweep the image; any cell of the right colour next to a cell in the area joins it. Stop after a sweep that adds nothing, then paint.",
+     "code": "def flood_fill(image, sr, sc, color):\n    R, C = len(image), len(image[0])\n    old = image[sr][sc]\n    area = [[False] * C for _ in range(R)]\n    area[sr][sc] = True\n    steps = ((-1, 0), (1, 0), (0, -1), (0, 1))\n    changed = True\n    while changed:\n        changed = False\n        for r in range(R):\n            for c in range(C):\n                if area[r][c] or image[r][c] != old:\n                    continue\n                for dr, dc in steps:\n                    x, y = r + dr, c + dc\n                    if (0 <= x < R and 0 <= y < C\n                            and area[x][y]):\n                        area[r][c] = changed = True\n                        break\n    return [[color if area[r][c] else image[r][c]\n             for c in range(C)] for r in range(R)]",
+     "time": "O(R²·C²)",
+     "space": "O(R·C)",
+     "why": "Each sweep costs `O(R·C)`. A winding area may grow by only a few cells per sweep, so in the worst case the number of sweeps grows with `R·C` too. The table and the new image take `O(R·C)`.",
+     "test": "import random\n\nassert flood_fill([[1, 1, 1], [1, 1, 0], [1, 0, 1]], 1, 1, 2) == [[2, 2, 2], [2, 2, 0], [2, 0, 1]]\nassert flood_fill([[0, 0], [0, 1]], 1, 1, 7) == [[0, 0], [0, 7]]\nassert flood_fill([[3, 3]], 0, 0, 3) == [[3, 3]]\nassert flood_fill([[5]], 0, 0, 9) == [[9]]\nassert flood_fill([[1, 2], [2, 1]], 0, 0, 3) == [[3, 2], [2, 1]]\nassert flood_fill([[0, 0, 0], [0, 0, 0]], 0, 0, 0) == [[0, 0, 0], [0, 0, 0]]\nassert flood_fill([[1, 2, 1], [1, 1, 1]], 0, 2, 2) == [[2, 2, 2], [2, 2, 2]]\nassert flood_fill([[4] * 12 for _ in range(12)], 3, 3, 1) == [[1] * 12 for _ in range(12)]\n\ndef _slow(image, sr, sc, color):\n    area = {(sr, sc)}\n    while True:\n        more = {(r, c) for r, row in enumerate(image) for c, x in enumerate(row)\n                if x == image[sr][sc] and (r, c) not in area\n                and any(abs(r - a) + abs(c - b) == 1 for a, b in area)}\n        if not more:\n            break\n        area |= more\n    return [[color if (r, c) in area else x for c, x in enumerate(row)]\n            for r, row in enumerate(image)]\n\n_rng = random.Random(1)\nfor _ in range(120):\n    R, C = _rng.randint(1, 6), _rng.randint(1, 6)\n    image = [[_rng.choice([0, 0, 1, 2]) for _ in range(C)] for _ in range(R)]\n    copy = [row[:] for row in image]\n    sr, sc, color = _rng.randrange(R), _rng.randrange(C), _rng.randint(0, 3)\n    assert flood_fill(image, sr, sc, color) == _slow(image, sr, sc, color), (image, sr, sc, color)\n    assert image == copy"
+    },
+    {
+     "name": "Recursive DFS",
+     "idea": "Copy the image, then paint the start cell and call the same function on its four neighbours. A call stops at once if the cell is outside or does not have the old colour. A painted cell no longer has the old colour, so the paint is the visited mark. If the new colour equals the old one that stops being true, and the recursion would never end, so return the copy straight away.",
+     "code": "def flood_fill(image, sr, sc, color):\n    R, C = len(image), len(image[0])\n    old = image[sr][sc]\n    result = [row[:] for row in image]\n    if old == color:\n        return result\n\n    def paint(r, c):\n        if not (0 <= r < R and 0 <= c < C):\n            return\n        if result[r][c] != old:\n            return\n        result[r][c] = color          # also marks it\n        paint(r - 1, c)\n        paint(r + 1, c)\n        paint(r, c - 1)\n        paint(r, c + 1)\n\n    paint(sr, sc)\n    return result",
+     "time": "O(R·C)",
+     "space": "O(R·C)",
+     "why": "Copying the image costs `O(R·C)`. Each cell is painted at most once and makes four calls, so the filling is `O(R·C)` as well: the fill follows the area instead of sweeping the whole image. The recursion can be `R·C` deep when the whole image has one colour, so a large image passes Python's default limit.",
+     "test": "import random\n\nassert flood_fill([[1, 1, 1], [1, 1, 0], [1, 0, 1]], 1, 1, 2) == [[2, 2, 2], [2, 2, 0], [2, 0, 1]]\nassert flood_fill([[0, 0], [0, 1]], 1, 1, 7) == [[0, 0], [0, 7]]\nassert flood_fill([[3, 3]], 0, 0, 3) == [[3, 3]]\nassert flood_fill([[5]], 0, 0, 9) == [[9]]\nassert flood_fill([[1, 2], [2, 1]], 0, 0, 3) == [[3, 2], [2, 1]]\nassert flood_fill([[0, 0, 0], [0, 0, 0]], 0, 0, 0) == [[0, 0, 0], [0, 0, 0]]\nassert flood_fill([[1, 2, 1], [1, 1, 1]], 0, 2, 2) == [[2, 2, 2], [2, 2, 2]]\nassert flood_fill([[4] * 12 for _ in range(12)], 3, 3, 1) == [[1] * 12 for _ in range(12)]\n\ndef _slow(image, sr, sc, color):\n    area = {(sr, sc)}\n    while True:\n        more = {(r, c) for r, row in enumerate(image) for c, x in enumerate(row)\n                if x == image[sr][sc] and (r, c) not in area\n                and any(abs(r - a) + abs(c - b) == 1 for a, b in area)}\n        if not more:\n            break\n        area |= more\n    return [[color if (r, c) in area else x for c, x in enumerate(row)]\n            for r, row in enumerate(image)]\n\n_rng = random.Random(1)\nfor _ in range(120):\n    R, C = _rng.randint(1, 6), _rng.randint(1, 6)\n    image = [[_rng.choice([0, 0, 1, 2]) for _ in range(C)] for _ in range(R)]\n    copy = [row[:] for row in image]\n    sr, sc, color = _rng.randrange(R), _rng.randrange(C), _rng.randint(0, 3)\n    assert flood_fill(image, sr, sc, color) == _slow(image, sr, sc, color), (image, sr, sc, color)\n    assert image == copy"
+    },
+    {
+     "name": "BFS with a queue",
+     "idea": "The same filling with a queue: paint a cell when it is added, take cells out one at a time, and look at the four neighbours of each.",
+     "code": "from collections import deque\n\ndef flood_fill(image, sr, sc, color):\n    R, C = len(image), len(image[0])\n    old = image[sr][sc]\n    result = [row[:] for row in image]\n    if old == color:\n        return result\n    result[sr][sc] = color\n    queue = deque([(sr, sc)])\n    while queue:\n        r, c = queue.popleft()\n        for dr, dc in ((-1, 0), (1, 0), (0, -1), (0, 1)):\n            x, y = r + dr, c + dc\n            if (0 <= x < R and 0 <= y < C\n                    and result[x][y] == old):\n                result[x][y] = color    # paint when adding\n                queue.append((x, y))\n    return result",
+     "time": "O(R·C)",
+     "space": "O(R·C)",
+     "why": "Each cell is painted and queued at most once, with four neighbour checks, so the time is `O(R·C)`, including the copy. The new image takes `O(R·C)`, and the queue never holds more cells than the image has. There is no recursion, so the size of the area does not matter.",
+     "test": "import random\n\nassert flood_fill([[1, 1, 1], [1, 1, 0], [1, 0, 1]], 1, 1, 2) == [[2, 2, 2], [2, 2, 0], [2, 0, 1]]\nassert flood_fill([[0, 0], [0, 1]], 1, 1, 7) == [[0, 0], [0, 7]]\nassert flood_fill([[3, 3]], 0, 0, 3) == [[3, 3]]\nassert flood_fill([[5]], 0, 0, 9) == [[9]]\nassert flood_fill([[1, 2], [2, 1]], 0, 0, 3) == [[3, 2], [2, 1]]\nassert flood_fill([[0, 0, 0], [0, 0, 0]], 0, 0, 0) == [[0, 0, 0], [0, 0, 0]]\nassert flood_fill([[1, 2, 1], [1, 1, 1]], 0, 2, 2) == [[2, 2, 2], [2, 2, 2]]\nassert flood_fill([[4] * 12 for _ in range(12)], 3, 3, 1) == [[1] * 12 for _ in range(12)]\n\ndef _slow(image, sr, sc, color):\n    area = {(sr, sc)}\n    while True:\n        more = {(r, c) for r, row in enumerate(image) for c, x in enumerate(row)\n                if x == image[sr][sc] and (r, c) not in area\n                and any(abs(r - a) + abs(c - b) == 1 for a, b in area)}\n        if not more:\n            break\n        area |= more\n    return [[color if (r, c) in area else x for c, x in enumerate(row)]\n            for r, row in enumerate(image)]\n\n_rng = random.Random(1)\nfor _ in range(120):\n    R, C = _rng.randint(1, 6), _rng.randint(1, 6)\n    image = [[_rng.choice([0, 0, 1, 2]) for _ in range(C)] for _ in range(R)]\n    copy = [row[:] for row in image]\n    sr, sc, color = _rng.randrange(R), _rng.randrange(C), _rng.randint(0, 3)\n    assert flood_fill(image, sr, sc, color) == _slow(image, sr, sc, color), (image, sr, sc, color)\n    assert image == copy"
+    }
+   ],
+   "takeaway": "When the change you make also marks a cell as done, check first that the change really changes something.",
+   "bench": "def bench(n):\n    \"\"\"n: number of cells in the grid (rows × columns)\"\"\"\n    R = 2 ** (n.bit_length() // 2)\n    C = max(1, n // R)\n    # a snake: full rows joined at alternating ends\n    snake = [[int(r % 2 == 0)] * C for r in range(R)]\n    for r in range(1, R, 2):\n        snake[r][C - 1 if r % 4 == 1 else 0] = 1\n\n    full = [[1] * C for _ in range(R)]\n    return [lambda: flood_fill(snake, 0, 0, 2),\n            lambda: flood_fill(full, 0, 0, 2)]"
+  },
+  {
+   "t": "drill",
+   "lvl": "medium",
+   "title": "Number of enclaves",
+   "tag": "border search",
+   "stmt": "`grid` is a list of `R` rows with `C` cells each; 1 is land and 0 is water. From a land cell you can move up, down, left or right to another land cell, and from a land cell on the border you can also walk off the grid. Write `count_enclaves(grid)` that returns how many land cells have **no** way of walking off the grid, with any number of moves. The grid has at least one cell. Do not change `grid`.",
+   "ex": "grid = [[0, 0, 0, 0], [1, 0, 1, 0], [0, 1, 1, 0], [0, 0, 0, 0]]  ->  3\ngrid = [[0, 1, 0], [0, 1, 0], [0, 0, 0]]  ->  0\ngrid = [[0, 0, 0], [0, 1, 0], [0, 0, 0]]  ->  1",
+   "hint": "It is awkward to prove that a cell cannot get out. Which cells obviously can, and who can reach them?",
+   "approaches": [
+    {
+     "name": "Search from every land cell",
+     "idea": "For each land cell, run a fresh search and see whether it ever stands on the border. If the search runs out of cells first, the cell is closed in.",
+     "code": "def count_enclaves(grid):\n    R, C = len(grid), len(grid[0])\n\n    def can_leave(r, c):\n        seen = {(r, c)}\n        stack = [(r, c)]\n        while stack:\n            r, c = stack.pop()\n            if r in (0, R - 1) or c in (0, C - 1):\n                return True\n            for dr, dc in ((-1, 0), (1, 0), (0, -1), (0, 1)):\n                cell = (r + dr, c + dc)\n                if grid[cell[0]][cell[1]] and cell not in seen:\n                    seen.add(cell)\n                    stack.append(cell)\n        return False\n\n    return sum(grid[r][c] == 1 and not can_leave(r, c)\n               for r in range(R) for c in range(C))",
+     "time": "O(R²·C²)",
+     "space": "O(R·C)",
+     "why": "There can be about `R·C` land cells, and one search can walk through all the land, for example when the whole inside is one closed-in island. That is `O(R·C)` searches of `O(R·C)` each. A search keeps one visited set and one stack. (No bounds check is needed here: the search stops as soon as it stands on the border, so the neighbours it reads are always inside.)",
+     "test": "import random\n\nassert count_enclaves([[0, 0, 0, 0], [1, 0, 1, 0], [0, 1, 1, 0], [0, 0, 0, 0]]) == 3\nassert count_enclaves([[0, 1, 0], [0, 1, 0], [0, 0, 0]]) == 0\nassert count_enclaves([[0, 0, 0], [0, 1, 0], [0, 0, 0]]) == 1\nassert count_enclaves([[1]]) == 0\nassert count_enclaves([[0]]) == 0\nassert count_enclaves([[1, 1], [1, 1]]) == 0\nassert count_enclaves([[0, 0, 0, 0, 0], [0, 1, 0, 1, 0], [0, 0, 0, 0, 0]]) == 2\nassert count_enclaves([[1, 0, 0], [0, 1, 0], [0, 0, 1]]) == 1\nring = [[0] * 9] + [[0] + [1] * 7 + [0] for _ in range(7)] + [[0] * 9]\nassert count_enclaves(ring) == 49\nassert count_enclaves(ring[1:]) == 0\n\ndef _slow(grid):\n    R, C = len(grid), len(grid[0])\n    free = {(r, c) for r in range(R) for c in range(C)\n            if grid[r][c] and (r in (0, R - 1) or c in (0, C - 1))}\n    while True:\n        more = {(r, c) for r in range(R) for c in range(C)\n                if grid[r][c] and (r, c) not in free\n                and free & {(r - 1, c), (r + 1, c), (r, c - 1), (r, c + 1)}}\n        if not more:\n            return sum(map(sum, grid)) - len(free)\n        free |= more\n\n_rng = random.Random(1)\nfor _ in range(150):\n    R, C = _rng.randint(1, 7), _rng.randint(1, 7)\n    p = _rng.choice([0.3, 0.5, 0.7])\n    grid = [[int(_rng.random() < p) for _ in range(C)] for _ in range(R)]\n    copy = [row[:] for row in grid]\n    assert count_enclaves(grid) == _slow(grid), grid\n    assert grid == copy"
+    },
+    {
+     "name": "Island by island",
+     "idea": "All the cells of an island share the same answer. So explore each island once, count its cells, and note whether any of them is on the border. Add the size only if none is.",
+     "code": "def count_enclaves(grid):\n    R, C = len(grid), len(grid[0])\n    seen = [[False] * C for _ in range(R)]\n    total = 0\n    for sr in range(R):\n        for sc in range(C):\n            if grid[sr][sc] == 0 or seen[sr][sc]:\n                continue\n            seen[sr][sc] = True\n            stack, size, closed = [(sr, sc)], 0, True\n            while stack:\n                r, c = stack.pop()\n                size += 1\n                if r in (0, R - 1) or c in (0, C - 1):\n                    closed = False\n                for x, y in ((r - 1, c), (r + 1, c),\n                             (r, c - 1), (r, c + 1)):\n                    if (0 <= x < R and 0 <= y < C\n                            and grid[x][y] == 1\n                            and not seen[x][y]):\n                        seen[x][y] = True\n                        stack.append((x, y))\n            if closed:\n                total += size\n    return total",
+     "time": "O(R·C)",
+     "space": "O(R·C)",
+     "why": "Each land cell is visited once over all the islands, so the time drops to `O(R·C)`. The visited table and the stack take `O(R·C)`. Sharing one visited table between the searches is what removed the repeated work.",
+     "test": "import random\n\nassert count_enclaves([[0, 0, 0, 0], [1, 0, 1, 0], [0, 1, 1, 0], [0, 0, 0, 0]]) == 3\nassert count_enclaves([[0, 1, 0], [0, 1, 0], [0, 0, 0]]) == 0\nassert count_enclaves([[0, 0, 0], [0, 1, 0], [0, 0, 0]]) == 1\nassert count_enclaves([[1]]) == 0\nassert count_enclaves([[0]]) == 0\nassert count_enclaves([[1, 1], [1, 1]]) == 0\nassert count_enclaves([[0, 0, 0, 0, 0], [0, 1, 0, 1, 0], [0, 0, 0, 0, 0]]) == 2\nassert count_enclaves([[1, 0, 0], [0, 1, 0], [0, 0, 1]]) == 1\nring = [[0] * 9] + [[0] + [1] * 7 + [0] for _ in range(7)] + [[0] * 9]\nassert count_enclaves(ring) == 49\nassert count_enclaves(ring[1:]) == 0\n\ndef _slow(grid):\n    R, C = len(grid), len(grid[0])\n    free = {(r, c) for r in range(R) for c in range(C)\n            if grid[r][c] and (r in (0, R - 1) or c in (0, C - 1))}\n    while True:\n        more = {(r, c) for r in range(R) for c in range(C)\n                if grid[r][c] and (r, c) not in free\n                and free & {(r - 1, c), (r + 1, c), (r, c - 1), (r, c + 1)}}\n        if not more:\n            return sum(map(sum, grid)) - len(free)\n        free |= more\n\n_rng = random.Random(1)\nfor _ in range(150):\n    R, C = _rng.randint(1, 7), _rng.randint(1, 7)\n    p = _rng.choice([0.3, 0.5, 0.7])\n    grid = [[int(_rng.random() < p) for _ in range(C)] for _ in range(R)]\n    copy = [row[:] for row in grid]\n    assert count_enclaves(grid) == _slow(grid), grid\n    assert grid == copy"
+    },
+    {
+     "name": "Search inwards from the border",
+     "idea": "Turn the question round. Put all the land on the border in a queue and run one search from all of it at once. Everything reached can walk off. The answer is the land that was never reached.",
+     "code": "from collections import deque\n\ndef count_enclaves(grid):\n    R, C = len(grid), len(grid[0])\n    seen = [[False] * C for _ in range(R)]\n    queue = deque()\n    for r in range(R):\n        for c in range(C):\n            border = r in (0, R - 1) or c in (0, C - 1)\n            if border and grid[r][c] == 1:\n                seen[r][c] = True\n                queue.append((r, c))\n    while queue:\n        r, c = queue.popleft()\n        for x, y in ((r - 1, c), (r + 1, c),\n                     (r, c - 1), (r, c + 1)):\n            if (0 <= x < R and 0 <= y < C\n                    and grid[x][y] == 1 and not seen[x][y]):\n                seen[x][y] = True\n                queue.append((x, y))\n    return sum(grid[r][c] == 1 and not seen[r][c]\n               for r in range(R) for c in range(C))",
+     "time": "O(R·C)",
+     "space": "O(R·C)",
+     "why": "Finding the border land, the single search and the final count each touch every cell at most a fixed number of times: `O(R·C)`. The visited table takes `O(R·C)`. The cost is the same as going island by island, but there is one search with no per-island bookkeeping, and closed-in land is never explored at all.",
+     "test": "import random\n\nassert count_enclaves([[0, 0, 0, 0], [1, 0, 1, 0], [0, 1, 1, 0], [0, 0, 0, 0]]) == 3\nassert count_enclaves([[0, 1, 0], [0, 1, 0], [0, 0, 0]]) == 0\nassert count_enclaves([[0, 0, 0], [0, 1, 0], [0, 0, 0]]) == 1\nassert count_enclaves([[1]]) == 0\nassert count_enclaves([[0]]) == 0\nassert count_enclaves([[1, 1], [1, 1]]) == 0\nassert count_enclaves([[0, 0, 0, 0, 0], [0, 1, 0, 1, 0], [0, 0, 0, 0, 0]]) == 2\nassert count_enclaves([[1, 0, 0], [0, 1, 0], [0, 0, 1]]) == 1\nring = [[0] * 9] + [[0] + [1] * 7 + [0] for _ in range(7)] + [[0] * 9]\nassert count_enclaves(ring) == 49\nassert count_enclaves(ring[1:]) == 0\n\ndef _slow(grid):\n    R, C = len(grid), len(grid[0])\n    free = {(r, c) for r in range(R) for c in range(C)\n            if grid[r][c] and (r in (0, R - 1) or c in (0, C - 1))}\n    while True:\n        more = {(r, c) for r in range(R) for c in range(C)\n                if grid[r][c] and (r, c) not in free\n                and free & {(r - 1, c), (r + 1, c), (r, c - 1), (r, c + 1)}}\n        if not more:\n            return sum(map(sum, grid)) - len(free)\n        free |= more\n\n_rng = random.Random(1)\nfor _ in range(150):\n    R, C = _rng.randint(1, 7), _rng.randint(1, 7)\n    p = _rng.choice([0.3, 0.5, 0.7])\n    grid = [[int(_rng.random() < p) for _ in range(C)] for _ in range(R)]\n    copy = [row[:] for row in grid]\n    assert count_enclaves(grid) == _slow(grid), grid\n    assert grid == copy"
+    }
+   ],
+   "takeaway": "To count what cannot reach the border, search from the border and count what is left.",
+   "bench": "def bench(n):\n    \"\"\"n: number of cells in the grid (rows × columns)\"\"\"\n    R = 2 ** (n.bit_length() // 2)\n    C = max(1, n // R)\n    # all land, once touching the border and once closed in\n    full = [[1] * C for _ in range(R)]\n    closed = [[int(0 < r < R - 1 and 0 < c < C - 1)\n               for c in range(C)] for r in range(R)]\n    return [lambda: count_enclaves(full),\n            lambda: count_enclaves(closed)]"
+  },
+  {
+   "t": "drill",
+   "lvl": "medium",
+   "title": "Rotten oranges",
+   "tag": "multi-source bfs",
+   "stmt": "`grid` is a list of `R` rows with `C` cells each: 0 is an empty cell, 1 is a fresh orange and 2 is a rotten one. Every minute, each fresh orange directly above, below, left or right of a rotten orange becomes rotten. Write `minutes_to_rot(grid)` that returns the number of minutes until no fresh orange is left, or `-1` if some orange can never rot. If there are no fresh oranges at the start, the answer is 0. The grid has at least one cell. Do not change `grid`.",
+   "ex": "grid = [[2, 1, 1], [1, 1, 0], [0, 1, 1]]  ->  4\ngrid = [[2, 1, 1], [0, 1, 1], [1, 0, 1]]  ->  -1\ngrid = [[0, 2]]  ->  0",
+   "hint": "All the rotten oranges spread at the same time. What should be in the queue before the first minute?",
+   "approaches": [
+    {
+     "name": "Act out every minute",
+     "idea": "Do exactly what the story says. Each minute, scan the whole grid for fresh oranges next to a rotten one, then turn all of them rotten together. Stop when a minute changes nothing. Collecting the cells first matters: an orange that rots this minute must not spread until the next.",
+     "code": "def minutes_to_rot(grid):\n    grid = [row[:] for row in grid]\n    R, C = len(grid), len(grid[0])\n\n    def near_rotten(r, c):\n        for x, y in ((r - 1, c), (r + 1, c),\n                     (r, c - 1), (r, c + 1)):\n            if 0 <= x < R and 0 <= y < C and grid[x][y] == 2:\n                return True\n        return False\n\n    minutes = 0\n    while True:\n        turning = [(r, c) for r in range(R) for c in range(C)\n                   if grid[r][c] == 1 and near_rotten(r, c)]\n        if not turning:\n            break\n        for r, c in turning:\n            grid[r][c] = 2\n        minutes += 1\n    if any(1 in row for row in grid):\n        return -1\n    return minutes",
+     "time": "O(R²·C²)",
+     "space": "O(R·C)",
+     "why": "Every minute costs a full scan of `R·C` cells. If the oranges form one long winding line with a rotten one at its end, about `R·C / 2` minutes pass, so the total is `O(R²·C²)`. The copy of the grid takes `O(R·C)`.",
+     "test": "import random\n\nassert minutes_to_rot([[2, 1, 1], [1, 1, 0], [0, 1, 1]]) == 4\nassert minutes_to_rot([[2, 1, 1], [0, 1, 1], [1, 0, 1]]) == -1\nassert minutes_to_rot([[0, 2]]) == 0\nassert minutes_to_rot([[0]]) == 0\nassert minutes_to_rot([[1]]) == -1\nassert minutes_to_rot([[2]]) == 0\nassert minutes_to_rot([[2, 1, 1, 1, 2]]) == 2\nassert minutes_to_rot([[1, 1, 1, 1, 2]]) == 4\nassert minutes_to_rot([[2, 0], [0, 1]]) == -1\nassert minutes_to_rot([[2] + [1] * 14] + [[1] * 15 for _ in range(9)]) == 23\n\ndef _slow(grid):\n    # time[cell] = shortest walk to a rotten orange, found by relaxing\n    big = 10 ** 9\n    t = {(r, c): (0 if x == 2 else big) for r, row in enumerate(grid)\n         for c, x in enumerate(row) if x}\n    for _ in range(len(t)):\n        for (r, c) in t:\n            for q in ((r - 1, c), (r + 1, c), (r, c - 1), (r, c + 1)):\n                if q in t:\n                    t[r, c] = min(t[r, c], t[q] + 1)\n    worst = max(t.values(), default=0)\n    return -1 if worst >= big else worst\n\n_rng = random.Random(1)\nfor _ in range(150):\n    R, C = _rng.randint(1, 6), _rng.randint(1, 6)\n    grid = [[_rng.choice([0, 1, 1, 1, 2]) for _ in range(C)] for _ in range(R)]\n    copy = [row[:] for row in grid]\n    assert minutes_to_rot(grid) == _slow(grid), grid\n    assert grid == copy"
+    },
+    {
+     "name": "Multi-source BFS",
+     "idea": "Only the oranges that turned rotten in the last minute can spread anything new. Put all the rotten oranges in a queue with time 0 and count the fresh ones. A neighbour that rots gets the time of the orange that reached it plus one. At the end, any fresh orange left means `-1`; otherwise the last time given out is the answer.",
+     "code": "from collections import deque\n\ndef minutes_to_rot(grid):\n    R, C = len(grid), len(grid[0])\n    grid = [row[:] for row in grid]\n    queue, fresh = deque(), 0\n    for r in range(R):\n        for c in range(C):\n            if grid[r][c] == 2:\n                queue.append((r, c, 0))\n            elif grid[r][c] == 1:\n                fresh += 1\n    last = 0\n    while queue:\n        r, c, t = queue.popleft()\n        last = t                    # times never go down\n        for x, y in ((r - 1, c), (r + 1, c),\n                     (r, c - 1), (r, c + 1)):\n            if (0 <= x < R and 0 <= y < C\n                    and grid[x][y] == 1):\n                grid[x][y] = 2      # rots now: marked\n                fresh -= 1\n                queue.append((x, y, t + 1))\n    return last if fresh == 0 else -1",
+     "time": "O(R·C)",
+     "space": "O(R·C)",
+     "why": "The first scan is `O(R·C)`. Each orange enters the queue once, either at the start or when it rots, and looks at four neighbours, so the search is `O(R·C)` too, however many minutes pass. The simulation looked at every cell every minute; here a cell is looked at only when a neighbour has just changed. The copy and the queue take `O(R·C)`.",
+     "test": "import random\n\nassert minutes_to_rot([[2, 1, 1], [1, 1, 0], [0, 1, 1]]) == 4\nassert minutes_to_rot([[2, 1, 1], [0, 1, 1], [1, 0, 1]]) == -1\nassert minutes_to_rot([[0, 2]]) == 0\nassert minutes_to_rot([[0]]) == 0\nassert minutes_to_rot([[1]]) == -1\nassert minutes_to_rot([[2]]) == 0\nassert minutes_to_rot([[2, 1, 1, 1, 2]]) == 2\nassert minutes_to_rot([[1, 1, 1, 1, 2]]) == 4\nassert minutes_to_rot([[2, 0], [0, 1]]) == -1\nassert minutes_to_rot([[2] + [1] * 14] + [[1] * 15 for _ in range(9)]) == 23\n\ndef _slow(grid):\n    # time[cell] = shortest walk to a rotten orange, found by relaxing\n    big = 10 ** 9\n    t = {(r, c): (0 if x == 2 else big) for r, row in enumerate(grid)\n         for c, x in enumerate(row) if x}\n    for _ in range(len(t)):\n        for (r, c) in t:\n            for q in ((r - 1, c), (r + 1, c), (r, c - 1), (r, c + 1)):\n                if q in t:\n                    t[r, c] = min(t[r, c], t[q] + 1)\n    worst = max(t.values(), default=0)\n    return -1 if worst >= big else worst\n\n_rng = random.Random(1)\nfor _ in range(150):\n    R, C = _rng.randint(1, 6), _rng.randint(1, 6)\n    grid = [[_rng.choice([0, 1, 1, 1, 2]) for _ in range(C)] for _ in range(R)]\n    copy = [row[:] for row in grid]\n    assert minutes_to_rot(grid) == _slow(grid), grid\n    assert grid == copy"
+    }
+   ],
+   "takeaway": "When many sources spread together, put them all in the queue at the start and let each BFS ring be one unit of time.",
+   "bench": "def bench(n):\n    \"\"\"n: number of cells in the grid (rows × columns)\"\"\"\n    R = 2 ** (n.bit_length() // 2)\n    C = max(1, n // R)\n    # a snake: full rows joined at alternating ends\n    snake = [[int(r % 2 == 0)] * C for r in range(R)]\n    for r in range(1, R, 2):\n        snake[r][C - 1 if r % 4 == 1 else 0] = 1\n\n    snake[0][0] = 2\n    full = [[1] * C for _ in range(R)]\n    full[0][0] = 2\n    return [lambda: minutes_to_rot(snake),\n            lambda: minutes_to_rot(full)]"
+  },
+  {
+   "t": "drill",
+   "lvl": "medium",
+   "title": "Distance to the nearest cell holding 1",
+   "tag": "multi-source bfs",
+   "stmt": "`grid` is a list of `R` rows with `C` cells each, holding 0s and 1s. Write `nearest_one(grid)` that returns a grid of the same size in which each cell holds the number of moves (up, down, left or right) to the nearest cell holding 1. A cell that holds 1 itself gets 0. Moves may pass through any cell. If there is no 1 in the grid at all, every cell gets `-1`. The grid has at least one cell.",
+   "ex": "grid = [[0, 0, 0], [0, 1, 0], [1, 0, 1]]  ->  [[2, 1, 2], [1, 0, 1], [0, 1, 0]]\ngrid = [[0, 0, 1, 0]]  ->  [[2, 1, 0, 1]]\ngrid = [[0, 0]]  ->  [[-1, -1]]",
+   "hint": "One search per 0 cell repeats a lot. What if the search starts at the 1s, all of them at the same time?",
+   "approaches": [
+    {
+     "name": "Compare with every 1",
+     "idea": "Nothing blocks the way, so the fewest moves between two cells is the difference in rows plus the difference in columns. List all the cells holding 1, and for each cell take the smallest of those sums.",
+     "code": "def nearest_one(grid):\n    R, C = len(grid), len(grid[0])\n    ones = [(r, c) for r in range(R) for c in range(C)\n            if grid[r][c] == 1]\n    if not ones:\n        return [[-1] * C for _ in range(R)]\n    return [[min(abs(r - a) + abs(c - b) for a, b in ones)\n             for c in range(C)] for r in range(R)]",
+     "time": "O(R²·C²)",
+     "space": "O(R·C)",
+     "why": "Each of the `R·C` cells is compared with every 1, and there can be up to `R·C` of those. The list of 1s and the answer take `O(R·C)`.",
+     "test": "import random\n\nassert nearest_one([[0, 0, 0], [0, 1, 0], [1, 0, 1]]) == [[2, 1, 2], [1, 0, 1], [0, 1, 0]]\nassert nearest_one([[0, 0, 1, 0]]) == [[2, 1, 0, 1]]\nassert nearest_one([[0, 0]]) == [[-1, -1]]\nassert nearest_one([[1]]) == [[0]]\nassert nearest_one([[0]]) == [[-1]]\nassert nearest_one([[1, 1], [1, 1]]) == [[0, 0], [0, 0]]\nassert nearest_one([[1], [0], [0], [0]]) == [[0], [1], [2], [3]]\nassert nearest_one([[1, 0, 0], [0, 0, 0], [0, 0, 0]]) == [[0, 1, 2], [1, 2, 3], [2, 3, 4]]\n\ndef _slow(grid):\n    ones = [(r, c) for r, row in enumerate(grid) for c, x in enumerate(row) if x]\n    return [[min((abs(r - a) + abs(c - b) for a, b in ones), default=-1)\n             for c in range(len(grid[0]))] for r in range(len(grid))]\n\n_rng = random.Random(1)\nfor _ in range(150):\n    R, C = _rng.randint(1, 7), _rng.randint(1, 7)\n    p = _rng.choice([0.05, 0.2, 0.5])\n    grid = [[int(_rng.random() < p) for _ in range(C)] for _ in range(R)]\n    copy = [row[:] for row in grid]\n    assert nearest_one(grid) == _slow(grid), grid\n    assert grid == copy\ngrid = [[int(_rng.random() < 0.02) for _ in range(20)] for _ in range(20)]\nassert nearest_one(grid) == _slow(grid)"
+    },
+    {
+     "name": "BFS from all the 1s",
+     "idea": "Give every cell holding 1 the distance 0 and put them all in the queue. Then run one BFS. The first time a cell is reached, it is by the nearest 1, so write the distance once and never change it. A distance of `-1` means not reached yet, which is also the right answer when there is no 1.",
+     "code": "from collections import deque\n\ndef nearest_one(grid):\n    R, C = len(grid), len(grid[0])\n    dist = [[-1] * C for _ in range(R)]\n    queue = deque()\n    for r in range(R):\n        for c in range(C):\n            if grid[r][c] == 1:\n                dist[r][c] = 0          # all sources first\n                queue.append((r, c))\n    while queue:\n        r, c = queue.popleft()\n        for x, y in ((r - 1, c), (r + 1, c),\n                     (r, c - 1), (r, c + 1)):\n            if (0 <= x < R and 0 <= y < C\n                    and dist[x][y] == -1):\n                dist[x][y] = dist[r][c] + 1\n                queue.append((x, y))\n    return dist",
+     "time": "O(R·C)",
+     "space": "O(R·C)",
+     "why": "Every cell gets its distance once, enters the queue once and looks at four neighbours, so the time is `O(R·C)`, however many 1s there are. The queue can hold all `R·C` cells at once when every cell is a 1, and the answer has that size too. The comparison with each 1 is gone because the rings already arrive in order of distance. The row-plus-column formula works only on an open grid, while this search would still be right if some cells were walls.",
+     "test": "import random\n\nassert nearest_one([[0, 0, 0], [0, 1, 0], [1, 0, 1]]) == [[2, 1, 2], [1, 0, 1], [0, 1, 0]]\nassert nearest_one([[0, 0, 1, 0]]) == [[2, 1, 0, 1]]\nassert nearest_one([[0, 0]]) == [[-1, -1]]\nassert nearest_one([[1]]) == [[0]]\nassert nearest_one([[0]]) == [[-1]]\nassert nearest_one([[1, 1], [1, 1]]) == [[0, 0], [0, 0]]\nassert nearest_one([[1], [0], [0], [0]]) == [[0], [1], [2], [3]]\nassert nearest_one([[1, 0, 0], [0, 0, 0], [0, 0, 0]]) == [[0, 1, 2], [1, 2, 3], [2, 3, 4]]\n\ndef _slow(grid):\n    ones = [(r, c) for r, row in enumerate(grid) for c, x in enumerate(row) if x]\n    return [[min((abs(r - a) + abs(c - b) for a, b in ones), default=-1)\n             for c in range(len(grid[0]))] for r in range(len(grid))]\n\n_rng = random.Random(1)\nfor _ in range(150):\n    R, C = _rng.randint(1, 7), _rng.randint(1, 7)\n    p = _rng.choice([0.05, 0.2, 0.5])\n    grid = [[int(_rng.random() < p) for _ in range(C)] for _ in range(R)]\n    copy = [row[:] for row in grid]\n    assert nearest_one(grid) == _slow(grid), grid\n    assert grid == copy\ngrid = [[int(_rng.random() < 0.02) for _ in range(20)] for _ in range(20)]\nassert nearest_one(grid) == _slow(grid)"
+    }
+   ],
+   "takeaway": "For a nearest-source distance, reverse the question and search outwards from all the sources in one BFS.",
+   "bench": "def bench(n):\n    \"\"\"n: number of cells in the grid (rows × columns)\"\"\"\n    R = 2 ** (n.bit_length() // 2)\n    C = max(1, n // R)\n    # one 1 in a corner, or the first eighth of the cells\n    corner = [[int(r + c == 0) for c in range(C)] for r in range(R)]\n    block = [[int(r * C + c <= n // 8) for c in range(C)]\n             for r in range(R)]\n    return [lambda: nearest_one(corner), lambda: nearest_one(block)]"
+  },
+  {
+   "t": "drill",
+   "lvl": "medium",
+   "title": "Surrounded regions",
+   "tag": "border search",
+   "stmt": "`board` is a list of `R` strings of length `C`, made of the letters `X` and `O`. A **region** is a group of `O` cells joined up, down, left or right. A region is **captured** if none of its cells is on the border of the board. Write `capture(board)` that returns the board, again as a list of strings, with every `O` of a captured region changed to `X`. The other regions stay as they are. The board has at least one cell.",
+   "ex": "board = [\"XXXX\", \"XOOX\", \"XXOX\", \"XOXX\"]  ->  [\"XXXX\", \"XXXX\", \"XXXX\", \"XOXX\"]\nboard = [\"OOO\", \"OXO\", \"OOO\"]  ->  [\"OOO\", \"OXO\", \"OOO\"]\nboard = [\"XXX\", \"XOX\", \"XXX\"]  ->  [\"XXX\", \"XXX\", \"XXX\"]",
+   "hint": "Deciding that a region is safe takes one border cell. Find everything that is safe first, then change the rest.",
+   "approaches": [
+    {
+     "name": "Grow the safe area by sweeping",
+     "idea": "Mark the `O` cells on the border as safe. Sweep the board over and over; an `O` next to a safe cell becomes safe too. When a sweep adds nothing, every unmarked `O` is captured.",
+     "code": "def capture(board):\n    R, C = len(board), len(board[0])\n    safe = [[board[r][c] == \"O\"\n             and (r in (0, R - 1) or c in (0, C - 1))\n             for c in range(C)] for r in range(R)]\n    changed = True\n    while changed:\n        changed = False\n        for r in range(R):\n            for c in range(C):\n                if board[r][c] == \"X\" or safe[r][c]:\n                    continue\n                # an unsafe O is never on the border\n                if (safe[r - 1][c] or safe[r + 1][c]\n                        or safe[r][c - 1] or safe[r][c + 1]):\n                    safe[r][c] = changed = True\n    return [\"\".join(\"O\" if safe[r][c] else \"X\"\n                    for c in range(C)) for r in range(R)]",
+     "time": "O(R²·C²)",
+     "space": "O(R·C)",
+     "why": "A sweep costs `O(R·C)`, and a winding region that meets the border at one end can need a number of sweeps that grows with `R·C`. The table of marks and the new board take `O(R·C)`.",
+     "test": "import random\n\nassert capture([\"XXXX\", \"XOOX\", \"XXOX\", \"XOXX\"]) == [\"XXXX\", \"XXXX\", \"XXXX\", \"XOXX\"]\nassert capture([\"OOO\", \"OXO\", \"OOO\"]) == [\"OOO\", \"OXO\", \"OOO\"]\nassert capture([\"XXX\", \"XOX\", \"XXX\"]) == [\"XXX\", \"XXX\", \"XXX\"]\nassert capture([\"O\"]) == [\"O\"]\nassert capture([\"X\"]) == [\"X\"]\nassert capture([\"OO\", \"OO\"]) == [\"OO\", \"OO\"]\nassert capture([\"XOXX\", \"XOXX\", \"XXOX\", \"XXXX\"]) == [\"XOXX\", \"XOXX\", \"XXXX\", \"XXXX\"]\nassert capture([\"XXXXX\", \"XOOOX\", \"XOXOX\", \"XOOOX\", \"XXXXX\"]) == [\"XXXXX\"] * 5\nassert capture([\"XXXXX\", \"XOOOX\", \"XOXOX\", \"XOOOX\", \"XXXOX\"]) == [\"XXXXX\", \"XOOOX\", \"XOXOX\", \"XOOOX\", \"XXXOX\"]\n\ndef _slow(board):\n    cells = {(r, c) for r, row in enumerate(board) for c, x in enumerate(row) if x == \"O\"}\n    R, C = len(board), len(board[0])\n    safe = {(r, c) for r, c in cells if r in (0, R - 1) or c in (0, C - 1)}\n    while True:\n        more = {(r, c) for r, c in cells - safe\n                if safe & {(r - 1, c), (r + 1, c), (r, c - 1), (r, c + 1)}}\n        if not more:\n            break\n        safe |= more\n    return [\"\".join(\"O\" if (r, c) in safe else \"X\" for c in range(C)) for r in range(R)]\n\n_rng = random.Random(1)\nfor _ in range(150):\n    R, C = _rng.randint(1, 7), _rng.randint(1, 7)\n    p = _rng.choice([0.3, 0.5, 0.7])\n    board = [\"\".join(\"O\" if _rng.random() < p else \"X\" for _ in range(C)) for _ in range(R)]\n    assert capture(board) == _slow(board), board"
+    },
+    {
+     "name": "Region by region",
+     "idea": "Explore each region once, keep a list of its cells, and note whether it touches the border. If it does not, change all its cells to `X`.",
+     "code": "def capture(board):\n    grid = [list(row) for row in board]\n    R, C = len(grid), len(grid[0])\n    seen = [[False] * C for _ in range(R)]\n    for sr in range(R):\n        for sc in range(C):\n            if board[sr][sc] == \"X\" or seen[sr][sc]:\n                continue\n            seen[sr][sc] = True\n            cells, safe = [(sr, sc)], False\n            for r, c in cells:        # grows as we read it\n                if r in (0, R - 1) or c in (0, C - 1):\n                    safe = True\n                for x, y in ((r - 1, c), (r + 1, c),\n                             (r, c - 1), (r, c + 1)):\n                    if (0 <= x < R and 0 <= y < C\n                            and board[x][y] == \"O\"\n                            and not seen[x][y]):\n                        seen[x][y] = True\n                        cells.append((x, y))\n            if not safe:\n                for r, c in cells:\n                    grid[r][c] = \"X\"\n    return [\"\".join(row) for row in grid]",
+     "time": "O(R·C)",
+     "space": "O(R·C)",
+     "why": "Each `O` is visited once and changed at most once, so all the regions together cost `O(R·C)`. The visited table, the list of cells and the copy of the board each take up to `O(R·C)`. One visit per cell replaces the repeated sweeps.",
+     "test": "import random\n\nassert capture([\"XXXX\", \"XOOX\", \"XXOX\", \"XOXX\"]) == [\"XXXX\", \"XXXX\", \"XXXX\", \"XOXX\"]\nassert capture([\"OOO\", \"OXO\", \"OOO\"]) == [\"OOO\", \"OXO\", \"OOO\"]\nassert capture([\"XXX\", \"XOX\", \"XXX\"]) == [\"XXX\", \"XXX\", \"XXX\"]\nassert capture([\"O\"]) == [\"O\"]\nassert capture([\"X\"]) == [\"X\"]\nassert capture([\"OO\", \"OO\"]) == [\"OO\", \"OO\"]\nassert capture([\"XOXX\", \"XOXX\", \"XXOX\", \"XXXX\"]) == [\"XOXX\", \"XOXX\", \"XXXX\", \"XXXX\"]\nassert capture([\"XXXXX\", \"XOOOX\", \"XOXOX\", \"XOOOX\", \"XXXXX\"]) == [\"XXXXX\"] * 5\nassert capture([\"XXXXX\", \"XOOOX\", \"XOXOX\", \"XOOOX\", \"XXXOX\"]) == [\"XXXXX\", \"XOOOX\", \"XOXOX\", \"XOOOX\", \"XXXOX\"]\n\ndef _slow(board):\n    cells = {(r, c) for r, row in enumerate(board) for c, x in enumerate(row) if x == \"O\"}\n    R, C = len(board), len(board[0])\n    safe = {(r, c) for r, c in cells if r in (0, R - 1) or c in (0, C - 1)}\n    while True:\n        more = {(r, c) for r, c in cells - safe\n                if safe & {(r - 1, c), (r + 1, c), (r, c - 1), (r, c + 1)}}\n        if not more:\n            break\n        safe |= more\n    return [\"\".join(\"O\" if (r, c) in safe else \"X\" for c in range(C)) for r in range(R)]\n\n_rng = random.Random(1)\nfor _ in range(150):\n    R, C = _rng.randint(1, 7), _rng.randint(1, 7)\n    p = _rng.choice([0.3, 0.5, 0.7])\n    board = [\"\".join(\"O\" if _rng.random() < p else \"X\" for _ in range(C)) for _ in range(R)]\n    assert capture(board) == _slow(board), board"
+    },
+    {
+     "name": "Mark safe cells from the border",
+     "idea": "Start one search from all the `O` cells on the border and mark what it reaches. Build the new board: a marked cell stays `O`, everything else is `X`.",
+     "code": "def capture(board):\n    R, C = len(board), len(board[0])\n    safe = [[False] * C for _ in range(R)]\n    stack = []\n    for r in range(R):\n        for c in range(C):\n            border = r in (0, R - 1) or c in (0, C - 1)\n            if border and board[r][c] == \"O\":\n                safe[r][c] = True\n                stack.append((r, c))\n    while stack:\n        r, c = stack.pop()\n        for x, y in ((r - 1, c), (r + 1, c),\n                     (r, c - 1), (r, c + 1)):\n            if (0 <= x < R and 0 <= y < C\n                    and board[x][y] == \"O\"\n                    and not safe[x][y]):\n                safe[x][y] = True\n                stack.append((x, y))\n    return [\"\".join(\"O\" if safe[r][c] else \"X\"\n                    for c in range(C)) for r in range(R)]",
+     "time": "O(R·C)",
+     "space": "O(R·C)",
+     "why": "Looking at the border, one search over the safe cells and building the answer each cost at most `O(R·C)`. The marks and the stack take `O(R·C)`. The growth is the same as region by region, but there is no list of cells to keep and no decision to undo: a cell is marked only once it is known to be safe.",
+     "test": "import random\n\nassert capture([\"XXXX\", \"XOOX\", \"XXOX\", \"XOXX\"]) == [\"XXXX\", \"XXXX\", \"XXXX\", \"XOXX\"]\nassert capture([\"OOO\", \"OXO\", \"OOO\"]) == [\"OOO\", \"OXO\", \"OOO\"]\nassert capture([\"XXX\", \"XOX\", \"XXX\"]) == [\"XXX\", \"XXX\", \"XXX\"]\nassert capture([\"O\"]) == [\"O\"]\nassert capture([\"X\"]) == [\"X\"]\nassert capture([\"OO\", \"OO\"]) == [\"OO\", \"OO\"]\nassert capture([\"XOXX\", \"XOXX\", \"XXOX\", \"XXXX\"]) == [\"XOXX\", \"XOXX\", \"XXXX\", \"XXXX\"]\nassert capture([\"XXXXX\", \"XOOOX\", \"XOXOX\", \"XOOOX\", \"XXXXX\"]) == [\"XXXXX\"] * 5\nassert capture([\"XXXXX\", \"XOOOX\", \"XOXOX\", \"XOOOX\", \"XXXOX\"]) == [\"XXXXX\", \"XOOOX\", \"XOXOX\", \"XOOOX\", \"XXXOX\"]\n\ndef _slow(board):\n    cells = {(r, c) for r, row in enumerate(board) for c, x in enumerate(row) if x == \"O\"}\n    R, C = len(board), len(board[0])\n    safe = {(r, c) for r, c in cells if r in (0, R - 1) or c in (0, C - 1)}\n    while True:\n        more = {(r, c) for r, c in cells - safe\n                if safe & {(r - 1, c), (r + 1, c), (r, c - 1), (r, c + 1)}}\n        if not more:\n            break\n        safe |= more\n    return [\"\".join(\"O\" if (r, c) in safe else \"X\" for c in range(C)) for r in range(R)]\n\n_rng = random.Random(1)\nfor _ in range(150):\n    R, C = _rng.randint(1, 7), _rng.randint(1, 7)\n    p = _rng.choice([0.3, 0.5, 0.7])\n    board = [\"\".join(\"O\" if _rng.random() < p else \"X\" for _ in range(C)) for _ in range(R)]\n    assert capture(board) == _slow(board), board"
+    }
+   ],
+   "takeaway": "Mark what is safe from the border inwards, then flip everything that has no mark.",
+   "bench": "def bench(n):\n    \"\"\"n: number of cells in the grid (rows × columns)\"\"\"\n    R = 2 ** (n.bit_length() // 2)\n    C = max(1, n // R)\n    # a winding region inside, open to the border at one end only\n    rows = [[\"X\"] * C for _ in range(R)]\n    for r in range(1, R - 1):\n        for c in range(1, C - 1):\n            end = C - 2 if r % 4 == 2 else 1\n            if r % 2 == 1 or c == end:\n                rows[r][c] = \"O\"\n    if C > 1:\n        rows[0][1] = \"O\"\n    winding = [\"\".join(row) for row in rows]\n    closed = [\"\".join(\"O\" if 0 < r < R - 1 and 0 < c < C - 1\n                      else \"X\" for c in range(C)) for r in range(R)]\n    return [lambda: capture(winding), lambda: capture(closed)]"
+  },
+  {
+   "t": "drill",
+   "lvl": "hard",
+   "title": "Number of distinct islands",
+   "tag": "island shapes",
+   "stmt": "`grid` is a list of `R` rows with `C` cells each; 1 is land and 0 is water. An island is a group of land cells joined up, down, left or right (4 directions, no diagonals). Two islands have the **same shape** if one can be slid onto the other without turning or flipping it. Write `count_distinct_islands(grid)` that returns the number of different shapes. The grid has at least one cell. Do not change `grid`.",
+   "ex": "grid = [[1, 1, 0, 0], [0, 0, 1, 1], [1, 0, 0, 0]]  ->  2\ngrid = [[1, 1, 0, 1], [1, 0, 0, 1], [0, 0, 0, 0]]  ->  2\ngrid = [[1, 0, 1], [0, 0, 0], [1, 0, 1]]  ->  1",
+   "hint": "You need a description of an island that stays the same when the island moves. Which cell of it could you always measure from?",
+   "approaches": [
+    {
+     "name": "Compare with every earlier shape",
+     "idea": "Explore each island and write its cells as offsets from its first cell, sorted so that the order is fixed. Keep the shapes found so far in a list, and add a new one only if it is not in the list.",
+     "code": "def count_distinct_islands(grid):\n    R, C = len(grid), len(grid[0])\n    seen = [[False] * C for _ in range(R)]\n    shapes = []\n    for r0 in range(R):\n        for c0 in range(C):\n            if grid[r0][c0] == 0 or seen[r0][c0]:\n                continue\n            seen[r0][c0] = True\n            cells = [(r0, c0)]\n            for r, c in cells:        # grows as we read it\n                for x, y in ((r - 1, c), (r + 1, c),\n                             (r, c - 1), (r, c + 1)):\n                    if (0 <= x < R and 0 <= y < C\n                            and grid[x][y] == 1\n                            and not seen[x][y]):\n                        seen[x][y] = True\n                        cells.append((x, y))\n            shape = sorted((r - r0, c - c0)\n                           for r, c in cells)\n            if shape not in shapes:   # compares with each\n                shapes.append(shape)\n    return len(shapes)",
+     "time": "O(R²·C²)",
+     "space": "O(R·C)",
+     "why": "Exploring all the islands is `O(R·C)` and sorting the offsets adds a logarithm, but the search through the list dominates. An island of `s` cells may be compared with every earlier shape at up to `s` steps each, there are fewer than `R·C` earlier shapes, and all the sizes add up to at most `R·C`. That gives the upper limit `O(R²·C²)`. The visited table and the stored shapes hold at most `R·C` cells each.",
+     "test": "import random\n\nassert count_distinct_islands([[1, 1, 0, 0], [0, 0, 1, 1], [1, 0, 0, 0]]) == 2\nassert count_distinct_islands([[1, 1, 0, 1], [1, 0, 0, 1], [0, 0, 0, 0]]) == 2\nassert count_distinct_islands([[1, 0, 1], [0, 0, 0], [1, 0, 1]]) == 1\nassert count_distinct_islands([[0]]) == 0\nassert count_distinct_islands([[1]]) == 1\nassert count_distinct_islands([[1, 1], [1, 1]]) == 1\nassert count_distinct_islands([[1, 1, 0, 1, 1], [0, 1, 0, 1, 0]]) == 2\nassert count_distinct_islands([[0, 1, 0, 1, 1], [1, 1, 0, 0, 1], [0, 0, 0, 0, 0]]) == 2\nassert count_distinct_islands([[1, 1, 0, 1, 1], [1, 0, 0, 1, 0], [0, 0, 0, 0, 0]]) == 1\n\ndef _slow(grid):\n    cells = {(r, c) for r, row in enumerate(grid) for c, x in enumerate(row) if x}\n    shapes = []\n    while cells:\n        group = {cells.pop()}\n        while True:\n            more = {(r, c) for r, c in cells\n                    if group & {(r - 1, c), (r + 1, c), (r, c - 1), (r, c + 1)}}\n            if not more:\n                break\n            cells -= more\n            group |= more\n        top = min(r for r, c in group)\n        left = min(c for r, c in group)\n        moved = {(r - top, c - left) for r, c in group}\n        if moved not in shapes:\n            shapes.append(moved)\n    return len(shapes)\n\n_rng = random.Random(1)\nfor _ in range(150):\n    R, C = _rng.randint(1, 8), _rng.randint(1, 8)\n    p = _rng.choice([0.3, 0.45, 0.6])\n    grid = [[int(_rng.random() < p) for _ in range(C)] for _ in range(R)]\n    copy = [row[:] for row in grid]\n    assert count_distinct_islands(grid) == _slow(grid), grid\n    assert grid == copy"
+    },
+    {
+     "name": "Sorted offsets in a set",
+     "idea": "The slow part is looking through the list. Turn the sorted offsets into a tuple, which can be put in a set, and let hashing find out whether the shape is new.",
+     "code": "def count_distinct_islands(grid):\n    R, C = len(grid), len(grid[0])\n    seen = [[False] * C for _ in range(R)]\n    shapes = set()\n    for r0 in range(R):\n        for c0 in range(C):\n            if grid[r0][c0] == 0 or seen[r0][c0]:\n                continue\n            seen[r0][c0] = True\n            cells = [(r0, c0)]\n            for r, c in cells:\n                for x, y in ((r - 1, c), (r + 1, c),\n                             (r, c - 1), (r, c + 1)):\n                    if (0 <= x < R and 0 <= y < C\n                            and grid[x][y] == 1\n                            and not seen[x][y]):\n                        seen[x][y] = True\n                        cells.append((x, y))\n            shape = sorted((r - r0, c - c0)\n                           for r, c in cells)\n            shapes.add(tuple(shape))\n    return len(shapes)",
+     "time": "O(R·C log(R·C))",
+     "space": "O(R·C)",
+     "why": "Hashing a shape reads each of its cells once, so all the set operations together cost `O(R·C)` on average. Sorting is now the largest part: an island of `s` cells costs `O(s log s)`, and one big island makes that `O(R·C log(R·C))`. The shapes in the set hold at most `R·C` offsets in total.",
+     "test": "import random\n\nassert count_distinct_islands([[1, 1, 0, 0], [0, 0, 1, 1], [1, 0, 0, 0]]) == 2\nassert count_distinct_islands([[1, 1, 0, 1], [1, 0, 0, 1], [0, 0, 0, 0]]) == 2\nassert count_distinct_islands([[1, 0, 1], [0, 0, 0], [1, 0, 1]]) == 1\nassert count_distinct_islands([[0]]) == 0\nassert count_distinct_islands([[1]]) == 1\nassert count_distinct_islands([[1, 1], [1, 1]]) == 1\nassert count_distinct_islands([[1, 1, 0, 1, 1], [0, 1, 0, 1, 0]]) == 2\nassert count_distinct_islands([[0, 1, 0, 1, 1], [1, 1, 0, 0, 1], [0, 0, 0, 0, 0]]) == 2\nassert count_distinct_islands([[1, 1, 0, 1, 1], [1, 0, 0, 1, 0], [0, 0, 0, 0, 0]]) == 1\n\ndef _slow(grid):\n    cells = {(r, c) for r, row in enumerate(grid) for c, x in enumerate(row) if x}\n    shapes = []\n    while cells:\n        group = {cells.pop()}\n        while True:\n            more = {(r, c) for r, c in cells\n                    if group & {(r - 1, c), (r + 1, c), (r, c - 1), (r, c + 1)}}\n            if not more:\n                break\n            cells -= more\n            group |= more\n        top = min(r for r, c in group)\n        left = min(c for r, c in group)\n        moved = {(r - top, c - left) for r, c in group}\n        if moved not in shapes:\n            shapes.append(moved)\n    return len(shapes)\n\n_rng = random.Random(1)\nfor _ in range(150):\n    R, C = _rng.randint(1, 8), _rng.randint(1, 8)\n    p = _rng.choice([0.3, 0.45, 0.6])\n    grid = [[int(_rng.random() < p) for _ in range(C)] for _ in range(R)]\n    copy = [row[:] for row in grid]\n    assert count_distinct_islands(grid) == _slow(grid), grid\n    assert grid == copy"
+    },
+    {
+     "name": "Offsets in visiting order",
+     "idea": "The sort is not needed. Every island is entered at the same cell of its shape (the leftmost cell of its top row, because the grid is read row by row) and explored with the same order of directions. So equal shapes are visited in exactly the same order, and the offsets can be stored as they come.",
+     "code": "def count_distinct_islands(grid):\n    R, C = len(grid), len(grid[0])\n    seen = [[False] * C for _ in range(R)]\n    shapes = set()\n    for r0 in range(R):\n        for c0 in range(C):\n            if grid[r0][c0] == 0 or seen[r0][c0]:\n                continue\n            seen[r0][c0] = True\n            cells = [(r0, c0)]        # the anchor\n            for r, c in cells:\n                for x, y in ((r - 1, c), (r + 1, c),\n                             (r, c - 1), (r, c + 1)):\n                    if (0 <= x < R and 0 <= y < C\n                            and grid[x][y] == 1\n                            and not seen[x][y]):\n                        seen[x][y] = True\n                        cells.append((x, y))\n            shapes.add(tuple((r - r0, c - c0)\n                             for r, c in cells))\n    return len(shapes)",
+     "time": "O(R·C)",
+     "space": "O(R·C)",
+     "why": "Each land cell is visited once, becomes one offset and is hashed once, so everything is `O(R·C)` (on average, as always with hashing). The stored tuples hold at most one offset per land cell, and the visited table has `R·C` cells. Only the sort has gone, and the fixed order of the search is what makes that safe.",
+     "test": "import random\n\nassert count_distinct_islands([[1, 1, 0, 0], [0, 0, 1, 1], [1, 0, 0, 0]]) == 2\nassert count_distinct_islands([[1, 1, 0, 1], [1, 0, 0, 1], [0, 0, 0, 0]]) == 2\nassert count_distinct_islands([[1, 0, 1], [0, 0, 0], [1, 0, 1]]) == 1\nassert count_distinct_islands([[0]]) == 0\nassert count_distinct_islands([[1]]) == 1\nassert count_distinct_islands([[1, 1], [1, 1]]) == 1\nassert count_distinct_islands([[1, 1, 0, 1, 1], [0, 1, 0, 1, 0]]) == 2\nassert count_distinct_islands([[0, 1, 0, 1, 1], [1, 1, 0, 0, 1], [0, 0, 0, 0, 0]]) == 2\nassert count_distinct_islands([[1, 1, 0, 1, 1], [1, 0, 0, 1, 0], [0, 0, 0, 0, 0]]) == 1\n\ndef _slow(grid):\n    cells = {(r, c) for r, row in enumerate(grid) for c, x in enumerate(row) if x}\n    shapes = []\n    while cells:\n        group = {cells.pop()}\n        while True:\n            more = {(r, c) for r, c in cells\n                    if group & {(r - 1, c), (r + 1, c), (r, c - 1), (r, c + 1)}}\n            if not more:\n                break\n            cells -= more\n            group |= more\n        top = min(r for r, c in group)\n        left = min(c for r, c in group)\n        moved = {(r - top, c - left) for r, c in group}\n        if moved not in shapes:\n            shapes.append(moved)\n    return len(shapes)\n\n_rng = random.Random(1)\nfor _ in range(150):\n    R, C = _rng.randint(1, 8), _rng.randint(1, 8)\n    p = _rng.choice([0.3, 0.45, 0.6])\n    grid = [[int(_rng.random() < p) for _ in range(C)] for _ in range(R)]\n    copy = [row[:] for row in grid]\n    assert count_distinct_islands(grid) == _slow(grid), grid\n    assert grid == copy"
+    }
+   ],
+   "takeaway": "Turn each shape into a hashable description that ignores position, and a set does the comparing.",
+   "bench": "def bench(n):\n    \"\"\"n: number of cells in the grid (rows × columns)\"\"\"\n    R = 2 ** (n.bit_length() // 2)\n    C = max(1, n // R)\n    # many small islands of many shapes, and one big one\n    noise = [[int(random.random() < 0.5) for _ in range(C)]\n             for _ in range(R)]\n    big = [[int(r * C + c <= n // 8) for c in range(C)]\n           for r in range(R)]\n    return [lambda: count_distinct_islands(noise),\n            lambda: count_distinct_islands(big)]"
+  }
+ ]
+}

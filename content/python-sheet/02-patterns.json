@@ -314,7 +314,8 @@
      "test": "import io, contextlib\n\ndef run(a0):\n    buf = io.StringIO()\n    with contextlib.redirect_stdout(buf):\n        pattern(a0)\n    return buf.getvalue()\n\nassert run(1) == (\n    \"*\\n\"\n)\nassert run(4) == (\n    \"****\\n\"\n    \"****\\n\"\n    \"****\\n\"\n    \"****\\n\"\n)"
     }
    ],
-   "takeaway": "Outer loop for rows, inner loop for columns: that is the skeleton of every pattern."
+   "takeaway": "Outer loop for rows, inner loop for columns: that is the skeleton of every pattern.",
+   "bench": "def bench(n):\n    \"\"\"n: number of rows, and of stars in each row\"\"\"\n    return lambda: pattern(n)"
   },
   {
    "t": "drill",
@@ -335,7 +336,8 @@
      "test": "import io, contextlib\n\ndef run(a0, a1):\n    buf = io.StringIO()\n    with contextlib.redirect_stdout(buf):\n        pattern(a0, a1)\n    return buf.getvalue()\n\nassert run(1, 1) == (\n    \"*\\n\"\n)\nassert run(3, 5) == (\n    \"*****\\n\"\n    \"*****\\n\"\n    \"*****\\n\"\n)\nassert run(2, 4) == (\n    \"****\\n\"\n    \"****\\n\"\n)"
     }
    ],
-   "takeaway": "Each loop has its own limit: rows control the outer loop, columns the inner one."
+   "takeaway": "Each loop has its own limit: rows control the outer loop, columns the inner one.",
+   "bench": "def bench(rows, cols):\n    \"\"\"rows: number of rows, cols: number of stars in each row\"\"\"\n    return lambda: pattern(rows, cols)"
   },
   {
    "t": "drill",
@@ -365,7 +367,8 @@
      "test": "import io, contextlib\n\ndef run(a0):\n    buf = io.StringIO()\n    with contextlib.redirect_stdout(buf):\n        pattern(a0)\n    return buf.getvalue()\n\nassert run(1) == (\n    \"*\\n\"\n)\nassert run(4) == (\n    \"*\\n\"\n    \"**\\n\"\n    \"***\\n\"\n    \"****\\n\"\n)"
     }
    ],
-   "takeaway": "When the inner limit depends on `i`, the shape grows row by row."
+   "takeaway": "When the inner limit depends on `i`, the shape grows row by row.",
+   "bench": "def bench(n):\n    \"\"\"n: number of rows\"\"\"\n    return lambda: pattern(n)"
   },
   {
    "t": "drill",
@@ -395,7 +398,8 @@
      "test": "import io, contextlib\n\ndef run(a0):\n    buf = io.StringIO()\n    with contextlib.redirect_stdout(buf):\n        pattern(a0)\n    return buf.getvalue()\n\nassert run(1) == (\n    \"1\\n\"\n)\nassert run(4) == (\n    \"1\\n\"\n    \"12\\n\"\n    \"123\\n\"\n    \"1234\\n\"\n)"
     }
    ],
-   "takeaway": "The column index is itself a useful value to print."
+   "takeaway": "The column index is itself a useful value to print.",
+   "bench": "def bench(n):\n    \"\"\"n: number of rows\"\"\"\n    return lambda: pattern(n)"
   },
   {
    "t": "drill",
@@ -416,7 +420,8 @@
      "test": "import io, contextlib\n\ndef run(a0):\n    buf = io.StringIO()\n    with contextlib.redirect_stdout(buf):\n        pattern(a0)\n    return buf.getvalue()\n\nassert run(1) == (\n    \"1\\n\"\n)\nassert run(4) == (\n    \"1\\n\"\n    \"22\\n\"\n    \"333\\n\"\n    \"4444\\n\"\n)"
     }
    ],
-   "takeaway": "Printing `i` repeats across a row; printing `j` changes across a row."
+   "takeaway": "Printing `i` repeats across a row; printing `j` changes across a row.",
+   "bench": "def bench(n):\n    \"\"\"n: number of rows\"\"\"\n    return lambda: pattern(n)"
   },
   {
    "t": "drill",
@@ -446,7 +451,8 @@
      "test": "import io, contextlib\n\ndef run(a0):\n    buf = io.StringIO()\n    with contextlib.redirect_stdout(buf):\n        pattern(a0)\n    return buf.getvalue()\n\nassert run(1) == (\n    \"*\\n\"\n)\nassert run(4) == (\n    \"****\\n\"\n    \"***\\n\"\n    \"**\\n\"\n    \"*\\n\"\n)"
     }
    ],
-   "takeaway": "An upside-down shape is the same shape with the row counter reversed."
+   "takeaway": "An upside-down shape is the same shape with the row counter reversed.",
+   "bench": "def bench(n):\n    \"\"\"n: number of rows\"\"\"\n    return lambda: pattern(n)"
   },
   {
    "t": "drill",
@@ -467,7 +473,8 @@
      "test": "import io, contextlib\n\ndef run(a0):\n    buf = io.StringIO()\n    with contextlib.redirect_stdout(buf):\n        pattern(a0)\n    return buf.getvalue()\n\nassert run(1) == (\n    \"1\\n\"\n)\nassert run(4) == (\n    \"1234\\n\"\n    \"123\\n\"\n    \"12\\n\"\n    \"1\\n\"\n)"
     }
    ],
-   "takeaway": "Two small ideas (column numbers and counting down) combine into a new pattern."
+   "takeaway": "Two small ideas (column numbers and counting down) combine into a new pattern.",
+   "bench": "def bench(n):\n    \"\"\"n: number of rows\"\"\"\n    return lambda: pattern(n)"
   },
   {
    "t": "drill",
@@ -497,7 +504,8 @@
      "test": "import io, contextlib\n\ndef run(a0):\n    buf = io.StringIO()\n    with contextlib.redirect_stdout(buf):\n        pattern(a0)\n    return buf.getvalue()\n\nassert run(1) == (\n    \"*\\n\"\n)\nassert run(4) == (\n    \"   *\\n\"\n    \"  **\\n\"\n    \" ***\\n\"\n    \"****\\n\"\n)"
     }
    ],
-   "takeaway": "Leading spaces push a shape to the right without changing its stars."
+   "takeaway": "Leading spaces push a shape to the right without changing its stars.",
+   "bench": "def bench(n):\n    \"\"\"n: number of rows\"\"\"\n    return lambda: pattern(n)"
   },
   {
    "t": "drill",
@@ -527,7 +535,8 @@
      "test": "import io, contextlib\n\ndef run(a0):\n    buf = io.StringIO()\n    with contextlib.redirect_stdout(buf):\n        pattern(a0)\n    return buf.getvalue()\n\nassert run(1) == (\n    \"*\\n\"\n)\nassert run(4) == (\n    \"   *\\n\"\n    \"  ***\\n\"\n    \" *****\\n\"\n    \"*******\\n\"\n)"
     }
    ],
-   "takeaway": "Spaces `n - i` and stars `2*i - 1` centre any pyramid."
+   "takeaway": "Spaces `n - i` and stars `2*i - 1` centre any pyramid.",
+   "bench": "def bench(n):\n    \"\"\"n: number of rows\"\"\"\n    return lambda: pattern(n)"
   },
   {
    "t": "drill",
@@ -548,7 +557,8 @@
      "test": "import io, contextlib\n\ndef run(a0):\n    buf = io.StringIO()\n    with contextlib.redirect_stdout(buf):\n        pattern(a0)\n    return buf.getvalue()\n\nassert run(1) == (\n    \"*\\n\"\n)\nassert run(4) == (\n    \"*******\\n\"\n    \" *****\\n\"\n    \"  ***\\n\"\n    \"   *\\n\"\n)"
     }
    ],
-   "takeaway": "Flipping a shape vertically only changes the direction of the outer loop."
+   "takeaway": "Flipping a shape vertically only changes the direction of the outer loop.",
+   "bench": "def bench(n):\n    \"\"\"n: number of rows\"\"\"\n    return lambda: pattern(n)"
   },
   {
    "t": "drill",
@@ -578,7 +588,8 @@
      "test": "import io, contextlib\n\ndef run(a0):\n    buf = io.StringIO()\n    with contextlib.redirect_stdout(buf):\n        pattern(a0)\n    return buf.getvalue()\n\nassert run(1) == (\n    \"A\\n\"\n)\nassert run(4) == (\n    \"A\\n\"\n    \"AB\\n\"\n    \"ABC\\n\"\n    \"ABCD\\n\"\n)"
     }
    ],
-   "takeaway": "Letters are just numbers in disguise: `ord` and `chr` convert between them."
+   "takeaway": "Letters are just numbers in disguise: `ord` and `chr` convert between them.",
+   "bench": "def bench(n):\n    \"\"\"n: number of rows\"\"\"\n    return lambda: pattern(n)"
   },
   {
    "t": "drill",
@@ -599,7 +610,8 @@
      "test": "import io, contextlib\n\ndef run(a0):\n    buf = io.StringIO()\n    with contextlib.redirect_stdout(buf):\n        pattern(a0)\n    return buf.getvalue()\n\nassert run(1) == (\n    \"A\\n\"\n)\nassert run(4) == (\n    \"A\\n\"\n    \"BB\\n\"\n    \"CCC\\n\"\n    \"DDDD\\n\"\n)"
     }
    ],
-   "takeaway": "If every character in a row is the same, compute it once per row."
+   "takeaway": "If every character in a row is the same, compute it once per row.",
+   "bench": "def bench(n):\n    \"\"\"n: number of rows\"\"\"\n    return lambda: pattern(n)"
   },
   {
    "t": "drill",
@@ -614,9 +626,9 @@
      "name": "Parity of i + j",
      "idea": "A digit is 1 when i + j is even and 0 when it is odd.",
      "code": "def pattern(n):\n    for i in range(1, n + 1):\n        row = \"\"\n        for j in range(1, i + 1):\n            row += \"1\" if (i + j) % 2 == 0 else \"0\"\n        print(row)",
-     "time": "O(n²)",
+     "time": "O(n³) worst, about O(n²) in practice",
      "space": "O(n)",
-     "why": "Moving one step right or down flips the parity of i + j, so the digits alternate both ways. O(n²) digits.",
+     "why": "Moving one step right or down flips the parity of i + j, so the digits alternate both ways. There are n(n + 1) / 2 digits. Strings cannot change in place, so each `+=` may copy the row built so far. A row of i digits can then cost about i² / 2 steps, O(n³) over all rows. CPython can usually skip that copy, which leaves about O(n²). The row string holds up to n characters, O(n) space.",
      "test": "import io, contextlib\n\ndef run(a0):\n    buf = io.StringIO()\n    with contextlib.redirect_stdout(buf):\n        pattern(a0)\n    return buf.getvalue()\n\nassert run(1) == (\n    \"1\\n\"\n)\nassert run(4) == (\n    \"1\\n\"\n    \"01\\n\"\n    \"101\\n\"\n    \"0101\\n\"\n)"
     },
     {
@@ -625,11 +637,12 @@
      "code": "def pattern(n):\n    for i in range(1, n + 1):\n        bit = 1 if i % 2 == 1 else 0\n        for _ in range(i):\n            print(bit, end=\"\")\n            bit = 1 - bit       # 0 -> 1, 1 -> 0\n        print()",
      "time": "O(n²)",
      "space": "O(1)",
-     "why": "`1 - bit` switches between 0 and 1. Same O(n²) work, no string needed.",
+     "why": "`1 - bit` switches between 0 and 1. One print per digit, so always O(n²) work, and no string is built, so there is nothing to copy or store.",
      "test": "import io, contextlib\n\ndef run(a0):\n    buf = io.StringIO()\n    with contextlib.redirect_stdout(buf):\n        pattern(a0)\n    return buf.getvalue()\n\nassert run(1) == (\n    \"1\\n\"\n)\nassert run(4) == (\n    \"1\\n\"\n    \"01\\n\"\n    \"101\\n\"\n    \"0101\\n\"\n)"
     }
    ],
-   "takeaway": "`% 2` turns any counting pattern into an alternating one."
+   "takeaway": "`% 2` turns any counting pattern into an alternating one.",
+   "bench": "def bench(n):\n    \"\"\"n: number of rows\"\"\"\n    return lambda: pattern(n)"
   },
   {
    "t": "drill",
@@ -644,13 +657,14 @@
      "name": "Count down",
      "idea": "For each length k from n down to 1, print the first k letters.",
      "code": "def pattern(n):\n    for k in range(n, 0, -1):\n        row = \"\"\n        for c in range(k):\n            row += chr(ord(\"A\") + c)\n        print(row)",
-     "time": "O(n²)",
+     "time": "O(n³) worst, about O(n²) in practice",
      "space": "O(n)",
-     "why": "Row lengths are n down to 1, adding up to n(n + 1) / 2 letters, O(n²).",
+     "why": "Row lengths are n down to 1, adding up to n(n + 1) / 2 letters. Strings cannot change in place, so each `+=` may copy the row built so far. A row of k letters can then cost about k² / 2 steps, O(n³) over all rows. CPython can usually skip that copy, which leaves about O(n²). The row string holds up to n letters, O(n) space.",
      "test": "import io, contextlib\n\ndef run(a0):\n    buf = io.StringIO()\n    with contextlib.redirect_stdout(buf):\n        pattern(a0)\n    return buf.getvalue()\n\nassert run(1) == (\n    \"A\\n\"\n)\nassert run(4) == (\n    \"ABCD\\n\"\n    \"ABC\\n\"\n    \"AB\\n\"\n    \"A\\n\"\n)"
     }
    ],
-   "takeaway": "Combine two known moves: letters from `chr`, rows from counting down."
+   "takeaway": "Combine two known moves: letters from `chr`, rows from counting down.",
+   "bench": "def bench(n):\n    \"\"\"n: number of rows\"\"\"\n    return lambda: pattern(n)"
   },
   {
    "t": "drill",
@@ -665,13 +679,14 @@
      "name": "Start letter",
      "idea": "Row i starts at letter index n - i and runs to n - 1.",
      "code": "def pattern(n):\n    for i in range(1, n + 1):\n        row = \"\"\n        for k in range(n - i, n):\n            row += chr(ord(\"A\") + k)\n        print(row)",
-     "time": "O(n²)",
+     "time": "O(n³) worst, about O(n²) in practice",
      "space": "O(n)",
-     "why": "The start moves one letter left each row, so each row is one letter longer. O(n²) letters in total.",
+     "why": "The start moves one letter left each row, so each row is one letter longer: n(n + 1) / 2 letters in total. Strings cannot change in place, so each `+=` may copy the row built so far. A row of i letters can then cost about i² / 2 steps, O(n³) over all rows. CPython can usually skip that copy, which leaves about O(n²). The row string holds up to n letters, O(n) space.",
      "test": "import io, contextlib\n\ndef run(a0):\n    buf = io.StringIO()\n    with contextlib.redirect_stdout(buf):\n        pattern(a0)\n    return buf.getvalue()\n\nassert run(1) == (\n    \"A\\n\"\n)\nassert run(4) == (\n    \"D\\n\"\n    \"CD\\n\"\n    \"BCD\\n\"\n    \"ABCD\\n\"\n)"
     }
    ],
-   "takeaway": "Changing where the inner loop starts is as useful as changing where it stops."
+   "takeaway": "Changing where the inner loop starts is as useful as changing where it stops.",
+   "bench": "def bench(n):\n    \"\"\"n: number of rows\"\"\"\n    return lambda: pattern(n)"
   },
   {
    "t": "drill",
@@ -692,7 +707,8 @@
      "test": "import io, contextlib\n\ndef run(a0):\n    buf = io.StringIO()\n    with contextlib.redirect_stdout(buf):\n        pattern(a0)\n    return buf.getvalue()\n\nassert run(1) == (\n    \"1\\n\"\n)\nassert run(4) == (\n    \"1\\n\"\n    \"2 3\\n\"\n    \"4 5 6\\n\"\n    \"7 8 9 10\\n\"\n)"
     }
    ],
-   "takeaway": "Some values depend on how much has been printed so far, not just on i and j."
+   "takeaway": "Some values depend on how much has been printed so far, not just on i and j.",
+   "bench": "def bench(n):\n    \"\"\"n: number of rows\"\"\"\n    return lambda: pattern(n)"
   },
   {
    "t": "drill",
@@ -707,13 +723,14 @@
      "name": "Parity of r + c",
      "idea": "Print `#` when r + c is even, otherwise `.`.",
      "code": "def pattern(n):\n    for r in range(n):\n        row = \"\"\n        for c in range(n):\n            row += \"#\" if (r + c) % 2 == 0 else \".\"\n        print(row)",
-     "time": "O(n²)",
+     "time": "O(n³) worst, about O(n²) in practice",
      "space": "O(n)",
-     "why": "Every step right or down changes r + c by one, which flips even and odd. n × n cells, O(n²).",
+     "why": "Every step right or down changes r + c by one, which flips even and odd. There are n × n cells. Strings cannot change in place, so each `+=` may copy the row built so far. A row of n cells can then cost about n² / 2 steps, O(n³) over all rows. CPython can usually skip that copy, which leaves about O(n²). The row string holds n characters, O(n) space.",
      "test": "import io, contextlib\n\ndef run(a0):\n    buf = io.StringIO()\n    with contextlib.redirect_stdout(buf):\n        pattern(a0)\n    return buf.getvalue()\n\nassert run(1) == (\n    \"#\\n\"\n)\nassert run(4) == (\n    \"#.#.\\n\"\n    \".#.#\\n\"\n    \"#.#.\\n\"\n    \".#.#\\n\"\n)"
     }
    ],
-   "takeaway": "A rule about each cell (r, c) can describe a whole picture."
+   "takeaway": "A rule about each cell (r, c) can describe a whole picture.",
+   "bench": "def bench(n):\n    \"\"\"n: number of rows and columns\"\"\"\n    return lambda: pattern(n)"
   },
   {
    "t": "drill",
@@ -743,7 +760,8 @@
      "test": "import io, contextlib\n\ndef run(a0):\n    buf = io.StringIO()\n    with contextlib.redirect_stdout(buf):\n        pattern(a0)\n    return buf.getvalue()\n\nassert run(1) == (\n    \"*\\n\"\n)\nassert run(4) == (\n    \"*\\n\"\n    \"**\\n\"\n    \"***\\n\"\n    \"****\\n\"\n    \"***\\n\"\n    \"**\\n\"\n    \"*\\n\"\n)"
     }
    ],
-   "takeaway": "A shape that grows then shrinks is two loops, or one loop with an if."
+   "takeaway": "A shape that grows then shrinks is two loops, or one loop with an if.",
+   "bench": "def bench(n):\n    \"\"\"n: length of the longest row\"\"\"\n    return lambda: pattern(n)"
   },
   {
    "t": "drill",
@@ -764,7 +782,8 @@
      "test": "import io, contextlib\n\ndef run(a0):\n    buf = io.StringIO()\n    with contextlib.redirect_stdout(buf):\n        pattern(a0)\n    return buf.getvalue()\n\nassert run(1) == (\n    \"*\\n\"\n)\nassert run(3) == (\n    \"  *\\n\"\n    \" ***\\n\"\n    \"*****\\n\"\n    \" ***\\n\"\n    \"  *\\n\"\n)"
     }
    ],
-   "takeaway": "Write the row once as a helper, then reuse it in both directions."
+   "takeaway": "Write the row once as a helper, then reuse it in both directions.",
+   "bench": "def bench(n):\n    \"\"\"n: number of rows in the top half\"\"\"\n    return lambda: pattern(n)"
   },
   {
    "t": "drill",
@@ -779,9 +798,9 @@
      "name": "Border test",
      "idea": "Check each cell and print a star only on the edge.",
      "code": "def pattern(n):\n    for r in range(n):\n        row = \"\"\n        for c in range(n):\n            edge = r in (0, n - 1) or c in (0, n - 1)\n            row += \"*\" if edge else \" \"\n        print(row)",
-     "time": "O(n²)",
+     "time": "O(n³) worst, about O(n²) in practice",
      "space": "O(n)",
-     "why": "Every cell is visited once, n × n cells, O(n²). Inner rows end with a star, so there are no trailing spaces.",
+     "why": "Every cell is visited once, n × n cells. Strings cannot change in place, so each `+=` may copy the row built so far. A row of n cells can then cost about n² / 2 steps, O(n³) over all rows. CPython can usually skip that copy, which leaves about O(n²). The row string holds n characters, O(n) space. Inner rows end with a star, so there are no trailing spaces.",
      "test": "import io, contextlib\n\ndef run(a0):\n    buf = io.StringIO()\n    with contextlib.redirect_stdout(buf):\n        pattern(a0)\n    return buf.getvalue()\n\nassert run(1) == (\n    \"*\\n\"\n)\nassert run(4) == (\n    \"****\\n\"\n    \"*  *\\n\"\n    \"*  *\\n\"\n    \"****\\n\"\n)"
     },
     {
@@ -790,11 +809,12 @@
      "code": "def pattern(n):\n    for r in range(n):\n        if r == 0 or r == n - 1:\n            print(\"*\" * n)\n        else:\n            print(\"*\" + \" \" * (n - 2) + \"*\")",
      "time": "O(n²)",
      "space": "O(n)",
-     "why": "Only two kinds of row exist, so build each with repetition. Still O(n²) characters printed.",
+     "why": "Only two kinds of row exist, so build each with repetition. A row of n characters is made in about n steps, with no growing string to copy, so the time is always O(n²).",
      "test": "import io, contextlib\n\ndef run(a0):\n    buf = io.StringIO()\n    with contextlib.redirect_stdout(buf):\n        pattern(a0)\n    return buf.getvalue()\n\nassert run(1) == (\n    \"*\\n\"\n)\nassert run(4) == (\n    \"****\\n\"\n    \"*  *\\n\"\n    \"*  *\\n\"\n    \"****\\n\"\n)"
     }
    ],
-   "takeaway": "Hollow means: test whether the cell is on the border."
+   "takeaway": "Hollow means: test whether the cell is on the border.",
+   "bench": "def bench(n):\n    \"\"\"n: number of rows and columns\"\"\"\n    return lambda: pattern(n)"
   },
   {
    "t": "drill",
@@ -815,7 +835,8 @@
      "test": "import io, contextlib\n\ndef run(a0):\n    buf = io.StringIO()\n    with contextlib.redirect_stdout(buf):\n        pattern(a0)\n    return buf.getvalue()\n\nassert run(1) == (\n    \"*\\n\"\n)\nassert run(2) == (\n    \"*\\n\"\n    \"**\\n\"\n)\nassert run(5) == (\n    \"*\\n\"\n    \"**\\n\"\n    \"* *\\n\"\n    \"*  *\\n\"\n    \"*****\\n\"\n)"
     }
    ],
-   "takeaway": "Hollow shapes often split into a few kinds of row."
+   "takeaway": "Hollow shapes often split into a few kinds of row.",
+   "bench": "def bench(n):\n    \"\"\"n: number of rows\"\"\"\n    return lambda: pattern(n)"
   },
   {
    "t": "drill",
@@ -836,7 +857,8 @@
      "test": "import io, contextlib\n\ndef run(a0):\n    buf = io.StringIO()\n    with contextlib.redirect_stdout(buf):\n        pattern(a0)\n    return buf.getvalue()\n\nassert run(1) == (\n    \"11\\n\"\n)\nassert run(4) == (\n    \"1      1\\n\"\n    \"12    21\\n\"\n    \"123  321\\n\"\n    \"12344321\\n\"\n)"
     }
    ],
-   "takeaway": "Symmetric rows are left part, middle, and the left part reversed."
+   "takeaway": "Symmetric rows are left part, middle, and the left part reversed.",
+   "bench": "def bench(n):\n    \"\"\"n: number of rows\"\"\"\n    return lambda: pattern(n)"
   },
   {
    "t": "drill",
@@ -851,13 +873,14 @@
      "name": "Up then down",
      "idea": "Build the rising letters, then add them reversed without repeating the peak.",
      "code": "def pattern(n):\n    for i in range(1, n + 1):\n        up = \"\"\n        for k in range(i):\n            up += chr(ord(\"A\") + k)\n        print(\" \" * (n - i) + up + up[-2::-1])",
-     "time": "O(n²)",
+     "time": "O(n³) worst, about O(n²) in practice",
      "space": "O(n)",
-     "why": "`up[-2::-1]` reads the letters backwards starting from the one before the peak. Each row has 2i - 1 letters, O(n²) in total.",
+     "why": "`up[-2::-1]` reads the letters backwards starting from the one before the peak. Each row has 2i - 1 letters, n² in total. Strings cannot change in place, so each `+=` may copy the letters built so far. Building i letters can then cost about i² / 2 steps, O(n³) over all rows. CPython can usually skip that copy, which leaves about O(n²). The strings for one row hold up to about 2n characters, O(n) space.",
      "test": "import io, contextlib\n\ndef run(a0):\n    buf = io.StringIO()\n    with contextlib.redirect_stdout(buf):\n        pattern(a0)\n    return buf.getvalue()\n\nassert run(1) == (\n    \"A\\n\"\n)\nassert run(4) == (\n    \"   A\\n\"\n    \"  ABA\\n\"\n    \" ABCBA\\n\"\n    \"ABCDCBA\\n\"\n)"
     }
    ],
-   "takeaway": "A palindrome row (same both ways) is half a row plus its reverse."
+   "takeaway": "A palindrome row (same both ways) is half a row plus its reverse.",
+   "bench": "def bench(n):\n    \"\"\"n: number of rows\"\"\"\n    return lambda: pattern(n)"
   },
   {
    "t": "drill",
@@ -873,12 +896,13 @@
      "idea": "Print the spaces, count up, then count down from i - 1.",
      "code": "def pattern(n):\n    for i in range(1, n + 1):\n        print(\" \" * (n - i), end=\"\")\n        for j in range(1, i + 1):\n            print(j, end=\"\")\n        for j in range(i - 1, 0, -1):\n            print(j, end=\"\")\n        print()",
      "time": "O(n²)",
-     "space": "O(1)",
-     "why": "The middle digit is printed by the first loop only, so it is not doubled. Each row is at most 2n - 1 characters, O(n²).",
+     "space": "O(n)",
+     "why": "The middle digit is printed by the first loop only, so it is not doubled. Each row is at most 2n - 1 characters, O(n²). The digits are printed one by one, but `\" \" * (n - i)` builds a string of up to n - 1 spaces, so the extra space is O(n).",
      "test": "import io, contextlib\n\ndef run(a0):\n    buf = io.StringIO()\n    with contextlib.redirect_stdout(buf):\n        pattern(a0)\n    return buf.getvalue()\n\nassert run(1) == (\n    \"1\\n\"\n)\nassert run(4) == (\n    \"   1\\n\"\n    \"  121\\n\"\n    \" 12321\\n\"\n    \"1234321\\n\"\n)"
     }
    ],
-   "takeaway": "Count up, then count down from one less, to avoid repeating the middle."
+   "takeaway": "Count up, then count down from one less, to avoid repeating the middle.",
+   "bench": "def bench(n):\n    \"\"\"n: number of rows\"\"\"\n    return lambda: pattern(n)"
   },
   {
    "t": "drill",
@@ -893,13 +917,14 @@
      "name": "Cell test",
      "idea": "A cell gets a star if it is in the middle row or the middle column.",
      "code": "def pattern(n):\n    mid = n // 2\n    for r in range(n):\n        row = \"\"\n        for c in range(n):\n            row += \"*\" if mid in (r, c) else \" \"\n        print(row.rstrip())",
-     "time": "O(n²)",
+     "time": "O(n³) worst, about O(n²) in practice",
      "space": "O(n)",
-     "why": "Each of the n × n cells is tested once, O(n²). `rstrip()` removes the spaces after the middle star.",
+     "why": "Each of the n × n cells is tested once. Strings cannot change in place, so each `+=` may copy the row built so far. A row of n cells can then cost about n² / 2 steps, O(n³) over all rows. CPython can usually skip that copy, which leaves about O(n²). The row string holds n characters, O(n) space. `rstrip()` removes the spaces after the middle star.",
      "test": "import io, contextlib\n\ndef run(a0):\n    buf = io.StringIO()\n    with contextlib.redirect_stdout(buf):\n        pattern(a0)\n    return buf.getvalue()\n\nassert run(1) == (\n    \"*\\n\"\n)\nassert run(5) == (\n    \"  *\\n\"\n    \"  *\\n\"\n    \"*****\\n\"\n    \"  *\\n\"\n    \"  *\\n\"\n)"
     }
    ],
-   "takeaway": "Pick a rule for each cell, then clean the end of the row with `rstrip`."
+   "takeaway": "Pick a rule for each cell, then clean the end of the row with `rstrip`.",
+   "bench": "def bench(n):\n    \"\"\"n: number of rows and columns\"\"\"\n    return lambda: pattern(n)"
   },
   {
    "t": "drill",
@@ -914,13 +939,14 @@
      "name": "Diagonal test",
      "idea": "Print a star if the cell lies on either diagonal.",
      "code": "def pattern(n):\n    for r in range(n):\n        row = \"\"\n        for c in range(n):\n            on = c == r or c == n - 1 - r\n            row += \"*\" if on else \" \"\n        print(row.rstrip())",
-     "time": "O(n²)",
+     "time": "O(n³) worst, about O(n²) in practice",
      "space": "O(n)",
-     "why": "The main diagonal is where row and column match. The other runs from top-right to bottom-left, where they add up to n - 1. n × n cells, O(n²).",
+     "why": "The main diagonal is where row and column match. The other runs from top-right to bottom-left, where they add up to n - 1. There are n × n cells. Strings cannot change in place, so each `+=` may copy the row built so far. A row of n cells can then cost about n² / 2 steps, O(n³) over all rows. CPython can usually skip that copy, which leaves about O(n²). The row string holds n characters, O(n) space.",
      "test": "import io, contextlib\n\ndef run(a0):\n    buf = io.StringIO()\n    with contextlib.redirect_stdout(buf):\n        pattern(a0)\n    return buf.getvalue()\n\nassert run(1) == (\n    \"*\\n\"\n)\nassert run(4) == (\n    \"*  *\\n\"\n    \" **\\n\"\n    \" **\\n\"\n    \"*  *\\n\"\n)\nassert run(5) == (\n    \"*   *\\n\"\n    \" * *\\n\"\n    \"  *\\n\"\n    \" * *\\n\"\n    \"*   *\\n\"\n)"
     }
    ],
-   "takeaway": "Diagonals are simple equations between r and c."
+   "takeaway": "Diagonals are simple equations between r and c.",
+   "bench": "def bench(n):\n    \"\"\"n: number of rows and columns\"\"\"\n    return lambda: pattern(n)"
   },
   {
    "t": "drill",
@@ -941,7 +967,8 @@
      "test": "import io, contextlib\n\ndef run(a0):\n    buf = io.StringIO()\n    with contextlib.redirect_stdout(buf):\n        pattern(a0)\n    return buf.getvalue()\n\nassert run(1) == (\n    \"*\\n\"\n)\nassert run(3) == (\n    \"*****\\n\"\n    \" ***\\n\"\n    \"  *\\n\"\n    \" ***\\n\"\n    \"*****\\n\"\n)"
     }
    ],
-   "takeaway": "Once you have a row helper, many shapes are just different orders of rows."
+   "takeaway": "Once you have a row helper, many shapes are just different orders of rows.",
+   "bench": "def bench(n):\n    \"\"\"n: number of rows in the top half\"\"\"\n    return lambda: pattern(n)"
   },
   {
    "t": "drill",
@@ -962,7 +989,8 @@
      "test": "import io, contextlib\n\ndef run(a0):\n    buf = io.StringIO()\n    with contextlib.redirect_stdout(buf):\n        pattern(a0)\n    return buf.getvalue()\n\nassert run(1) == (\n    \"*\\n\"\n)\nassert run(2) == (\n    \" *\\n\"\n    \"***\\n\"\n)\nassert run(4) == (\n    \"   *\\n\"\n    \"  * *\\n\"\n    \" *   *\\n\"\n    \"*******\\n\"\n)"
     }
    ],
-   "takeaway": "Hollow = full width minus the two edge stars."
+   "takeaway": "Hollow = full width minus the two edge stars.",
+   "bench": "def bench(n):\n    \"\"\"n: number of rows\"\"\"\n    return lambda: pattern(n)"
   },
   {
    "t": "drill",
@@ -983,7 +1011,8 @@
      "test": "import io, contextlib\n\ndef run(a0):\n    buf = io.StringIO()\n    with contextlib.redirect_stdout(buf):\n        pattern(a0)\n    return buf.getvalue()\n\nassert run(1) == (\n    \"*\\n\"\n)\nassert run(4) == (\n    \"   *\\n\"\n    \"  * *\\n\"\n    \" *   *\\n\"\n    \"*     *\\n\"\n    \" *   *\\n\"\n    \"  * *\\n\"\n    \"   *\\n\"\n)"
     }
    ],
-   "takeaway": "Combining two ideas (hollow and mirror) is usually just reusing a helper."
+   "takeaway": "Combining two ideas (hollow and mirror) is usually just reusing a helper.",
+   "bench": "def bench(n):\n    \"\"\"n: number of rows in the top half\"\"\"\n    return lambda: pattern(n)"
   },
   {
    "t": "drill",
@@ -1004,7 +1033,8 @@
      "test": "import io, contextlib\n\ndef run(a0):\n    buf = io.StringIO()\n    with contextlib.redirect_stdout(buf):\n        pattern(a0)\n    return buf.getvalue()\n\nassert run(1) == (\n    \"**\\n\"\n    \"**\\n\"\n)\nassert run(4) == (\n    \"********\\n\"\n    \"***  ***\\n\"\n    \"**    **\\n\"\n    \"*      *\\n\"\n    \"*      *\\n\"\n    \"**    **\\n\"\n    \"***  ***\\n\"\n    \"********\\n\"\n)"
     }
    ],
-   "takeaway": "Track two quantities per row (side and gap) and check they always add up to the width."
+   "takeaway": "Track two quantities per row (side and gap) and check they always add up to the width.",
+   "bench": "def bench(n):\n    \"\"\"n: number of rows in the top half\"\"\"\n    return lambda: pattern(n)"
   },
   {
    "t": "drill",
@@ -1025,7 +1055,8 @@
      "test": "import io, contextlib\n\ndef run(a0):\n    buf = io.StringIO()\n    with contextlib.redirect_stdout(buf):\n        pattern(a0)\n    return buf.getvalue()\n\nassert run(1) == (\n    \"**\\n\"\n    \"**\\n\"\n)\nassert run(4) == (\n    \"*      *\\n\"\n    \"**    **\\n\"\n    \"***  ***\\n\"\n    \"********\\n\"\n    \"********\\n\"\n    \"***  ***\\n\"\n    \"**    **\\n\"\n    \"*      *\\n\"\n)"
     }
    ],
-   "takeaway": "Many pretty shapes are the same row rule run in a different order."
+   "takeaway": "Many pretty shapes are the same row rule run in a different order.",
+   "bench": "def bench(n):\n    \"\"\"n: number of rows in the top half\"\"\"\n    return lambda: pattern(n)"
   },
   {
    "t": "drill",
@@ -1040,13 +1071,14 @@
      "name": "Cell test",
      "idea": "For each of the three rows, test every column against the rule.",
      "code": "def pattern(n):\n    height = [2, 1, 0, 1]       # row of the star\n    for r in range(3):\n        row = \"\"\n        for c in range(n):\n            on = height[c % 4] == r\n            row += \"*\" if on else \" \"\n        print(row.rstrip())",
-     "time": "O(n)",
+     "time": "O(n²) worst, about O(n) in practice",
      "space": "O(n)",
-     "why": "There are only 3 rows, so the work is 3 × n cells, which is O(n), not O(n²). The list maps each column (mod 4) to its row.",
+     "why": "There are only 3 rows, so just 3 × n cells are tested. The list maps each column (mod 4) to its row. Strings cannot change in place, so each `+=` may copy the row built so far. A row of n cells can then cost about n² / 2 steps, which makes the worst case O(n²). CPython can usually skip that copy, which leaves about O(n). The row string holds n characters, O(n) space.",
      "test": "import io, contextlib\n\ndef run(a0):\n    buf = io.StringIO()\n    with contextlib.redirect_stdout(buf):\n        pattern(a0)\n    return buf.getvalue()\n\nassert run(1) == (\n    \"\\n\"\n    \"\\n\"\n    \"*\\n\"\n)\nassert run(5) == (\n    \"  *\\n\"\n    \" * *\\n\"\n    \"*   *\\n\"\n)\nassert run(9) == (\n    \"  *   *\\n\"\n    \" * * * *\\n\"\n    \"*   *   *\\n\"\n)"
     }
    ],
-   "takeaway": "A repeating shape can be described by a small lookup list and `%`."
+   "takeaway": "A repeating shape can be described by a small lookup list and `%`.",
+   "bench": "def bench(n):\n    \"\"\"n: width of the wave\"\"\"\n    return lambda: pattern(n)"
   },
   {
    "t": "drill",
@@ -1061,13 +1093,14 @@
      "name": "Distance to edge",
      "idea": "The value is n minus the cell's distance to the nearest edge.",
      "code": "def pattern(n):\n    size = 2 * n - 1\n    for r in range(size):\n        row = \"\"\n        for c in range(size):\n            d = min(r, c, size - 1 - r, size - 1 - c)\n            row += str(n - d)\n        print(row)",
-     "time": "O(n²)",
+     "time": "O(n³) worst, about O(n²) in practice",
      "space": "O(n)",
-     "why": "Cells on the border have distance 0, the next ring 1, and so on. `min` picks the closest of the four edges. (2n - 1)² cells is O(n²).",
+     "why": "Cells on the border have distance 0, the next ring 1, and so on. `min` picks the closest of the four edges. There are (2n - 1)² cells, about 4n². Strings cannot change in place, so each `+=` may copy the row built so far. A row of 2n - 1 cells can then cost about 2n² steps, O(n³) over all rows. CPython can usually skip that copy, which leaves about O(n²). The row string holds 2n - 1 characters, O(n) space.",
      "test": "import io, contextlib\n\ndef run(a0):\n    buf = io.StringIO()\n    with contextlib.redirect_stdout(buf):\n        pattern(a0)\n    return buf.getvalue()\n\nassert run(1) == (\n    \"1\\n\"\n)\nassert run(4) == (\n    \"4444444\\n\"\n    \"4333334\\n\"\n    \"4322234\\n\"\n    \"4321234\\n\"\n    \"4322234\\n\"\n    \"4333334\\n\"\n    \"4444444\\n\"\n)"
     }
    ],
-   "takeaway": "When a picture has rings, think in terms of distance from the edge."
+   "takeaway": "When a picture has rings, think in terms of distance from the edge.",
+   "bench": "def bench(n):\n    \"\"\"n: number of rings\"\"\"\n    return lambda: pattern(n)"
   },
   {
    "t": "drill",
@@ -1092,12 +1125,13 @@
      "idea": "In row r, each value equals the previous one times (r - k) / (k + 1).",
      "code": "def pattern(n):\n    for r in range(n):\n        val, row = 1, []\n        for k in range(r + 1):\n            row.append(str(val))\n            val = val * (r - k) // (k + 1)\n        print(\" \".join(row))",
      "time": "O(n²)",
-     "space": "O(1)",
-     "why": "This formula comes from the counting numbers C(r, k). It needs no previous row, so the extra memory is just the row being printed. Still O(n²).",
+     "space": "O(n)",
+     "why": "This formula comes from the counting numbers C(r, k). It needs no previous row, but the row being printed is still collected in a list of up to n pieces, so the extra space stays O(n). The time is still O(n²), one step per number.",
      "test": "import io, contextlib\n\ndef run(a0):\n    buf = io.StringIO()\n    with contextlib.redirect_stdout(buf):\n        pattern(a0)\n    return buf.getvalue()\n\nassert run(1) == (\n    \"1\\n\"\n)\nassert run(5) == (\n    \"1\\n\"\n    \"1 1\\n\"\n    \"1 2 1\\n\"\n    \"1 3 3 1\\n\"\n    \"1 4 6 4 1\\n\"\n)"
     }
    ],
-   "takeaway": "Some patterns are about the numbers, not the shape: find the rule that produces each value."
+   "takeaway": "Some patterns are about the numbers, not the shape: find the rule that produces each value.",
+   "bench": "def bench(n):\n    \"\"\"n: number of rows\"\"\"\n    return lambda: pattern(n)"
   }
  ]
 }

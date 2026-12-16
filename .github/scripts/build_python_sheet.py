@@ -8,7 +8,8 @@ front of that array, between /*sheet:start*/ and /*sheet:end*/ markers, so
 running it again replaces the previous copy.
 
 It also adds the practice runner (content/python-sheet/runner.js with
-.github/scripts/judge_core.py) and its judge data, made by
+.github/scripts/judge_core.py, and complexity_core.py for measuring time and
+space) and its judge data, made by
 make_judge_data.py, which checks every problem's starter, tests and sample
 cases against the reference solution.
 
@@ -52,12 +53,12 @@ OPTIONAL_FIELDS = {
     "code": {"out", "cap", "norun"},
     "ul": {"ord"},
     "note": {"title"},
-    "drill": {"tag", "ex", "hint", "takeaway"},
+    "drill": {"tag", "ex", "hint", "takeaway", "bench"},
 }
 NOTE_KINDS = {"tip", "gotcha", "why", "ask", "perf"}
 LEVELS = {"beginner", "easy", "medium", "hard"}
 APPROACH_FIELDS = {"name", "idea", "code", "time", "space", "why"}
-BUILD_ONLY = {"test", "norun"}  # used by the checker, never shipped
+BUILD_ONLY = {"test", "norun", "bench"}  # used by the checker, never shipped
 
 HOME_PATCHES = [
     # Open on chapter 00 (the DSA Sheet); the header title still leads to the start page.
@@ -167,6 +168,8 @@ def check(sections, run=True):
                 if b.get("title") in seen_titles:
                     errors.append(f"{at}: duplicate problem title")
                 seen_titles.add(b.get("title"))
+                if not b.get("bench"):
+                    errors.append(f"{at}: needs a 'bench' (inputs of growing size for the runner's complexity check)")
                 for j, a in enumerate(b.get("approaches", [])):
                     miss = APPROACH_FIELDS - a.keys()
                     if miss:
@@ -313,9 +316,12 @@ def build(sections, judge_json):
     html = put_script(html, '<script id="sheet-judge" type="application/json">', no_script_end(judge_json))
     runner = (CONTENT / "runner.js").read_text(encoding="utf-8")
     core = (SCRIPTS / "judge_core.py").read_text(encoding="utf-8")
-    if runner.count("__JUDGE_CORE__") != 1:
-        sys.exit("runner.js must contain __JUDGE_CORE__ once")
-    html = put_script(html, '<script id="sheet-runner">', no_script_end(runner.replace("__JUDGE_CORE__", json.dumps(core))))
+    growth = (SCRIPTS / "complexity_core.py").read_text(encoding="utf-8")
+    for mark, source in (("__JUDGE_CORE__", core), ("__COMPLEXITY_CORE__", growth)):
+        if runner.count(mark) != 1:
+            sys.exit(f"runner.js must contain {mark} once")
+        runner = runner.replace(mark, json.dumps(source, ensure_ascii=False))
+    html = put_script(html, '<script id="sheet-runner">', no_script_end(runner))
     HANDBOOK.write_text(html, encoding="utf-8")
 
 

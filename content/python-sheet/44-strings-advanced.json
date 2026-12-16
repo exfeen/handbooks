@@ -1,0 +1,953 @@
+{
+ "id": "sheet-strings-advanced",
+ "title": "Strings: advanced algorithms",
+ "blurb": "Rolling hashes, Rabin-Karp, the Z function, the prefix function and KMP, with the tricks built on them.",
+ "blocks": [
+  {
+   "t": "p",
+   "x": "Most string problems ask, in one way or another, whether two pieces of text are equal. Comparing them letter by letter is slow when it has to be done at thousands of positions. The methods here avoid that repeated work: **hashing** turns a piece of text into a number that can be compared in one step, while the **Z function** and the **prefix function** remember what earlier comparisons already proved. Together they solve searching, repetition and palindrome problems in linear time. You should know string slicing, `ord`, and that Python strings cannot be changed in place. A few simpler tools (double reversal, cancelling brackets, reading runs) come first."
+  },
+  {
+   "t": "p",
+   "x": "Positions start at 0. `s[i:j]` means the letters from position `i` up to but not including `j`. When searching, the long string is the **text**, of length `n`, and the short string we look for is the **pattern**, of length `m`."
+  },
+  {
+   "t": "h",
+   "x": "Reversing twice to reorder in place"
+  },
+  {
+   "t": "p",
+   "x": "**In place** means changing the data you were given, using only a few extra variables. A Python string cannot be changed, so such problems hand you a list of characters. Suppose you want the words of `one two six` in the opposite order. Moving words of different lengths around inside a list is awkward, but reversing is easy: swap the two ends and move inwards. Two rounds of reversing do the job:"
+  },
+  {
+   "t": "code",
+   "x": "start                   o n e   t w o   s i x\nreverse everything      x i s   o w t   e n o\nreverse each word       s i x   t w o   o n e",
+   "cap": "The first reversal puts the words in the right order but spells them backwards. The second repairs each word."
+  },
+  {
+   "t": "p",
+   "x": "Why it works: reversing everything sends the last word to the front, which is what we want, and also flips the letters inside each word, which we do not want. Reversing a word a second time cancels that flip and leaves the word where it is."
+  },
+  {
+   "t": "code",
+   "x": "def flip(a, lo, hi):\n    # Reverse a[lo..hi] in place.\n    while lo < hi:\n        a[lo], a[hi] = a[hi], a[lo]\n        lo += 1\n        hi -= 1\n\na = list(\"one two six\")\nflip(a, 0, len(a) - 1)\nprint(\"\".join(a))\n\nstart = 0\nfor i in range(len(a) + 1):\n    if i == len(a) or a[i] == \" \":\n        flip(a, start, i - 1)\n        start = i + 1\nprint(\"\".join(a))",
+   "out": "xis owt eno\nsix two one"
+  },
+  {
+   "t": "p",
+   "x": "Every letter is swapped at most once in each round, so the time is `O(n)`, and only a few positions are stored, so the extra space is `O(1)`. The same trick rotates a list: reverse all of it, then reverse the two parts separately."
+  },
+  {
+   "t": "h",
+   "x": "Balancing brackets by cancelling pairs"
+  },
+  {
+   "t": "p",
+   "x": "A bracket string is **balanced** when every `{` has its own `}` later on, properly nested. To judge an unbalanced string, first remove the parts that are already fine. Whenever a `{` is followed directly by a `}`, cancel the pair. Keep going until nothing more cancels."
+  },
+  {
+   "t": "p",
+   "x": "What is left always has the same shape: some closing brackets followed by some opening ones, such as `}}}{{{`. It cannot contain a `{` anywhere before a `}`, because then somewhere between them a `{` would stand directly before a `}`, and that pair would have been cancelled. So two numbers describe what is wrong: `close`, the number of unmatched `}`, and `open`, the number of unmatched `{`."
+  },
+  {
+   "t": "p",
+   "x": "You do not have to cancel anything for real. Read from left to right and keep the two counters: `{` adds 1 to `open`; `}` uses up one `open` if there is one, and otherwise adds 1 to `close`. Here is `}{{}}{{{`:"
+  },
+  {
+   "t": "table",
+   "head": [
+    "Letter",
+    "What happens",
+    "open",
+    "close"
+   ],
+   "rows": [
+    [
+     "`}`",
+     "nothing to match",
+     "0",
+     "1"
+    ],
+    [
+     "`{`",
+     "waits for a partner",
+     "1",
+     "1"
+    ],
+    [
+     "`{`",
+     "waits for a partner",
+     "2",
+     "1"
+    ],
+    [
+     "`}`",
+     "matches an open one",
+     "1",
+     "1"
+    ],
+    [
+     "`}`",
+     "matches an open one",
+     "0",
+     "1"
+    ],
+    [
+     "`{`",
+     "waits for a partner",
+     "1",
+     "1"
+    ],
+    [
+     "`{`",
+     "waits for a partner",
+     "2",
+     "1"
+    ],
+    [
+     "`{`",
+     "waits for a partner",
+     "3",
+     "1"
+    ]
+   ]
+  },
+  {
+   "t": "p",
+   "x": "The leftover is `}{{{`. Now suppose you may **flip** a bracket, turning `{` into `}` or the other way round. One flip repairs two brackets of the same kind: `}}` becomes `{}` and `{{` becomes `{}`. A single `}` and a single `{` left over, as `}{`, need one flip each. So the number of flips is half of `close`, rounded up, plus half of `open`, rounded up."
+  },
+  {
+   "t": "note",
+   "k": "why",
+   "x": "Fewer flips can never be enough. In a balanced string no beginning part has more closing than opening brackets. The part of the string up to the last unmatched `}` has `close` more closing than opening brackets. A flip changes that difference by 2, so this part alone needs at least half of `close` flips, rounded up. The rest of the string needs half of `open` in the same way, and the two parts share no brackets."
+  },
+  {
+   "t": "p",
+   "x": "If the length is odd, no number of flips helps, because a balanced string has as many opening as closing brackets."
+  },
+  {
+   "t": "h",
+   "x": "Reading a string in runs"
+  },
+  {
+   "t": "p",
+   "x": "A **run** is a longest possible stretch of equal characters. `aaabccd` has four runs: `aaa`, `b`, `cc` and `d`. Reading a string run by run needs two positions: `i` at the start of the run, and `j`, which moves right while the character stays the same. The run has length `j - i`, and the next one starts at `j`."
+  },
+  {
+   "t": "code",
+   "x": "def runs(s):\n    out = []\n    i = 0\n    while i < len(s):\n        j = i\n        while j < len(s) and s[j] == s[i]:\n            j += 1\n        out.append((j - i, s[i]))\n        i = j\n    return out\n\nprint(runs(\"aaabccd\"))\nprint(runs(\"1211\"))",
+   "out": "[(3, 'a'), (1, 'b'), (2, 'c'), (1, 'd')]\n[(1, '1'), (1, '2'), (2, '1')]"
+  },
+  {
+   "t": "p",
+   "x": "Although one loop sits inside the other, `j` only ever moves forwards and `i` jumps to it, so each character is looked at a fixed number of times: `O(n)`. Writing down each run as its length followed by its character is called **run-length encoding**. Read aloud, `1211` is \"one 1, one 2, two 1s\", which is written `111221`."
+  },
+  {
+   "t": "note",
+   "k": "gotcha",
+   "x": "Build long results in a list and join them once at the end. Adding to a string with `out = out + piece` copies everything written so far each time, which is `O(n²)` for a result of `n` characters."
+  },
+  {
+   "t": "h",
+   "x": "Turning a string into a number"
+  },
+  {
+   "t": "p",
+   "x": "A **hash** is a number computed from some data so that equal data always gives an equal number. Comparing two numbers takes one step, however long the strings were. For strings the usual choice is the **polynomial hash**, and it is the same idea as ordinary decimal numbers. Think of the digits `1`, `4`, `1`: reading them from left to right, you multiply what you have by 10 and add the next digit:"
+  },
+  {
+   "t": "code",
+   "x": "start      0\nread 1     0 * 10 + 1 = 1\nread 4     1 * 10 + 4 = 14\nread 1    14 * 10 + 1 = 141"
+  },
+  {
+   "t": "p",
+   "x": "For general text, use `ord(c)` as the value of each character and a **base** larger than any of those values, such as 131 for plain English text. Different strings then give different numbers, because the order matters as well as the letters. The trouble is size: a 1,000-letter string gives a number with over 2,000 digits, and comparing those is no faster than comparing the strings. So keep only the remainder after dividing by a large prime number, called the **modulus**. Taking the remainder after every step gives the same final value as taking it once at the end, and the numbers stay small."
+  },
+  {
+   "t": "code",
+   "x": "B, M = 131, 10**9 + 7\n\ndef poly_hash(s):\n    h = 0\n    for c in s:\n        h = (h * B + ord(c)) % M\n    return h\n\nprint(poly_hash(\"listen\"))\nprint(poly_hash(\"silent\"))\nprint(poly_hash(\"listen\") == poly_hash(\"lis\" + \"ten\"))",
+   "out": "767879116\n808311916\nTrue",
+   "cap": "Same letters, different order, different hash."
+  },
+  {
+   "t": "note",
+   "k": "gotcha",
+   "x": "Do not use Python's built-in `hash()` for this. It cannot be updated when a window slides, and for strings it changes from one run of the program to the next."
+  },
+  {
+   "t": "h",
+   "x": "Prefix hashes: any substring in one step"
+  },
+  {
+   "t": "p",
+   "x": "Store the hash of every prefix, and the hash of **any** substring follows without reading its letters. Look at the decimal version with the text `31415`. The prefix values are 0, 3, 31, 314, 3141 and 31415. To get the piece `141`, which is `text[1:4]`, start from 3141 and remove the leading 3. In 3141 that 3 is worth 3000, because three more digits came after it:"
+  },
+  {
+   "t": "code",
+   "x": "hash of text[:4]                      3141\nminus hash of text[:1] * 10 ** 3    - 3000\nhash of text[1:4]                      141"
+  },
+  {
+   "t": "p",
+   "x": "In general, with `pre[i]` the hash of the first `i` characters, the hash of `s[i:j]` is `pre[j] - pre[i] * B ** (j - i)`, all taken modulo `M`. The powers of `B` are computed once and stored too."
+  },
+  {
+   "t": "code",
+   "x": "B, M = 131, 10**9 + 7\n\ndef build(s):\n    pre, power = [0], [1]\n    for c in s:\n        pre.append((pre[-1] * B + ord(c)) % M)\n        power.append(power[-1] * B % M)\n    return pre, power\n\ns = \"banana\"\npre, power = build(s)\n\ndef piece(i, j):\n    return (pre[j] - pre[i] * power[j - i]) % M\n\nprint(piece(1, 4) == piece(3, 6))   # ana and ana\nprint(piece(0, 3) == piece(1, 4))   # ban and ana",
+   "out": "True\nFalse"
+  },
+  {
+   "t": "p",
+   "x": "Building the two lists takes `O(n)` time and space. After that each substring hash is one subtraction and one multiplication, `O(1)`, whatever its length."
+  },
+  {
+   "t": "note",
+   "k": "tip",
+   "x": "`pre[j] - pre[i] * power[j - i]` is often negative. In Python, `%` with a positive modulus always gives a result from 0 to `M - 1`, so no repair is needed. In C++ and Java you have to add `M` yourself."
+  },
+  {
+   "t": "h",
+   "x": "Collisions: verify, or hash twice"
+  },
+  {
+   "t": "p",
+   "x": "There are far more strings than numbers below `M`, so two different strings must sometimes share a hash. That is a **collision**. The rule to remember: **different hashes prove that the strings differ; equal hashes only suggest that they are equal.** There are two ways to deal with it."
+  },
+  {
+   "t": "ul",
+   "x": [
+    "**Verify.** When the hashes agree, compare the real strings before you believe it. The answer is then always right. The cost is up to `m` steps for each place where the hashes agree.",
+    "**Hash twice.** Keep two hashes with different bases and moduli, and trust a match only if both agree. If each hash is fooled about once in a billion comparisons, both together are fooled about once in a billion billion. The time is then guaranteed, and the answer is right for all practical purposes, but not proven."
+   ]
+  },
+  {
+   "t": "p",
+   "x": "The choice of base and modulus matters. If the base is a multiple of the modulus, or shares factors with it, letters far from the end lose their influence. The next puzzle shows an extreme case."
+  },
+  {
+   "t": "guess",
+   "code": "def h(s):\n    x = 0\n    for c in s:\n        x = (x * 10 + ord(c)) % 10\n    return x\n\nprint(h(\"cab\") == h(\"dab\"))\nprint(h(\"cab\") == h(\"cat\"))",
+   "out": "True\nFalse",
+   "why": "With base 10 and modulus 10, the part `x * 10` always leaves remainder 0, so only the **last** letter counts. `cab` and `dab` end in the same letter and collide. Choosing a large prime modulus that does not divide the base avoids this."
+  },
+  {
+   "t": "note",
+   "k": "ask",
+   "x": "An interviewer may ask how someone could attack your hash. If the base and the modulus are known, a person can construct strings that collide. Picking the base at random when the program starts prevents that."
+  },
+  {
+   "t": "h",
+   "x": "Rabin-Karp: sliding the hash along"
+  },
+  {
+   "t": "p",
+   "x": "**Rabin-Karp** searches for a pattern by comparing hashes. Compute the hash of the pattern and of the first `m` letters of the text, then slide that **window** along one letter at a time. What makes it fast is the **rolling hash**: the next window's hash comes from the current one in `O(1)`. With decimal digits, going from `314` to `141` in the text `31415`:"
+  },
+  {
+   "t": "ul",
+   "x": [
+    "remove the first digit, which is worth `3 * 100`: `314 - 300 = 14`;",
+    "shift everything one place left: `14 * 10 = 140`;",
+    "add the new last digit: `140 + 1 = 141`."
+   ],
+   "ord": true
+  },
+  {
+   "t": "p",
+   "x": "The value of the first position, `B ** (m - 1)`, is computed once in advance. The next example searches the digits of pi for `926` with base 10 and the deliberately tiny modulus 13, so that you can check it by hand and see a collision:"
+  },
+  {
+   "t": "code",
+   "x": "text, pattern = \"31415926\", \"926\"\nB, M = 10, 13\nm = len(pattern)\ntop = pow(B, m - 1, M)      # value of the first place\n\ngoal = cur = 0\nfor i in range(m):\n    goal = (goal * B + int(pattern[i])) % M\n    cur = (cur * B + int(text[i])) % M\nprint(\"goal\", goal)\n\nfor i in range(len(text) - m + 1):\n    window = text[i:i + m]\n    note = \"\"\n    if cur == goal:\n        note = \"match\" if window == pattern else \"collision\"\n    print(i, window, cur, note)\n    if i + m < len(text):\n        cur = (cur - int(text[i]) * top) * B\n        cur = (cur + int(text[i + m])) % M",
+   "out": "goal 3\n0 314 2 \n1 141 11 \n2 415 12 \n3 159 3 collision\n4 592 7 \n5 926 3 match",
+   "cap": "159 and 926 both leave remainder 3. Verifying rejects the false match."
+  },
+  {
+   "t": "p",
+   "x": "**Cost.** Setting up takes `O(m)` and sliding takes `O(n)`. If collisions and matches are rare, verifying adds little, and the total is `O(n + m)`. In the worst case, such as searching for `aaa` in a text made only of `a`, the hashes agree at every position and each check costs `m`, so verifying costs `O(n·m)`. Trusting two independent hashes instead keeps `O(n + m)` in every case."
+  },
+  {
+   "t": "note",
+   "k": "tip",
+   "x": "Reach for hashing when many pieces of the same length have to be compared: repeated substrings of length `k`, common substrings of two strings, or many patterns of equal length at once (put their hashes in a set)."
+  },
+  {
+   "t": "h",
+   "x": "The Z function"
+  },
+  {
+   "t": "p",
+   "x": "The **Z function** of a string `s` is a list where `z[i]` is the length of the longest piece starting at `i` that is also a beginning of `s`. In other words, how many letters match if you lay `s[i:]` on top of `s`? At position 0 the whole string matches itself, which tells us nothing, so here `z[0]` is set to 0. For `aabxaab`:"
+  },
+  {
+   "t": "code",
+   "x": "i       0  1  2  3  4  5  6\ns       a  a  b  x  a  a  b\nz       0  1  0  0  3  1  0",
+   "cap": "At i = 4 the rest of the string is aab, and s also begins with aab, so z[4] is 3."
+  },
+  {
+   "t": "p",
+   "x": "Computing every entry by direct comparison takes `O(n²)` for a string such as `aaaa...`. The fast method remembers one earlier match. Of all the matches found so far, keep the one that reaches furthest right, as a **window** from `l` up to but not including `r`. By definition `s[l:r]` equals the first `r - l` letters of `s`."
+  },
+  {
+   "t": "p",
+   "x": "Now take a new position `i` inside the window. It is a copy of position `i - l` near the start of the string, and `z[i - l]` is already known. That gives a head start:"
+  },
+  {
+   "t": "ul",
+   "x": [
+    "`z[i]` is at least `min(r - i, z[i - l])`. The `r - i` is there because the window says nothing about the letters from `r` onwards.",
+    "From that value, continue comparing letters directly.",
+    "If the match now reaches beyond `r`, move the window to it: `l = i`, `r = i + z[i]`."
+   ],
+   "ord": true
+  },
+  {
+   "t": "p",
+   "x": "If `i` is not inside the window, the head start is 0. Here is the whole run for `aaabaaaab`:"
+  },
+  {
+   "t": "table",
+   "head": [
+    "i",
+    "Window before",
+    "Head start",
+    "Extra matches",
+    "z[i]",
+    "Window after"
+   ],
+   "rows": [
+    [
+     "1",
+     "none",
+     "0",
+     "2",
+     "2",
+     "[1, 3)"
+    ],
+    [
+     "2",
+     "[1, 3)",
+     "min(1, z[1] = 2) = 1",
+     "0",
+     "1",
+     "[1, 3)"
+    ],
+    [
+     "3",
+     "[1, 3)",
+     "0, outside",
+     "0",
+     "0",
+     "[1, 3)"
+    ],
+    [
+     "4",
+     "[1, 3)",
+     "0, outside",
+     "3",
+     "3",
+     "[4, 7)"
+    ],
+    [
+     "5",
+     "[4, 7)",
+     "min(2, z[1] = 2) = 2",
+     "2",
+     "4",
+     "[5, 9)"
+    ],
+    [
+     "6",
+     "[5, 9)",
+     "min(3, z[1] = 2) = 2",
+     "0",
+     "2",
+     "[5, 9)"
+    ],
+    [
+     "7",
+     "[5, 9)",
+     "min(2, z[2] = 1) = 1",
+     "0",
+     "1",
+     "[5, 9)"
+    ],
+    [
+     "8",
+     "[5, 9)",
+     "min(1, z[3] = 0) = 0",
+     "0",
+     "0",
+     "[5, 9)"
+    ]
+   ]
+  },
+  {
+   "t": "p",
+   "x": "The notation `[5, 9)` means from 5 up to but not including 9. Position 5 is the interesting row: the window promises 2 letters, and direct comparison finds 2 more beyond its edge."
+  },
+  {
+   "t": "code",
+   "x": "def z_function(s):\n    n = len(s)\n    z = [0] * n\n    l = r = 0\n    for i in range(1, n):\n        start = min(r - i, z[i - l]) if i < r else 0\n        k = start\n        while i + k < n and s[k] == s[i + k]:\n            k += 1\n        z[i] = k\n        if i + k > r:\n            l, r = i, i + k\n        print(i, start, k - start, k, (l, r))\n    return z\n\nprint(z_function(\"aaabaaaab\"))",
+   "out": "1 0 2 2 (1, 3)\n2 1 0 1 (1, 3)\n3 0 0 0 (1, 3)\n4 0 3 3 (4, 7)\n5 2 2 4 (5, 9)\n6 2 0 2 (5, 9)\n7 1 0 1 (5, 9)\n8 0 0 0 (5, 9)\n[0, 2, 1, 0, 3, 4, 2, 1, 0]",
+   "cap": "The same table, printed: i, head start, extra matches, z[i], window after."
+  },
+  {
+   "t": "note",
+   "k": "why",
+   "x": "Why it is `O(n)`: a successful direct comparison always happens at or beyond `r`. If the head start was smaller than `r - i`, then the very next comparison fails, because the copy near the start of the string failed at the same place. So every success pushes `r` at least one step to the right, and `r` can move at most `n` steps. Add at most one failed comparison for each `i`, and there are fewer than `2n` comparisons in total."
+  },
+  {
+   "t": "h",
+   "x": "The prefix function, also called LPS"
+  },
+  {
+   "t": "p",
+   "x": "A **proper** prefix or suffix of a string is one that is not the whole string. The **prefix function** of a pattern is a list, usually called `lps` (longest proper prefix which is also a suffix): `lps[i]` is the length of the longest proper prefix of `p[:i + 1]` that is also a suffix of it. For `aabaa` the answer is 2, because `aa` is at both ends and nothing longer is."
+  },
+  {
+   "t": "code",
+   "x": "i       0  1  2  3  4  5  6\np       a  a  b  a  a  a  b\nlps     0  1  0  1  2  2  3",
+   "cap": "lps[6] is 3: the string starts and ends with aab."
+  },
+  {
+   "t": "p",
+   "x": "The Z function looks **forwards** from a position, and the prefix function looks **backwards**: how much of the beginning have I just finished reading? Build it from left to right with one variable `k`, the length of the match that ends at the previous letter:"
+  },
+  {
+   "t": "ul",
+   "x": [
+    "If `p[i] == p[k]`, the match grows by one: `k += 1`.",
+    "If not, a shorter match has to be tried. The next longest one that could still work has length `lps[k - 1]`, so set `k` to that and compare again. If `k` is already 0, the value is 0.",
+    "Store `lps[i] = k`."
+   ]
+  },
+  {
+   "t": "p",
+   "x": "Why `lps[k - 1]`? The `k` letters just read are the same as `p[:k]`. Any shorter match must end where those letters end, and also be a beginning of `p`. So it is a proper prefix of `p[:k]` that is also a suffix of `p[:k]`, and the longest of those is exactly what `lps[k - 1]` says. No length in between can work, so none is tried."
+  },
+  {
+   "t": "p",
+   "x": "The interesting step for `aabaaab` is at `i = 5`:"
+  },
+  {
+   "t": "table",
+   "head": [
+    "i",
+    "Letter",
+    "k before",
+    "Comparisons",
+    "lps[i]"
+   ],
+   "rows": [
+    [
+     "1",
+     "a",
+     "0",
+     "equals p[0]: grow to 1",
+     "1"
+    ],
+    [
+     "2",
+     "b",
+     "1",
+     "p[1] is a: fall back to lps[0] = 0; p[0] is a: stay at 0",
+     "0"
+    ],
+    [
+     "3",
+     "a",
+     "0",
+     "equals p[0]: grow to 1",
+     "1"
+    ],
+    [
+     "4",
+     "a",
+     "1",
+     "equals p[1]: grow to 2",
+     "2"
+    ],
+    [
+     "5",
+     "a",
+     "2",
+     "p[2] is b: fall back to lps[1] = 1; equals p[1]: grow to 2",
+     "2"
+    ],
+    [
+     "6",
+     "b",
+     "2",
+     "equals p[2]: grow to 3",
+     "3"
+    ]
+   ]
+  },
+  {
+   "t": "code",
+   "x": "def build_lps(p):\n    lps = [0] * len(p)\n    k = 0\n    for i in range(1, len(p)):\n        while k > 0 and p[i] != p[k]:\n            k = lps[k - 1]\n        if p[i] == p[k]:\n            k += 1\n        lps[i] = k\n    return lps\n\nprint(build_lps(\"aabaaab\"))\nprint(build_lps(\"abcd\"), build_lps(\"aaaa\"))",
+   "out": "[0, 1, 0, 1, 2, 2, 3]\n[0, 0, 0, 0] [0, 1, 2, 3]"
+  },
+  {
+   "t": "note",
+   "k": "why",
+   "x": "There is a `while` inside a `for`, yet the total is `O(m)`. `k` grows by at most 1 per letter, so it grows at most `m` times altogether. Each turn of the `while` makes `k` smaller by at least 1, and it can never go below 0, so there are at most `m` turns over the **whole** run, not per letter."
+  },
+  {
+   "t": "h",
+   "x": "KMP: searching without moving back"
+  },
+  {
+   "t": "p",
+   "x": "The simple search lines the pattern up at each position of the text and compares. When a mismatch comes after 5 matching letters, it moves the pattern one step and starts again, reading the same text letters once more. **KMP** (named after Knuth, Morris and Pratt) never reads a text letter again, because it already knows what those letters are: they are the first 5 letters of the pattern."
+  },
+  {
+   "t": "p",
+   "x": "So a mismatch becomes a question about the pattern alone. After matching `k` letters and then failing, what is the longest beginning of the pattern that the text read so far still ends with? That is `lps[k - 1]`. Slide the pattern so that this part stays lined up, and go on from the **same** text letter:"
+  },
+  {
+   "t": "code",
+   "x": "position   0  1  2  3  4  5  6  7  8  9\ntext       a  a  b  a  a  b  a  a  a  b\npattern    a  a  b  a  a  a  b               fails at 5\nmoved to            a  a  b  a  a  a  b      keeps 2 letters",
+   "cap": "Five letters matched, and lps[4] is 2, so the last two matched letters become the first two."
+  },
+  {
+   "t": "p",
+   "x": "Here is the trace for that search. `k` is the number of pattern letters matched so far, and the `lps` list of `aabaaab` is `[0, 1, 0, 1, 2, 2, 3]`:"
+  },
+  {
+   "t": "table",
+   "head": [
+    "i",
+    "Text letter",
+    "k before",
+    "What happens",
+    "k after"
+   ],
+   "rows": [
+    [
+     "0 to 4",
+     "a, a, b, a, a",
+     "0",
+     "five matches in a row",
+     "5"
+    ],
+    [
+     "5",
+     "b",
+     "5",
+     "p[5] is a: fall back to lps[4] = 2; p[2] is b: match",
+     "3"
+    ],
+    [
+     "6",
+     "a",
+     "3",
+     "match",
+     "4"
+    ],
+    [
+     "7",
+     "a",
+     "4",
+     "match",
+     "5"
+    ],
+    [
+     "8",
+     "a",
+     "5",
+     "match",
+     "6"
+    ],
+    [
+     "9",
+     "b",
+     "6",
+     "match, k is 7: found at 9 - 7 + 1 = 3",
+     "lps[6] = 3"
+    ]
+   ]
+  },
+  {
+   "t": "p",
+   "x": "After a full match, `k` falls back to `lps[m - 1]`, because the end of this match may be the beginning of the next one. That is how overlapping matches are found."
+  },
+  {
+   "t": "code",
+   "x": "def build_lps(p):\n    lps = [0] * len(p)\n    k = 0\n    for i in range(1, len(p)):\n        while k > 0 and p[i] != p[k]:\n            k = lps[k - 1]\n        if p[i] == p[k]:\n            k += 1\n        lps[i] = k\n    return lps\n\ndef search(text, p):\n    lps, found, k = build_lps(p), [], 0\n    for i, c in enumerate(text):\n        while k > 0 and c != p[k]:\n            k = lps[k - 1]\n        if c == p[k]:\n            k += 1\n        if k == len(p):\n            found.append(i - k + 1)\n            k = lps[k - 1]\n    return found\n\nprint(search(\"aabaabaaab\", \"aabaaab\"))\nprint(search(\"aaaa\", \"aa\"))",
+   "out": "[3]\n[0, 1, 2]",
+   "cap": "The index i only moves forwards. In aaaa the pattern aa is found three times, overlapping."
+  },
+  {
+   "t": "p",
+   "x": "**Cost.** Building `lps` takes `O(m)`, and the search takes `O(n)` by the same argument about `k`: it can only fall as often as it has grown. The total is `O(n + m)` in every case, with `O(m)` extra space for the list. Nothing depends on luck, unlike hashing."
+  },
+  {
+   "t": "note",
+   "k": "perf",
+   "x": "In everyday Python, `pattern in text` and `text.find(pattern)` are written in C and are the right choice. Write KMP when a problem asks for it, or when you need the `lps` values themselves."
+  },
+  {
+   "t": "h",
+   "x": "Borders and periods"
+  },
+  {
+   "t": "p",
+   "x": "A **border** of a string is a proper prefix that is also a suffix. So the last entry of `lps` is the length of the longest border. The other borders are found by following the same chain: the next one has length `lps[k - 1]`, then again, until 0. For `ababa` the longest border is `aba` (length 3) and the next is `a` (length 1)."
+  },
+  {
+   "t": "p",
+   "x": "A border also tells you how a string **repeats**. If a string of length `n` has a border of length `b`, then shifting the string by `n - b` places lays it exactly on top of itself. So each letter equals the letter `n - b` places later: the string has **period** `n - b`. The longest border gives the smallest period."
+  },
+  {
+   "t": "code",
+   "x": "def build_lps(p):\n    lps = [0] * len(p)\n    k = 0\n    for i in range(1, len(p)):\n        while k > 0 and p[i] != p[k]:\n            k = lps[k - 1]\n        if p[i] == p[k]:\n            k += 1\n        lps[i] = k\n    return lps\n\nfor s in [\"ababa\", \"abcabcab\", \"xyxyxy\", \"abcd\"]:\n    n, b = len(s), build_lps(s)[-1]\n    period = n - b\n    print(s, \"border\", b, \"period\", period,\n          \"whole blocks\", b > 0 and n % period == 0)",
+   "out": "ababa border 3 period 2 whole blocks False\nabcabcab border 5 period 3 whole blocks False\nxyxyxy border 4 period 2 whole blocks True\nabcd border 0 period 4 whole blocks False"
+  },
+  {
+   "t": "p",
+   "x": "`abcabcab` has period 3 but stops in the middle of a block. `xyxyxy` has period 2, and 2 divides 6, so it is exactly `xy` repeated three times. `abcd` has no border, so its period is its whole length: it does not repeat at all."
+  },
+  {
+   "t": "h",
+   "x": "Joining strings with a separator"
+  },
+  {
+   "t": "p",
+   "x": "Both functions compare a string with **its own** beginning. To compare a text with a pattern, make the pattern the beginning: build `pattern + \"#\" + text`. The `#` is a **separator**, any character that appears in neither string. Because it never matches a letter, no value past it can be larger than `m`, and a value equal to `m` means the whole pattern was found."
+  },
+  {
+   "t": "p",
+   "x": "In the joined string, position `i` of the Z function belongs to text position `i - m - 1`, and a Z value of `m` there means a match **starts** there. For the prefix function, a value of `m` means a match **ends** there, so it starts at text position `i - 2 * m`."
+  },
+  {
+   "t": "p",
+   "x": "The separator also helps with palindromes (strings that read the same both ways). To find the **longest palindromic prefix** of `s`, build `s + \"#\" + reversed s` and take the last `lps` value. It is the longest beginning of `s` that is also an end of the reversed string. The last `k` letters of the reversed string are the first `k` letters of `s` written backwards. If those equal the first `k` letters of `s`, that prefix is a palindrome."
+  },
+  {
+   "t": "code",
+   "x": "def build_lps(p):\n    lps = [0] * len(p)\n    k = 0\n    for i in range(1, len(p)):\n        while k > 0 and p[i] != p[k]:\n            k = lps[k - 1]\n        if p[i] == p[k]:\n            k += 1\n        lps[i] = k\n    return lps\n\np, t = \"aba\", \"cababa\"\nm = len(p)\nlps = build_lps(p + \"#\" + t)\nprint([i - 2 * m for i in range(m + 1, len(lps))\n       if lps[i] == m])\n\ns = \"abac\"\njoined = s + \"#\" + s[::-1]\nk = build_lps(joined)[-1]\nprint(joined, k, s[:k])",
+   "out": "[1, 3]\nabac#caba 3 aba",
+   "cap": "First the matches of aba in cababa, then the longest palindromic prefix of abac."
+  },
+  {
+   "t": "guess",
+   "code": "def last_lps(p):\n    lps = [0] * len(p)\n    k = 0\n    for i in range(1, len(p)):\n        while k > 0 and p[i] != p[k]:\n            k = lps[k - 1]\n        if p[i] == p[k]:\n            k += 1\n        lps[i] = k\n    return lps[-1]\n\ns = \"aa\"\nprint(last_lps(s + s[::-1]), last_lps(s + \"#\" + s[::-1]))",
+   "out": "3 2",
+   "why": "Without a separator the joined string is `aaaa`, and its longest proper prefix that is also a suffix has length 3. That is longer than `s` itself, so it makes no sense as a prefix of `s`. With the separator the match cannot run across the middle, and the answer is 2: all of `aa` is a palindrome."
+  },
+  {
+   "t": "table",
+   "head": [
+    "You need",
+    "Use"
+   ],
+   "rows": [
+    [
+     "Compare many pieces of equal length",
+     "rolling hash or prefix hashes"
+    ],
+    [
+     "Find one pattern, guaranteed linear time",
+     "KMP, or Z on the joined string"
+    ],
+    [
+     "Longest prefix that is also a suffix, or a period",
+     "`lps`"
+    ],
+    [
+     "How far each position matches the beginning",
+     "Z function"
+    ],
+    [
+     "Longest palindromic prefix",
+     "`lps` of `s + \"#\" + reversed s`"
+    ]
+   ]
+  },
+  {
+   "t": "drill",
+   "lvl": "easy",
+   "title": "Reverse every word in a string",
+   "tag": "double reversal",
+   "stmt": "You are given a string as a **list of characters** `chars` (letters, digits, punctuation and spaces). Reverse the order of its words **in place** and return the same list. A word is a longest run of characters that are not spaces, and its own letters stay in order. Every space is kept: think of the list as words and gaps in turn, and write those pieces in the opposite order. The list may be empty. Aim for `O(1)` extra space. This is the strict version of the problem \"Reverse words in a string\": there the input was a fixed string, so a copy was unavoidable and extra spaces were removed. In the costs, `n` is the length of `chars`.",
+   "ex": "list(\"one two six\")  ->  list(\"six two one\")\nlist(\"hi  my pal\")  ->  list(\"pal my  hi\")\nlist(\" go\")  ->  list(\"go \")",
+   "hint": "Reverse the whole list first. What is right about the result, and what is still wrong?",
+   "approaches": [
+    {
+     "name": "Cut into pieces, copy back",
+     "idea": "Read the list in runs: a run of spaces is a gap, and a run of other characters is a word. Collect the pieces, join them in the opposite order, and copy the result back into the same list.",
+     "code": "def reverse_words_in_place(chars):\n    pieces = []\n    i, n = 0, len(chars)\n    while i < n:\n        j = i\n        space = chars[i] == \" \"\n        while j < n and (chars[j] == \" \") == space:\n            j += 1\n        pieces.append(\"\".join(chars[i:j]))\n        i = j\n    chars[:] = \"\".join(reversed(pieces))\n    return chars",
+     "time": "O(n)",
+     "space": "O(n)",
+     "why": "Each character is read once, copied into a piece once, and copied back once, so `O(n)`. The pieces together hold all `n` characters, so `O(n)` extra space, even though the final result lands in the original list.",
+     "test": "import random\n\nassert reverse_words_in_place(list(\"one two six\")) == list(\"six two one\")\nassert reverse_words_in_place(list(\"hi  my pal\")) == list(\"pal my  hi\")\nassert reverse_words_in_place(list(\" go\")) == list(\"go \")\nassert reverse_words_in_place([]) == []\nassert reverse_words_in_place(list(\"word\")) == list(\"word\")\nassert reverse_words_in_place(list(\"   \")) == list(\"   \")\nassert reverse_words_in_place(list(\"a b c d\")) == list(\"d c b a\")\nassert reverse_words_in_place(list(\"  ab, c  \")) == list(\"  c ab,  \")\n_a = list(\"in place\")\nassert reverse_words_in_place(_a) is _a and _a == list(\"place in\")\n\ndef _brute(s):\n    import re\n    return \"\".join(reversed(re.findall(r\" +|[^ ]+\", s)))\n\n_rng = random.Random(1)\nfor _ in range(300):\n    t = \"\".join(_rng.choices(\"ab c \", k=_rng.randint(0, 15)))\n    assert reverse_words_in_place(list(t)) == list(_brute(t))"
+    },
+    {
+     "name": "Reverse all, then each word",
+     "idea": "Reverse the whole list, which puts the pieces in the right order with the letters of each word backwards. Then go through the list and, at each space or at the end, reverse the word that has just finished. Gaps need no repair, because a run of spaces looks the same backwards.",
+     "code": "def reverse_words_in_place(chars):\n    def flip(lo, hi):\n        while lo < hi:\n            chars[lo], chars[hi] = chars[hi], chars[lo]\n            lo += 1\n            hi -= 1\n\n    n = len(chars)\n    flip(0, n - 1)\n    start = 0                  # where this word begins\n    for i in range(n + 1):\n        if i == n or chars[i] == \" \":\n            flip(start, i - 1)\n            start = i + 1\n    return chars",
+     "time": "O(n)",
+     "space": "O(1)",
+     "why": "The first reversal makes `n/2` swaps, and the word reversals together make at most `n/2` more, so the time is still `O(n)`. Nothing is copied out of the list: only a few positions are stored, so the extra space drops from `O(n)` to `O(1)`. If you skip the first step, you solve the other reading of the title: each word spelled backwards in its own place.",
+     "test": "import random\n\nassert reverse_words_in_place(list(\"one two six\")) == list(\"six two one\")\nassert reverse_words_in_place(list(\"hi  my pal\")) == list(\"pal my  hi\")\nassert reverse_words_in_place(list(\" go\")) == list(\"go \")\nassert reverse_words_in_place([]) == []\nassert reverse_words_in_place(list(\"word\")) == list(\"word\")\nassert reverse_words_in_place(list(\"   \")) == list(\"   \")\nassert reverse_words_in_place(list(\"a b c d\")) == list(\"d c b a\")\nassert reverse_words_in_place(list(\"  ab, c  \")) == list(\"  c ab,  \")\n_a = list(\"in place\")\nassert reverse_words_in_place(_a) is _a and _a == list(\"place in\")\n\ndef _brute(s):\n    import re\n    return \"\".join(reversed(re.findall(r\" +|[^ ]+\", s)))\n\n_rng = random.Random(1)\nfor _ in range(300):\n    t = \"\".join(_rng.choices(\"ab c \", k=_rng.randint(0, 15)))\n    assert reverse_words_in_place(list(t)) == list(_brute(t))"
+    }
+   ],
+   "takeaway": "Reversing the whole and then each part swaps the order of the parts without any extra storage.",
+   "bench": "def bench(n):\n    \"\"\"n: length of chars\"\"\"\n    short = list(\"a \" * (n // 2 + 1))[:n]\n    long = [\"x\"] * n\n    mixed = random.choices(\"abc \", k=n)\n    return [lambda: reverse_words_in_place(short),\n            lambda: reverse_words_in_place(long),\n            lambda: reverse_words_in_place(mixed)]"
+  },
+  {
+   "t": "drill",
+   "lvl": "medium",
+   "title": "Minimum bracket reversals to balance an expression",
+   "tag": "cancel pairs",
+   "stmt": "Given a string `s` made only of `{` and `}`, one **reversal** turns a single `{` into `}` or a single `}` into `{`. Write `min_reversals(s)` that returns the smallest number of reversals that makes `s` balanced, or `-1` if that is impossible. The empty string is balanced, so it gives 0. In the costs, `n` is the length of `s`.",
+   "ex": "\"}{\"  ->  2\n\"{{{{\"  ->  2\n\"{{{\"  ->  -1\n\"}{{}}{{{\"  ->  3",
+   "hint": "Remove everything that is already balanced. What do the remaining brackets always look like?",
+   "approaches": [
+    {
+     "name": "Delete pairs again and again",
+     "idea": "Remove every `{}` from the string, and repeat while any is left. Then count the remaining closing and opening brackets. Two of the same kind are repaired by one reversal, so add half of each count, rounded up.",
+     "code": "def min_reversals(s):\n    if len(s) % 2 == 1:\n        return -1\n    while \"{}\" in s:\n        s = s.replace(\"{}\", \"\")\n    close = s.count(\"}\")\n    open_ = s.count(\"{\")\n    return (close + 1) // 2 + (open_ + 1) // 2",
+     "time": "O(n²)",
+     "space": "O(n)",
+     "why": "One round of deleting reads and rebuilds the string, `O(n)`. For a deeply nested string such as `{{{{}}}}` each round removes only the innermost pair, so there are `n/2` rounds: `O(n²)`. The shortened copies take `O(n)` space.",
+     "test": "import random\nfrom itertools import combinations\n\nassert min_reversals(\"}{{}}{{{\") == 3\nassert min_reversals(\"{{{\") == -1\nassert min_reversals(\"{{{{\") == 2\nassert min_reversals(\"}{\") == 2\nassert min_reversals(\"\") == 0\nassert min_reversals(\"{}\") == 0\nassert min_reversals(\"}\") == -1\nassert min_reversals(\"}}{{\") == 2\nassert min_reversals(\"}}}{\") == 3\nassert min_reversals(\"{{}{{{}{{}}{{\") == -1\nassert min_reversals(\"{\" * 200 + \"}\" * 200) == 0\nassert min_reversals(\"}\" * 200 + \"{\" * 200) == 200\n\ndef _ok(s):\n    depth = 0\n    for c in s:\n        depth += 1 if c == \"{\" else -1\n        if depth < 0:\n            return False\n    return depth == 0\n\ndef _brute(s):\n    for k in range(len(s) + 1):\n        for pick in combinations(range(len(s)), k):\n            t = [(\"}\" if c == \"{\" else \"{\") if i in pick else c\n                 for i, c in enumerate(s)]\n            if _ok(t):\n                return k\n    return -1\n\n_rng = random.Random(1)\nfor _ in range(150):\n    t = \"\".join(_rng.choices(\"{}\", k=_rng.randint(0, 8)))\n    assert min_reversals(t) == _brute(t)"
+    },
+    {
+     "name": "Stack of unmatched brackets",
+     "idea": "Read once from left to right. A `}` cancels the top of the stack if that is a `{`. Anything else is pushed. At the end the stack holds exactly the brackets that could not be matched.",
+     "code": "def min_reversals(s):\n    if len(s) % 2 == 1:\n        return -1\n    stack = []\n    for c in s:\n        if c == \"}\" and stack and stack[-1] == \"{\":\n            stack.pop()\n        else:\n            stack.append(c)\n    close = stack.count(\"}\")\n    open_ = len(stack) - close\n    return (close + 1) // 2 + (open_ + 1) // 2",
+     "time": "O(n)",
+     "space": "O(n)",
+     "why": "Each bracket is pushed at most once and popped at most once, so one pass replaces the repeated rounds. If nothing cancels, as in `}}}{{{`, the stack holds all `n` brackets.",
+     "test": "import random\nfrom itertools import combinations\n\nassert min_reversals(\"}{{}}{{{\") == 3\nassert min_reversals(\"{{{\") == -1\nassert min_reversals(\"{{{{\") == 2\nassert min_reversals(\"}{\") == 2\nassert min_reversals(\"\") == 0\nassert min_reversals(\"{}\") == 0\nassert min_reversals(\"}\") == -1\nassert min_reversals(\"}}{{\") == 2\nassert min_reversals(\"}}}{\") == 3\nassert min_reversals(\"{{}{{{}{{}}{{\") == -1\nassert min_reversals(\"{\" * 200 + \"}\" * 200) == 0\nassert min_reversals(\"}\" * 200 + \"{\" * 200) == 200\n\ndef _ok(s):\n    depth = 0\n    for c in s:\n        depth += 1 if c == \"{\" else -1\n        if depth < 0:\n            return False\n    return depth == 0\n\ndef _brute(s):\n    for k in range(len(s) + 1):\n        for pick in combinations(range(len(s)), k):\n            t = [(\"}\" if c == \"{\" else \"{\") if i in pick else c\n                 for i, c in enumerate(s)]\n            if _ok(t):\n                return k\n    return -1\n\n_rng = random.Random(1)\nfor _ in range(150):\n    t = \"\".join(_rng.choices(\"{}\", k=_rng.randint(0, 8)))\n    assert min_reversals(t) == _brute(t)"
+    },
+    {
+     "name": "Two counters",
+     "idea": "The stack always looks like some `}` followed by some `{`, so its contents are fully described by two numbers. Keep `close` and `open_` instead of the stack itself.",
+     "code": "def min_reversals(s):\n    if len(s) % 2 == 1:\n        return -1\n    close = open_ = 0\n    for c in s:\n        if c == \"{\":\n            open_ += 1\n        elif open_ > 0:\n            open_ -= 1        # matches a waiting {\n        else:\n            close += 1        # nothing to match\n    return (close + 1) // 2 + (open_ + 1) // 2",
+     "time": "O(n)",
+     "space": "O(1)",
+     "why": "Still one pass with constant work per bracket, `O(n)`. The stack is replaced by two integers, so the extra space is `O(1)`.",
+     "test": "import random\nfrom itertools import combinations\n\nassert min_reversals(\"}{{}}{{{\") == 3\nassert min_reversals(\"{{{\") == -1\nassert min_reversals(\"{{{{\") == 2\nassert min_reversals(\"}{\") == 2\nassert min_reversals(\"\") == 0\nassert min_reversals(\"{}\") == 0\nassert min_reversals(\"}\") == -1\nassert min_reversals(\"}}{{\") == 2\nassert min_reversals(\"}}}{\") == 3\nassert min_reversals(\"{{}{{{}{{}}{{\") == -1\nassert min_reversals(\"{\" * 200 + \"}\" * 200) == 0\nassert min_reversals(\"}\" * 200 + \"{\" * 200) == 200\n\ndef _ok(s):\n    depth = 0\n    for c in s:\n        depth += 1 if c == \"{\" else -1\n        if depth < 0:\n            return False\n    return depth == 0\n\ndef _brute(s):\n    for k in range(len(s) + 1):\n        for pick in combinations(range(len(s)), k):\n            t = [(\"}\" if c == \"{\" else \"{\") if i in pick else c\n                 for i, c in enumerate(s)]\n            if _ok(t):\n                return k\n    return -1\n\n_rng = random.Random(1)\nfor _ in range(150):\n    t = \"\".join(_rng.choices(\"{}\", k=_rng.randint(0, 8)))\n    assert min_reversals(t) == _brute(t)"
+    }
+   ],
+   "takeaway": "Cancel what already matches, then count only what is left.",
+   "bench": "def bench(n):\n    \"\"\"n: length of s\"\"\"\n    n += n % 2\n    deep = \"{\" * (n // 2) + \"}\" * (n // 2)\n    wrong = \"}\" * (n // 2) + \"{\" * (n // 2)\n    mixed = \"\".join(random.choices(\"{}\", k=n))\n    return [lambda: min_reversals(deep),\n            lambda: min_reversals(wrong),\n            lambda: min_reversals(mixed)]"
+  },
+  {
+   "t": "drill",
+   "lvl": "easy",
+   "title": "Count and say",
+   "tag": "runs",
+   "stmt": "The **count and say** sequence starts with the string `\"1\"`. Each later term describes the one before it: read it run by run, and for each run write its length and then its digit. Write `count_and_say(n)` that returns term number `n` as a string, for `n >= 1`. The first terms are `1`, `11`, `21`, `1211`, `111221`. In the costs, `T` is the length of the returned term. In the long run each term is about 30% longer than the one before, so `T` is `O(1.31ⁿ)`: term 30 already has 4,462 digits.",
+   "ex": "1  ->  \"1\"\n4  ->  \"1211\"\n5  ->  \"111221\"",
+   "hint": "Write a small piece of code that turns one term into the next by reading it in runs, then repeat it.",
+   "approaches": [
+    {
+     "name": "Recursion, building a string",
+     "idea": "Follow the definition. Term 1 is `\"1\"`. For any other `n`, ask for term `n - 1`, then read its runs and add each one to the end of the result.",
+     "code": "def count_and_say(n):\n    if n == 1:\n        return \"1\"\n    prev = count_and_say(n - 1)\n    out = \"\"\n    i = 0\n    while i < len(prev):\n        j = i\n        while j < len(prev) and prev[j] == prev[i]:\n            j += 1\n        out = out + str(j - i) + prev[i]\n        i = j\n    return out",
+     "time": "O(T²)",
+     "space": "O(T)",
+     "why": "Every `out + ...` copies the whole result so far, so building a term of length `t` costs `O(t²)`. The terms grow by a fixed factor, so the last one costs the most and all the earlier ones together add only a few times as much: `O(T²)`. The space is the last two terms plus `n` waiting calls. Since `n` is only about `log T`, that is `O(T)`.",
+     "test": "from itertools import groupby\n\nassert count_and_say(1) == \"1\"\nassert count_and_say(4) == \"1211\"\nassert count_and_say(5) == \"111221\"\nassert count_and_say(2) == \"11\"\nassert count_and_say(3) == \"21\"\nassert count_and_say(6) == \"312211\"\nassert count_and_say(7) == \"13112221\"\nassert count_and_say(10) == \"13211311123113112211\"\n\n_t = \"1\"\nfor _n in range(1, 26):\n    assert count_and_say(_n) == _t\n    _t = \"\".join(str(len(list(g))) + d for d, g in groupby(_t))"
+    },
+    {
+     "name": "Loop, joining a list",
+     "idea": "Start from `\"1\"` and apply the same step `n - 1` times in a loop. Collect the pieces of each term in a list and join them once.",
+     "code": "def count_and_say(n):\n    term = \"1\"\n    for _ in range(n - 1):\n        parts = []\n        i = 0\n        while i < len(term):\n            j = i\n            while j < len(term) and term[j] == term[i]:\n                j += 1\n            parts.append(str(j - i))\n            parts.append(term[i])\n            i = j\n        term = \"\".join(parts)\n    return term",
+     "time": "O(T)",
+     "space": "O(T)",
+     "why": "Reading a term and joining its pieces now takes time in line with its length, because no partial result is copied again. The lengths grow by a fixed factor, so all the earlier terms together are only a few times longer than the last one, and the total is `O(T)`. The list of pieces and the current term take the same amount of space, and there is no call stack.",
+     "test": "from itertools import groupby\n\nassert count_and_say(1) == \"1\"\nassert count_and_say(4) == \"1211\"\nassert count_and_say(5) == \"111221\"\nassert count_and_say(2) == \"11\"\nassert count_and_say(3) == \"21\"\nassert count_and_say(6) == \"312211\"\nassert count_and_say(7) == \"13112221\"\nassert count_and_say(10) == \"13211311123113112211\"\n\n_t = \"1\"\nfor _n in range(1, 26):\n    assert count_and_say(_n) == _t\n    _t = \"\".join(str(len(list(g))) + d for d, g in groupby(_t))"
+    }
+   ],
+   "takeaway": "Two positions, one at the start of a run and one at its end, are enough to read any string in runs.",
+   "bench": "def bench(T):\n    \"\"\"T: length of the returned term; a few terms are asked for, so that their lengths add up to T\"\"\"\n    sizes, s = [], \"1\"\n    while len(s) <= T:\n        sizes.append(len(s))\n        t, i = [], 0\n        while i < len(s):\n            j = i\n            while j < len(s) and s[j] == s[i]:\n                j += 1\n            t += [str(j - i), s[i]]\n            i = j\n        s = \"\".join(t)\n    terms, left = [], T\n    for i in range(len(sizes) - 1, -1, -1):\n        while sizes[i] <= left:\n            terms.append(i + 1)\n            left -= sizes[i]\n    return lambda: [len(count_and_say(n)) for n in terms]"
+  },
+  {
+   "t": "drill",
+   "lvl": "medium",
+   "title": "Rabin-Karp algorithm",
+   "tag": "rolling hash",
+   "stmt": "Write `rabin_karp(text, pattern)` that returns the list of **all** positions where `pattern` starts in `text`, in increasing order. Matches may overlap. `pattern` is not empty; `text` may be empty or shorter than `pattern`, and then the result is `[]`. Use a rolling hash. In the costs, `n` is the length of `text` and `m` is the length of `pattern`.",
+   "ex": "text = \"abracadabra\", pattern = \"abra\"  ->  [0, 7]\ntext = \"aaaa\", pattern = \"aa\"  ->  [0, 1, 2]\ntext = \"abc\", pattern = \"abcd\"  ->  []",
+   "hint": "When the window moves by one, one letter leaves and one letter enters. How does its hash change?",
+   "approaches": [
+    {
+     "name": "Compare at every position",
+     "idea": "Line the pattern up at each possible start and compare the two pieces.",
+     "code": "def rabin_karp(text, pattern):\n    n, m = len(text), len(pattern)\n    out = []\n    for i in range(n - m + 1):\n        if text[i:i + m] == pattern:\n            out.append(i)\n    return out",
+     "time": "O(n·m)",
+     "space": "O(n)",
+     "why": "There are `n - m + 1` positions, and at each one a slice of `m` letters is copied and compared. The returned list can hold up to `n - m + 1` positions, which is `O(n)`. Besides that only one slice of `m` letters exists at a time.",
+     "test": "import random\n\nassert rabin_karp(\"abracadabra\", \"abra\") == [0, 7]\nassert rabin_karp(\"aaaa\", \"aa\") == [0, 1, 2]\nassert rabin_karp(\"abc\", \"abcd\") == []\nassert rabin_karp(\"\", \"a\") == []\nassert rabin_karp(\"a\", \"a\") == [0]\nassert rabin_karp(\"abc\", \"abc\") == [0]\nassert rabin_karp(\"abc\", \"c\") == [2]\nassert rabin_karp(\"abcabc\", \"acb\") == []\nassert rabin_karp(\"Hello, hello!\", \"ello\") == [1, 8]\nassert rabin_karp(\"a\" * 300, \"a\" * 100) == list(range(201))\nassert rabin_karp(\"ab\" * 100, \"ba\") == list(range(1, 199, 2))\n\ndef _brute(t, p):\n    return [i for i in range(len(t)) if t.startswith(p, i)]\n\n_rng = random.Random(1)\nfor _ in range(400):\n    t = \"\".join(_rng.choices(\"ab\", k=_rng.randint(0, 25)))\n    p = \"\".join(_rng.choices(\"ab\", k=_rng.randint(1, 4)))\n    assert rabin_karp(t, p) == _brute(t, p)"
+    },
+    {
+     "name": "Rolling hash, then verify",
+     "idea": "Compute the hash of the pattern and of the first window. Compare the two numbers at each position, and compare the real letters only when the numbers agree. Then roll the hash: remove the letter that leaves, multiply by the base, and add the letter that enters.",
+     "code": "def rabin_karp(text, pattern):\n    n, m = len(text), len(pattern)\n    if m > n:\n        return []\n    B, M = 131, 10**9 + 7\n    top = pow(B, m - 1, M)\n    goal = cur = 0\n    for i in range(m):\n        goal = (goal * B + ord(pattern[i])) % M\n        cur = (cur * B + ord(text[i])) % M\n\n    out = []\n    for i in range(n - m + 1):\n        if cur == goal and text[i:i + m] == pattern:\n            out.append(i)\n        if i + m < n:\n            cur = (cur - ord(text[i]) * top) * B\n            cur = (cur + ord(text[i + m])) % M\n    return out",
+     "time": "O(n + m) average, O(n·m) worst",
+     "space": "O(n)",
+     "why": "The first hashes take `O(m)`, and each slide takes `O(1)`, so `O(n + m)` when few windows need checking. Every window whose hash agrees costs another `m` letters. In a text like `aaaa...` every window is a real match, so all of them are checked and the worst case is `O(n·m)` again. The answer is always correct. The space is the returned list, up to `O(n)`, plus one slice of `m` letters for each check.",
+     "test": "import random\n\nassert rabin_karp(\"abracadabra\", \"abra\") == [0, 7]\nassert rabin_karp(\"aaaa\", \"aa\") == [0, 1, 2]\nassert rabin_karp(\"abc\", \"abcd\") == []\nassert rabin_karp(\"\", \"a\") == []\nassert rabin_karp(\"a\", \"a\") == [0]\nassert rabin_karp(\"abc\", \"abc\") == [0]\nassert rabin_karp(\"abc\", \"c\") == [2]\nassert rabin_karp(\"abcabc\", \"acb\") == []\nassert rabin_karp(\"Hello, hello!\", \"ello\") == [1, 8]\nassert rabin_karp(\"a\" * 300, \"a\" * 100) == list(range(201))\nassert rabin_karp(\"ab\" * 100, \"ba\") == list(range(1, 199, 2))\n\ndef _brute(t, p):\n    return [i for i in range(len(t)) if t.startswith(p, i)]\n\n_rng = random.Random(1)\nfor _ in range(400):\n    t = \"\".join(_rng.choices(\"ab\", k=_rng.randint(0, 25)))\n    p = \"\".join(_rng.choices(\"ab\", k=_rng.randint(1, 4)))\n    assert rabin_karp(t, p) == _brute(t, p)"
+    },
+    {
+     "name": "Two rolling hashes",
+     "idea": "Roll two hashes side by side, with different bases and moduli, and accept a position when both agree. No letters are compared.",
+     "code": "def rabin_karp(text, pattern):\n    n, m = len(text), len(pattern)\n    if m > n:\n        return []\n    B1, M1 = 131, 10**9 + 7\n    B2, M2 = 137, 998244353\n    top1, top2 = pow(B1, m - 1, M1), pow(B2, m - 1, M2)\n    p1 = p2 = t1 = t2 = 0\n    for i in range(m):\n        a, b = ord(pattern[i]), ord(text[i])\n        p1, p2 = (p1 * B1 + a) % M1, (p2 * B2 + a) % M2\n        t1, t2 = (t1 * B1 + b) % M1, (t2 * B2 + b) % M2\n\n    out = []\n    for i in range(n - m + 1):\n        if t1 == p1 and t2 == p2:\n            out.append(i)\n        if i + m < n:\n            a, b = ord(text[i]), ord(text[i + m])\n            t1 = ((t1 - a * top1) * B1 + b) % M1\n            t2 = ((t2 - a * top2) * B2 + b) % M2\n    return out",
+     "time": "O(n + m)",
+     "space": "O(n)",
+     "why": "Every position costs a constant number of steps whether it matches or not, so the worst case is `O(n + m)`, and no slices are made. The returned list can hold up to `O(n)` positions, and besides that the space is `O(1)`. The price is certainty. For ordinary input a false match needs two collisions at the same place, about one chance in a billion billion per position. If a wrong answer is never acceptable, keep the verifying version, or use KMP, which is exact and linear.",
+     "test": "import random\n\nassert rabin_karp(\"abracadabra\", \"abra\") == [0, 7]\nassert rabin_karp(\"aaaa\", \"aa\") == [0, 1, 2]\nassert rabin_karp(\"abc\", \"abcd\") == []\nassert rabin_karp(\"\", \"a\") == []\nassert rabin_karp(\"a\", \"a\") == [0]\nassert rabin_karp(\"abc\", \"abc\") == [0]\nassert rabin_karp(\"abc\", \"c\") == [2]\nassert rabin_karp(\"abcabc\", \"acb\") == []\nassert rabin_karp(\"Hello, hello!\", \"ello\") == [1, 8]\nassert rabin_karp(\"a\" * 300, \"a\" * 100) == list(range(201))\nassert rabin_karp(\"ab\" * 100, \"ba\") == list(range(1, 199, 2))\n\ndef _brute(t, p):\n    return [i for i in range(len(t)) if t.startswith(p, i)]\n\n_rng = random.Random(1)\nfor _ in range(400):\n    t = \"\".join(_rng.choices(\"ab\", k=_rng.randint(0, 25)))\n    p = \"\".join(_rng.choices(\"ab\", k=_rng.randint(1, 4)))\n    assert rabin_karp(t, p) == _brute(t, p)"
+    }
+   ],
+   "takeaway": "A rolling hash replaces comparing `m` letters at every position with comparing one number.",
+   "bench": "def bench(n, m):\n    \"\"\"n: length of text, m: length of pattern\"\"\"\n    if m > n:\n        return None\n    same = \"a\" * n\n    late = \"a\" * (m - 1) + \"b\"\n    text = \"\".join(random.choices(\"abcdefgh\", k=n))\n    return [lambda: rabin_karp(same, \"a\" * m),\n            lambda: rabin_karp(same, late),\n            lambda: rabin_karp(text, text[n - m:])]"
+  },
+  {
+   "t": "drill",
+   "lvl": "medium",
+   "title": "Z function",
+   "tag": "z function",
+   "stmt": "Write `z_function(s)` that returns a list `z` with one entry per letter of `s`. For `i > 0`, `z[i]` is the length of the longest piece starting at position `i` that is also a prefix of `s`. Set `z[0]` to 0. For the empty string return `[]`. In the costs, `n` is the length of `s`.",
+   "ex": "\"aabxaab\"  ->  [0, 1, 0, 0, 3, 1, 0]\n\"aaaa\"  ->  [0, 3, 2, 1]\n\"abc\"  ->  [0, 0, 0]",
+   "hint": "Remember the match that reaches furthest to the right. A position inside it is a copy of a position near the start, whose value you already know.",
+   "approaches": [
+    {
+     "name": "Compare from every position",
+     "idea": "For each position, count how many letters match the beginning of the string, one by one.",
+     "code": "def z_function(s):\n    n = len(s)\n    z = [0] * n\n    for i in range(1, n):\n        while i + z[i] < n and s[z[i]] == s[i + z[i]]:\n            z[i] += 1\n    return z",
+     "time": "O(n²)",
+     "space": "O(n)",
+     "why": "For a string such as `aaaa` position `i` matches all the way to the end, which is `n - i` comparisons, and those add up to about `n²/2`. The returned list has `n` entries, so `O(n)`; besides that only a few variables are used.",
+     "test": "import random\n\nassert z_function(\"aabxaab\") == [0, 1, 0, 0, 3, 1, 0]\nassert z_function(\"aaaa\") == [0, 3, 2, 1]\nassert z_function(\"abc\") == [0, 0, 0]\nassert z_function(\"\") == []\nassert z_function(\"x\") == [0]\nassert z_function(\"aaabaaaab\") == [0, 2, 1, 0, 3, 4, 2, 1, 0]\nassert z_function(\"abacaba\") == [0, 0, 1, 0, 3, 0, 1]\nassert z_function(\"a\" * 400) == [0] + list(range(399, 0, -1))\n\ndef _brute(s):\n    out = [0] * len(s)\n    for i in range(1, len(s)):\n        out[i] = max(k for k in range(len(s) - i + 1)\n                     if s[i:i + k] == s[:k])\n    return out\n\n_rng = random.Random(1)\nfor _ in range(400):\n    t = \"\".join(_rng.choices(\"ab\", k=_rng.randint(0, 20)))\n    assert z_function(t) == _brute(t)"
+    },
+    {
+     "name": "Keep the furthest window",
+     "idea": "Remember `l` and `r`, the match that ends furthest to the right. If `i` is inside it, start from `min(r - i, z[i - l])` instead of 0. Continue comparing from there, and move the window if this match reaches further.",
+     "code": "def z_function(s):\n    n = len(s)\n    z = [0] * n\n    l = r = 0                 # s[l:r] matches s[:r - l]\n    for i in range(1, n):\n        if i < r:\n            z[i] = min(r - i, z[i - l])\n        while i + z[i] < n and s[z[i]] == s[i + z[i]]:\n            z[i] += 1\n        if i + z[i] > r:\n            l, r = i, i + z[i]\n    return z",
+     "time": "O(n)",
+     "space": "O(n)",
+     "why": "Each successful comparison pushes `r` one step further right, and `r` never moves back, so there are at most `n` successes. Each position has at most one failure. Letters inside the window are never compared again, which is exactly the work the first version repeats. The returned list takes `O(n)`, and apart from it only `l` and `r` are kept.",
+     "test": "import random\n\nassert z_function(\"aabxaab\") == [0, 1, 0, 0, 3, 1, 0]\nassert z_function(\"aaaa\") == [0, 3, 2, 1]\nassert z_function(\"abc\") == [0, 0, 0]\nassert z_function(\"\") == []\nassert z_function(\"x\") == [0]\nassert z_function(\"aaabaaaab\") == [0, 2, 1, 0, 3, 4, 2, 1, 0]\nassert z_function(\"abacaba\") == [0, 0, 1, 0, 3, 0, 1]\nassert z_function(\"a\" * 400) == [0] + list(range(399, 0, -1))\n\ndef _brute(s):\n    out = [0] * len(s)\n    for i in range(1, len(s)):\n        out[i] = max(k for k in range(len(s) - i + 1)\n                     if s[i:i + k] == s[:k])\n    return out\n\n_rng = random.Random(1)\nfor _ in range(400):\n    t = \"\".join(_rng.choices(\"ab\", k=_rng.randint(0, 20)))\n    assert z_function(t) == _brute(t)"
+    }
+   ],
+   "takeaway": "Reuse what a previous match has proved, and compare letters only beyond its right edge.",
+   "bench": "def bench(n):\n    \"\"\"n: length of s\"\"\"\n    same = \"a\" * n\n    half = \"a\" * (n // 2) + \"b\" + \"a\" * (n - n // 2 - 1)\n    mixed = \"\".join(random.choices(\"ab\", k=n))\n    return [lambda: z_function(same), lambda: z_function(half),\n            lambda: z_function(mixed)]"
+  },
+  {
+   "t": "drill",
+   "lvl": "hard",
+   "title": "KMP algorithm and the LPS array",
+   "tag": "prefix function",
+   "stmt": "Write `kmp(text, pattern)` that returns a pair `(lps, positions)`. `lps[i]` is the length of the longest proper prefix of `pattern[:i + 1]` that is also a suffix of it. `positions` is the list of all positions where `pattern` starts in `text`, in increasing order, overlaps included. `pattern` is not empty, and `text` may be empty or shorter than `pattern`. Both contain only lowercase letters. In the costs, `n` is the length of `text` and `m` is the length of `pattern`.",
+   "ex": "text = \"aabaabaaab\", pattern = \"aabaaab\"  ->  ([0, 1, 0, 1, 2, 2, 3], [3])\ntext = \"aaaa\", pattern = \"aa\"  ->  ([0, 1], [0, 1, 2])\ntext = \"abc\", pattern = \"xy\"  ->  ([0, 0], [])",
+   "hint": "After a mismatch you already know the last few letters of the text. Which beginning of the pattern do they still match?",
+   "approaches": [
+    {
+     "name": "Compare slices",
+     "idea": "For each `lps[i]`, try the lengths from `i` downwards and compare the beginning with the end. For the search, compare the pattern with the text at every position.",
+     "code": "def kmp(text, pattern):\n    n, m = len(text), len(pattern)\n    lps = [0] * m\n    for i in range(1, m):\n        for k in range(i, 0, -1):\n            if pattern[:k] == pattern[i - k + 1:i + 1]:\n                lps[i] = k\n                break\n    positions = [i for i in range(n - m + 1)\n                 if text[i:i + m] == pattern]\n    return lps, positions",
+     "time": "O(n·m + m³)",
+     "space": "O(m)",
+     "why": "For each of the `m` entries up to `m` lengths are tried, and each try copies and compares up to `m` letters: `O(m³)`. The search compares up to `m` letters at each of about `n` positions: `O(n·m)`. The `lps` list and the slices take `O(m)`. The list of positions comes on top, with one entry per match.",
+     "test": "import random\n\nassert kmp(\"aabaabaaab\", \"aabaaab\") == ([0, 1, 0, 1, 2, 2, 3], [3])\nassert kmp(\"aaaa\", \"aa\") == ([0, 1], [0, 1, 2])\nassert kmp(\"abc\", \"xy\") == ([0, 0], [])\nassert kmp(\"\", \"a\") == ([0], [])\nassert kmp(\"ab\", \"abab\") == ([0, 0, 1, 2], [])\nassert kmp(\"abababa\", \"aba\") == ([0, 0, 1], [0, 2, 4])\nassert kmp(\"z\", \"z\") == ([0], [0])\nassert kmp(\"xyz\", \"aacaaaac\")[0] == [0, 1, 0, 1, 2, 2, 2, 3]\nassert kmp(\"a\" * 200, \"a\" * 50) == (list(range(50)), list(range(151)))\nassert kmp(\"a\" * 200, \"a\" * 49 + \"b\") == (list(range(49)) + [0], [])\n\ndef _brute(t, p):\n    lps = []\n    for i in range(len(p)):\n        q = p[:i + 1]\n        lps.append(max(k for k in range(i + 1)\n                       if q.startswith(q[len(q) - k:])))\n    return lps, [i for i in range(len(t)) if t.startswith(p, i)]\n\n_rng = random.Random(1)\nfor _ in range(400):\n    t = \"\".join(_rng.choices(\"ab\", k=_rng.randint(0, 25)))\n    p = \"\".join(_rng.choices(\"ab\", k=_rng.randint(1, 7)))\n    assert kmp(t, p) == _brute(t, p)"
+    },
+    {
+     "name": "One joined string",
+     "idea": "Build `pattern + \"#\" + text` and compute its prefix function in one go. The first `m` values are the `lps` list of the pattern. Wherever a later value equals `m`, a match ends, and it starts at text position `i - 2 * m`.",
+     "code": "def kmp(text, pattern):\n    m = len(pattern)\n    s = pattern + \"#\" + text\n    f = [0] * len(s)\n    k = 0\n    for i in range(1, len(s)):\n        while k > 0 and s[i] != s[k]:\n            k = f[k - 1]\n        if s[i] == s[k]:\n            k += 1\n        f[i] = k\n    positions = [i - 2 * m for i in range(m + 1, len(s))\n                 if f[i] == m]\n    return f[:m], positions",
+     "time": "O(n + m)",
+     "space": "O(n + m)",
+     "why": "`k` grows at most once per letter, and each fallback makes it smaller, so there are at most as many fallbacks as letters: `O(n + m)` for the whole joined string. Nothing is compared twice from the beginning. The joined string and its list both have `n + m + 1` entries.",
+     "test": "import random\n\nassert kmp(\"aabaabaaab\", \"aabaaab\") == ([0, 1, 0, 1, 2, 2, 3], [3])\nassert kmp(\"aaaa\", \"aa\") == ([0, 1], [0, 1, 2])\nassert kmp(\"abc\", \"xy\") == ([0, 0], [])\nassert kmp(\"\", \"a\") == ([0], [])\nassert kmp(\"ab\", \"abab\") == ([0, 0, 1, 2], [])\nassert kmp(\"abababa\", \"aba\") == ([0, 0, 1], [0, 2, 4])\nassert kmp(\"z\", \"z\") == ([0], [0])\nassert kmp(\"xyz\", \"aacaaaac\")[0] == [0, 1, 0, 1, 2, 2, 2, 3]\nassert kmp(\"a\" * 200, \"a\" * 50) == (list(range(50)), list(range(151)))\nassert kmp(\"a\" * 200, \"a\" * 49 + \"b\") == (list(range(49)) + [0], [])\n\ndef _brute(t, p):\n    lps = []\n    for i in range(len(p)):\n        q = p[:i + 1]\n        lps.append(max(k for k in range(i + 1)\n                       if q.startswith(q[len(q) - k:])))\n    return lps, [i for i in range(len(t)) if t.startswith(p, i)]\n\n_rng = random.Random(1)\nfor _ in range(400):\n    t = \"\".join(_rng.choices(\"ab\", k=_rng.randint(0, 25)))\n    p = \"\".join(_rng.choices(\"ab\", k=_rng.randint(1, 7)))\n    assert kmp(t, p) == _brute(t, p)"
+    },
+    {
+     "name": "KMP with only the pattern's table",
+     "idea": "Values computed for the text are only needed at the moment they are made, so do not store them. First build `lps` for the pattern. Then read the text once with a counter `k` of matched letters, falling back through `lps` on a mismatch and after each full match.",
+     "code": "def kmp(text, pattern):\n    m = len(pattern)\n    lps = [0] * m\n    k = 0\n    for i in range(1, m):\n        while k > 0 and pattern[i] != pattern[k]:\n            k = lps[k - 1]\n        if pattern[i] == pattern[k]:\n            k += 1\n        lps[i] = k\n\n    positions = []\n    k = 0                     # pattern letters matched\n    for i, c in enumerate(text):\n        while k > 0 and c != pattern[k]:\n            k = lps[k - 1]\n        if c == pattern[k]:\n            k += 1\n        if k == m:\n            positions.append(i - m + 1)\n            k = lps[k - 1]    # allow overlaps\n    return lps, positions",
+     "time": "O(n + m)",
+     "space": "O(m)",
+     "why": "The argument about `k` applies to each of the two loops, giving `O(m)` and `O(n)`. The text is read once from left to right and never stored or revisited, so only the table of `m` numbers is kept: `O(m)`. The list of positions comes on top, with one entry per match, as in the other versions. This version also works when the text arrives one letter at a time.",
+     "test": "import random\n\nassert kmp(\"aabaabaaab\", \"aabaaab\") == ([0, 1, 0, 1, 2, 2, 3], [3])\nassert kmp(\"aaaa\", \"aa\") == ([0, 1], [0, 1, 2])\nassert kmp(\"abc\", \"xy\") == ([0, 0], [])\nassert kmp(\"\", \"a\") == ([0], [])\nassert kmp(\"ab\", \"abab\") == ([0, 0, 1, 2], [])\nassert kmp(\"abababa\", \"aba\") == ([0, 0, 1], [0, 2, 4])\nassert kmp(\"z\", \"z\") == ([0], [0])\nassert kmp(\"xyz\", \"aacaaaac\")[0] == [0, 1, 0, 1, 2, 2, 2, 3]\nassert kmp(\"a\" * 200, \"a\" * 50) == (list(range(50)), list(range(151)))\nassert kmp(\"a\" * 200, \"a\" * 49 + \"b\") == (list(range(49)) + [0], [])\n\ndef _brute(t, p):\n    lps = []\n    for i in range(len(p)):\n        q = p[:i + 1]\n        lps.append(max(k for k in range(i + 1)\n                       if q.startswith(q[len(q) - k:])))\n    return lps, [i for i in range(len(t)) if t.startswith(p, i)]\n\n_rng = random.Random(1)\nfor _ in range(400):\n    t = \"\".join(_rng.choices(\"ab\", k=_rng.randint(0, 25)))\n    p = \"\".join(_rng.choices(\"ab\", k=_rng.randint(1, 7)))\n    assert kmp(t, p) == _brute(t, p)"
+    }
+   ],
+   "takeaway": "When a match fails, fall back to the longest part that can still be right, and never read the text twice.",
+   "bench": "def bench(n, m):\n    \"\"\"n: length of text, m: length of pattern\"\"\"\n    same = \"a\" * n\n    late = \"a\" * (m - 1) + \"b\"\n    return lambda: kmp(same, late)"
+  },
+  {
+   "t": "drill",
+   "lvl": "hard",
+   "title": "Shortest palindrome",
+   "tag": "prefix function",
+   "stmt": "You may add letters only **in front of** a string `s` of lowercase letters. Write `shortest_palindrome(s)` that returns the shortest palindrome you can make this way. If `s` is already a palindrome, or is empty, return it unchanged. In the costs, `n` is the length of `s`.",
+   "ex": "\"abac\"  ->  \"cabac\"\n\"aacecaaa\"  ->  \"aaacecaaa\"\n\"abcd\"  ->  \"dcbabcd\"",
+   "hint": "Some beginning of `s` is already a palindrome. What has to go in front once you know the longest one?",
+   "approaches": [
+    {
+     "name": "Try every prefix",
+     "idea": "The front letters must mirror the part of `s` that is not covered by a palindromic prefix. To add as few as possible, look for the **longest** palindromic prefix: test the whole string, then one letter less, and so on. Put the rest, reversed, in front.",
+     "code": "def shortest_palindrome(s):\n    for k in range(len(s), -1, -1):\n        prefix = s[:k]\n        if prefix == prefix[::-1]:\n            return s[k:][::-1] + s",
+     "time": "O(n²)",
+     "space": "O(n)",
+     "why": "Each test copies, reverses and compares up to `n` letters. For a string such as `abbbb` only the very short prefixes are palindromes, so nearly all `n` prefixes are tested: `O(n²)`. The slices and the result take `O(n)`. The loop always returns, because the empty prefix (`k = 0`) counts as a palindrome.",
+     "test": "import random\n\nassert shortest_palindrome(\"abac\") == \"cabac\"\nassert shortest_palindrome(\"aacecaaa\") == \"aaacecaaa\"\nassert shortest_palindrome(\"abcd\") == \"dcbabcd\"\nassert shortest_palindrome(\"\") == \"\"\nassert shortest_palindrome(\"a\") == \"a\"\nassert shortest_palindrome(\"aa\") == \"aa\"\nassert shortest_palindrome(\"ab\") == \"bab\"\nassert shortest_palindrome(\"level\") == \"level\"\nassert shortest_palindrome(\"a\" * 200 + \"b\") == \"b\" + \"a\" * 200 + \"b\"\nassert shortest_palindrome(\"b\" + \"a\" * 200) == \"a\" * 200 + \"b\" + \"a\" * 200\n\ndef _brute(s):\n    # Add 0, 1, 2, ... letters: the front must mirror the end.\n    for k in range(len(s) + 1):\n        t = \"\".join(s[len(s) - 1 - i] for i in range(k)) + s\n        if all(t[i] == t[-1 - i] for i in range(len(t))):\n            return t\n\n_rng = random.Random(1)\nfor _ in range(400):\n    t = \"\".join(_rng.choices(\"ab\", k=_rng.randint(0, 14)))\n    assert shortest_palindrome(t) == _brute(t)"
+    },
+    {
+     "name": "LPS of s + # + reversed s",
+     "idea": "Join `s`, a separator and the reverse of `s`. The last value of the prefix function is the longest beginning of `s` that is also an end of the reverse, and that is the longest palindromic prefix. The rest is the same as before.",
+     "code": "def shortest_palindrome(s):\n    if not s:\n        return s\n    t = s + \"#\" + s[::-1]\n    lps = [0] * len(t)\n    k = 0\n    for i in range(1, len(t)):\n        while k > 0 and t[i] != t[k]:\n            k = lps[k - 1]\n        if t[i] == t[k]:\n            k += 1\n        lps[i] = k\n    return s[k:][::-1] + s",
+     "time": "O(n)",
+     "space": "O(n)",
+     "why": "The joined string has `2n + 1` letters, and the prefix function takes time in line with that length, so all prefixes are tested together in one pass instead of one by one. After the loop `k` is already the last value. The joined string, the list and the result are each `O(n)`.",
+     "test": "import random\n\nassert shortest_palindrome(\"abac\") == \"cabac\"\nassert shortest_palindrome(\"aacecaaa\") == \"aaacecaaa\"\nassert shortest_palindrome(\"abcd\") == \"dcbabcd\"\nassert shortest_palindrome(\"\") == \"\"\nassert shortest_palindrome(\"a\") == \"a\"\nassert shortest_palindrome(\"aa\") == \"aa\"\nassert shortest_palindrome(\"ab\") == \"bab\"\nassert shortest_palindrome(\"level\") == \"level\"\nassert shortest_palindrome(\"a\" * 200 + \"b\") == \"b\" + \"a\" * 200 + \"b\"\nassert shortest_palindrome(\"b\" + \"a\" * 200) == \"a\" * 200 + \"b\" + \"a\" * 200\n\ndef _brute(s):\n    # Add 0, 1, 2, ... letters: the front must mirror the end.\n    for k in range(len(s) + 1):\n        t = \"\".join(s[len(s) - 1 - i] for i in range(k)) + s\n        if all(t[i] == t[-1 - i] for i in range(len(t))):\n            return t\n\n_rng = random.Random(1)\nfor _ in range(400):\n    t = \"\".join(_rng.choices(\"ab\", k=_rng.randint(0, 14)))\n    assert shortest_palindrome(t) == _brute(t)"
+    }
+   ],
+   "takeaway": "To find the longest palindromic prefix, match the string against its own reverse.",
+   "bench": "def bench(n):\n    \"\"\"n: length of s\"\"\"\n    tail = \"a\" + \"b\" * (n - 1)\n    h = n // 2\n    late = \"a\" * h + \"b\" + \"a\" * max(0, h - 2) + \"c\"\n    late = late[:n]\n    mixed = \"\".join(random.choices(\"ab\", k=n))\n    return [lambda: shortest_palindrome(tail),\n            lambda: shortest_palindrome(late),\n            lambda: shortest_palindrome(mixed)]"
+  },
+  {
+   "t": "drill",
+   "lvl": "hard",
+   "title": "Longest happy prefix",
+   "tag": "border",
+   "stmt": "A **happy prefix** of a string is a non-empty prefix that is also a suffix, but is not the whole string. The two copies may overlap. Given a non-empty string `s` of lowercase letters, write `longest_happy_prefix(s)` that returns the longest happy prefix, or `\"\"` if there is none. In the costs, `n` is the length of `s`.",
+   "ex": "\"level\"  ->  \"l\"\n\"ababab\"  ->  \"abab\"\n\"abc\"  ->  \"\"",
+   "hint": "This is the definition of one particular entry in a table you already know how to build.",
+   "approaches": [
+    {
+     "name": "Try every length",
+     "idea": "Go from the longest possible length, `n - 1`, downwards. Compare the first `k` letters with the last `k` letters and return at the first success.",
+     "code": "def longest_happy_prefix(s):\n    n = len(s)\n    for k in range(n - 1, 0, -1):\n        if s[:k] == s[n - k:]:\n            return s[:k]\n    return \"\"",
+     "time": "O(n²)",
+     "space": "O(n)",
+     "why": "Up to `n - 1` lengths are tried, and each one copies and compares up to `n` letters. When there is no happy prefix, all of them are tried. The slices take `O(n)`.",
+     "test": "import random\n\nassert longest_happy_prefix(\"level\") == \"l\"\nassert longest_happy_prefix(\"ababab\") == \"abab\"\nassert longest_happy_prefix(\"abc\") == \"\"\nassert longest_happy_prefix(\"a\") == \"\"\nassert longest_happy_prefix(\"aa\") == \"a\"\nassert longest_happy_prefix(\"aaaa\") == \"aaa\"\nassert longest_happy_prefix(\"leetcodeleet\") == \"leet\"\nassert longest_happy_prefix(\"aabaaab\") == \"aab\"\nassert longest_happy_prefix(\"a\" * 300) == \"a\" * 299\nassert longest_happy_prefix(\"a\" * 300 + \"b\") == \"\"\n\ndef _brute(s):\n    best = \"\"\n    for k in range(1, len(s)):\n        if all(s[i] == s[len(s) - k + i] for i in range(k)):\n            best = s[:k]\n    return best\n\n_rng = random.Random(1)\nfor _ in range(400):\n    t = \"\".join(_rng.choices(\"ab\", k=_rng.randint(1, 16)))\n    assert longest_happy_prefix(t) == _brute(t)"
+    },
+    {
+     "name": "Z function",
+     "idea": "A suffix that starts at `i` is also a prefix exactly when the match from `i` runs to the end of the string: `i + z[i] == n`. The first such `i` gives the longest one.",
+     "code": "def longest_happy_prefix(s):\n    n = len(s)\n    z = [0] * n\n    l = r = 0\n    for i in range(1, n):\n        if i < r:\n            z[i] = min(r - i, z[i - l])\n        while i + z[i] < n and s[z[i]] == s[i + z[i]]:\n            z[i] += 1\n        if i + z[i] == n:\n            return s[i:]\n        if i + z[i] > r:\n            l, r = i, i + z[i]\n    return \"\"",
+     "time": "O(n)",
+     "space": "O(n)",
+     "why": "Building the Z values takes `O(n)` in total, because the window's right edge only moves forwards. Checking one sum per position replaces comparing whole slices. The list of `n` values is stored.",
+     "test": "import random\n\nassert longest_happy_prefix(\"level\") == \"l\"\nassert longest_happy_prefix(\"ababab\") == \"abab\"\nassert longest_happy_prefix(\"abc\") == \"\"\nassert longest_happy_prefix(\"a\") == \"\"\nassert longest_happy_prefix(\"aa\") == \"a\"\nassert longest_happy_prefix(\"aaaa\") == \"aaa\"\nassert longest_happy_prefix(\"leetcodeleet\") == \"leet\"\nassert longest_happy_prefix(\"aabaaab\") == \"aab\"\nassert longest_happy_prefix(\"a\" * 300) == \"a\" * 299\nassert longest_happy_prefix(\"a\" * 300 + \"b\") == \"\"\n\ndef _brute(s):\n    best = \"\"\n    for k in range(1, len(s)):\n        if all(s[i] == s[len(s) - k + i] for i in range(k)):\n            best = s[:k]\n    return best\n\n_rng = random.Random(1)\nfor _ in range(400):\n    t = \"\".join(_rng.choices(\"ab\", k=_rng.randint(1, 16)))\n    assert longest_happy_prefix(t) == _brute(t)"
+    },
+    {
+     "name": "Last value of the prefix function",
+     "idea": "Build the `lps` list. By definition its last value is the length of the longest proper prefix of the whole string that is also a suffix, so return that many letters.",
+     "code": "def longest_happy_prefix(s):\n    lps = [0] * len(s)\n    k = 0\n    for i in range(1, len(s)):\n        while k > 0 and s[i] != s[k]:\n            k = lps[k - 1]\n        if s[i] == s[k]:\n            k += 1\n        lps[i] = k\n    return s[:k]",
+     "time": "O(n)",
+     "space": "O(n)",
+     "why": "`k` grows at most once per letter and every fallback shrinks it, so the whole loop is `O(n)`. The growth is the same as for the Z function, but the answer is read straight from the table and there is no window to keep track of. The list takes `O(n)` space.",
+     "test": "import random\n\nassert longest_happy_prefix(\"level\") == \"l\"\nassert longest_happy_prefix(\"ababab\") == \"abab\"\nassert longest_happy_prefix(\"abc\") == \"\"\nassert longest_happy_prefix(\"a\") == \"\"\nassert longest_happy_prefix(\"aa\") == \"a\"\nassert longest_happy_prefix(\"aaaa\") == \"aaa\"\nassert longest_happy_prefix(\"leetcodeleet\") == \"leet\"\nassert longest_happy_prefix(\"aabaaab\") == \"aab\"\nassert longest_happy_prefix(\"a\" * 300) == \"a\" * 299\nassert longest_happy_prefix(\"a\" * 300 + \"b\") == \"\"\n\ndef _brute(s):\n    best = \"\"\n    for k in range(1, len(s)):\n        if all(s[i] == s[len(s) - k + i] for i in range(k)):\n            best = s[:k]\n    return best\n\n_rng = random.Random(1)\nfor _ in range(400):\n    t = \"\".join(_rng.choices(\"ab\", k=_rng.randint(1, 16)))\n    assert longest_happy_prefix(t) == _brute(t)"
+    }
+   ],
+   "takeaway": "The last value of the prefix function is the longest border of the whole string.",
+   "bench": "def bench(n):\n    \"\"\"n: length of s\"\"\"\n    late = \"a\" * (n - 1) + \"b\"\n    same = \"a\" * n\n    h = n // 2\n    mid = \"a\" * h + \"b\" + \"a\" * (n - h - 1)\n    return [lambda: longest_happy_prefix(late),\n            lambda: longest_happy_prefix(same),\n            lambda: longest_happy_prefix(mid)]"
+  }
+ ]
+}

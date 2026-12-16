@@ -720,7 +720,8 @@
           "test": "assert remove_outer(\"(()())(())\") == \"()()()\"\nassert remove_outer(\"()()\") == \"\"\nassert remove_outer(\"\") == \"\"\nassert remove_outer(\"()\") == \"\"\nassert remove_outer(\"((()))\") == \"(())\"\nassert remove_outer(\"(()())(())(()(()))\") == \"()()()()(())\""
         }
       ],
-      "takeaway": "With only one kind of bracket, a depth counter does everything a stack would, in O(1) extra space."
+      "takeaway": "With only one kind of bracket, a depth counter does everything a stack would, in O(1) extra space.",
+      "bench": "def bench(n):\n    \"\"\"n: length of s (one deep nest)\"\"\"\n    s = \"(\" * (n // 2) + \")\" * (n // 2)\n    return lambda: remove_outer(s)"
     },
     {
       "t": "drill",
@@ -759,7 +760,8 @@
           "test": "assert max_depth(\"(x+(y*(z)))-(w)\") == 3\nassert max_depth(\"(a)(b)\") == 1\nassert max_depth(\"1+2\") == 0\nassert max_depth(\"\") == 0\nassert max_depth(\"((((5))))\") == 4\nassert max_depth(\"()(())\") == 2"
         }
       ],
-      "takeaway": "The running balance at each character is its depth, so the answer is just the highest value it reaches."
+      "takeaway": "The running balance at each character is its depth, so the answer is just the highest value it reaches.",
+      "bench": "def bench(n):\n    \"\"\"n: length of s (one deep nest)\"\"\"\n    s = \"(\" * (n // 2) + \")\" * (n // 2)\n    return lambda: max_depth(s)"
     },
     {
       "t": "drill",
@@ -798,7 +800,8 @@
           "test": "assert roman_to_int(\"III\") == 3\nassert roman_to_int(\"I\") == 1\nassert roman_to_int(\"XVI\") == 16\nassert roman_to_int(\"XLII\") == 42\nassert roman_to_int(\"CDXLIV\") == 444\nassert roman_to_int(\"MCMXCIV\") == 1994\nassert roman_to_int(\"MMMCMXCIX\") == 3999\nassert roman_to_int(\"MMMDCCCLXXXVIII\") == 3888"
         }
       ],
-      "takeaway": "Roman numerals reduce to one rule: subtract a symbol when a bigger one follows it."
+      "takeaway": "Roman numerals reduce to one rule: subtract a symbol when a bigger one follows it.",
+      "bench": "def bench(n):\n    \"\"\"n: length of s (a long run of M, past the usual limit of 3999)\"\"\"\n    s = \"M\" * (n - 2) + \"CM\"\n    return lambda: roman_to_int(s)"
     },
     {
       "t": "drill",
@@ -837,7 +840,8 @@
           "test": "assert int_to_roman(1) == \"I\"\nassert int_to_roman(4) == \"IV\"\nassert int_to_roman(9) == \"IX\"\nassert int_to_roman(14) == \"XIV\"\nassert int_to_roman(58) == \"LVIII\"\nassert int_to_roman(444) == \"CDXLIV\"\nassert int_to_roman(1994) == \"MCMXCIV\"\nassert int_to_roman(3999) == \"MMMCMXCIX\"\nassert len({int_to_roman(n) for n in range(1, 4000)}) == 3999\nV_ = {\"I\": 1, \"V\": 5, \"X\": 10, \"L\": 50, \"C\": 100, \"D\": 500, \"M\": 1000}\ndef back_(s):\n    t, p = 0, 0\n    for ch in reversed(s):\n        t += -V_[ch] if V_[ch] < p else V_[ch]\n        p = V_[ch]\n    return t\nassert all(back_(int_to_roman(n)) == n for n in range(1, 4000))\nassert all(\"IIII\" not in int_to_roman(n) and \"VV\" not in int_to_roman(n) for n in range(1, 4000))"
         }
       ],
-      "takeaway": "Adding the subtractive pairs to the symbol table turns a fiddly conversion into a plain greedy loop."
+      "takeaway": "Adding the subtractive pairs to the symbol table turns a fiddly conversion into a plain greedy loop.",
+      "bench": "def bench(num):\n    \"\"\"num: the number (never above 3999, so the one with the longest numeral, 3888, is measured every time)\"\"\"\n    return lambda: int_to_roman(3888)"
     },
     {
       "t": "drill",
@@ -876,7 +880,8 @@
           "test": "assert my_atoi(\"42\") == 42\nassert my_atoi(\"   -0042\") == -42\nassert my_atoi(\"31 flavours\") == 31\nassert my_atoi(\"+-5\") == 0\nassert my_atoi(\"abc 12\") == 0\nassert my_atoi(\"\") == 0\nassert my_atoi(\"   \") == 0\nassert my_atoi(\"-\") == 0\nassert my_atoi(\"\\t7\") == 0\nassert my_atoi(\"  +0 12\") == 0\nassert my_atoi(\"99999999999\") == 2**31 - 1\nassert my_atoi(\"-99999999999\") == -2**31\nassert my_atoi(\"2147483647\") == 2**31 - 1\nassert my_atoi(\"2147483648\") == 2**31 - 1\nassert my_atoi(\"-2147483648\") == -2**31\nassert my_atoi(\"-2147483649\") == -2**31\n\nassert my_atoi(\"1\" + \"0\" * 5000) == 2**31 - 1\nassert my_atoi(\"-\" + \"9\" * 5000) == -2**31"
         }
       ],
-      "takeaway": "Parse in clear phases with one forward-moving index, and stop as soon as the answer is decided."
+      "takeaway": "Parse in clear phases with one forward-moving index, and stop as soon as the answer is decided.",
+      "bench": "def bench(n):\n    \"\"\"n: length of s (half leading spaces, half zeros)\"\"\"\n    s = \" \" * (n // 2) + \"0\" * (n - n // 2)\n    return lambda: my_atoi(s)"
     },
     {
       "t": "drill",
@@ -915,7 +920,8 @@
           "test": "assert count_k_distinct(\"pqpqs\", 2) == 7\nassert count_k_distinct(\"aaa\", 1) == 6\nassert count_k_distinct(\"abc\", 4) == 0\nassert count_k_distinct(\"abc\", 3) == 1\nassert count_k_distinct(\"\", 1) == 0\nassert count_k_distinct(\"z\", 1) == 1\nassert count_k_distinct(\"abab\", 2) == 6\nimport random\nrandom.seed(7)\ndef slow_(s, k):\n    return sum(len(set(s[i:j])) == k\n               for i in range(len(s))\n               for j in range(i + 1, len(s) + 1))\nfor _ in range(300):\n    t = \"\".join(random.choice(\"abcd\") for _ in range(random.randint(0, 14)))\n    kk = random.randint(1, 5)\n    assert count_k_distinct(t, kk) == slow_(t, kk), (t, kk)"
         }
       ],
-      "takeaway": "When exactly k breaks the sliding window, count at most k twice and subtract."
+      "takeaway": "When exactly k breaks the sliding window, count at most k twice and subtract.",
+      "bench": "def bench(n):\n    \"\"\"n: length of s (3 different letters, k = 3)\"\"\"\n    s = \"\".join(random.choice(\"abc\") for _ in range(n))\n    return lambda: count_k_distinct(s, 3)"
     },
     {
       "t": "drill",
@@ -954,7 +960,8 @@
           "test": "assert longest_pal(\"xabbay\") == \"abba\"\nassert longest_pal(\"level up\") == \"level\"\nassert longest_pal(\"pqr\") == \"p\"\nassert longest_pal(\"abacab\") == \"bacab\"\nassert longest_pal(\"\") == \"\"\nassert longest_pal(\"z\") == \"z\"\nassert longest_pal(\"aaaa\") == \"aaaa\"\nassert longest_pal(\"abcbaxyzzyx\") == \"xyzzyx\"\nimport random\nrandom.seed(11)\ndef slow_(s):\n    best = \"\"\n    for i in range(len(s)):\n        for j in range(i + 1, len(s) + 1):\n            t = s[i:j]\n            if t == t[::-1] and len(t) > len(best):\n                best = t\n    return best\nfor _ in range(300):\n    t = \"\".join(random.choice(\"ab\") for _ in range(random.randint(0, 12)))\n    assert longest_pal(t) == slow_(t), t"
         }
       ],
-      "takeaway": "Growing palindromes from their centres gives O(n²) time with no table at all."
+      "takeaway": "Growing palindromes from their centres gives O(n²) time with no table at all.",
+      "bench": "def bench(n):\n    \"\"\"n: length of s (all letters the same)\"\"\"\n    s = \"a\" * n\n    return lambda: longest_pal(s)"
     },
     {
       "t": "drill",
@@ -993,7 +1000,8 @@
           "test": "assert beauty_sum(\"aab\") == 1\nassert beauty_sum(\"xyyx\") == 2\nassert beauty_sum(\"abbcc\") == 5\nassert beauty_sum(\"zzz\") == 0\nassert beauty_sum(\"\") == 0\nassert beauty_sum(\"q\") == 0\nfrom collections import Counter\nimport random\nrandom.seed(5)\ndef slow_(s):\n    t = 0\n    for i in range(len(s)):\n        for j in range(i + 1, len(s) + 1):\n            c = Counter(s[i:j]).values()\n            t += max(c) - min(c)\n    return t\nfor _ in range(300):\n    w = \"\".join(random.choice(\"abcd\") for _ in range(random.randint(0, 14)))\n    assert beauty_sum(w) == slow_(w), w"
         }
       ],
-      "takeaway": "Grow substrings from each start and keep a tiny count table, so each new substring costs O(1) instead of O(n)."
+      "takeaway": "Grow substrings from each start and keep a tiny count table, so each new substring costs O(1) instead of O(n).",
+      "bench": "def bench(n):\n    \"\"\"n: length of s (4 different letters)\"\"\"\n    s = \"\".join(random.choice(\"abcd\") for _ in range(n))\n    return lambda: beauty_sum(s)"
     },
     {
       "t": "drill",
@@ -1032,7 +1040,8 @@
           "test": "assert reverse_words(\"blue sky ahead\") == \"ahead sky blue\"\nassert reverse_words(\"  two   spaces  \") == \"spaces two\"\nassert reverse_words(\"   \") == \"\"\nassert reverse_words(\"\") == \"\"\nassert reverse_words(\"one\") == \"one\"\nassert reverse_words(\"a b c d\") == \"d c b a\"\nassert reverse_words(\" x  yz \") == \"yz x\"\nassert reverse_words(\"0 00\") == \"00 0\""
         }
       ],
-      "takeaway": "Reverse the whole thing, then reverse each part back: two reversals reorder the words without extra space."
+      "takeaway": "Reverse the whole thing, then reverse each part back: two reversals reorder the words without extra space.",
+      "bench": "def bench(n):\n    \"\"\"n: length of s (one-letter words)\"\"\"\n    s = \"a \" * (n // 2)\n    return lambda: reverse_words(s)"
     }
   ]
 }

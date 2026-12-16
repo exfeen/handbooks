@@ -1,0 +1,960 @@
+{
+ "id": "sheet-heaps",
+ "title": "Heaps: theory and implementation",
+ "blurb": "A tree inside a list, sift up and down, building in O(n), heap sort, heapq and the size-k heap.",
+ "blocks": [
+  {
+   "t": "p",
+   "x": "A **heap** is a list that always knows its smallest item. You can add a value or remove the smallest one in `O(log n)` time, without ever keeping the whole list in order. That makes it the right tool whenever a program keeps asking for the next most important thing: the next job to run, the next event in a simulation, the closest city not yet visited. This section builds a heap from nothing: how a tree fits inside a plain list, the two small repair moves that do all the work, why a heap can be built in `O(n)`, heap sort, and Python's own `heapq` module. You should know lists, Big O and the words root, parent, child and leaf from the binary tree sections. Throughout, `n` is the number of values in the heap."
+  },
+  {
+   "t": "h",
+   "x": "What a heap is for"
+  },
+  {
+   "t": "p",
+   "x": "Think of a hospital waiting room. People arrive in any order, but the next person seen is the most urgent one, not the one who came first. A collection that works like this is called a **priority queue**. It supports three operations: **insert** a value, **peek** at the most important value, and **extract** it, which means remove it and return it. In this section the most important value is the smallest one, unless we say otherwise."
+  },
+  {
+   "t": "p",
+   "x": "You can build a priority queue from a plain list in two obvious ways, and each has one slow operation. With an unsorted list, insert is a cheap `append`, but finding the smallest value means looking at everything. With a sorted list (largest first, so the smallest is at the end), extract is a cheap `pop()`, but insert has to shift items along to make room."
+  },
+  {
+   "t": "table",
+   "head": [
+    "Structure",
+    "Insert",
+    "Peek",
+    "Extract"
+   ],
+   "rows": [
+    [
+     "Unsorted list",
+     "O(1)",
+     "O(n)",
+     "O(n)"
+    ],
+    [
+     "Sorted list",
+     "O(n)",
+     "O(1)",
+     "O(1)"
+    ],
+    [
+     "Heap",
+     "O(log n)",
+     "O(1)",
+     "O(log n)"
+    ]
+   ]
+  },
+  {
+   "t": "p",
+   "x": "A heap is a compromise between the two. It keeps the values **partly** sorted: just enough order to know the smallest, and little enough that the order is cheap to repair after a change. With a million values, `log2 n` is about 20, so every operation takes around 20 steps instead of a million."
+  },
+  {
+   "t": "note",
+   "k": "ask",
+   "x": "A **priority queue** is the job (what operations you need) and a **heap** is one way to do the job (how the data is stored). Interviewers sometimes ask for the difference. A sorted list is also a priority queue, just a slower one."
+  },
+  {
+   "t": "h",
+   "x": "A complete tree inside a list"
+  },
+  {
+   "t": "p",
+   "x": "A heap is drawn as a binary tree, but it is stored as a list. This works because the tree is always **complete**: every level is full, except perhaps the last, and the last level is filled from left to right with no gaps. Number the nodes level by level, starting from 0 at the root, and use that number as the index in the list:"
+  },
+  {
+   "t": "code",
+   "x": "           2                 index 0\n        /     \\\n      5         3            index 1, 2\n     / \\       / \\\n    9   6     8   4          index 3, 4, 5, 6\n\nlist:   [2, 5, 3, 9, 6, 8, 4]\nindex:   0  1  2  3  4  5  6",
+   "cap": "The same seven values as a tree and as a list."
+  },
+  {
+   "t": "p",
+   "x": "Because there are no gaps, you never have to store links. A little arithmetic on the index takes you from any node to its relatives:"
+  },
+  {
+   "t": "ul",
+   "x": [
+    "The **left child** of index `i` is at `2 * i + 1`.",
+    "The **right child** of index `i` is at `2 * i + 2`.",
+    "The **parent** of index `i` is at `(i - 1) // 2`. The floor division makes both children lead back to the same parent.",
+    "A child exists only if its index is less than `n`.",
+    "The last node that has a child is at `n // 2 - 1`. Everything from `n // 2` to the end is a **leaf**, a node with no children."
+   ]
+  },
+  {
+   "t": "p",
+   "x": "Why `2 * i + 1`? Each node before index `i` owns two places in the list, and the root takes one. So `2 * i + 1` places are used up before the children of `i` begin."
+  },
+  {
+   "t": "code",
+   "x": "heap = [2, 5, 3, 9, 6, 8, 4]\nn = len(heap)\n\nfor i in range(n):\n    kids = [heap[c] for c in (2 * i + 1, 2 * i + 2)\n            if c < n]\n    parent = heap[(i - 1) // 2] if i > 0 else None\n    print(f\"index {i}: value {heap[i]},\",\n          f\"parent {parent}, children {kids}\")\nprint(\"last parent is at index\", n // 2 - 1)",
+   "out": "index 0: value 2, parent None, children [5, 3]\nindex 1: value 5, parent 2, children [9, 6]\nindex 2: value 3, parent 2, children [8, 4]\nindex 3: value 9, parent 5, children []\nindex 4: value 6, parent 5, children []\nindex 5: value 8, parent 3, children []\nindex 6: value 4, parent 3, children []\nlast parent is at index 2"
+  },
+  {
+   "t": "p",
+   "x": "**Height.** Each level of a complete tree holds twice as many nodes as the one above: 1, 2, 4, 8 and so on. So `n` nodes fit into about `log2 n` levels. To be exact, the longest path from the root to a leaf has `floor(log2 n)` steps. Everything a heap does is a walk along one such path, and that is where every `O(log n)` in this section comes from."
+  },
+  {
+   "t": "note",
+   "k": "gotcha",
+   "x": "Many books start counting at index 1, which gives `2 * i`, `2 * i + 1` and `i // 2`. Python lists start at 0, so use the formulas above and do not mix the two sets. Also remember that `(0 - 1) // 2` is `-1` in Python, which quietly reads the **last** item, so always check `i > 0` before looking at a parent."
+  },
+  {
+   "t": "h",
+   "x": "The heap rule: min heaps and max heaps"
+  },
+  {
+   "t": "p",
+   "x": "In a **min heap**, every parent is less than or equal to its children. Follow any path down from the root and the values never get smaller, so the root, index 0, is the smallest value of all. In a **max heap**, every parent is greater than or equal to its children, so the root is the largest. Everything else about the two is the same; only the direction of the comparison changes."
+  },
+  {
+   "t": "p",
+   "x": "The rule says nothing about brothers and sisters. In the tree above, 5 sits to the left of 3, and that is fine. This is the big difference from a binary search tree: a heap orders values **from top to bottom**, a BST orders them **from left to right**."
+  },
+  {
+   "t": "p",
+   "x": "To check a list, you only need to compare each value with its direct parent. If every parent is no larger than its child, then every ancestor is no larger too, because `a <= b` and `b <= c` together give `a <= c`."
+  },
+  {
+   "t": "code",
+   "x": "def broken_links(nums):\n    # (parent, child) pairs that break the min heap rule\n    bad = []\n    for i in range(1, len(nums)):\n        parent = nums[(i - 1) // 2]\n        if parent > nums[i]:\n            bad.append((parent, nums[i]))\n    return bad\n\nprint(broken_links([2, 5, 3, 9, 6, 8, 4]))\nprint(broken_links([2, 5, 3, 4, 6, 8, 1]))\nprint(broken_links([1, 2, 3, 4, 5]))",
+   "out": "[]\n[(5, 4), (3, 1)]\n[]",
+   "cap": "An empty list means the rule holds everywhere."
+  },
+  {
+   "t": "p",
+   "x": "The third line shows a useful fact: a list in ascending order is always a min heap. The reverse is not true, as the first list shows. Many different lists are valid heaps of the same values, so a question that asks you to build a heap usually accepts any valid one."
+  },
+  {
+   "t": "guess",
+   "code": "heap = [1, 9, 2, 10, 11, 3, 4]\nprint(heap[0], min(heap))\nprint(heap[1], sorted(heap)[1])\nprint(max(heap) == heap[-1])",
+   "out": "1 1\n9 2\nFalse",
+   "why": "The smallest value is always at index 0. The **second** smallest must be one of the root's two children, but it can be either: here it is at index 2, while index 1 holds 9. The largest value can be in any leaf, so the last item, 4, is not the maximum. A heap promises you the root and nothing more."
+  },
+  {
+   "t": "h",
+   "x": "Sift up and sift down"
+  },
+  {
+   "t": "p",
+   "x": "Suppose one value in a valid min heap changes. The heap may now be broken at that spot, and only there. Two repair moves fix it. Together they are often called **heapify** (some books use that name only for the downward move)."
+  },
+  {
+   "t": "p",
+   "x": "**Sift up** is for a value that is too small for its place. While it is smaller than its parent, swap the two and continue from the parent's position. Stop at the root, or when the parent is no larger."
+  },
+  {
+   "t": "p",
+   "x": "**Sift down** is for a value that is too big for its place. Look at its children and pick the **smaller** one. If that child is smaller than the value, swap them and continue from the child's position. Stop at a leaf, or when neither child is smaller."
+  },
+  {
+   "t": "code",
+   "x": "def sift_up(a, i):\n    while i > 0:\n        p = (i - 1) // 2\n        if a[i] >= a[p]:\n            break                  # the parent is fine\n        a[i], a[p] = a[p], a[i]\n        i = p\n        print(\"  up:  \", a)\n\ndef sift_down(a, i, n):\n    while 2 * i + 1 < n:           # has a left child\n        c = 2 * i + 1\n        if c + 1 < n and a[c + 1] < a[c]:\n            c += 1                 # the right one is smaller\n        if a[i] <= a[c]:\n            break                  # both children are fine\n        a[i], a[c] = a[c], a[i]\n        i = c\n        print(\"  down:\", a)\n\na = [2, 5, 3, 9, 6, 8, 4]\na[4] = 1\nprint(\"6 becomes 1:\", a)\nsift_up(a, 4)\n\na = [2, 5, 3, 9, 6, 8, 4]\na[0] = 7\nprint(\"2 becomes 7:\", a)\nsift_down(a, 0, len(a))",
+   "out": "6 becomes 1: [2, 5, 3, 9, 1, 8, 4]\n  up:   [2, 1, 3, 9, 5, 8, 4]\n  up:   [1, 2, 3, 9, 5, 8, 4]\n2 becomes 7: [7, 5, 3, 9, 6, 8, 4]\n  down: [3, 5, 7, 9, 6, 8, 4]\n  down: [3, 5, 4, 9, 6, 8, 7]",
+   "cap": "Each line shows the list after one swap."
+  },
+  {
+   "t": "note",
+   "k": "why",
+   "x": "When you sift down, why swap with the **smaller** child? The child you swap with becomes the parent of the other one. If you lifted the larger child, it would sit above its smaller sibling and break the rule again. The smaller child is safe above both.",
+   "title": "Why the smaller child"
+  },
+  {
+   "t": "p",
+   "x": "Why does one walk repair everything? When a small value moves up, the parent it swaps with moves down, and that parent was already no larger than everything below it. So nothing under the path breaks, and the only link that can still be wrong is the one above. When a big value moves down, the only links that can still be wrong are the ones below it. Either way the problem moves one level at a time until it disappears."
+  },
+  {
+   "t": "p",
+   "x": "**Cost.** Each swap moves one level, so a walk makes at most `floor(log2 n)` swaps: `O(log n)` time. The loops keep only a couple of indexes, so the extra space is `O(1)`."
+  },
+  {
+   "t": "p",
+   "x": "If you do not know whether the new value is smaller or larger than the old one, compare it with its parent. If it is smaller than its parent, sift up. Otherwise sift down. At most one of the two has anything to do."
+  },
+  {
+   "t": "h",
+   "x": "Insert and extract"
+  },
+  {
+   "t": "p",
+   "x": "Both operations follow the same plan: first keep the **shape** right (a complete tree with no gaps), then repair the **order** with one sift."
+  },
+  {
+   "t": "p",
+   "x": "**Insert.** The only place a new node can go without leaving a gap is the end of the list. Append it there, then sift it up. Here is 1 going into the heap from before:"
+  },
+  {
+   "t": "table",
+   "head": [
+    "Step",
+    "List",
+    "What happens"
+   ],
+   "rows": [
+    [
+     "append",
+     "[2, 5, 3, 9, 6, 8, 4, 1]",
+     "1 is at index 7, its parent is 9 at index 3"
+    ],
+    [
+     "swap",
+     "[2, 5, 3, 1, 6, 8, 4, 9]",
+     "1 < 9; the new parent is 5 at index 1"
+    ],
+    [
+     "swap",
+     "[2, 1, 3, 5, 6, 8, 4, 9]",
+     "1 < 5; the new parent is 2 at index 0"
+    ],
+    [
+     "swap",
+     "[1, 2, 3, 5, 6, 8, 4, 9]",
+     "1 < 2; now at the root, stop"
+    ]
+   ]
+  },
+  {
+   "t": "p",
+   "x": "**Extract.** The value to return is at index 0, but removing it would leave a hole at the top, and `pop(0)` would shift every item and scramble the tree. Instead, swap the root with the **last** item, pop the old root off the end, and sift the new root down:"
+  },
+  {
+   "t": "table",
+   "head": [
+    "Step",
+    "List",
+    "What happens"
+   ],
+   "rows": [
+    [
+     "swap and pop",
+     "[9, 2, 3, 5, 6, 8, 4]",
+     "1 is out; 9 is now at the root"
+    ],
+    [
+     "swap",
+     "[2, 9, 3, 5, 6, 8, 4]",
+     "the smaller child of 9 is 2"
+    ],
+    [
+     "swap",
+     "[2, 5, 3, 9, 6, 8, 4]",
+     "the smaller child of 9 is now 5; 9 reaches a leaf, stop"
+    ]
+   ]
+  },
+  {
+   "t": "code",
+   "x": "def insert(a, x):\n    a.append(x)\n    i = len(a) - 1\n    while i > 0 and a[i] < a[(i - 1) // 2]:\n        p = (i - 1) // 2\n        a[i], a[p] = a[p], a[i]\n        i = p\n\ndef extract_min(a):\n    a[0], a[-1] = a[-1], a[0]\n    smallest = a.pop()\n    i, n = 0, len(a)\n    while 2 * i + 1 < n:\n        c = 2 * i + 1\n        if c + 1 < n and a[c + 1] < a[c]:\n            c += 1\n        if a[i] <= a[c]:\n            break\n        a[i], a[c] = a[c], a[i]\n        i = c\n    return smallest\n\nheap = []\nfor x in [6, 2, 8, 1, 5]:\n    insert(heap, x)\n    print(\"insert\", x, heap)\nwhile heap:\n    print(\"extract\", extract_min(heap), heap)",
+   "out": "insert 6 [6]\ninsert 2 [2, 6]\ninsert 8 [2, 6, 8]\ninsert 1 [1, 2, 8, 6]\ninsert 5 [1, 2, 8, 6, 5]\nextract 1 [2, 5, 8, 6]\nextract 2 [5, 6, 8]\nextract 5 [6, 8]\nextract 6 [8]\nextract 8 []"
+  },
+  {
+   "t": "p",
+   "x": "The values come out in ascending order, although the list in the middle was never fully sorted. Insert and extract each walk one path, so both are `O(log n)`. Peek just reads `a[0]`, which is `O(1)`."
+  },
+  {
+   "t": "note",
+   "k": "perf",
+   "x": "`append` is `O(1)` **amortised**: now and then Python has to move the list to a bigger block of memory, which costs `O(n)`, but that is so rare that the average over many appends is constant. So insert is `O(log n)` amortised, and people simply say `O(log n)`."
+  },
+  {
+   "t": "h",
+   "x": "Building a heap in O(n)"
+  },
+  {
+   "t": "p",
+   "x": "You have a list in any order and want to turn it into a heap. The simple way is to insert the values one at a time. Each insert may climb all the way to the root, so in the worst case (a list in descending order) the total is `O(n log n)`."
+  },
+  {
+   "t": "p",
+   "x": "There is a faster way, called **bottom-up** building. Treat the list as a tree that is already the right shape and repair it from the bottom. A leaf is a valid heap on its own, so skip all of them. Start at the last parent, index `n // 2 - 1`, sift it down, and move left one index at a time until you reach the root."
+  },
+  {
+   "t": "p",
+   "x": "Why is it correct? When you reach index `i`, its children have larger indexes, so both subtrees below it have been repaired already. Only the value at `i` can be out of place, and one sift down fixes exactly that. Here is `[9, 8, 7, 6, 5, 4, 3]`, whose last parent is at index 2:"
+  },
+  {
+   "t": "table",
+   "head": [
+    "Index",
+    "Value",
+    "List after its sift down"
+   ],
+   "rows": [
+    [
+     "2",
+     "7",
+     "[9, 8, 3, 6, 5, 4, 7]"
+    ],
+    [
+     "1",
+     "8",
+     "[9, 5, 3, 6, 8, 4, 7]"
+    ],
+    [
+     "0",
+     "9",
+     "[3, 5, 4, 6, 8, 9, 7]"
+    ]
+   ]
+  },
+  {
+   "t": "p",
+   "x": "Now count the swaps of both ways on lists in descending order, which is the worst case for both:"
+  },
+  {
+   "t": "code",
+   "x": "def by_inserting(a):\n    swaps = 0\n    for end in range(1, len(a)):\n        i = end\n        while i > 0 and a[i] < a[(i - 1) // 2]:\n            p = (i - 1) // 2\n            a[i], a[p] = a[p], a[i]\n            i = p\n            swaps += 1\n    return swaps\n\ndef bottom_up(a):\n    swaps, n = 0, len(a)\n    for start in range(n // 2 - 1, -1, -1):\n        i = start\n        while 2 * i + 1 < n:\n            c = 2 * i + 1\n            if c + 1 < n and a[c + 1] < a[c]:\n                c += 1\n            if a[i] <= a[c]:\n                break\n            a[i], a[c] = a[c], a[i]\n            i = c\n            swaps += 1\n    return swaps\n\nfor n in [7, 1023, 65535]:\n    print(n, by_inserting(list(range(n, 0, -1))),\n          bottom_up(list(range(n, 0, -1))))",
+   "out": "7 10 4\n1023 8194 1013\n65535 917506 65519",
+   "cap": "Each line: n, swaps when inserting one by one, swaps when building bottom-up."
+  },
+  {
+   "t": "p",
+   "x": "Bottom-up never makes as many as `n` swaps, however large the list. The reason is **where the nodes are**. Half of all the nodes are leaves, a quarter are one level above them, an eighth are two levels above, and so on. Inserting makes the many nodes at the bottom climb the whole height. Sifting down makes those many nodes do almost nothing, and only the few nodes at the top can travel far."
+  },
+  {
+   "t": "table",
+   "head": [
+    "Height above the leaves",
+    "Nodes, about",
+    "Most swaps each",
+    "Total, about"
+   ],
+   "rows": [
+    [
+     "0 (leaves)",
+     "n/2",
+     "0",
+     "0"
+    ],
+    [
+     "1",
+     "n/4",
+     "1",
+     "n/4"
+    ],
+    [
+     "2",
+     "n/8",
+     "2",
+     "2n/8"
+    ],
+    [
+     "3",
+     "n/16",
+     "3",
+     "3n/16"
+    ],
+    [
+     "...",
+     "...",
+     "...",
+     "..."
+    ]
+   ]
+  },
+  {
+   "t": "p",
+   "x": "Add up the last column: `n/2 * (1/2 + 2/4 + 3/8 + 4/16 + ...)`. The sum in the brackets looks as if it could grow for ever, but it is exactly 2. To see it, split it into rows: `1/2 + 1/4 + 1/8 + ...` is 1, then `1/4 + 1/8 + ...` is 1/2, then `1/8 + ...` is 1/4, and those row totals 1 + 1/2 + 1/4 + ... come to 2. So the whole build makes about `n/2 * 2 = n` swaps at most. That is `O(n)`, not `O(n log n)`."
+  },
+  {
+   "t": "note",
+   "k": "ask",
+   "x": "\"Why is building a heap `O(n)` when each sift is `O(log n)`?\" is a favourite question. A good short answer: `n` times `log n` is a true upper limit, but a loose one. Most nodes are near the bottom and can only sink a step or two, and the sum of all those heights is less than `n`."
+  },
+  {
+   "t": "h",
+   "x": "Heap sort"
+  },
+  {
+   "t": "p",
+   "x": "A heap hands out its values in order, so it can sort. Push everything into a min heap, pop everything out, and you have an ascending list in `O(n log n)` time, at the price of a second list. **Heap sort** does the same inside the original list by using a **max** heap."
+  },
+  {
+   "t": "ul",
+   "x": [
+    "Build a max heap from the whole list, bottom-up.",
+    "The largest value is at index 0, and it belongs at the end. Swap it with the last item of the heap.",
+    "The heap is now one item shorter. Sift the new root down, making sure not to touch the sorted part at the end.",
+    "Repeat until one item is left."
+   ],
+   "ord": true
+  },
+  {
+   "t": "code",
+   "x": "def sift_down_max(a, i, n):\n    while 2 * i + 1 < n:\n        c = 2 * i + 1\n        if c + 1 < n and a[c + 1] > a[c]:\n            c += 1                 # the larger child\n        if a[i] >= a[c]:\n            break\n        a[i], a[c] = a[c], a[i]\n        i = c\n\na = [4, 1, 7, 3, 5]\nn = len(a)\nfor i in range(n // 2 - 1, -1, -1):\n    sift_down_max(a, i, n)\nprint(\"max heap\", a)\nfor end in range(n - 1, 0, -1):\n    a[0], a[end] = a[end], a[0]\n    sift_down_max(a, 0, end)\n    print(\"heap\", a[:end], \"sorted\", a[end:])",
+   "out": "max heap [7, 5, 4, 3, 1]\nheap [5, 3, 4, 1] sorted [7]\nheap [4, 3, 1] sorted [5, 7]\nheap [3, 1] sorted [4, 5, 7]\nheap [1] sorted [3, 4, 5, 7]",
+   "cap": "The heap shrinks from the left while the sorted part grows on the right."
+  },
+  {
+   "t": "p",
+   "x": "Why a max heap for ascending order? The free place opens up at the **end** of the list, and the end is where the largest values belong. With a min heap you would be putting the smallest value last, which gives descending order."
+  },
+  {
+   "t": "p",
+   "x": "**Cost.** Building takes `O(n)`. Then there are `n - 1` sifts of at most `log2 n` steps each, so the total is `O(n log n)` in the worst case. The extra space is `O(1)`, because everything happens by swapping. Compare that with the other fast sorts: merge sort needs `O(n)` extra space, and quick sort can drop to `O(n²)` on unlucky pivots."
+  },
+  {
+   "t": "note",
+   "k": "gotcha",
+   "x": "Heap sort is not **stable**: equal items can come out in a different order from the one they went in with, because the long swaps jump over them. It is also usually slower in practice than Python's built-in sort, which is stable and very well tuned. Know heap sort for the idea and the `O(1)` space; use `sorted` in real code."
+  },
+  {
+   "t": "h",
+   "x": "Python's heapq in practice"
+  },
+  {
+   "t": "p",
+   "x": "You will rarely write sifts by hand outside an interview. The `heapq` module works on an ordinary list and always treats it as a **min heap**. It has no class of its own: you keep the list, and pass it to the functions."
+  },
+  {
+   "t": "table",
+   "head": [
+    "Call",
+    "What it does",
+    "Time"
+   ],
+   "rows": [
+    [
+     "heapq.heapify(a)",
+     "turns the list into a heap, in place",
+     "O(n)"
+    ],
+    [
+     "a[0]",
+     "the smallest item, without removing it",
+     "O(1)"
+    ],
+    [
+     "heapq.heappush(a, x)",
+     "inserts x",
+     "O(log n)"
+    ],
+    [
+     "heapq.heappop(a)",
+     "removes and returns the smallest",
+     "O(log n)"
+    ],
+    [
+     "heapq.heappushpop(a, x)",
+     "pushes x, then pops the smallest",
+     "O(log n)"
+    ],
+    [
+     "heapq.heapreplace(a, x)",
+     "pops the smallest, then pushes x",
+     "O(log n)"
+    ],
+    [
+     "heapq.nlargest(k, a)",
+     "the k largest, largest first",
+     "O(n log k)"
+    ],
+    [
+     "heapq.nsmallest(k, a)",
+     "the k smallest, smallest first",
+     "O(n log k)"
+    ]
+   ]
+  },
+  {
+   "t": "p",
+   "x": "**A max heap by negation.** If `a > b` then `-a < -b`, so storing negative numbers turns the order round. Put a minus sign on every value as it goes in, and another as it comes out."
+  },
+  {
+   "t": "code",
+   "x": "import heapq\n\nnums = [5, 1, 8, 3]\nheap = [-x for x in nums]\nheapq.heapify(heap)\nprint(\"largest:\", -heap[0])\nheapq.heappush(heap, -9)\nprint(\"out:\", [-heapq.heappop(heap) for _ in range(5)])",
+   "out": "largest: 8\nout: [9, 8, 5, 3, 1]"
+  },
+  {
+   "t": "note",
+   "k": "tip",
+   "x": "Python 3.14 adds max heap versions of these functions, such as `heapq.heappush_max` and `heapq.heappop_max`. Older versions do not have them, and the code runner here uses an older one, so this sheet uses negation. It works everywhere, and interviewers expect it."
+  },
+  {
+   "t": "p",
+   "x": "**Tuples: a priority with something attached.** Heaps usually carry more than a number, for example a job with its priority. Push a tuple with the priority first. Python compares tuples from left to right: the first items decide, and only if they are equal does it look at the second items."
+  },
+  {
+   "t": "p",
+   "x": "That second comparison can cause trouble. If two priorities are equal and the next items cannot be compared, such as two dictionaries or two objects of your own class, Python raises a `TypeError`. The usual cure is a counter in the middle. It is different for every item, so the comparison never gets past it, and it has a pleasant side effect: equal priorities come out in the order they went in."
+  },
+  {
+   "t": "code",
+   "x": "import heapq\nfrom itertools import count\n\njobs = [(2, {\"name\": \"write\"}), (1, {\"name\": \"plan\"}),\n        (2, {\"name\": \"draw\"})]\n\nheap = []\ntry:\n    for job in jobs:\n        heapq.heappush(heap, job)\nexcept TypeError as e:\n    print(\"failed with\", type(e).__name__)\n\nheap, order = [], count()\nfor priority, info in jobs:\n    heapq.heappush(heap, (priority, next(order), info))\nwhile heap:\n    priority, _, info = heapq.heappop(heap)\n    print(priority, info[\"name\"])",
+   "out": "1 plan\n2 write\n2 draw",
+   "cap": "Two jobs share priority 2, so without the counter Python tries to compare the dictionaries."
+  },
+  {
+   "t": "p",
+   "x": "**Push and pop in one step.** `heappushpop` and `heapreplace` each do a push and a pop with a single sift, so they are quicker than two separate calls. The difference is the order. `heappushpop` pushes first, so it may hand `x` straight back. `heapreplace` pops first, so what it returns may be **larger** than the `x` you put in. It also needs a heap that is not empty."
+  },
+  {
+   "t": "guess",
+   "code": "import heapq\n\na = [3, 5, 8]\nb = [3, 5, 8]\nprint(heapq.heappushpop(a, 1), a)\nprint(heapq.heapreplace(b, 1), b)",
+   "out": "1 [3, 5, 8]\n3 [1, 5, 8]",
+   "why": "`heappushpop` adds 1 first, and 1 is then the smallest, so it comes straight back and the heap is unchanged. `heapreplace` removes 3 first and then adds 1, so 3 is returned and 1 stays in the heap."
+  },
+  {
+   "t": "note",
+   "k": "gotcha",
+   "x": "Only change the list through `heapq` functions. A plain `heap.append(x)`, `heap.remove(x)` or `heap[3] = x` can break the rule without any error, and later pops will return wrong values. Printing the list is fine, but do not expect it to look sorted."
+  },
+  {
+   "t": "h",
+   "x": "The size-k heap for the kth largest"
+  },
+  {
+   "t": "p",
+   "x": "Which value is the kth largest in a list? Sorting answers it, but also puts in order thousands of values nobody asked about. Instead, scan the list once and keep **only the k largest values seen so far**."
+  },
+  {
+   "t": "p",
+   "x": "The surprise is that they belong in a **min** heap. The value you need to find quickly is the weakest of your k, because it is the one to throw out when something better comes along. In a min heap, the weakest is at the root. After the whole scan, the heap holds the k largest values and the root is the smallest of those, which is exactly the kth largest."
+  },
+  {
+   "t": "code",
+   "x": "import heapq\n\ndef kth_largest(nums, k):\n    heap = []\n    for x in nums:\n        if len(heap) < k:\n            heapq.heappush(heap, x)\n            step = \"add\"\n        elif x > heap[0]:\n            out = heapq.heapreplace(heap, x)\n            step = f\"add, drop {out}\"\n        else:\n            step = \"skip\"\n        print(x, step, sorted(heap))\n    return heap[0]\n\nprint(\"answer\", kth_largest([4, 9, 2, 7, 8, 1], 3))",
+   "out": "4 add [4]\n9 add [4, 9]\n2 add [2, 4, 9]\n7 add, drop 2 [4, 7, 9]\n8 add, drop 4 [7, 8, 9]\n1 skip [7, 8, 9]\nanswer 7",
+   "cap": "The heap is printed in sorted order to make it easier to read."
+  },
+  {
+   "t": "p",
+   "x": "The fact that stays true after every step (the **invariant**) is: the heap holds the k largest of the values read so far. A value that is not above the root cannot be among the k largest, since k values at least as large are already there, so skipping it is safe."
+  },
+  {
+   "t": "p",
+   "x": "**Cost.** There are `n` values and each costs at most one sift in a heap of `k` items: `O(n log k)` time and `O(k)` space. When `k` is small, that is close to a single plain scan. It also works when the values arrive one at a time and you can never hold them all."
+  },
+  {
+   "t": "note",
+   "k": "tip",
+   "x": "Remember it as the opposite of what you expect: for the k **largest**, use a **min** heap; for the k **smallest**, use a **max** heap. The root is the one at risk of being dropped."
+  },
+  {
+   "t": "h",
+   "x": "Quickselect: partition instead of a heap"
+  },
+  {
+   "t": "p",
+   "x": "There is one more way to find the kth largest, borrowed from quick sort. Pick a value from the list, the **pivot**, and **partition** the list around it: larger values to the front, values equal to the pivot in the middle, smaller values to the back. In descending order the kth largest belongs at index `k - 1`. Now look at which of the three groups covers that index:"
+  },
+  {
+   "t": "ul",
+   "x": [
+    "If it is in the middle group, the pivot is the answer.",
+    "If it is in the front group, forget everything else and repeat there.",
+    "If it is in the back group, repeat there."
+   ]
+  },
+  {
+   "t": "p",
+   "x": "Quick sort has to handle both sides. **Quickselect** follows only one, and that is the saving."
+  },
+  {
+   "t": "code",
+   "x": "def partition(a, lo, hi, pivot):\n    # larger | equal | smaller, inside a[lo..hi]\n    i = j = lo\n    end = hi\n    while j <= end:\n        if a[j] > pivot:\n            a[i], a[j] = a[j], a[i]\n            i += 1\n            j += 1\n        elif a[j] < pivot:\n            a[j], a[end] = a[end], a[j]\n            end -= 1\n        else:\n            j += 1\n    return i, end          # where the equal group sits\n\na = [4, 9, 2, 7, 8, 1, 7]\nfirst, last = partition(a, 0, len(a) - 1, 7)\nprint(a[:first], a[first:last + 1], a[last + 1:])",
+   "out": "[9, 8] [7, 7] [1, 2, 4]",
+   "cap": "With pivot 7, the two 7s land at indexes 2 and 3, so 7 is both the 3rd and the 4th largest."
+  },
+  {
+   "t": "p",
+   "x": "**Cost.** If each pivot lands somewhere near the middle, the part left to search shrinks to about half each time: `n + n/2 + n/4 + ...`, which is less than `2n`. So the average is `O(n)`. If every pivot is the worst possible, only one value is removed each time and the total is `O(n²)`. Picking the pivot **at random** means no particular input is bad: on every list the expected cost is `O(n)`, and a very slow run needs very bad luck. Keeping equal values in a middle group matters too, because without it a list of identical values would always cost `O(n²)`."
+  },
+  {
+   "t": "h",
+   "x": "Heap, sorting or a search tree"
+  },
+  {
+   "t": "p",
+   "x": "All three keep things in order, so it is worth being clear about when a heap is the best choice. The search tree row assumes a balanced BST."
+  },
+  {
+   "t": "table",
+   "head": [
+    "Need",
+    "Heap",
+    "Sorted list",
+    "Balanced BST"
+   ],
+   "rows": [
+    [
+     "Build from n values",
+     "O(n)",
+     "O(n log n)",
+     "O(n log n)"
+    ],
+    [
+     "See the smallest",
+     "O(1)",
+     "O(1)",
+     "O(log n)"
+    ],
+    [
+     "Insert a value",
+     "O(log n)",
+     "O(n)",
+     "O(log n)"
+    ],
+    [
+     "Remove the smallest",
+     "O(log n)",
+     "O(1) if it is at the end",
+     "O(log n)"
+    ],
+    [
+     "Search for any value",
+     "O(n)",
+     "O(log n)",
+     "O(log n)"
+    ],
+    [
+     "All values in order",
+     "O(n log n)",
+     "O(n)",
+     "O(n)"
+    ]
+   ]
+  },
+  {
+   "t": "ul",
+   "x": [
+    "The data does not change and you want everything in order: **sort it once**.",
+    "Values keep arriving and you only ever need the smallest or the largest: **use a heap**.",
+    "You also need to search, or to delete any value, or to ask for the next larger one: **use a BST**, or in Python a sorted list with `bisect`.",
+    "You want one item by rank from a list that does not change: **quickselect**, or a size-k heap when `k` is small."
+   ]
+  },
+  {
+   "t": "note",
+   "k": "gotcha",
+   "x": "A heap cannot search. `x in heap` looks at every item, and there is no quick way to remove a value from the middle without knowing its index. If a problem needs that, look at the lazy deletion idea in the next section."
+  },
+  {
+   "t": "p",
+   "x": "Now build it yourself. The drills begin with the repair move that everything else depends on. Draw the tree for the first example of each one before you write code. When something goes wrong, print the list after every swap and compare it with your drawing."
+  },
+  {
+   "t": "drill",
+   "lvl": "easy",
+   "title": "Heapify algorithm",
+   "tag": "sift up and down",
+   "stmt": "`heap` is a list that is a valid **min heap** with at least one value, and `i` is a valid index. Write `heapify_at(heap, i, val)` that stores `val` at index `i`, repairs the heap in place and returns the same list. Use this exact repair, so that the answer is unique: while the value is smaller than its parent, swap it with the parent; if it did not move up, then while it is larger than its smaller child, swap it with that child. If both children are equal, use the left one.",
+   "ex": "heap = [2, 5, 3, 9, 6, 8, 4], i = 4, val = 1  ->  [1, 2, 3, 9, 5, 8, 4]\nheap = [2, 5, 3, 9, 6, 8, 4], i = 0, val = 7  ->  [3, 5, 4, 9, 6, 8, 7]\nheap = [1, 2, 3], i = 1, val = 2  ->  [1, 2, 3]",
+   "hint": "Only one link can be wrong at first: the one above `i`, or one of the two below. Which neighbour do you need to look at to know the direction?",
+   "approaches": [
+    {
+     "name": "Repair the whole heap",
+     "idea": "Store the value, then pretend nothing is known about the list: sift every parent down, from the last one back to the root. Everything that was already fine stays where it is.",
+     "code": "def heapify_at(heap, i, val):\n    heap[i] = val\n    n = len(heap)\n    for j in range(n // 2 - 1, -1, -1):\n        while 2 * j + 1 < n:\n            c = 2 * j + 1\n            if c + 1 < n and heap[c + 1] < heap[c]:\n                c += 1\n            if heap[j] <= heap[c]:\n                break\n            heap[j], heap[c] = heap[c], heap[j]\n            j = c\n    return heap",
+     "time": "O(n)",
+     "space": "O(1)",
+     "why": "All `n // 2` parents are checked, although only the ones on a single path can need a change, so the time is `O(n)`. The swaps happen inside the list and only a few indexes are stored, so the extra space is `O(1)`.",
+     "test": "import heapq\nimport random\n\nassert heapify_at([2, 5, 3, 9, 6, 8, 4], 4, 1) == [1, 2, 3, 9, 5, 8, 4]\nassert heapify_at([2, 5, 3, 9, 6, 8, 4], 0, 7) == [3, 5, 4, 9, 6, 8, 7]\nassert heapify_at([1, 2, 3], 1, 2) == [1, 2, 3]\nassert heapify_at([5], 0, -3) == [-3]\nassert heapify_at([1, 4], 0, 9) == [4, 9]\nassert heapify_at([1, 4], 1, 0) == [0, 1]\nassert heapify_at([1, 3, 3, 5, 6, 7, 8], 0, 4) == [3, 4, 3, 5, 6, 7, 8]\nassert heapify_at([1, 3, 3, 5, 6, 7, 8], 0, 9) == [3, 5, 3, 9, 6, 7, 8]\n\ndef _spec(heap, i, val):\n    a = {j + 1: v for j, v in enumerate(heap)}\n    i += 1\n    a[i] = val\n    if i > 1 and a[i // 2] > val:\n        while i > 1 and a[i // 2] > val:\n            a[i], a[i // 2] = a[i // 2], val\n            i //= 2\n    else:\n        while True:\n            kids = [(a[c], c) for c in (2 * i, 2 * i + 1) if c in a]\n            if not kids or min(kids)[0] >= val:\n                break\n            v, c = min(kids)\n            a[i], a[c] = v, val\n            i = c\n    return [a[j] for j in range(1, len(a) + 1)]\n\n_rng = random.Random(1)\nfor _ in range(300):\n    _a = [_rng.randint(0, 20) for _ in range(_rng.randint(1, 30))]\n    heapq.heapify(_a)\n    _i, _v = _rng.randrange(len(_a)), _rng.randint(-5, 25)\n    _want = _spec(_a, _i, _v)\n    _got = heapify_at(_a, _i, _v)\n    assert _got == _want and _got is _a\n    assert all(_got[(j - 1) // 2] <= _got[j] for j in range(1, len(_got)))"
+    },
+    {
+     "name": "Recursive sift",
+     "idea": "Only the changed value can be out of place. If it is smaller than its parent, swap and call the function again at the parent. Otherwise, if a child is smaller, swap with the smaller child and call again there.",
+     "code": "def heapify_at(heap, i, val):\n    heap[i] = val\n    p = (i - 1) // 2\n    if i > 0 and val < heap[p]:\n        heap[i] = heap[p]\n        return heapify_at(heap, p, val)\n    c = 2 * i + 1\n    if c + 1 < len(heap) and heap[c + 1] < heap[c]:\n        c += 1\n    if c < len(heap) and heap[c] < val:\n        heap[i] = heap[c]\n        return heapify_at(heap, c, val)\n    return heap",
+     "time": "O(log n)",
+     "space": "O(log n)",
+     "why": "Each call moves the value one level, always in the same direction, and a heap of `n` values has about `log2 n` levels. The rest of the heap is never touched, which is the gain over repairing everything. Every call waits for the next one, so the call stack also holds up to `O(log n)` frames.",
+     "test": "import heapq\nimport random\n\nassert heapify_at([2, 5, 3, 9, 6, 8, 4], 4, 1) == [1, 2, 3, 9, 5, 8, 4]\nassert heapify_at([2, 5, 3, 9, 6, 8, 4], 0, 7) == [3, 5, 4, 9, 6, 8, 7]\nassert heapify_at([1, 2, 3], 1, 2) == [1, 2, 3]\nassert heapify_at([5], 0, -3) == [-3]\nassert heapify_at([1, 4], 0, 9) == [4, 9]\nassert heapify_at([1, 4], 1, 0) == [0, 1]\nassert heapify_at([1, 3, 3, 5, 6, 7, 8], 0, 4) == [3, 4, 3, 5, 6, 7, 8]\nassert heapify_at([1, 3, 3, 5, 6, 7, 8], 0, 9) == [3, 5, 3, 9, 6, 7, 8]\n\ndef _spec(heap, i, val):\n    a = {j + 1: v for j, v in enumerate(heap)}\n    i += 1\n    a[i] = val\n    if i > 1 and a[i // 2] > val:\n        while i > 1 and a[i // 2] > val:\n            a[i], a[i // 2] = a[i // 2], val\n            i //= 2\n    else:\n        while True:\n            kids = [(a[c], c) for c in (2 * i, 2 * i + 1) if c in a]\n            if not kids or min(kids)[0] >= val:\n                break\n            v, c = min(kids)\n            a[i], a[c] = v, val\n            i = c\n    return [a[j] for j in range(1, len(a) + 1)]\n\n_rng = random.Random(1)\nfor _ in range(300):\n    _a = [_rng.randint(0, 20) for _ in range(_rng.randint(1, 30))]\n    heapq.heapify(_a)\n    _i, _v = _rng.randrange(len(_a)), _rng.randint(-5, 25)\n    _want = _spec(_a, _i, _v)\n    _got = heapify_at(_a, _i, _v)\n    assert _got == _want and _got is _a\n    assert all(_got[(j - 1) // 2] <= _got[j] for j in range(1, len(_got)))"
+    },
+    {
+     "name": "Sift with two loops",
+     "idea": "The same walk without recursion. One loop moves the value up while its parent is larger. A second loop moves it down while a child is smaller. At most one of the two loops does any swaps.",
+     "code": "def heapify_at(heap, i, val):\n    heap[i] = val\n    n = len(heap)\n    while i > 0 and heap[i] < heap[(i - 1) // 2]:\n        p = (i - 1) // 2\n        heap[i], heap[p] = heap[p], heap[i]\n        i = p\n    while 2 * i + 1 < n:\n        c = 2 * i + 1\n        if c + 1 < n and heap[c + 1] < heap[c]:\n            c += 1                # the smaller child\n        if heap[i] <= heap[c]:\n            break\n        heap[i], heap[c] = heap[c], heap[i]\n        i = c\n    return heap",
+     "time": "O(log n)",
+     "space": "O(1)",
+     "why": "At most one swap per level, so `O(log n)` time. After moving up, the second loop stops at its first check, because the value is smaller than everything below it. There is no call stack now, only a few indexes, so the extra space drops from `O(log n)` to `O(1)`.",
+     "test": "import heapq\nimport random\n\nassert heapify_at([2, 5, 3, 9, 6, 8, 4], 4, 1) == [1, 2, 3, 9, 5, 8, 4]\nassert heapify_at([2, 5, 3, 9, 6, 8, 4], 0, 7) == [3, 5, 4, 9, 6, 8, 7]\nassert heapify_at([1, 2, 3], 1, 2) == [1, 2, 3]\nassert heapify_at([5], 0, -3) == [-3]\nassert heapify_at([1, 4], 0, 9) == [4, 9]\nassert heapify_at([1, 4], 1, 0) == [0, 1]\nassert heapify_at([1, 3, 3, 5, 6, 7, 8], 0, 4) == [3, 4, 3, 5, 6, 7, 8]\nassert heapify_at([1, 3, 3, 5, 6, 7, 8], 0, 9) == [3, 5, 3, 9, 6, 7, 8]\n\ndef _spec(heap, i, val):\n    a = {j + 1: v for j, v in enumerate(heap)}\n    i += 1\n    a[i] = val\n    if i > 1 and a[i // 2] > val:\n        while i > 1 and a[i // 2] > val:\n            a[i], a[i // 2] = a[i // 2], val\n            i //= 2\n    else:\n        while True:\n            kids = [(a[c], c) for c in (2 * i, 2 * i + 1) if c in a]\n            if not kids or min(kids)[0] >= val:\n                break\n            v, c = min(kids)\n            a[i], a[c] = v, val\n            i = c\n    return [a[j] for j in range(1, len(a) + 1)]\n\n_rng = random.Random(1)\nfor _ in range(300):\n    _a = [_rng.randint(0, 20) for _ in range(_rng.randint(1, 30))]\n    heapq.heapify(_a)\n    _i, _v = _rng.randrange(len(_a)), _rng.randint(-5, 25)\n    _want = _spec(_a, _i, _v)\n    _got = heapify_at(_a, _i, _v)\n    assert _got == _want and _got is _a\n    assert all(_got[(j - 1) // 2] <= _got[j] for j in range(1, len(_got)))"
+    }
+   ],
+   "takeaway": "A heap is repaired by moving one value along one path, so fixing a single change costs `O(log n)`, never `O(n)`.",
+   "bench": "def bench(n):\n    \"\"\"n: number of values in the heap\"\"\"\n    down = list(range(n))\n    up = list(range(n))\n    return [lambda: heapify_at(down, 0, 2 * n),\n            lambda: heapify_at(up, n - 1, -1)]"
+  },
+  {
+   "t": "drill",
+   "lvl": "medium",
+   "title": "Build a heap from an array",
+   "tag": "bottom-up build",
+   "stmt": "Write `build_min_heap(nums)` that rearranges the list `nums` in place so that it becomes a **min heap**, and returns the same list. Any valid min heap of the same values is accepted. Do not use `heapq`. The list may be empty and may hold repeated values. The tests use a helper `is_heap_of(out, nums)`, which is `True` when `out` is a min heap holding exactly the values of `nums`.",
+   "ex": "nums = [5, 2]  ->  [2, 5]\nnums = [4, 4, 1]  ->  [1, 4, 4]\nnums = [9, 4, 7, 1, -2, 6, 5]  ->  [-2, 1, 5, 9, 4, 6, 7] is one valid answer",
+   "hint": "The leaves are already heaps of one value. Which is the first node, counting from the end, that could be wrong?",
+   "approaches": [
+    {
+     "name": "Sort it",
+     "idea": "A list in ascending order is always a min heap, because a parent comes before its children in the list. So just sort.",
+     "code": "def build_min_heap(nums):\n    nums.sort()\n    return nums",
+     "time": "O(n log n)",
+     "space": "O(n)",
+     "why": "Sorting `n` values costs `O(n log n)`. Python's sort works inside the list but may borrow a temporary list of up to about `n / 2` items, so the extra space is `O(n)`. It does more than was asked: a heap does not need full order.",
+     "test": "import random\n\ndef is_heap_of(out, nums):\n    # True if out is a min heap holding the values of nums\n    ok = all(out[(i - 1) // 2] <= out[i]\n             for i in range(1, len(out)))\n    return ok and sorted(out) == sorted(nums)\n\n\nassert build_min_heap([5, 2]) == [2, 5]\nassert build_min_heap([4, 4, 1]) == [1, 4, 4]\nassert is_heap_of(build_min_heap([9, 4, 7, 1, -2, 6, 5]), [9, 4, 7, 1, -2, 6, 5]) == True\nassert build_min_heap([]) == []\nassert build_min_heap([3]) == [3]\nassert build_min_heap([2, 2, 2, 2]) == [2, 2, 2, 2]\n_a = [3, 1, 2]\nassert build_min_heap(_a) is _a\n\n_rng = random.Random(1)\nfor _ in range(200):\n    _a = [_rng.randint(-20, 20) for _ in range(_rng.randint(0, 40))]\n    assert is_heap_of(build_min_heap(_a[:]), _a)\nfor _a in (list(range(500)), list(range(500, 0, -1))):\n    assert is_heap_of(build_min_heap(_a[:]), _a)"
+    },
+    {
+     "name": "Insert one by one",
+     "idea": "Let the front of the list be the heap. Take the next value into it and sift it up, until the whole list has joined.",
+     "code": "def build_min_heap(nums):\n    for end in range(1, len(nums)):\n        i = end\n        while i > 0:\n            p = (i - 1) // 2\n            if nums[i] >= nums[p]:\n                break\n            nums[i], nums[p] = nums[p], nums[i]\n            i = p\n    return nums",
+     "time": "O(n log n)",
+     "space": "O(1)",
+     "why": "In the worst case, a list in descending order, every value climbs to the root. Half of the values join at the bottom level and climb about `log2 n` steps each, so the total is `O(n log n)`. Everything is done by swapping inside the list, so the extra space is now `O(1)`.",
+     "test": "import random\n\ndef is_heap_of(out, nums):\n    # True if out is a min heap holding the values of nums\n    ok = all(out[(i - 1) // 2] <= out[i]\n             for i in range(1, len(out)))\n    return ok and sorted(out) == sorted(nums)\n\n\nassert build_min_heap([5, 2]) == [2, 5]\nassert build_min_heap([4, 4, 1]) == [1, 4, 4]\nassert is_heap_of(build_min_heap([9, 4, 7, 1, -2, 6, 5]), [9, 4, 7, 1, -2, 6, 5]) == True\nassert build_min_heap([]) == []\nassert build_min_heap([3]) == [3]\nassert build_min_heap([2, 2, 2, 2]) == [2, 2, 2, 2]\n_a = [3, 1, 2]\nassert build_min_heap(_a) is _a\n\n_rng = random.Random(1)\nfor _ in range(200):\n    _a = [_rng.randint(-20, 20) for _ in range(_rng.randint(0, 40))]\n    assert is_heap_of(build_min_heap(_a[:]), _a)\nfor _a in (list(range(500)), list(range(500, 0, -1))):\n    assert is_heap_of(build_min_heap(_a[:]), _a)"
+    },
+    {
+     "name": "Bottom-up sift down",
+     "idea": "Skip the leaves. From the last parent back to the root, sift each value down. By the time you reach a node, both subtrees under it are already heaps.",
+     "code": "def build_min_heap(nums):\n    n = len(nums)\n    for start in range(n // 2 - 1, -1, -1):\n        i = start\n        while 2 * i + 1 < n:\n            c = 2 * i + 1\n            if c + 1 < n and nums[c + 1] < nums[c]:\n                c += 1            # the smaller child\n            if nums[i] <= nums[c]:\n                break\n            nums[i], nums[c] = nums[c], nums[i]\n            i = c\n    return nums",
+     "time": "O(n)",
+     "space": "O(1)",
+     "why": "A node can sink only as far as its own height. About `n/4` nodes can sink 1 step, `n/8` can sink 2, `n/16` can sink 3, and so on, and those add up to fewer than `n` swaps: `O(n)`. Only indexes are stored, so the extra space is `O(1)`. Compared with inserting, the long walks belong to the few nodes at the top instead of the many at the bottom.",
+     "test": "import random\n\ndef is_heap_of(out, nums):\n    # True if out is a min heap holding the values of nums\n    ok = all(out[(i - 1) // 2] <= out[i]\n             for i in range(1, len(out)))\n    return ok and sorted(out) == sorted(nums)\n\n\nassert build_min_heap([5, 2]) == [2, 5]\nassert build_min_heap([4, 4, 1]) == [1, 4, 4]\nassert is_heap_of(build_min_heap([9, 4, 7, 1, -2, 6, 5]), [9, 4, 7, 1, -2, 6, 5]) == True\nassert build_min_heap([]) == []\nassert build_min_heap([3]) == [3]\nassert build_min_heap([2, 2, 2, 2]) == [2, 2, 2, 2]\n_a = [3, 1, 2]\nassert build_min_heap(_a) is _a\n\n_rng = random.Random(1)\nfor _ in range(200):\n    _a = [_rng.randint(-20, 20) for _ in range(_rng.randint(0, 40))]\n    assert is_heap_of(build_min_heap(_a[:]), _a)\nfor _a in (list(range(500)), list(range(500, 0, -1))):\n    assert is_heap_of(build_min_heap(_a[:]), _a)"
+    }
+   ],
+   "takeaway": "Repairing from the bottom up lets the many low nodes do little work, and that turns `O(n log n)` into `O(n)`.",
+   "bench": "def bench(n):\n    \"\"\"n: length of nums\"\"\"\n    falling = list(range(n, 0, -1))\n    mixed = random.sample(range(10 * n), n)\n    return [lambda: build_min_heap(falling),\n            lambda: build_min_heap(mixed)]"
+  },
+  {
+   "t": "drill",
+   "lvl": "medium",
+   "title": "Implement a min heap",
+   "tag": "heap class",
+   "stmt": "Write a class `MinHeap` that starts empty, without using `heapq`. `insert(x)` adds a number. `get_min()` returns the smallest number without removing it. `extract_min()` removes the smallest number and returns it. `size()` returns how many numbers are stored. On an empty heap, `get_min` and `extract_min` return `None`. Repeated values are allowed and each copy counts.",
+   "ex": "insert(4), insert(2), insert(7), get_min()  ->  2\nextract_min()  ->  2, extract_min()  ->  4, size()  ->  1\nextract_min()  ->  7, extract_min()  ->  None",
+   "hint": "Keep the tree complete: add at the end, remove from the end. What is left to repair after each?",
+   "approaches": [
+    {
+     "name": "Unsorted list",
+     "idea": "Append new values at the end. When the smallest is wanted, look through the whole list for it.",
+     "code": "class MinHeap:\n    def __init__(self):\n        self.data = []\n\n    def insert(self, x):\n        self.data.append(x)\n\n    def get_min(self):\n        return min(self.data) if self.data else None\n\n    def extract_min(self):\n        if not self.data:\n            return None\n        x = min(self.data)\n        self.data.remove(x)\n        return x\n\n    def size(self):\n        return len(self.data)",
+     "time": "O(1) insert, O(n) get_min and extract_min",
+     "space": "O(n)",
+     "why": "`min` looks at all `n` stored values, and `remove` searches for the value and then shifts the items after it, so both reads cost `O(n)`. Insert is a single append. The list holds the `n` values.",
+     "test": "import heapq\nimport random\n\nh = MinHeap()\nh.insert(4)\nh.insert(2)\nh.insert(7)\nassert h.get_min() == 2\nassert h.extract_min() == 2\nassert h.extract_min() == 4\nassert h.size() == 1\nassert h.extract_min() == 7\nassert h.extract_min() is None\nassert h.get_min() is None\nassert h.size() == 0\nh.insert(3)\nh.insert(3)\nh.insert(-1)\nassert h.get_min() == -1 and h.size() == 3\nassert [h.extract_min() for _ in range(4)] == [-1, 3, 3, None]\n\n_rng = random.Random(1)\n_h, _ref = MinHeap(), []\nfor _ in range(1500):\n    if _rng.random() < 0.6:\n        _x = _rng.randint(-50, 50)\n        _h.insert(_x)\n        heapq.heappush(_ref, _x)\n    else:\n        assert _h.extract_min() == (heapq.heappop(_ref) if _ref else None)\n    assert _h.get_min() == (_ref[0] if _ref else None)\n    assert _h.size() == len(_ref)\n_a, _b = MinHeap(), MinHeap()\n_a.insert(1)\nassert _b.size() == 0"
+    },
+    {
+     "name": "Sorted list",
+     "idea": "Keep the list in descending order so that the smallest is always last. To insert, find the place from the end and let Python shift the items after it.",
+     "code": "class MinHeap:\n    def __init__(self):\n        self.data = []             # largest first\n\n    def insert(self, x):\n        i = len(self.data)\n        while i > 0 and self.data[i - 1] < x:\n            i -= 1\n        self.data.insert(i, x)\n\n    def get_min(self):\n        return self.data[-1] if self.data else None\n\n    def extract_min(self):\n        return self.data.pop() if self.data else None\n\n    def size(self):\n        return len(self.data)",
+     "time": "O(n) insert, O(1) get_min and extract_min",
+     "space": "O(n)",
+     "why": "Now the reads are `O(1)`, because the smallest value is at the end of the list. The work has moved into insert, which may walk past and shift all `n` values. The space is still the `n` values.",
+     "test": "import heapq\nimport random\n\nh = MinHeap()\nh.insert(4)\nh.insert(2)\nh.insert(7)\nassert h.get_min() == 2\nassert h.extract_min() == 2\nassert h.extract_min() == 4\nassert h.size() == 1\nassert h.extract_min() == 7\nassert h.extract_min() is None\nassert h.get_min() is None\nassert h.size() == 0\nh.insert(3)\nh.insert(3)\nh.insert(-1)\nassert h.get_min() == -1 and h.size() == 3\nassert [h.extract_min() for _ in range(4)] == [-1, 3, 3, None]\n\n_rng = random.Random(1)\n_h, _ref = MinHeap(), []\nfor _ in range(1500):\n    if _rng.random() < 0.6:\n        _x = _rng.randint(-50, 50)\n        _h.insert(_x)\n        heapq.heappush(_ref, _x)\n    else:\n        assert _h.extract_min() == (heapq.heappop(_ref) if _ref else None)\n    assert _h.get_min() == (_ref[0] if _ref else None)\n    assert _h.size() == len(_ref)\n_a, _b = MinHeap(), MinHeap()\n_a.insert(1)\nassert _b.size() == 0"
+    },
+    {
+     "name": "Binary heap in a list",
+     "idea": "Insert appends the value and sifts it up. Extract swaps the root with the last item, pops it, and sifts the new root down, always towards the smaller child.",
+     "code": "class MinHeap:\n    def __init__(self):\n        self.data = []\n\n    def insert(self, x):\n        a = self.data\n        a.append(x)\n        i = len(a) - 1\n        while i > 0 and a[i] < a[(i - 1) // 2]:\n            p = (i - 1) // 2\n            a[i], a[p] = a[p], a[i]\n            i = p\n\n    def get_min(self):\n        return self.data[0] if self.data else None\n\n    def extract_min(self):\n        a = self.data\n        if not a:\n            return None\n        a[0], a[-1] = a[-1], a[0]\n        smallest = a.pop()\n        i, n = 0, len(a)\n        while 2 * i + 1 < n:\n            c = 2 * i + 1\n            if c + 1 < n and a[c + 1] < a[c]:\n                c += 1\n            if a[i] <= a[c]:\n                break\n            a[i], a[c] = a[c], a[i]\n            i = c\n        return smallest\n\n    def size(self):\n        return len(self.data)",
+     "time": "O(log n) insert and extract_min, O(1) get_min",
+     "space": "O(n)",
+     "why": "Each insert or extract walks one path in a tree of `n` values, so at most about `log2 n` swaps. `get_min` reads index 0. Compared with the two lists, no operation is linear any more, so `n` mixed operations cost `O(n log n)` instead of `O(n²)`. The list holds the `n` values and nothing else.",
+     "test": "import heapq\nimport random\n\nh = MinHeap()\nh.insert(4)\nh.insert(2)\nh.insert(7)\nassert h.get_min() == 2\nassert h.extract_min() == 2\nassert h.extract_min() == 4\nassert h.size() == 1\nassert h.extract_min() == 7\nassert h.extract_min() is None\nassert h.get_min() is None\nassert h.size() == 0\nh.insert(3)\nh.insert(3)\nh.insert(-1)\nassert h.get_min() == -1 and h.size() == 3\nassert [h.extract_min() for _ in range(4)] == [-1, 3, 3, None]\n\n_rng = random.Random(1)\n_h, _ref = MinHeap(), []\nfor _ in range(1500):\n    if _rng.random() < 0.6:\n        _x = _rng.randint(-50, 50)\n        _h.insert(_x)\n        heapq.heappush(_ref, _x)\n    else:\n        assert _h.extract_min() == (heapq.heappop(_ref) if _ref else None)\n    assert _h.get_min() == (_ref[0] if _ref else None)\n    assert _h.size() == len(_ref)\n_a, _b = MinHeap(), MinHeap()\n_a.insert(1)\nassert _b.size() == 0"
+    }
+   ],
+   "takeaway": "Fix the shape first (append, or swap with the last item), then fix the order with one sift.",
+   "bench": "def bench(n):\n    \"\"\"n: number of operations; the total for all n is measured (half insert, half extract_min)\"\"\"\n    half = n // 2\n\n    def work(values):\n        heap = MinHeap()\n        for x in values:\n            heap.insert(x)\n        for _ in values:\n            heap.extract_min()\n\n    falling = list(range(half, 0, -1))\n    rising = list(range(half))\n    return [lambda: work(falling), lambda: work(rising)]"
+  },
+  {
+   "t": "drill",
+   "lvl": "medium",
+   "title": "Implement a max heap",
+   "tag": "heap class",
+   "stmt": "Write a class `MaxHeap(nums)` that starts with the numbers in the list `nums` (possibly empty) and must not change that list. `insert(x)` adds a number. `get_max()` returns the largest number without removing it. `extract_max()` removes the largest number and returns it. `size()` returns how many numbers are stored. On an empty heap, `get_max` and `extract_max` return `None`.",
+   "ex": "MaxHeap([3, 8, 5]): get_max()  ->  8\nextract_max()  ->  8, then insert(9), get_max()  ->  9\nMaxHeap([]): extract_max()  ->  None",
+   "hint": "It is the min heap with every comparison turned round. How can you load the starting values faster than by inserting them one at a time?",
+   "approaches": [
+    {
+     "name": "Sorted list",
+     "idea": "Sort the starting values in ascending order, so the largest is last. Insert finds the right place with `bisect.insort`; extract pops from the end.",
+     "code": "from bisect import insort\n\nclass MaxHeap:\n    def __init__(self, nums):\n        self.data = sorted(nums)\n\n    def insert(self, x):\n        insort(self.data, x)\n\n    def get_max(self):\n        return self.data[-1] if self.data else None\n\n    def extract_max(self):\n        return self.data.pop() if self.data else None\n\n    def size(self):\n        return len(self.data)",
+     "time": "O(n log n) build, O(n) insert, O(1) get_max and extract_max",
+     "space": "O(n)",
+     "why": "Building sorts `n` values. `insort` finds the place in `O(log n)` steps, but inserting into the middle of a list shifts up to `n` items. The largest is at the end, so reading and popping it are `O(1)`. The list holds the `n` values.",
+     "test": "import random\n\nh = MaxHeap([3, 8, 5])\nassert h.get_max() == 8\nassert h.extract_max() == 8\nh.insert(9)\nassert h.get_max() == 9\nassert h.size() == 3\nassert [h.extract_max() for _ in range(4)] == [9, 5, 3, None]\nassert h.get_max() is None and h.size() == 0\nh.insert(-4)\nh.insert(-4)\nh.insert(-9)\nassert [h.extract_max() for _ in range(3)] == [-4, -4, -9]\nassert MaxHeap([]).extract_max() is None\n_nums = [1, 2, 3, 4, 5]\n_h = MaxHeap(_nums)\n_h.extract_max()\n_h.insert(7)\nassert _nums == [1, 2, 3, 4, 5]\n\n_rng = random.Random(1)\nfor _ in range(20):\n    _ref = [_rng.randint(-30, 30) for _ in range(_rng.randint(0, 30))]\n    _h = MaxHeap(_ref)\n    _ref = sorted(_ref)\n    for _ in range(80):\n        if _rng.random() < 0.5:\n            _x = _rng.randint(-30, 30)\n            _h.insert(_x)\n            _ref = sorted(_ref + [_x])\n        else:\n            assert _h.extract_max() == (_ref.pop() if _ref else None)\n        assert _h.get_max() == (_ref[-1] if _ref else None)\n        assert _h.size() == len(_ref)"
+    },
+    {
+     "name": "heapq with negative numbers",
+     "idea": "`heapq` only offers a min heap. Store `-x` for every `x`: the largest number becomes the smallest one stored. Flip the sign back on the way out.",
+     "code": "import heapq\n\nclass MaxHeap:\n    def __init__(self, nums):\n        self.data = [-x for x in nums]\n        heapq.heapify(self.data)\n\n    def insert(self, x):\n        heapq.heappush(self.data, -x)\n\n    def get_max(self):\n        return -self.data[0] if self.data else None\n\n    def extract_max(self):\n        if not self.data:\n            return None\n        return -heapq.heappop(self.data)\n\n    def size(self):\n        return len(self.data)",
+     "time": "O(n) build, O(log n) insert and extract_max, O(1) get_max",
+     "space": "O(n)",
+     "why": "`heapify` builds the heap in `O(n)`, and each push or pop walks one path. No operation is linear after the build, unlike the sorted list. This is what you would write in real code, but it only works for values that can be negated.",
+     "test": "import random\n\nh = MaxHeap([3, 8, 5])\nassert h.get_max() == 8\nassert h.extract_max() == 8\nh.insert(9)\nassert h.get_max() == 9\nassert h.size() == 3\nassert [h.extract_max() for _ in range(4)] == [9, 5, 3, None]\nassert h.get_max() is None and h.size() == 0\nh.insert(-4)\nh.insert(-4)\nh.insert(-9)\nassert [h.extract_max() for _ in range(3)] == [-4, -4, -9]\nassert MaxHeap([]).extract_max() is None\n_nums = [1, 2, 3, 4, 5]\n_h = MaxHeap(_nums)\n_h.extract_max()\n_h.insert(7)\nassert _nums == [1, 2, 3, 4, 5]\n\n_rng = random.Random(1)\nfor _ in range(20):\n    _ref = [_rng.randint(-30, 30) for _ in range(_rng.randint(0, 30))]\n    _h = MaxHeap(_ref)\n    _ref = sorted(_ref)\n    for _ in range(80):\n        if _rng.random() < 0.5:\n            _x = _rng.randint(-30, 30)\n            _h.insert(_x)\n            _ref = sorted(_ref + [_x])\n        else:\n            assert _h.extract_max() == (_ref.pop() if _ref else None)\n        assert _h.get_max() == (_ref[-1] if _ref else None)\n        assert _h.size() == len(_ref)"
+    },
+    {
+     "name": "Binary heap in a list",
+     "idea": "Write the two sifts with the comparisons turned round: a value climbs while it is larger than its parent, and sinks while a child is larger, swapping with the larger child. The constructor copies the list and builds bottom-up.",
+     "code": "class MaxHeap:\n    def __init__(self, nums):\n        self.data = list(nums)\n        for i in range(len(nums) // 2 - 1, -1, -1):\n            self._down(i)\n\n    def _down(self, i):\n        a, n = self.data, len(self.data)\n        while 2 * i + 1 < n:\n            c = 2 * i + 1\n            if c + 1 < n and a[c + 1] > a[c]:\n                c += 1            # the larger child\n            if a[i] >= a[c]:\n                break\n            a[i], a[c] = a[c], a[i]\n            i = c\n\n    def insert(self, x):\n        a = self.data\n        a.append(x)\n        i = len(a) - 1\n        while i > 0 and a[i] > a[(i - 1) // 2]:\n            p = (i - 1) // 2\n            a[i], a[p] = a[p], a[i]\n            i = p\n\n    def get_max(self):\n        return self.data[0] if self.data else None\n\n    def extract_max(self):\n        a = self.data\n        if not a:\n            return None\n        a[0], a[-1] = a[-1], a[0]\n        largest = a.pop()\n        self._down(0)\n        return largest\n\n    def size(self):\n        return len(self.data)",
+     "time": "O(n) build, O(log n) insert and extract_max, O(1) get_max",
+     "space": "O(n)",
+     "why": "The bottom-up build is `O(n)`, because most nodes are near the leaves and can sink only a little. Insert and extract each follow one path of at most about `log2 n` levels. The costs match the `heapq` version, but nothing is negated, so it works for any values that can be compared, such as strings. The copy of the list is the `O(n)` space.",
+     "test": "import random\n\nh = MaxHeap([3, 8, 5])\nassert h.get_max() == 8\nassert h.extract_max() == 8\nh.insert(9)\nassert h.get_max() == 9\nassert h.size() == 3\nassert [h.extract_max() for _ in range(4)] == [9, 5, 3, None]\nassert h.get_max() is None and h.size() == 0\nh.insert(-4)\nh.insert(-4)\nh.insert(-9)\nassert [h.extract_max() for _ in range(3)] == [-4, -4, -9]\nassert MaxHeap([]).extract_max() is None\n_nums = [1, 2, 3, 4, 5]\n_h = MaxHeap(_nums)\n_h.extract_max()\n_h.insert(7)\nassert _nums == [1, 2, 3, 4, 5]\n\n_rng = random.Random(1)\nfor _ in range(20):\n    _ref = [_rng.randint(-30, 30) for _ in range(_rng.randint(0, 30))]\n    _h = MaxHeap(_ref)\n    _ref = sorted(_ref)\n    for _ in range(80):\n        if _rng.random() < 0.5:\n            _x = _rng.randint(-30, 30)\n            _h.insert(_x)\n            _ref = sorted(_ref + [_x])\n        else:\n            assert _h.extract_max() == (_ref.pop() if _ref else None)\n        assert _h.get_max() == (_ref[-1] if _ref else None)\n        assert _h.size() == len(_ref)"
+    }
+   ],
+   "takeaway": "A max heap is a min heap with the comparisons flipped or the numbers negated, and starting values should be loaded with one `O(n)` build.",
+   "bench": "def bench(n):\n    \"\"\"n: number of starting values, and also the number of operations after that (half insert, half extract_max); the total with the build is measured\"\"\"\n    start = list(range(n))\n    new = list(range(n, n + n // 2))\n\n    def work():\n        heap = MaxHeap(start)\n        for x in new:\n            heap.insert(x)\n        for _ in new:\n            heap.extract_max()\n\n    def low():\n        heap = MaxHeap(start)\n        for x in new:\n            heap.insert(-x)\n        for _ in new:\n            heap.extract_max()\n\n    return [work, low]"
+  },
+  {
+   "t": "drill",
+   "lvl": "beginner",
+   "title": "Check if an array is a min heap",
+   "tag": "heap rule",
+   "stmt": "Write `is_min_heap(nums)` that returns `True` if the list, read as a complete binary tree level by level, is a **min heap**: every parent is less than or equal to its children. Otherwise return `False`. An empty list and a single value are heaps.",
+   "ex": "nums = [2, 5, 3, 9, 6, 8, 4]  ->  True\nnums = [2, 5, 3, 4, 6, 8, 9]  ->  False (4 is below 5)\nnums = []  ->  True",
+   "hint": "Every node except the root has exactly one parent. What is its index?",
+   "approaches": [
+    {
+     "name": "Compare with every ancestor",
+     "idea": "From each value, walk all the way up to the root. If anything above it is larger, the list is not a heap.",
+     "code": "def is_min_heap(nums):\n    for i in range(len(nums)):\n        p = i\n        while p > 0:\n            p = (p - 1) // 2\n            if nums[p] > nums[i]:\n                return False\n    return True",
+     "time": "O(n log n)",
+     "space": "O(1)",
+     "why": "The slowest case is a list that really is a heap, since nothing stops the loop early. Each of the `n` values then walks up to about `log2 n` ancestors. Only two indexes are stored. Most of the work is repeated, because the walks overlap near the root.",
+     "test": "import random\n\nassert is_min_heap([2, 5, 3, 9, 6, 8, 4]) == True\nassert is_min_heap([2, 5, 3, 4, 6, 8, 9]) == False\nassert is_min_heap([]) == True\nassert is_min_heap([7]) == True\nassert is_min_heap([1, 2]) == True\nassert is_min_heap([2, 1]) == False\nassert is_min_heap([1, 1, 1, 1]) == True\nassert is_min_heap([1, 2, 0]) == False\nassert is_min_heap([1, 2, 3, 4, 5, 6, 2]) == False\nassert is_min_heap(list(range(1000))) == True\nassert is_min_heap(list(range(999)) + [0]) == False\n\ndef _slow(nums):\n    for i in range(len(nums)):\n        for c in (2 * i + 1, 2 * i + 2):\n            if c < len(nums) and nums[c] < nums[i]:\n                return False\n    return True\n\n_rng = random.Random(1)\nfor _ in range(400):\n    _a = [_rng.randint(0, 9) for _ in range(_rng.randint(0, 6))]\n    assert is_min_heap(_a) == _slow(_a)\n    _a = sorted(_rng.randint(0, 40) for _ in range(30))\n    _i = _rng.randrange(30)\n    _a[_i] += _rng.randint(-6, 6)\n    assert is_min_heap(_a) == _slow(_a)"
+    },
+    {
+     "name": "Recurse from the root",
+     "idea": "A tree is a heap if the root is no larger than its children and both subtrees are heaps. That is the definition, written as a function.",
+     "code": "def is_min_heap(nums):\n    n = len(nums)\n\n    def check(i):\n        for c in (2 * i + 1, 2 * i + 2):\n            if c < n:\n                if nums[c] < nums[i] or not check(c):\n                    return False\n        return True\n\n    return check(0)",
+     "time": "O(n)",
+     "space": "O(log n)",
+     "why": "Each node is visited once and compared with its parent once, so the time drops to `O(n)`: looking at direct parents is enough. The recursion goes as deep as the tree, and a complete tree of `n` nodes has about `log2 n` levels, so the call stack is `O(log n)`.",
+     "test": "import random\n\nassert is_min_heap([2, 5, 3, 9, 6, 8, 4]) == True\nassert is_min_heap([2, 5, 3, 4, 6, 8, 9]) == False\nassert is_min_heap([]) == True\nassert is_min_heap([7]) == True\nassert is_min_heap([1, 2]) == True\nassert is_min_heap([2, 1]) == False\nassert is_min_heap([1, 1, 1, 1]) == True\nassert is_min_heap([1, 2, 0]) == False\nassert is_min_heap([1, 2, 3, 4, 5, 6, 2]) == False\nassert is_min_heap(list(range(1000))) == True\nassert is_min_heap(list(range(999)) + [0]) == False\n\ndef _slow(nums):\n    for i in range(len(nums)):\n        for c in (2 * i + 1, 2 * i + 2):\n            if c < len(nums) and nums[c] < nums[i]:\n                return False\n    return True\n\n_rng = random.Random(1)\nfor _ in range(400):\n    _a = [_rng.randint(0, 9) for _ in range(_rng.randint(0, 6))]\n    assert is_min_heap(_a) == _slow(_a)\n    _a = sorted(_rng.randint(0, 40) for _ in range(30))\n    _i = _rng.randrange(30)\n    _a[_i] += _rng.randint(-6, 6)\n    assert is_min_heap(_a) == _slow(_a)"
+    },
+    {
+     "name": "One loop over the children",
+     "idea": "Go through the indexes from 1 to the end and compare each value with its parent at `(i - 1) // 2`. One larger parent is enough to say no.",
+     "code": "def is_min_heap(nums):\n    for i in range(1, len(nums)):\n        if nums[(i - 1) // 2] > nums[i]:\n            return False\n    return True",
+     "time": "O(n)",
+     "space": "O(1)",
+     "why": "There are `n - 1` links between parents and children, and each is checked once. The loop needs no call stack, so the extra space is `O(1)`. You cannot do better than `O(n)` time, because changing any single value could break the heap.",
+     "test": "import random\n\nassert is_min_heap([2, 5, 3, 9, 6, 8, 4]) == True\nassert is_min_heap([2, 5, 3, 4, 6, 8, 9]) == False\nassert is_min_heap([]) == True\nassert is_min_heap([7]) == True\nassert is_min_heap([1, 2]) == True\nassert is_min_heap([2, 1]) == False\nassert is_min_heap([1, 1, 1, 1]) == True\nassert is_min_heap([1, 2, 0]) == False\nassert is_min_heap([1, 2, 3, 4, 5, 6, 2]) == False\nassert is_min_heap(list(range(1000))) == True\nassert is_min_heap(list(range(999)) + [0]) == False\n\ndef _slow(nums):\n    for i in range(len(nums)):\n        for c in (2 * i + 1, 2 * i + 2):\n            if c < len(nums) and nums[c] < nums[i]:\n                return False\n    return True\n\n_rng = random.Random(1)\nfor _ in range(400):\n    _a = [_rng.randint(0, 9) for _ in range(_rng.randint(0, 6))]\n    assert is_min_heap(_a) == _slow(_a)\n    _a = sorted(_rng.randint(0, 40) for _ in range(30))\n    _i = _rng.randrange(30)\n    _a[_i] += _rng.randint(-6, 6)\n    assert is_min_heap(_a) == _slow(_a)"
+    }
+   ],
+   "takeaway": "Checking each item against its direct parent is enough, because `<=` carries through from level to level.",
+   "bench": "def bench(n):\n    \"\"\"n: length of nums\"\"\"\n    nums = list(range(n))\n    return lambda: is_min_heap(nums)"
+  },
+  {
+   "t": "drill",
+   "lvl": "easy",
+   "title": "Convert a min heap to a max heap",
+   "tag": "bottom-up build",
+   "stmt": "`heap` is a list that is a valid **min heap**. Write `min_to_max(heap)` that rearranges it in place into a **max heap**, where every parent is greater than or equal to its children, and returns the same list. Any valid max heap of the same values is accepted. The list may be empty. The tests use a helper `is_max_heap_of(out, nums)`, which is `True` when `out` is a max heap holding exactly the values of `nums`.",
+   "ex": "heap = [1, 2]  ->  [2, 1]\nheap = [1, 1, 2]  ->  [2, 1, 1]\nheap = [1, 3, 2, 7, 5, 4]  ->  [7, 5, 4, 3, 1, 2] is one valid answer",
+   "hint": "Does it help that the list is already a min heap? What would you do with a list in no order at all?",
+   "approaches": [
+    {
+     "name": "Sort in descending order",
+     "idea": "A list in descending order is always a max heap, because every parent comes before its children.",
+     "code": "def min_to_max(heap):\n    heap.sort(reverse=True)\n    return heap",
+     "time": "O(n log n)",
+     "space": "O(n)",
+     "why": "Sorting `n` values costs `O(n log n)`, and Python's sort may use a temporary list of up to about `n / 2` items. It gives full order when only the heap rule was needed.",
+     "test": "import heapq\nimport random\n\ndef is_max_heap_of(out, nums):\n    # True if out is a max heap holding the values of nums\n    ok = all(out[(i - 1) // 2] >= out[i]\n             for i in range(1, len(out)))\n    return ok and sorted(out) == sorted(nums)\n\nassert min_to_max([1, 2]) == [2, 1]\nassert min_to_max([1, 1, 2]) == [2, 1, 1]\nassert is_max_heap_of(min_to_max([1, 3, 2, 7, 5, 4]), [1, 3, 2, 7, 5, 4]) == True\nassert min_to_max([]) == []\nassert min_to_max([6]) == [6]\nassert min_to_max([0, 0, 0]) == [0, 0, 0]\n_a = [1, 2, 3]\nassert min_to_max(_a) is _a\n\n_rng = random.Random(1)\nfor _ in range(200):\n    _a = [_rng.randint(-20, 20) for _ in range(_rng.randint(0, 40))]\n    heapq.heapify(_a)\n    assert is_max_heap_of(min_to_max(_a[:]), _a)\n_a = list(range(800))\nassert is_max_heap_of(min_to_max(_a[:]), _a)"
+    },
+    {
+     "name": "Negate and heapify",
+     "idea": "Negate every value and call `heapq.heapify`, which builds a min heap of the negatives. Negating again turns it into a max heap of the real values.",
+     "code": "import heapq\n\ndef min_to_max(heap):\n    neg = [-x for x in heap]\n    heapq.heapify(neg)\n    heap[:] = [-x for x in neg]\n    return heap",
+     "time": "O(n)",
+     "space": "O(n)",
+     "why": "Negating twice and building once are three linear steps, so the `log n` factor is gone. The price is the extra list of negated values, `O(n)` space. The slice `heap[:]` puts the result back into the same list object.",
+     "test": "import heapq\nimport random\n\ndef is_max_heap_of(out, nums):\n    # True if out is a max heap holding the values of nums\n    ok = all(out[(i - 1) // 2] >= out[i]\n             for i in range(1, len(out)))\n    return ok and sorted(out) == sorted(nums)\n\nassert min_to_max([1, 2]) == [2, 1]\nassert min_to_max([1, 1, 2]) == [2, 1, 1]\nassert is_max_heap_of(min_to_max([1, 3, 2, 7, 5, 4]), [1, 3, 2, 7, 5, 4]) == True\nassert min_to_max([]) == []\nassert min_to_max([6]) == [6]\nassert min_to_max([0, 0, 0]) == [0, 0, 0]\n_a = [1, 2, 3]\nassert min_to_max(_a) is _a\n\n_rng = random.Random(1)\nfor _ in range(200):\n    _a = [_rng.randint(-20, 20) for _ in range(_rng.randint(0, 40))]\n    heapq.heapify(_a)\n    assert is_max_heap_of(min_to_max(_a[:]), _a)\n_a = list(range(800))\nassert is_max_heap_of(min_to_max(_a[:]), _a)"
+    },
+    {
+     "name": "Bottom-up build in place",
+     "idea": "Ignore the old order. From the last parent back to the root, sift each value down, swapping with the larger child while that child is bigger.",
+     "code": "def min_to_max(heap):\n    n = len(heap)\n    for start in range(n // 2 - 1, -1, -1):\n        i = start\n        while 2 * i + 1 < n:\n            c = 2 * i + 1\n            if c + 1 < n and heap[c + 1] > heap[c]:\n                c += 1            # the larger child\n            if heap[i] >= heap[c]:\n                break\n            heap[i], heap[c] = heap[c], heap[i]\n            i = c\n    return heap",
+     "time": "O(n)",
+     "space": "O(1)",
+     "why": "It is the ordinary build with `>` in place of `<`. Nodes near the bottom, which are most of them, sink only a step or two, and the total is fewer than `n` swaps. Swapping inside the list needs no second list, so the space falls from `O(n)` to `O(1)`.",
+     "test": "import heapq\nimport random\n\ndef is_max_heap_of(out, nums):\n    # True if out is a max heap holding the values of nums\n    ok = all(out[(i - 1) // 2] >= out[i]\n             for i in range(1, len(out)))\n    return ok and sorted(out) == sorted(nums)\n\nassert min_to_max([1, 2]) == [2, 1]\nassert min_to_max([1, 1, 2]) == [2, 1, 1]\nassert is_max_heap_of(min_to_max([1, 3, 2, 7, 5, 4]), [1, 3, 2, 7, 5, 4]) == True\nassert min_to_max([]) == []\nassert min_to_max([6]) == [6]\nassert min_to_max([0, 0, 0]) == [0, 0, 0]\n_a = [1, 2, 3]\nassert min_to_max(_a) is _a\n\n_rng = random.Random(1)\nfor _ in range(200):\n    _a = [_rng.randint(-20, 20) for _ in range(_rng.randint(0, 40))]\n    heapq.heapify(_a)\n    assert is_max_heap_of(min_to_max(_a[:]), _a)\n_a = list(range(800))\nassert is_max_heap_of(min_to_max(_a[:]), _a)"
+    }
+   ],
+   "takeaway": "The old order is no help and no obstacle: building a heap from any list costs `O(n)`, so just rebuild.",
+   "bench": "def bench(n):\n    \"\"\"n: number of values in the heap\"\"\"\n    rising = list(range(n))\n    mixed = random.sample(range(10 * n), n)\n    for i in range(n // 2 - 1, -1, -1):   # make it a min heap\n        while 2 * i + 1 < n:\n            c = 2 * i + 1\n            if c + 1 < n and mixed[c + 1] < mixed[c]:\n                c += 1\n            if mixed[i] <= mixed[c]:\n                break\n            mixed[i], mixed[c] = mixed[c], mixed[i]\n            i = c\n    return [lambda: min_to_max(rising), lambda: min_to_max(mixed)]"
+  },
+  {
+   "t": "drill",
+   "lvl": "medium",
+   "title": "Heap sort",
+   "tag": "max heap",
+   "stmt": "Write `heap_sort(nums)` that sorts the list `nums` in ascending order in place and returns the same list. Do not use `sort`, `sorted` or `heapq` in your final version. The list may be empty and may hold repeated or negative values.",
+   "ex": "nums = [4, 1, 7, 3, 5]  ->  [1, 3, 4, 5, 7]\nnums = [2, -1, 2]  ->  [-1, 2, 2]\nnums = []  ->  []",
+   "hint": "If the largest value is at index 0, where does it belong, and what can you swap it with?",
+   "approaches": [
+    {
+     "name": "Find the largest each time",
+     "idea": "Scan the unsorted part for its largest value, swap that to the end, and repeat with one value fewer. This is selection sort, and heap sort is the same plan with a faster way to find the largest.",
+     "code": "def heap_sort(nums):\n    for end in range(len(nums) - 1, 0, -1):\n        big = 0\n        for i in range(1, end + 1):\n            if nums[i] > nums[big]:\n                big = i\n        nums[big], nums[end] = nums[end], nums[big]\n    return nums",
+     "time": "O(n²)",
+     "space": "O(1)",
+     "why": "Finding the largest of the remaining values takes a full scan, and there are `n - 1` rounds: `n + (n - 1) + ...` is about `n²/2` steps. It all happens inside the list, so the extra space is `O(1)`.",
+     "test": "import random\n\nassert heap_sort([4, 1, 7, 3, 5]) == [1, 3, 4, 5, 7]\nassert heap_sort([2, -1, 2]) == [-1, 2, 2]\nassert heap_sort([]) == []\nassert heap_sort([1]) == [1]\nassert heap_sort([2, 1]) == [1, 2]\nassert heap_sort([3, 3, 3]) == [3, 3, 3]\nassert heap_sort(list(range(300, 0, -1))) == list(range(1, 301))\nassert heap_sort(list(range(300))) == list(range(300))\n_a = [3, 1, 2]\nassert heap_sort(_a) is _a\n\n_rng = random.Random(1)\nfor _ in range(150):\n    _a = [_rng.randint(-30, 30) for _ in range(_rng.randint(0, 40))]\n    assert heap_sort(_a[:]) == sorted(_a)"
+    },
+    {
+     "name": "A separate min heap",
+     "idea": "Let a min heap do the ordering: turn a copy into a heap, then pop the smallest `n` times and write the values back from left to right. This one uses `heapq` to show the idea.",
+     "code": "import heapq\n\ndef heap_sort(nums):\n    heap = nums[:]\n    heapq.heapify(heap)\n    for i in range(len(nums)):\n        nums[i] = heapq.heappop(heap)\n    return nums",
+     "time": "O(n log n)",
+     "space": "O(n)",
+     "why": "Building the heap is `O(n)`, and each of the `n` pops costs at most `O(log n)`. A pop replaces the full scan of the previous approach, which is the whole gain. The copy takes `O(n)` extra space.",
+     "test": "import random\n\nassert heap_sort([4, 1, 7, 3, 5]) == [1, 3, 4, 5, 7]\nassert heap_sort([2, -1, 2]) == [-1, 2, 2]\nassert heap_sort([]) == []\nassert heap_sort([1]) == [1]\nassert heap_sort([2, 1]) == [1, 2]\nassert heap_sort([3, 3, 3]) == [3, 3, 3]\nassert heap_sort(list(range(300, 0, -1))) == list(range(1, 301))\nassert heap_sort(list(range(300))) == list(range(300))\n_a = [3, 1, 2]\nassert heap_sort(_a) is _a\n\n_rng = random.Random(1)\nfor _ in range(150):\n    _a = [_rng.randint(-30, 30) for _ in range(_rng.randint(0, 40))]\n    assert heap_sort(_a[:]) == sorted(_a)"
+    },
+    {
+     "name": "In-place max heap",
+     "idea": "Build a max heap from the list itself. Then swap the root with the last item of the heap, treat the heap as one item shorter, and sift the new root down. The sorted part grows from the right.",
+     "code": "def heap_sort(nums):\n    def down(i, n):\n        while 2 * i + 1 < n:\n            c = 2 * i + 1\n            if c + 1 < n and nums[c + 1] > nums[c]:\n                c += 1            # the larger child\n            if nums[i] >= nums[c]:\n                break\n            nums[i], nums[c] = nums[c], nums[i]\n            i = c\n\n    n = len(nums)\n    for i in range(n // 2 - 1, -1, -1):\n        down(i, n)\n    for end in range(n - 1, 0, -1):\n        nums[0], nums[end] = nums[end], nums[0]\n        down(0, end)              # only the first `end` items\n    return nums",
+     "time": "O(n log n)",
+     "space": "O(1)",
+     "why": "The build costs `O(n)`, then `n - 1` sifts cost at most `O(log n)` each, so `O(n log n)` on every input. The space a popped value leaves behind is exactly where it belongs, so no copy is needed and the extra space is `O(1)`. The price is that equal items may change places.",
+     "test": "import random\n\nassert heap_sort([4, 1, 7, 3, 5]) == [1, 3, 4, 5, 7]\nassert heap_sort([2, -1, 2]) == [-1, 2, 2]\nassert heap_sort([]) == []\nassert heap_sort([1]) == [1]\nassert heap_sort([2, 1]) == [1, 2]\nassert heap_sort([3, 3, 3]) == [3, 3, 3]\nassert heap_sort(list(range(300, 0, -1))) == list(range(1, 301))\nassert heap_sort(list(range(300))) == list(range(300))\n_a = [3, 1, 2]\nassert heap_sort(_a) is _a\n\n_rng = random.Random(1)\nfor _ in range(150):\n    _a = [_rng.randint(-30, 30) for _ in range(_rng.randint(0, 40))]\n    assert heap_sort(_a[:]) == sorted(_a)"
+    }
+   ],
+   "takeaway": "A max heap at the front and a sorted part at the back can share one list, so sorting needs no extra memory.",
+   "bench": "def bench(n):\n    \"\"\"n: length of nums\"\"\"\n    rising = list(range(n))\n    falling = list(range(n, 0, -1))\n    mixed = random.sample(range(10 * n), n)\n    return [lambda: heap_sort(rising), lambda: heap_sort(falling),\n            lambda: heap_sort(mixed)]"
+  },
+  {
+   "t": "drill",
+   "lvl": "medium",
+   "title": "Kth largest element in an array",
+   "tag": "top k",
+   "stmt": "Write `kth_largest(nums, k)` that returns the kth largest value in a non-empty list, counting from 1, with `1 <= k <= len(nums)`. Repeated values count separately, so in `[5, 5, 3]` the 2nd largest is 5. Your function may change the order of `nums`.",
+   "ex": "nums = [4, 9, 2, 7, 8, 1], k = 3  ->  7\nnums = [5, 5, 3], k = 2  ->  5\nnums = [6], k = 1  ->  6",
+   "hint": "You do not need the other values in order. While scanning, how many do you have to remember? Or can you throw away part of the list after looking at it once?",
+   "approaches": [
+    {
+     "name": "Sort",
+     "idea": "Sort in descending order and read index `k - 1`.",
+     "code": "def kth_largest(nums, k):\n    return sorted(nums, reverse=True)[k - 1]",
+     "time": "O(n log n)",
+     "space": "O(n)",
+     "why": "Sorting `n` values costs `O(n log n)`, and `sorted` builds a new list of `n` items. It is the shortest answer, and fine when `n` is small, but it orders every value just to read one.",
+     "test": "import random\n\nassert kth_largest([4, 9, 2, 7, 8, 1], 3) == 7\nassert kth_largest([5, 5, 3], 2) == 5\nassert kth_largest([6], 1) == 6\nassert kth_largest([5, 5, 3], 3) == 3\nassert kth_largest([-1, -5, -3], 1) == -1\nassert kth_largest([-1, -5, -3], 3) == -5\nassert kth_largest([2] * 400, 200) == 2\nassert kth_largest(list(range(1000)), 10) == 990\nassert kth_largest(list(range(1000, 0, -1)), 1000) == 1\n\n_rng = random.Random(1)\nfor _ in range(300):\n    _a = [_rng.randint(-15, 15) for _ in range(_rng.randint(1, 30))]\n    _k = _rng.randint(1, len(_a))\n    assert kth_largest(_a[:], _k) == sorted(_a)[-_k]"
+    },
+    {
+     "name": "Min heap of size k",
+     "idea": "Scan once and keep the k largest values seen so far in a min heap. The root is the weakest of them. When a new value beats the root, it takes the root's place. At the end the root is the kth largest.",
+     "code": "import heapq\n\ndef kth_largest(nums, k):\n    heap = nums[:k]\n    heapq.heapify(heap)\n    for i in range(k, len(nums)):\n        if nums[i] > heap[0]:\n            heapq.heapreplace(heap, nums[i])\n    return heap[0]",
+     "time": "O(n log k)",
+     "space": "O(k)",
+     "why": "Building the first heap is `O(k)`. Each of the other `n - k` values costs at most one sift in a heap of `k` items, `O(log k)`, even in the worst case, when every value beats the root. Only `k` values are stored. This limit is guaranteed for every input, and it also works on a stream.",
+     "test": "import random\n\nassert kth_largest([4, 9, 2, 7, 8, 1], 3) == 7\nassert kth_largest([5, 5, 3], 2) == 5\nassert kth_largest([6], 1) == 6\nassert kth_largest([5, 5, 3], 3) == 3\nassert kth_largest([-1, -5, -3], 1) == -1\nassert kth_largest([-1, -5, -3], 3) == -5\nassert kth_largest([2] * 400, 200) == 2\nassert kth_largest(list(range(1000)), 10) == 990\nassert kth_largest(list(range(1000, 0, -1)), 1000) == 1\n\n_rng = random.Random(1)\nfor _ in range(300):\n    _a = [_rng.randint(-15, 15) for _ in range(_rng.randint(1, 30))]\n    _k = _rng.randint(1, len(_a))\n    assert kth_largest(_a[:], _k) == sorted(_a)[-_k]"
+    },
+    {
+     "name": "Quickselect with a random pivot",
+     "idea": "Pick a random pivot and partition into larger, equal and smaller values. Index `k - 1` falls into one of the three groups. If it is the equal group, return the pivot; otherwise continue inside the one group that covers it.",
+     "code": "import random\n\ndef kth_largest(nums, k):\n    lo, hi = 0, len(nums) - 1\n    while True:\n        pivot = nums[random.randint(lo, hi)]\n        i, j, end = lo, lo, hi\n        while j <= end:           # larger | equal | smaller\n            if nums[j] > pivot:\n                nums[i], nums[j] = nums[j], nums[i]\n                i += 1\n                j += 1\n            elif nums[j] < pivot:\n                nums[j], nums[end] = nums[end], nums[j]\n                end -= 1\n            else:\n                j += 1\n        if k - 1 < i:\n            hi = i - 1            # among the larger ones\n        elif k - 1 > end:\n            lo = end + 1          # among the smaller ones\n        else:\n            return pivot",
+     "time": "O(n) average, O(n²) worst",
+     "space": "O(1)",
+     "why": "A round costs the length of the part still being searched. A random pivot usually removes a good share of it, so the lengths shrink like `n + n/2 + n/4 + ...` and the expected total is `O(n)` on every input. Only if nearly every pivot is the worst possible does it reach `O(n²)`; with random choices that is extremely unlikely, but it is the true worst case. It works inside the list with a few indexes, so `O(1)` extra space. On average it beats the heap, but the heap is the safer choice when you need a guaranteed limit or must not change the list.",
+     "test": "import random\n\nassert kth_largest([4, 9, 2, 7, 8, 1], 3) == 7\nassert kth_largest([5, 5, 3], 2) == 5\nassert kth_largest([6], 1) == 6\nassert kth_largest([5, 5, 3], 3) == 3\nassert kth_largest([-1, -5, -3], 1) == -1\nassert kth_largest([-1, -5, -3], 3) == -5\nassert kth_largest([2] * 400, 200) == 2\nassert kth_largest(list(range(1000)), 10) == 990\nassert kth_largest(list(range(1000, 0, -1)), 1000) == 1\n\n_rng = random.Random(1)\nfor _ in range(300):\n    _a = [_rng.randint(-15, 15) for _ in range(_rng.randint(1, 30))]\n    _k = _rng.randint(1, len(_a))\n    assert kth_largest(_a[:], _k) == sorted(_a)[-_k]"
+    }
+   ],
+   "takeaway": "For one value by rank, do not sort everything: keep only the best k in a heap, or partition and follow one side.",
+   "bench": "def bench(n, k):\n    \"\"\"n: length of nums, k: which largest (k <= n); four calls are measured together, to even out random pivots\"\"\"\n    if k > n:\n        return None\n    # Rising values: every one of them enters a size-k heap.\n    rows = [list(range(n)) for _ in range(4)]\n    same = [7] * n                    # bad for a two-way partition\n\n    def work():\n        for row in rows:\n            kth_largest(row, k)\n\n    return [work, lambda: kth_largest(same, k)]"
+  }
+ ]
+}

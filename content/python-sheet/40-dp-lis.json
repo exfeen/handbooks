@@ -1,0 +1,651 @@
+{
+ "id": "sheet-dp-lis",
+ "title": "Dynamic programming: longest increasing subsequence",
+ "blurb": "Best ending at i, rebuilding the answer, tails with binary search, strict or not, chains, bitonic and counting.",
+ "blocks": [
+  {
+   "t": "p",
+   "x": "Take a list of numbers and cross some of them out without changing the order of the rest. What is left is a **subsequence**. If each number in it is larger than the one before, it is an **increasing** subsequence. Finding the longest one, the **LIS** (longest increasing subsequence), is a classic problem, and its idea solves a whole group of others: chains of divisors, chains of words, mountains that go up and then down. This section assumes you have met dynamic programming tables and binary search. Throughout, `n` is the length of the list."
+  },
+  {
+   "t": "p",
+   "x": "One list is used as the example for most of the section: `[4, 10, 3, 5, 8, 6, 9]`. Its LIS has length 4, for example 3, 5, 8, 9. There are other answers of the same length, such as 4, 5, 6, 9, and that will matter later."
+  },
+  {
+   "t": "h",
+   "x": "Best ending at i"
+  },
+  {
+   "t": "p",
+   "x": "The first job is to choose a state. A natural guess is 'the length of the LIS among the first `i` numbers'. Try to use it. Suppose you know that the first 4 numbers have an LIS of length 2, and the next number is 8. Can you extend to length 3? You cannot tell, because the state does not say what the last number was. If the subsequence is 4, 10 then 8 does not fit; if it is 3, 5 then it does."
+  },
+  {
+   "t": "p",
+   "x": "So put the last number into the state. Let `best[i]` be the length of the longest increasing subsequence that **ends exactly at** index `i`, with `nums[i]` as its last number. Now extending is easy: `nums[i]` can follow any earlier number `nums[j]` that is smaller, whatever came before that one."
+  },
+  {
+   "t": "ul",
+   "x": [
+    "If no earlier number is smaller, `best[i] = 1`: the number on its own.",
+    "Otherwise `best[i]` is 1 plus the largest `best[j]` over all `j < i` with `nums[j] < nums[i]`.",
+    "The LIS has to end somewhere, so the answer is the largest value in `best`, not the last one."
+   ]
+  },
+  {
+   "t": "note",
+   "k": "gotcha",
+   "x": "Returning `best[-1]` is the most common mistake here. It only describes subsequences that end at the last number. For `[1, 2, 3, 0]` the last value is 1, while the answer is 3."
+  },
+  {
+   "t": "h",
+   "x": "The O(n²) table"
+  },
+  {
+   "t": "p",
+   "x": "Fill `best` from left to right. For each number, look back at every smaller number before it and take the best of them:"
+  },
+  {
+   "t": "table",
+   "head": [
+    "i",
+    "nums[i]",
+    "Smaller numbers before it, with their best",
+    "best[i]"
+   ],
+   "rows": [
+    [
+     "0",
+     "4",
+     "none",
+     "1"
+    ],
+    [
+     "1",
+     "10",
+     "4 (1)",
+     "2"
+    ],
+    [
+     "2",
+     "3",
+     "none",
+     "1"
+    ],
+    [
+     "3",
+     "5",
+     "4 (1), 3 (1)",
+     "2"
+    ],
+    [
+     "4",
+     "8",
+     "4 (1), 3 (1), 5 (2)",
+     "3"
+    ],
+    [
+     "5",
+     "6",
+     "4 (1), 3 (1), 5 (2)",
+     "3"
+    ],
+    [
+     "6",
+     "9",
+     "4 (1), 3 (1), 5 (2), 8 (3), 6 (3)",
+     "**4**"
+    ]
+   ]
+  },
+  {
+   "t": "code",
+   "x": "def lis_table(nums):\n    best = [1] * len(nums)\n    for i in range(len(nums)):\n        for j in range(i):\n            if nums[j] < nums[i]:\n                best[i] = max(best[i], best[j] + 1)\n    return best\n\nbest = lis_table([4, 10, 3, 5, 8, 6, 9])\nprint(best)\nprint(\"LIS length:\", max(best, default=0))",
+   "out": "[1, 2, 1, 2, 3, 3, 4]\nLIS length: 4",
+   "cap": "`default=0` covers an empty list, where max() would otherwise fail."
+  },
+  {
+   "t": "p",
+   "x": "**Cost.** For index `i` the inner loop looks at `i` earlier numbers. That adds up to `0 + 1 + ... + (n - 1)`, about `n² / 2` comparisons, so the time is `O(n²)`. The list `best` takes `O(n)` space. Trying all subsequences would take `O(2ⁿ)` time, so this is already a big step: a list of 1,000 numbers needs about half a million comparisons."
+  },
+  {
+   "t": "h",
+   "x": "Parent pointers"
+  },
+  {
+   "t": "p",
+   "x": "The table gives a length. To get the numbers themselves, remember for each index **which** earlier index it was built on. That index is its **parent**. A number that starts a subsequence has no parent, marked with -1. Then start at the index with the largest `best` and follow the parents back. You collect the numbers from last to first, so reverse them at the end."
+  },
+  {
+   "t": "code",
+   "x": "def lis_with_parents(nums):\n    n = len(nums)\n    best, parent = [1] * n, [-1] * n\n    for i in range(n):\n        for j in range(i):\n            if nums[j] < nums[i] and best[j] + 1 > best[i]:\n                best[i] = best[j] + 1\n                parent[i] = j\n    print(\"best  \", best)\n    print(\"parent\", parent)\n\n    i = best.index(max(best))         # where the LIS ends\n    out = []\n    while i != -1:\n        out.append(nums[i])\n        i = parent[i]\n    return out[::-1]\n\nprint(lis_with_parents([4, 10, 3, 5, 8, 6, 9]))",
+   "out": "best   [1, 2, 1, 2, 3, 3, 4]\nparent [-1, 0, -1, 0, 3, 3, 4]\n[4, 5, 8, 9]"
+  },
+  {
+   "t": "p",
+   "x": "Read the walk from the output: the best end is index 6 (the number 9). Its parent is index 4 (8), whose parent is index 3 (5), whose parent is index 0 (4), which has no parent. Reversed, that is 4, 5, 8, 9."
+  },
+  {
+   "t": "p",
+   "x": "This list has four different longest subsequences. The code returns this one because it uses `>`, so the **first** `j` that gives the best length is kept. With `>=` the last such `j` would win and you would get 3, 5, 6, 9. Both are correct. When a problem says that any answer will do, you need not worry about this; when it asks for a specific one, this comparison is where you control it."
+  },
+  {
+   "t": "p",
+   "x": "The walk visits at most `n` indexes, so it adds `O(n)` time. The parents take `O(n)` space. Storing a whole list for every index would also work, but those lists can add up to about `n² / 2` numbers."
+  },
+  {
+   "t": "h",
+   "x": "The tails list and binary search"
+  },
+  {
+   "t": "p",
+   "x": "The slow part is looking back at every earlier number. Most of them do not matter. Suppose two increasing subsequences both have length 2, one ending in 10 and one ending in 5. Anything that can follow 10 can also follow 5, so you can forget the one that ends in 10. For each length, only the **smallest last number** is worth keeping."
+  },
+  {
+   "t": "p",
+   "x": "Let `tails[k]` be the smallest last number of any increasing subsequence of length `k + 1` found so far. For each new number `x`, find the first position whose value is **at least** `x`:"
+  },
+  {
+   "t": "ul",
+   "x": [
+    "If there is one, replace it by `x`. A subsequence of that length can now end in a smaller number (or an equal one).",
+    "If there is none, `x` is larger than every tail. It extends the longest subsequence, so append it. The LIS just grew by 1."
+   ]
+  },
+  {
+   "t": "table",
+   "head": [
+    "x",
+    "What happens",
+    "tails after"
+   ],
+   "rows": [
+    [
+     "4",
+     "append",
+     "[4]"
+    ],
+    [
+     "10",
+     "append",
+     "[4, 10]"
+    ],
+    [
+     "3",
+     "replaces 4",
+     "[3, 10]"
+    ],
+    [
+     "5",
+     "replaces 10",
+     "[3, 5]"
+    ],
+    [
+     "8",
+     "append",
+     "[3, 5, 8]"
+    ],
+    [
+     "6",
+     "replaces 8",
+     "[3, 5, 6]"
+    ],
+    [
+     "9",
+     "append",
+     "[3, 5, 6, 9]"
+    ]
+   ]
+  },
+  {
+   "t": "p",
+   "x": "**Why the tails are always sorted.** Take the increasing subsequence of length 3 with the smallest last number. Drop its last number and you have one of length 2 that ends in something smaller. So the best tail for length 2 is smaller than the best tail for length 3, and the same holds for every pair of neighbours. Because the list is sorted, the position for `x` can be found with binary search. Python's `bisect_left(tails, x)` returns exactly the first position whose value is at least `x`, or the length of the list if there is none."
+  },
+  {
+   "t": "p",
+   "x": "**Why one change is enough.** Say the position is `pos`. Every tail before it is smaller than `x`, so `x` can extend a subsequence of length `pos` to length `pos + 1`. Shorter lengths already have smaller tails, so `x` does not improve them. Longer lengths would need `x` to follow a tail that is not smaller than `x`, which is not allowed."
+  },
+  {
+   "t": "code",
+   "x": "from bisect import bisect_left\n\ndef lis_length(nums):\n    tails = []\n    for x in nums:\n        pos = bisect_left(tails, x)\n        if pos == len(tails):\n            tails.append(x)\n        else:\n            tails[pos] = x\n        print(x, tails)\n    return len(tails)\n\nprint(\"length\", lis_length([4, 10, 3, 5, 8, 6, 9, 2]))",
+   "out": "4 [4]\n10 [4, 10]\n3 [3, 10]\n5 [3, 5]\n8 [3, 5, 8]\n6 [3, 5, 6]\n9 [3, 5, 6, 9]\n2 [2, 5, 6, 9]\nlength 4",
+   "cap": "The same list with a 2 added at the end."
+  },
+  {
+   "t": "p",
+   "x": "The length is right, but look at the final `tails`: `[2, 5, 6, 9]`. That is **not** a subsequence of the list, because the 2 comes after all the others. Each tail belongs to its own subsequence, and they need not fit together. Use `tails` for the length only."
+  },
+  {
+   "t": "p",
+   "x": "To rebuild a real answer, keep the **index** of each tail and combine it with parent pointers: when `x` goes to position `pos`, its parent is the index now stored at position `pos - 1`. That number is smaller and came earlier, so following the parents from the last tail gives a genuine LIS."
+  },
+  {
+   "t": "p",
+   "x": "**Cost.** There is one binary search over at most `n` tails for each number: `O(n log n)` time and `O(n)` space. For 100,000 numbers that is about 1.7 million steps instead of about 5 billion."
+  },
+  {
+   "t": "guess",
+   "code": "from bisect import bisect_left\n\ntails = []\nfor x in [5, 6, 7, 1, 2]:\n    pos = bisect_left(tails, x)\n    tails[pos:pos + 1] = [x]\nprint(tails, len(tails))",
+   "out": "[1, 2, 7] 3",
+   "why": "5, 6 and 7 are appended. Then 1 replaces 5 and 2 replaces 6. The slice assignment replaces one value, or appends when `pos` is at the end. The length 3 is correct (5, 6, 7), but `[1, 2, 7]` is not a subsequence, since 7 comes before 1 and 2."
+  },
+  {
+   "t": "h",
+   "x": "Equal numbers: strict or not"
+  },
+  {
+   "t": "p",
+   "x": "**Strictly** increasing means each number is larger than the one before, so 2, 2 is not allowed. **Non-decreasing** means it may also be equal, so 2, 2 is fine. Always check which one a problem wants. In the `O(n²)` version you change `<` to `<=`. In the `tails` version you change the binary search:"
+  },
+  {
+   "t": "table",
+   "head": [
+    "Version",
+    "Comparison",
+    "Search",
+    "An equal number"
+   ],
+   "rows": [
+    [
+     "strictly increasing",
+     "`nums[j] < nums[i]`",
+     "`bisect_left`: first tail `>= x`",
+     "replaces its equal, so the length stays"
+    ],
+    [
+     "non-decreasing",
+     "`nums[j] <= nums[i]`",
+     "`bisect_right`: first tail `> x`",
+     "goes after its equal, so it can extend"
+    ]
+   ]
+  },
+  {
+   "t": "code",
+   "x": "from bisect import bisect_left, bisect_right\n\ndef run(nums, search):\n    tails = []\n    for x in nums:\n        pos = search(tails, x)\n        if pos == len(tails):\n            tails.append(x)\n        else:\n            tails[pos] = x\n    return tails\n\nnums = [2, 2, 3, 1, 3]\nprint(\"strict        \", run(nums, bisect_left))\nprint(\"non-decreasing\", run(nums, bisect_right))",
+   "out": "strict         [1, 3]\nnon-decreasing [1, 2, 3, 3]",
+   "cap": "Strict: length 2, such as 2, 3. Non-decreasing: length 4, which is 2, 2, 3, 3."
+  },
+  {
+   "t": "note",
+   "k": "tip",
+   "x": "For a longest **decreasing** subsequence, negate every number or read the list from right to left, and use the same code. Turning a new problem into one you have already solved is safer than rewriting the comparisons."
+  },
+  {
+   "t": "h",
+   "x": "Changing the comparison"
+  },
+  {
+   "t": "p",
+   "x": "Nothing in the `O(n²)` table depends on numbers being larger or smaller. It needs an order in which to process the items, and a test that says whether item `i` may follow item `j`. Change those two and you have a new problem:"
+  },
+  {
+   "t": "table",
+   "head": [
+    "Problem",
+    "Process in this order",
+    "Item i may follow item j when"
+   ],
+   "rows": [
+    [
+     "Increasing subsequence",
+     "as given",
+     "`nums[j] < nums[i]`"
+    ],
+    [
+     "Divisible subset",
+     "sorted by value",
+     "`nums[i] % nums[j] == 0`"
+    ],
+    [
+     "String chain",
+     "sorted by length",
+     "word j becomes word i by inserting one letter"
+    ]
+   ]
+  },
+  {
+   "t": "p",
+   "x": "Sorting first is allowed when the problem asks for a **subset** or a chain in any order. It is not allowed for a subsequence, where the original order is part of the question."
+  },
+  {
+   "t": "p",
+   "x": "**Divisible subset.** You want the largest set in which, for every two numbers, one divides the other. Checking all pairs sounds hard, but sort the numbers and you only need to compare **neighbours**: if 2 divides 4 and 4 divides 12, then 2 divides 12 as well. A relation that passes along like this is called **transitive**. So a set is valid exactly when, in sorted order, each number is divisible by the one before it."
+  },
+  {
+   "t": "code",
+   "x": "def chain_lengths(nums):\n    nums = sorted(nums)\n    best = [1] * len(nums)\n    for i in range(len(nums)):\n        for j in range(i):\n            if nums[i] % nums[j] == 0:\n                best[i] = max(best[i], best[j] + 1)\n    return nums, best\n\nnums, best = chain_lengths([9, 4, 2, 12, 3, 24])\nprint(nums)\nprint(best)",
+   "out": "[2, 3, 4, 9, 12, 24]\n[1, 1, 2, 2, 3, 4]",
+   "cap": "The 4 at the end belongs to 2, 4, 12, 24."
+  },
+  {
+   "t": "p",
+   "x": "The `tails` shortcut does not carry over. It relied on 'a smaller last number is always at least as good', and that is false for divisibility: ending in 3 is not better than ending in 4, because 8 can follow 4 but not 3."
+  },
+  {
+   "t": "p",
+   "x": "**String chain.** Here a word may follow another if inserting one letter, anywhere, turns the first into the second: `at` becomes `cat`, then `cart`. Only words that are one letter shorter can come just before a word. Instead of comparing with all of them, turn the question round: delete each letter of the word in turn and look the result up in a dictionary of chain lengths. A word of length `L` has only `L` such deletions, however many words there are."
+  },
+  {
+   "t": "code",
+   "x": "best = {}\nfor w in sorted([\"cart\", \"at\", \"cat\", \"dog\", \"a\"], key=len):\n    best[w] = 1\n    for i in range(len(w)):\n        shorter = w[:i] + w[i + 1:]\n        if shorter in best:\n            best[w] = max(best[w], best[shorter] + 1)\n            print(w, \"can follow\", shorter)\nprint(best)",
+   "out": "at can follow a\ncat can follow at\ncart can follow cat\n{'a': 1, 'at': 2, 'cat': 3, 'dog': 1, 'cart': 4}",
+   "cap": "Shortest words first, so every shorter word is finished before it is needed."
+  },
+  {
+   "t": "note",
+   "k": "perf",
+   "x": "Building `w[:i] + w[i + 1:]` copies about `L` letters, and looking it up hashes all of them, so one deletion costs `O(L)`, and a word costs `O(L²)`. That is still far better than comparing with thousands of other words when words are short."
+  },
+  {
+   "t": "h",
+   "x": "Up, then down"
+  },
+  {
+   "t": "p",
+   "x": "A sequence is **bitonic** if it goes up and then comes down, like 1, 5, 7, 6, 1. The highest number is the **peak**. To find the longest bitonic subsequence, ask for each index: what is the best one with its peak here? That splits into two independent halves:"
+  },
+  {
+   "t": "ul",
+   "x": [
+    "`up[i]`: the longest increasing subsequence that **ends** at `i`. This is `best[i]` from before.",
+    "`down[i]`: the longest decreasing subsequence that **starts** at `i`. Read from right to left, it is an increasing subsequence ending at `i`, so run the same code on the reversed list and reverse the result.",
+    "The peak is counted in both, so the total is `up[i] + down[i] - 1`."
+   ]
+  },
+  {
+   "t": "code",
+   "x": "def ending_at(nums):\n    best = [1] * len(nums)\n    for i in range(len(nums)):\n        for j in range(i):\n            if nums[j] < nums[i]:\n                best[i] = max(best[i], best[j] + 1)\n    return best\n\nnums = [3, 1, 5, 2, 7, 4, 6, 1]\nup = ending_at(nums)\ndown = ending_at(nums[::-1])[::-1]\ntotal = [u + d - 1 for u, d in zip(up, down)]\nprint(\"nums \", nums)\nprint(\"up   \", up)\nprint(\"down \", down)\nprint(\"total\", total)",
+   "out": "nums  [3, 1, 5, 2, 7, 4, 6, 1]\nup    [1, 1, 2, 2, 3, 3, 4, 1]\ndown  [3, 1, 3, 2, 3, 2, 2, 1]\ntotal [3, 1, 4, 3, 5, 4, 5, 1]"
+  },
+  {
+   "t": "p",
+   "x": "The best total is 5, for example with the peak 7: 3, 5, 7, 6, 1. The two halves can be chosen separately because everything in the left half lies before the peak and everything in the right half after it."
+  },
+  {
+   "t": "p",
+   "x": "Check one detail in the problem text: does a sequence that **only** goes up, or only goes down, count? With the formula above it does, because `up[i]` or `down[i]` may be 1. If both sides are required, only consider peaks where `up[i] > 1` and `down[i] > 1`."
+  },
+  {
+   "t": "h",
+   "x": "Counting how many"
+  },
+  {
+   "t": "p",
+   "x": "How many different longest increasing subsequences are there, if you tell them apart by the positions they use? Keep a second list next to `best`: let `ways[i]` be the number of increasing subsequences of length `best[i]` that end at `i`. When you look back at a smaller number `nums[j]`:"
+  },
+  {
+   "t": "ul",
+   "x": [
+    "If `best[j] + 1` is **longer** than what you have, it is a new record: set `best[i]` to it and `ways[i] = ways[j]`.",
+    "If it is **equal**, these are extra ways to reach the same length: add `ways[j]` to `ways[i]`.",
+    "If it is shorter, ignore it."
+   ]
+  },
+  {
+   "t": "p",
+   "x": "At the end, add up `ways[i]` for every `i` whose `best[i]` is the overall maximum, because the LIS may end in several places."
+  },
+  {
+   "t": "code",
+   "x": "def count_table(nums):\n    n = len(nums)\n    best, ways = [1] * n, [1] * n\n    for i in range(n):\n        for j in range(i):\n            if nums[j] < nums[i]:\n                if best[j] + 1 > best[i]:\n                    best[i] = best[j] + 1\n                    ways[i] = ways[j]\n                elif best[j] + 1 == best[i]:\n                    ways[i] += ways[j]\n    return best, ways\n\nbest, ways = count_table([4, 10, 3, 5, 8, 6, 9])\nprint(\"best\", best)\nprint(\"ways\", ways)\ntop = max(best)\nprint(sum(w for b, w in zip(best, ways) if b == top))",
+   "out": "best [1, 2, 1, 2, 3, 3, 4]\nways [1, 1, 1, 2, 2, 2, 4]\n4",
+   "cap": "The four are 4,5,8,9 and 4,5,6,9 and 3,5,8,9 and 3,5,6,9."
+  },
+  {
+   "t": "p",
+   "x": "**Faster, with piles.** The `tails` idea can count too. Instead of overwriting a tail, put every number on a **pile**: pile `k` holds, in order of arrival, all numbers whose best length is `k + 1`. The last number on each pile is the current tail. Two facts make this work:"
+  },
+  {
+   "t": "ul",
+   "x": [
+    "Within a pile the numbers never go up. If a later number were larger than an earlier one on the same pile, it could follow it and would have a greater length.",
+    "In a subsequence of length `k + 1` that ends in `x` on pile `k`, the number just before `x` is on pile `k - 1` and smaller than `x`, and every such number there will do. As that pile goes down, they are the ones at its **end**."
+   ]
+  },
+  {
+   "t": "code",
+   "x": "nums = [4, 10, 3, 5, 8, 6, 9]      number (ways)\n\npile 0:  4 (1)    3 (1)\npile 1:  10 (1)   5 (2)\npile 2:  8 (2)    6 (2)\npile 3:  9 (4)\n\n8 looks at pile 1: 10 is too big, 5 fits   -> 2 ways\n9 looks at pile 2: 8 and 6 both fit        -> 2 + 2 = 4",
+   "cap": "The sum of the ways on the last pile is the answer."
+  },
+  {
+   "t": "p",
+   "x": "So for each `x`, a first binary search finds its pile, and a second finds where the smaller numbers begin on the pile before. To add up the ways from there to the end without a loop, store **running totals** of the ways on each pile: the sum of a stretch is one total minus another. Each number then costs two binary searches and a subtraction, `O(n log n)` in all."
+  },
+  {
+   "t": "note",
+   "k": "tip",
+   "x": "`bisect` needs a list in rising order, but a pile goes down. Store the negated numbers: `10, 5` becomes `-10, -5`, which rises. Then `v >= x` is the same as `-v <= -x`, so `bisect_right(pile, -x)` tells you how many numbers at the front are too big."
+  },
+  {
+   "t": "note",
+   "k": "ask",
+   "x": "A common follow-up to LIS is: can you do better than `O(n²)`? Explain the `tails` list and why it is sorted, then say what it does not give you directly (the subsequence itself) and how parents fix that."
+  },
+  {
+   "t": "p",
+   "x": "Now the problems. Start each one by saying the state out loud: 'the best chain that ends at this item'. Then decide the order in which to process the items and the test for 'may follow'. Write the `O(n²)` version first, check it on a small example, and only then ask whether a binary search or a dictionary can replace the look back."
+  },
+  {
+   "t": "drill",
+   "lvl": "medium",
+   "title": "Longest increasing subsequence",
+   "tag": "lis",
+   "stmt": "Write `lis_length(nums)` that returns the length of the longest strictly increasing subsequence of `nums`. A subsequence keeps the original order but may leave out any numbers. Equal numbers cannot both be used. The numbers may be negative and may repeat. An empty list gives 0.",
+   "ex": "nums = [4, 10, 3, 5, 8, 6, 9]  ->  4   (3, 5, 8, 9)\nnums = [7, 7, 7]  ->  1\nnums = [5, 4, 3]  ->  1",
+   "hint": "For each number, ask for the longest increasing subsequence that ends with it. For a faster way, ask which last number is best for each length.",
+   "approaches": [
+    {
+     "name": "Take or skip",
+     "idea": "Go through the numbers and either skip each one or take it, if it is larger than the last one taken. Return the longest result.",
+     "code": "def lis_length(nums):\n    def go(i, last):\n        if i == len(nums):\n            return 0\n        best = go(i + 1, last)                   # skip\n        if last is None or nums[i] > last:       # take\n            best = max(best, 1 + go(i + 1, nums[i]))\n        return best\n\n    return go(0, None)",
+     "time": "O(2ⁿ)",
+     "space": "O(n)",
+     "why": "On an increasing list every number can be taken or skipped, so there are about `2ⁿ` calls. The recursion is `n` deep.",
+     "test": "import itertools\nimport random\n\nassert lis_length([4, 10, 3, 5, 8, 6, 9]) == 4\nassert lis_length([7, 7, 7]) == 1\nassert lis_length([5, 4, 3]) == 1\nassert lis_length([]) == 0\nassert lis_length([3]) == 1\nassert lis_length([1, 2, 3, 0]) == 3\nassert lis_length([-3, -5, -2, 0, -1]) == 3\nassert lis_length([0, 1, 0, 3, 2, 3]) == 4\nassert lis_length(list(range(13))) == 13\nassert lis_length([4, 10, 3, 5, 8, 6, 9, 2]) == 4\n\ndef _brute(nums):\n    for r in range(len(nums), 0, -1):\n        for c in itertools.combinations(nums, r):\n            if all(a < b for a, b in zip(c, c[1:])):\n                return r\n    return 0\n\n_rng = random.Random(1)\nfor _ in range(200):\n    _nums = [_rng.randint(-6, 6) for _ in range(_rng.randint(0, 9))]\n    assert lis_length(_nums[:]) == _brute(_nums)"
+    },
+    {
+     "name": "Best ending at each index",
+     "idea": "Let `best[i]` be the length of the longest increasing subsequence ending at `i`. It extends the best earlier one that ends in a smaller number.",
+     "code": "def lis_length(nums):\n    n = len(nums)\n    best = [1] * n\n    for i in range(n):\n        for j in range(i):\n            if nums[j] < nums[i]:\n                best[i] = max(best[i], best[j] + 1)\n    return max(best, default=0)",
+     "time": "O(n²)",
+     "space": "O(n)",
+     "why": "Index `i` looks back at `i` numbers, about `n² / 2` comparisons in total. One length is stored per index. Each question is answered once instead of being explored again on every path.",
+     "test": "import itertools\nimport random\n\nassert lis_length([4, 10, 3, 5, 8, 6, 9]) == 4\nassert lis_length([7, 7, 7]) == 1\nassert lis_length([5, 4, 3]) == 1\nassert lis_length([]) == 0\nassert lis_length([3]) == 1\nassert lis_length([1, 2, 3, 0]) == 3\nassert lis_length([-3, -5, -2, 0, -1]) == 3\nassert lis_length([0, 1, 0, 3, 2, 3]) == 4\nassert lis_length(list(range(13))) == 13\nassert lis_length([4, 10, 3, 5, 8, 6, 9, 2]) == 4\n\ndef _brute(nums):\n    for r in range(len(nums), 0, -1):\n        for c in itertools.combinations(nums, r):\n            if all(a < b for a, b in zip(c, c[1:])):\n                return r\n    return 0\n\n_rng = random.Random(1)\nfor _ in range(200):\n    _nums = [_rng.randint(-6, 6) for _ in range(_rng.randint(0, 9))]\n    assert lis_length(_nums[:]) == _brute(_nums)"
+    },
+    {
+     "name": "Tails and binary search",
+     "idea": "For each length keep the smallest last number seen. This list is sorted, so a binary search finds the one place where the new number belongs.",
+     "code": "from bisect import bisect_left\n\ndef lis_length(nums):\n    tails = []       # tails[k]: smallest end for length k + 1\n    for x in nums:\n        pos = bisect_left(tails, x)\n        if pos == len(tails):\n            tails.append(x)        # longer than ever\n        else:\n            tails[pos] = x         # a smaller end\n    return len(tails)",
+     "time": "O(n log n)",
+     "space": "O(n)",
+     "why": "Each of the `n` numbers costs one binary search in a list of at most `n` tails, plus one append or replacement. On an increasing list `tails` grows to `n` numbers, so the space is `O(n)`. The look back over all earlier numbers has become a search in a sorted list.",
+     "test": "import itertools\nimport random\n\nassert lis_length([4, 10, 3, 5, 8, 6, 9]) == 4\nassert lis_length([7, 7, 7]) == 1\nassert lis_length([5, 4, 3]) == 1\nassert lis_length([]) == 0\nassert lis_length([3]) == 1\nassert lis_length([1, 2, 3, 0]) == 3\nassert lis_length([-3, -5, -2, 0, -1]) == 3\nassert lis_length([0, 1, 0, 3, 2, 3]) == 4\nassert lis_length(list(range(13))) == 13\nassert lis_length([4, 10, 3, 5, 8, 6, 9, 2]) == 4\n\ndef _brute(nums):\n    for r in range(len(nums), 0, -1):\n        for c in itertools.combinations(nums, r):\n            if all(a < b for a, b in zip(c, c[1:])):\n                return r\n    return 0\n\n_rng = random.Random(1)\nfor _ in range(200):\n    _nums = [_rng.randint(-6, 6) for _ in range(_rng.randint(0, 9))]\n    assert lis_length(_nums[:]) == _brute(_nums)"
+    }
+   ],
+   "takeaway": "Put the last element into the state; then notice that for each length only the smallest last element matters.",
+   "bench": "def bench(n):\n    \"\"\"n: length of nums\"\"\"\n    up = list(range(n))\n    mixed = random.sample(range(n), n)\n    return [lambda: lis_length(up), lambda: lis_length(up[::-1]),\n            lambda: lis_length(mixed)]"
+  },
+  {
+   "t": "drill",
+   "lvl": "medium",
+   "title": "Print the longest increasing subsequence",
+   "tag": "parent pointers",
+   "stmt": "Write `find_lis(nums)` that returns a longest strictly increasing subsequence of `nums` as a list, in its original order. If there are several of the same length, **any one of them is accepted**: the tests check that your list is increasing, is a subsequence of `nums` and has the greatest possible length. The numbers may be negative and may repeat. An empty list gives an empty list.",
+   "ex": "nums = [5, 1, 4, 2, 3]  ->  [1, 2, 3]\nnums = [10, 20, 5, 30]  ->  [10, 20, 30]\nnums = [3, 8, 4]  ->  [3, 8] or [3, 4]",
+   "hint": "The table of lengths already knows which earlier index each number was built on. Write that index down.",
+   "approaches": [
+    {
+     "name": "Store a list for every index",
+     "idea": "Instead of only a length, keep a whole longest subsequence ending at each index. A new one is the longest earlier list that ends in a smaller number, plus the new number.",
+     "code": "def find_lis(nums):\n    ending = []      # ending[i]: a longest list ending at i\n    for i, x in enumerate(nums):\n        before = []\n        for j in range(i):\n            if nums[j] < x and len(ending[j]) > len(before):\n                before = ending[j]\n        ending.append(before + [x])\n    return max(ending, key=len, default=[])",
+     "time": "O(n²)",
+     "space": "O(n²)",
+     "why": "For each index there are up to `n` comparisons and one copy of a list of up to `n` numbers, so `O(n)` per index and `O(n²)` in total. On an increasing list the stored lists have lengths 1, 2, 3 up to `n`, about `n² / 2` numbers in memory.",
+     "test": "import itertools\nimport random\n\nassert find_lis([5, 1, 4, 2, 3]) == [1, 2, 3]\nassert find_lis([10, 20, 5, 30]) == [10, 20, 30]\nassert find_lis([6]) == [6]\nassert find_lis([]) == []\nassert find_lis([1, 2, 3, 0]) == [1, 2, 3]\nassert find_lis([2, 2, 5, 5]) == [2, 5]\n\ndef _length(nums):\n    for r in range(len(nums), 0, -1):\n        for c in itertools.combinations(nums, r):\n            if all(a < b for a, b in zip(c, c[1:])):\n                return r\n    return 0\n\ndef _valid(nums, ans):\n    rest = iter(nums)\n    in_order = all(x in rest for x in ans)       # a subsequence\n    rising = all(a < b for a, b in zip(ans, ans[1:]))\n    return in_order and rising and len(ans) == _length(nums)\n\nassert _valid([3, 8, 4], find_lis([3, 8, 4]))\nassert _valid([9, 7, 5], find_lis([9, 7, 5]))\nassert _valid([4, 4, 4], find_lis([4, 4, 4]))\nassert _valid([4, 10, 3, 5, 8, 6, 9, 2], find_lis([4, 10, 3, 5, 8, 6, 9, 2]))\n\n_rng = random.Random(1)\nfor _ in range(200):\n    _nums = [_rng.randint(-6, 6) for _ in range(_rng.randint(0, 9))]\n    assert _valid(_nums, find_lis(_nums[:]))"
+    },
+    {
+     "name": "Lengths with parent pointers",
+     "idea": "Keep only the length and the index of the number before. Rebuild one list at the end by following the parents from the best end.",
+     "code": "def find_lis(nums):\n    if not nums:\n        return []\n    n = len(nums)\n    best, parent = [1] * n, [-1] * n\n    for i in range(n):\n        for j in range(i):\n            if nums[j] < nums[i] and best[j] + 1 > best[i]:\n                best[i] = best[j] + 1\n                parent[i] = j\n    i = best.index(max(best))\n    out = []\n    while i != -1:                 # walk back to the start\n        out.append(nums[i])\n        i = parent[i]\n    return out[::-1]",
+     "time": "O(n²)",
+     "space": "O(n)",
+     "why": "The double loop still makes about `n² / 2` comparisons, and the walk back takes at most `n` steps. Two numbers per index replace a whole list per index, so the space drops to `O(n)`.",
+     "test": "import itertools\nimport random\n\nassert find_lis([5, 1, 4, 2, 3]) == [1, 2, 3]\nassert find_lis([10, 20, 5, 30]) == [10, 20, 30]\nassert find_lis([6]) == [6]\nassert find_lis([]) == []\nassert find_lis([1, 2, 3, 0]) == [1, 2, 3]\nassert find_lis([2, 2, 5, 5]) == [2, 5]\n\ndef _length(nums):\n    for r in range(len(nums), 0, -1):\n        for c in itertools.combinations(nums, r):\n            if all(a < b for a, b in zip(c, c[1:])):\n                return r\n    return 0\n\ndef _valid(nums, ans):\n    rest = iter(nums)\n    in_order = all(x in rest for x in ans)       # a subsequence\n    rising = all(a < b for a, b in zip(ans, ans[1:]))\n    return in_order and rising and len(ans) == _length(nums)\n\nassert _valid([3, 8, 4], find_lis([3, 8, 4]))\nassert _valid([9, 7, 5], find_lis([9, 7, 5]))\nassert _valid([4, 4, 4], find_lis([4, 4, 4]))\nassert _valid([4, 10, 3, 5, 8, 6, 9, 2], find_lis([4, 10, 3, 5, 8, 6, 9, 2]))\n\n_rng = random.Random(1)\nfor _ in range(200):\n    _nums = [_rng.randint(-6, 6) for _ in range(_rng.randint(0, 9))]\n    assert _valid(_nums, find_lis(_nums[:]))"
+    },
+    {
+     "name": "Tails with parent pointers",
+     "idea": "Run the binary search method, but also remember the index of each tail. The parent of a new number is the tail one position to its left at that moment.",
+     "code": "from bisect import bisect_left\n\ndef find_lis(nums):\n    tails, where = [], []    # values, and their indexes\n    parent = [-1] * len(nums)\n    for i, x in enumerate(nums):\n        pos = bisect_left(tails, x)\n        if pos == len(tails):\n            tails.append(x)\n            where.append(i)\n        else:\n            tails[pos] = x\n            where[pos] = i\n        if pos > 0:\n            parent[i] = where[pos - 1]\n    out = []\n    i = where[-1] if where else -1\n    while i != -1:\n        out.append(nums[i])\n        i = parent[i]\n    return out[::-1]",
+     "time": "O(n log n)",
+     "space": "O(n)",
+     "why": "One binary search and a few fixed steps per number, then a walk of at most `n` steps. The lists `tails`, `where` and `parent` hold at most `n` entries each. Returning `tails` itself would be wrong, because its values may come from different subsequences.",
+     "test": "import itertools\nimport random\n\nassert find_lis([5, 1, 4, 2, 3]) == [1, 2, 3]\nassert find_lis([10, 20, 5, 30]) == [10, 20, 30]\nassert find_lis([6]) == [6]\nassert find_lis([]) == []\nassert find_lis([1, 2, 3, 0]) == [1, 2, 3]\nassert find_lis([2, 2, 5, 5]) == [2, 5]\n\ndef _length(nums):\n    for r in range(len(nums), 0, -1):\n        for c in itertools.combinations(nums, r):\n            if all(a < b for a, b in zip(c, c[1:])):\n                return r\n    return 0\n\ndef _valid(nums, ans):\n    rest = iter(nums)\n    in_order = all(x in rest for x in ans)       # a subsequence\n    rising = all(a < b for a, b in zip(ans, ans[1:]))\n    return in_order and rising and len(ans) == _length(nums)\n\nassert _valid([3, 8, 4], find_lis([3, 8, 4]))\nassert _valid([9, 7, 5], find_lis([9, 7, 5]))\nassert _valid([4, 4, 4], find_lis([4, 4, 4]))\nassert _valid([4, 10, 3, 5, 8, 6, 9, 2], find_lis([4, 10, 3, 5, 8, 6, 9, 2]))\n\n_rng = random.Random(1)\nfor _ in range(200):\n    _nums = [_rng.randint(-6, 6) for _ in range(_rng.randint(0, 9))]\n    assert _valid(_nums, find_lis(_nums[:]))"
+    }
+   ],
+   "takeaway": "To recover an answer from a DP table, store the choice made at each state and walk the choices back from the end.",
+   "bench": "def bench(n):\n    \"\"\"n: length of nums\"\"\"\n    # falling, falling then rising, and shuffled\n    down = list(range(n))[::-1]\n    late = down[n // 2:] + list(range(n, n + n // 2))\n    mixed = random.sample(range(n), n)\n    return [lambda: find_lis(late), lambda: find_lis(down),\n            lambda: find_lis(mixed)]"
+  },
+  {
+   "t": "drill",
+   "lvl": "medium",
+   "title": "Largest divisible subset",
+   "tag": "lis variation",
+   "stmt": "Write `largest_divisible_subset(nums)` that returns the largest subset in which, for every two numbers, one of them divides the other. `nums` holds distinct positive whole numbers in any order. Return the subset in increasing order. If several have the same size, **any one of them is accepted**. An empty list gives an empty list.",
+   "ex": "nums = [12, 5, 3, 24]  ->  [3, 12, 24]\nnums = [8, 1, 4, 2]  ->  [1, 2, 4, 8]\nnums = [2, 3]  ->  [2] or [3]",
+   "hint": "Sort the numbers first. If the largest number of a valid set divides a new number, what about all the others?",
+   "approaches": [
+    {
+     "name": "Take or skip",
+     "idea": "Sort, then take or skip each number. A number may be taken when the last one taken divides it. Keep the longest set seen.",
+     "code": "def largest_divisible_subset(nums):\n    nums = sorted(nums)\n    best, path = [], []\n\n    def go(i):\n        nonlocal best\n        if i == len(nums):\n            if len(path) > len(best):\n                best = path[:]\n            return\n        if not path or nums[i] % path[-1] == 0:\n            path.append(nums[i])                 # take\n            go(i + 1)\n            path.pop()\n        go(i + 1)                                # skip\n\n    go(0)\n    return best",
+     "time": "O(2ⁿ)",
+     "space": "O(n)",
+     "why": "If every number divides the next, such as the powers of two, all `2ⁿ` subsets are visited. The path is copied only when it beats the record, which happens at most `n + 1` times. The stack, the path and the sorted copy take `O(n)` space.",
+     "test": "import itertools\nimport random\n\nassert largest_divisible_subset([12, 5, 3, 24]) == [3, 12, 24]\nassert largest_divisible_subset([8, 1, 4, 2]) == [1, 2, 4, 8]\nassert largest_divisible_subset([7]) == [7]\nassert largest_divisible_subset([]) == []\nassert largest_divisible_subset([9, 4, 2, 12, 3, 24]) == [2, 4, 12, 24]\nassert largest_divisible_subset([5, 25, 7]) == [5, 25]\nassert largest_divisible_subset([2 ** i for i in range(12, -1, -1)]) == [2 ** i for i in range(13)]\n\ndef _size(nums):\n    nums = sorted(nums)\n    for r in range(len(nums), 0, -1):\n        for c in itertools.combinations(nums, r):\n            if all(b % a == 0 for a, b in itertools.combinations(c, 2)):\n                return r\n    return 0\n\ndef _valid(nums, ans):\n    return (set(ans) <= set(nums)\n            and all(a < b for a, b in zip(ans, ans[1:]))\n            and all(b % a == 0 for a, b in itertools.combinations(ans, 2))\n            and len(ans) == _size(nums))\n\nassert _valid([2, 3], largest_divisible_subset([2, 3]))\nassert _valid([4, 6, 10, 15], largest_divisible_subset([4, 6, 10, 15]))\n\n_rng = random.Random(1)\nfor _ in range(150):\n    _nums = _rng.sample(range(1, 40), _rng.randint(0, 9))\n    assert _valid(_nums, largest_divisible_subset(_nums[:]))"
+    },
+    {
+     "name": "Best chain ending at each number",
+     "idea": "Sort the numbers. A set is valid exactly when each number is divisible by the one before it, because divisibility passes along the chain. So use the LIS table with `%` in place of `<`, and parents to rebuild the set.",
+     "code": "def largest_divisible_subset(nums):\n    if not nums:\n        return []\n    nums = sorted(nums)\n    n = len(nums)\n    best, parent = [1] * n, [-1] * n\n    for i in range(n):\n        for j in range(i):\n            if (nums[i] % nums[j] == 0\n                    and best[j] + 1 > best[i]):\n                best[i] = best[j] + 1\n                parent[i] = j\n    i = best.index(max(best))\n    out = []\n    while i != -1:\n        out.append(nums[i])\n        i = parent[i]\n    return out[::-1]",
+     "time": "O(n²)",
+     "space": "O(n)",
+     "why": "Sorting is `O(n log n)`, and the double loop makes about `n² / 2` remainder checks, which decide the total. The sorted copy and the lists `best` and `parent` hold `n` entries each. Remembering the best chain per number avoids trying all subsets.",
+     "test": "import itertools\nimport random\n\nassert largest_divisible_subset([12, 5, 3, 24]) == [3, 12, 24]\nassert largest_divisible_subset([8, 1, 4, 2]) == [1, 2, 4, 8]\nassert largest_divisible_subset([7]) == [7]\nassert largest_divisible_subset([]) == []\nassert largest_divisible_subset([9, 4, 2, 12, 3, 24]) == [2, 4, 12, 24]\nassert largest_divisible_subset([5, 25, 7]) == [5, 25]\nassert largest_divisible_subset([2 ** i for i in range(12, -1, -1)]) == [2 ** i for i in range(13)]\n\ndef _size(nums):\n    nums = sorted(nums)\n    for r in range(len(nums), 0, -1):\n        for c in itertools.combinations(nums, r):\n            if all(b % a == 0 for a, b in itertools.combinations(c, 2)):\n                return r\n    return 0\n\ndef _valid(nums, ans):\n    return (set(ans) <= set(nums)\n            and all(a < b for a, b in zip(ans, ans[1:]))\n            and all(b % a == 0 for a, b in itertools.combinations(ans, 2))\n            and len(ans) == _size(nums))\n\nassert _valid([2, 3], largest_divisible_subset([2, 3]))\nassert _valid([4, 6, 10, 15], largest_divisible_subset([4, 6, 10, 15]))\n\n_rng = random.Random(1)\nfor _ in range(150):\n    _nums = _rng.sample(range(1, 40), _rng.randint(0, 9))\n    assert _valid(_nums, largest_divisible_subset(_nums[:]))"
+    }
+   ],
+   "takeaway": "Any relation that passes along a chain can replace `<` in the LIS table, once the items are in a suitable order.",
+   "bench": "def bench(n):\n    \"\"\"n: length of nums (a chain of up to 20 powers of two, then large odd numbers)\"\"\"\n    k = min(n, 20)\n    nums = [2 ** i for i in range(k)]\n    start = 2 ** 40 + 1\n    nums += random.sample(range(start, start + 20 * n, 2), n - k)\n    nums.sort(reverse=True)\n    return lambda: largest_divisible_subset(nums)"
+  },
+  {
+   "t": "drill",
+   "lvl": "medium",
+   "title": "Longest string chain",
+   "tag": "lis variation",
+   "stmt": "A word `a` comes **just before** a word `b` if you can insert exactly one letter somewhere in `a`, without moving the others, and get `b`. A **chain** is a list of words in which each one comes just before the next. Write `longest_chain(words)` that returns the number of words in the longest chain you can build from `words`. You may pick the words in any order. The words are distinct, not empty, and made of lowercase letters. A single word is a chain of length 1, and an empty list gives 0.",
+   "ex": "words = [\"a\", \"cat\", \"at\", \"cart\", \"dog\"]  ->  4   (a, at, cat, cart)\nwords = [\"ab\", \"ba\", \"abc\"]  ->  2   (ab, abc)\nwords = [\"abcd\", \"dbqca\"]  ->  1",
+   "hint": "Process short words first. Which words could come just before a given word, and can you list them without looking at the whole input?",
+   "approaches": [
+    {
+     "name": "Compare every pair",
+     "idea": "Sort by length and use the LIS table. Word `j` may come before word `i` if it is one letter shorter and its letters appear in order inside word `i`.",
+     "code": "def longest_chain(words):\n    def just_before(a, b):\n        if len(b) != len(a) + 1:\n            return False\n        i = 0\n        for ch in b:               # match a inside b\n            if i < len(a) and a[i] == ch:\n                i += 1\n        return i == len(a)\n\n    words = sorted(words, key=len)\n    best = [1] * len(words)\n    for i in range(len(words)):\n        for j in range(i):\n            if just_before(words[j], words[i]):\n                best[i] = max(best[i], best[j] + 1)\n    return max(best, default=0)",
+     "time": "O(n²·L)",
+     "space": "O(n)",
+     "why": "There are about `n² / 2` pairs of words, and checking one pair walks over up to `L` letters, where `L` is the length of the longest word. The sorted list and `best` have `n` entries; the words themselves are not copied.",
+     "test": "import random\n\nassert longest_chain([\"a\", \"cat\", \"at\", \"cart\", \"dog\"]) == 4\nassert longest_chain([\"ab\", \"ba\", \"abc\"]) == 2\nassert longest_chain([\"abcd\", \"dbqca\"]) == 1\nassert longest_chain([]) == 0\nassert longest_chain([\"z\"]) == 1\nassert longest_chain([\"abc\", \"a\"]) == 1\nassert longest_chain([\"aaa\", \"a\", \"aa\", \"aaaa\"]) == 4\nassert longest_chain([\"a\", \"b\", \"ba\", \"bca\", \"bda\", \"bdca\"]) == 4\nassert longest_chain([\"xb\", \"xbc\", \"cxbc\", \"pcxbc\", \"pcxbcf\"]) == 5\nassert longest_chain([\"ab\", \"bac\"]) == 1\n\ndef _before(a, b):\n    return any(b[:i] + b[i + 1:] == a for i in range(len(b)))\n\ndef _brute(words):\n    def grow(w):\n        return 1 + max((grow(b) for b in words if _before(w, b)),\n                       default=0)\n    return max((grow(w) for w in words), default=0)\n\n_rng = random.Random(1)\nfor _ in range(120):\n    _words = {\"\".join(_rng.choice(\"ab\") for _ in range(_rng.randint(1, 5)))\n              for _ in range(_rng.randint(0, 10))}\n    _words = sorted(_words)\n    _rng.shuffle(_words)\n    assert longest_chain(_words[:]) == _brute(_words)"
+    },
+    {
+     "name": "Delete a letter and look it up",
+     "idea": "Keep a dictionary from word to the longest chain ending there. For each word, delete each letter in turn and look for the result. Only those words can come just before it.",
+     "code": "def longest_chain(words):\n    best = {}        # word -> longest chain ending there\n    for w in sorted(words, key=len):\n        best[w] = 1\n        for i in range(len(w)):\n            shorter = w[:i] + w[i + 1:]\n            if shorter in best:\n                best[w] = max(best[w], best[shorter] + 1)\n    return max(best.values(), default=0)",
+     "time": "O(n log n + n·L²)",
+     "space": "O(n + L)",
+     "why": "Sorting by length takes `O(n log n)`. Each word has up to `L` deletions, and building and hashing each shortened word costs `O(L)`, so a word costs `O(L²)` on average with a dictionary. The dictionary and the sorted list have `n` entries that point to the existing words, plus one temporary word of up to `L` letters. With many words of modest length this is far less than comparing all pairs.",
+     "test": "import random\n\nassert longest_chain([\"a\", \"cat\", \"at\", \"cart\", \"dog\"]) == 4\nassert longest_chain([\"ab\", \"ba\", \"abc\"]) == 2\nassert longest_chain([\"abcd\", \"dbqca\"]) == 1\nassert longest_chain([]) == 0\nassert longest_chain([\"z\"]) == 1\nassert longest_chain([\"abc\", \"a\"]) == 1\nassert longest_chain([\"aaa\", \"a\", \"aa\", \"aaaa\"]) == 4\nassert longest_chain([\"a\", \"b\", \"ba\", \"bca\", \"bda\", \"bdca\"]) == 4\nassert longest_chain([\"xb\", \"xbc\", \"cxbc\", \"pcxbc\", \"pcxbcf\"]) == 5\nassert longest_chain([\"ab\", \"bac\"]) == 1\n\ndef _before(a, b):\n    return any(b[:i] + b[i + 1:] == a for i in range(len(b)))\n\ndef _brute(words):\n    def grow(w):\n        return 1 + max((grow(b) for b in words if _before(w, b)),\n                       default=0)\n    return max((grow(w) for w in words), default=0)\n\n_rng = random.Random(1)\nfor _ in range(120):\n    _words = {\"\".join(_rng.choice(\"ab\") for _ in range(_rng.randint(1, 5)))\n              for _ in range(_rng.randint(0, 10))}\n    _words = sorted(_words)\n    _rng.shuffle(_words)\n    assert longest_chain(_words[:]) == _brute(_words)"
+    }
+   ],
+   "takeaway": "When few items could come before this one, generate them and look them up instead of scanning everything.",
+   "bench": "def bench(n, L):\n    \"\"\"n: number of words, L: length of the longest word (half the words are about half as long)\"\"\"\n    width = 1                      # letters needed to keep words distinct\n    while 26 ** width < n:\n        width += 1\n    if width > L // 2 - 1:\n        return None\n    words = []\n    for i in range(n):\n        end, k = \"\", i\n        for _ in range(width):\n            end = chr(97 + k % 26) + end\n            k //= 26\n        size = (L if i % 4 < 2 else L // 2) - i % 2\n        words.append(\"a\" * (size - width) + end)\n    return lambda: longest_chain(words)"
+  },
+  {
+   "t": "drill",
+   "lvl": "medium",
+   "title": "Longest bitonic subsequence",
+   "tag": "lis from both sides",
+   "stmt": "A sequence is bitonic if it strictly increases up to some number and strictly decreases after it. Write `longest_bitonic(nums)` that returns the length of the longest bitonic subsequence of `nums`. Either side may be empty, so a sequence that **only increases or only decreases also counts**, and so does a single number. The numbers may be negative and may repeat. An empty list gives 0.",
+   "ex": "nums = [3, 1, 5, 2, 7, 4, 6, 1]  ->  5   (3, 5, 7, 6, 1)\nnums = [1, 2, 3]  ->  3\nnums = [5, 5, 5]  ->  1",
+   "hint": "Fix the highest number. What do you need to know about the numbers to its left, and to its right?",
+   "approaches": [
+    {
+     "name": "Take or skip",
+     "idea": "Walk through the list and take or skip each number, remembering the last number taken and whether you have started going down. While going up you may still go either way; once going down you can only go down.",
+     "code": "def longest_bitonic(nums):\n    def go(i, last, falling):\n        if i == len(nums):\n            return 0\n        best = go(i + 1, last, falling)          # skip\n        x = nums[i]\n        if last is None or (x > last and not falling):\n            best = max(best, 1 + go(i + 1, x, False))\n        elif x < last:\n            best = max(best, 1 + go(i + 1, x, True))\n        return best\n\n    return go(0, None, False)",
+     "time": "O(2ⁿ)",
+     "space": "O(n)",
+     "why": "At most two calls per number, so at most about `2ⁿ` in total, which a list that only rises really reaches. The recursion is `n` deep.",
+     "test": "import itertools\nimport random\n\nassert longest_bitonic([3, 1, 5, 2, 7, 4, 6, 1]) == 5\nassert longest_bitonic([1, 2, 3]) == 3\nassert longest_bitonic([5, 5, 5]) == 1\nassert longest_bitonic([]) == 0\nassert longest_bitonic([4]) == 1\nassert longest_bitonic([9, 6, 2]) == 3\nassert longest_bitonic([1, 3, 3, 1]) == 3\nassert longest_bitonic([5, 1, 5]) == 2\nassert longest_bitonic([-4, -1, -3, -5]) == 4\nassert longest_bitonic([1, 11, 2, 10, 4, 5, 2, 1]) == 6\n\ndef _is_bitonic(c):\n    k = c.index(max(c))\n    return (all(a < b for a, b in zip(c[:k + 1], c[1:k + 1]))\n            and all(a > b for a, b in zip(c[k:], c[k + 1:])))\n\ndef _brute(nums):\n    for r in range(len(nums), 0, -1):\n        if any(_is_bitonic(c) for c in itertools.combinations(nums, r)):\n            return r\n    return 0\n\n_rng = random.Random(1)\nfor _ in range(150):\n    _nums = [_rng.randint(-5, 6) for _ in range(_rng.randint(0, 9))]\n    assert longest_bitonic(_nums[:]) == _brute(_nums)"
+    },
+    {
+     "name": "Two tables",
+     "idea": "For each index, find the longest increasing subsequence ending there and the longest decreasing one starting there. The second is the first on the reversed list. Join them at the peak, which is counted twice.",
+     "code": "def longest_bitonic(nums):\n    def ending_at(a):\n        best = [1] * len(a)\n        for i in range(len(a)):\n            for j in range(i):\n                if a[j] < a[i]:\n                    best[i] = max(best[i], best[j] + 1)\n        return best\n\n    up = ending_at(nums)\n    down = ending_at(nums[::-1])[::-1]\n    return max([u + d - 1 for u, d in zip(up, down)],\n               default=0)",
+     "time": "O(n²)",
+     "space": "O(n)",
+     "why": "Two LIS tables of about `n² / 2` comparisons each, and one pass to join them. A fixed number of lists of length `n` are stored. The two sides are solved separately instead of trying every combination.",
+     "test": "import itertools\nimport random\n\nassert longest_bitonic([3, 1, 5, 2, 7, 4, 6, 1]) == 5\nassert longest_bitonic([1, 2, 3]) == 3\nassert longest_bitonic([5, 5, 5]) == 1\nassert longest_bitonic([]) == 0\nassert longest_bitonic([4]) == 1\nassert longest_bitonic([9, 6, 2]) == 3\nassert longest_bitonic([1, 3, 3, 1]) == 3\nassert longest_bitonic([5, 1, 5]) == 2\nassert longest_bitonic([-4, -1, -3, -5]) == 4\nassert longest_bitonic([1, 11, 2, 10, 4, 5, 2, 1]) == 6\n\ndef _is_bitonic(c):\n    k = c.index(max(c))\n    return (all(a < b for a, b in zip(c[:k + 1], c[1:k + 1]))\n            and all(a > b for a, b in zip(c[k:], c[k + 1:])))\n\ndef _brute(nums):\n    for r in range(len(nums), 0, -1):\n        if any(_is_bitonic(c) for c in itertools.combinations(nums, r)):\n            return r\n    return 0\n\n_rng = random.Random(1)\nfor _ in range(150):\n    _nums = [_rng.randint(-5, 6) for _ in range(_rng.randint(0, 9))]\n    assert longest_bitonic(_nums[:]) == _brute(_nums)"
+    },
+    {
+     "name": "Two binary search passes",
+     "idea": "The tails method also gives the length ending at each index: a number placed at position `pos` ends a subsequence of length `pos + 1`. Use it in both directions.",
+     "code": "from bisect import bisect_left\n\ndef longest_bitonic(nums):\n    def ending_at(a):\n        tails, best = [], []\n        for x in a:\n            pos = bisect_left(tails, x)\n            if pos == len(tails):\n                tails.append(x)\n            else:\n                tails[pos] = x\n            best.append(pos + 1)\n        return best\n\n    up = ending_at(nums)\n    down = ending_at(nums[::-1])[::-1]\n    return max([u + d - 1 for u, d in zip(up, down)],\n               default=0)",
+     "time": "O(n log n)",
+     "space": "O(n)",
+     "why": "Each pass does one binary search per number, so `O(n log n)`, and joining takes `O(n)`. The lists `up`, `down`, `tails` and the reversed copy have at most `n` entries each.",
+     "test": "import itertools\nimport random\n\nassert longest_bitonic([3, 1, 5, 2, 7, 4, 6, 1]) == 5\nassert longest_bitonic([1, 2, 3]) == 3\nassert longest_bitonic([5, 5, 5]) == 1\nassert longest_bitonic([]) == 0\nassert longest_bitonic([4]) == 1\nassert longest_bitonic([9, 6, 2]) == 3\nassert longest_bitonic([1, 3, 3, 1]) == 3\nassert longest_bitonic([5, 1, 5]) == 2\nassert longest_bitonic([-4, -1, -3, -5]) == 4\nassert longest_bitonic([1, 11, 2, 10, 4, 5, 2, 1]) == 6\n\ndef _is_bitonic(c):\n    k = c.index(max(c))\n    return (all(a < b for a, b in zip(c[:k + 1], c[1:k + 1]))\n            and all(a > b for a, b in zip(c[k:], c[k + 1:])))\n\ndef _brute(nums):\n    for r in range(len(nums), 0, -1):\n        if any(_is_bitonic(c) for c in itertools.combinations(nums, r)):\n            return r\n    return 0\n\n_rng = random.Random(1)\nfor _ in range(150):\n    _nums = [_rng.randint(-5, 6) for _ in range(_rng.randint(0, 9))]\n    assert longest_bitonic(_nums[:]) == _brute(_nums)"
+    }
+   ],
+   "takeaway": "When a structure has a turning point, solve each side separately for every possible turning point and add the two.",
+   "bench": "def bench(n):\n    \"\"\"n: length of nums\"\"\"\n    up = list(range(n))\n    hill = up[::2] + up[1::2][::-1]\n    mixed = random.sample(range(n), n)\n    return [lambda: longest_bitonic(up), lambda: longest_bitonic(hill),\n            lambda: longest_bitonic(mixed)]"
+  },
+  {
+   "t": "drill",
+   "lvl": "hard",
+   "title": "Number of longest increasing subsequences",
+   "tag": "lis counting",
+   "stmt": "Write `count_lis(nums)` that returns how many longest strictly increasing subsequences `nums` has. Two subsequences are different if they use different positions, even when the numbers are the same. The numbers may be negative and may repeat. An empty list gives 0.",
+   "ex": "nums = [4, 10, 3, 5, 8, 6, 9]  ->  4\nnums = [2, 2, 2]  ->  3   (each 2 on its own)\nnums = [1, 2, 3]  ->  1",
+   "hint": "Next to the best length ending at each index, keep how many subsequences reach it. What happens to the count on a new record, and what on a tie?",
+   "approaches": [
+    {
+     "name": "Build every increasing subsequence",
+     "idea": "Take or skip each number and note the length of every increasing subsequence at the end. Then read off how many have the greatest length.",
+     "code": "def count_lis(nums):\n    n = len(nums)\n    seen = [0] * (n + 1)     # seen[k]: how many of length k\n\n    def go(i, last, length):\n        if i == n:\n            seen[length] += 1\n            return\n        go(i + 1, last, length)                  # skip\n        if last is None or nums[i] > last:       # take\n            go(i + 1, nums[i], length + 1)\n\n    go(0, None, 0)\n    if n == 0:\n        return 0\n    return next(c for c in reversed(seen) if c > 0)",
+     "time": "O(2ⁿ)",
+     "space": "O(n)",
+     "why": "On an increasing list every subset is an increasing subsequence, so all `2ⁿ` are visited. The stack and the list of tallies have about `n` entries.",
+     "test": "import itertools\nimport random\n\nassert count_lis([4, 10, 3, 5, 8, 6, 9]) == 4\nassert count_lis([2, 2, 2]) == 3\nassert count_lis([1, 2, 3]) == 1\nassert count_lis([]) == 0\nassert count_lis([8]) == 1\nassert count_lis([3, 2, 1]) == 3\nassert count_lis([1, 3, 5, 4, 7]) == 2\nassert count_lis([1, 1, 2, 2]) == 4\nassert count_lis([2, 1, 4, 3, 6, 5, 8, 7]) == 16\nassert count_lis([-1, -2, 0, -3, 5]) == 2\nassert count_lis([1, 5, 2, 2, 6, 3]) == 5\n\ndef _brute(nums):\n    for r in range(len(nums), 0, -1):\n        count = sum(all(a < b for a, b in zip(c, c[1:]))\n                    for c in itertools.combinations(nums, r))\n        if count:\n            return count\n    return 0\n\n_rng = random.Random(1)\nfor _ in range(200):\n    _nums = [_rng.randint(-4, 5) for _ in range(_rng.randint(0, 9))]\n    assert count_lis(_nums[:]) == _brute(_nums)"
+    },
+    {
+     "name": "Lengths and counts ending at each index",
+     "idea": "Keep `best[i]` and `ways[i]`. A longer option replaces both; an equally long one adds its ways. In the end add the ways of all indexes that reach the greatest length.",
+     "code": "def count_lis(nums):\n    n = len(nums)\n    best, ways = [1] * n, [1] * n\n    for i in range(n):\n        for j in range(i):\n            if nums[j] < nums[i]:\n                if best[j] + 1 > best[i]:\n                    best[i] = best[j] + 1        # new record\n                    ways[i] = ways[j]\n                elif best[j] + 1 == best[i]:\n                    ways[i] += ways[j]           # a tie\n    top = max(best, default=0)\n    return sum(w for b, w in zip(best, ways) if b == top)",
+     "time": "O(n²)",
+     "space": "O(n)",
+     "why": "About `n² / 2` pairs with a few fixed steps each, counting an addition as one step, which is fair while the counts fit in 64 bits. Two lists of length `n` are stored. Subsequences are now counted in groups instead of one by one.",
+     "test": "import itertools\nimport random\n\nassert count_lis([4, 10, 3, 5, 8, 6, 9]) == 4\nassert count_lis([2, 2, 2]) == 3\nassert count_lis([1, 2, 3]) == 1\nassert count_lis([]) == 0\nassert count_lis([8]) == 1\nassert count_lis([3, 2, 1]) == 3\nassert count_lis([1, 3, 5, 4, 7]) == 2\nassert count_lis([1, 1, 2, 2]) == 4\nassert count_lis([2, 1, 4, 3, 6, 5, 8, 7]) == 16\nassert count_lis([-1, -2, 0, -3, 5]) == 2\nassert count_lis([1, 5, 2, 2, 6, 3]) == 5\n\ndef _brute(nums):\n    for r in range(len(nums), 0, -1):\n        count = sum(all(a < b for a, b in zip(c, c[1:]))\n                    for c in itertools.combinations(nums, r))\n        if count:\n            return count\n    return 0\n\n_rng = random.Random(1)\nfor _ in range(200):\n    _nums = [_rng.randint(-4, 5) for _ in range(_rng.randint(0, 9))]\n    assert count_lis(_nums[:]) == _brute(_nums)"
+    },
+    {
+     "name": "Piles with running totals",
+     "idea": "Put each number on the pile of its length, found by binary search as in the tails method. It can follow exactly the smaller numbers at the end of the pile before. Find where they start with a second binary search, and get the sum of their ways from running totals.",
+     "code": "from bisect import bisect_left, bisect_right\n\ndef count_lis(nums):\n    tails = []       # last number on each pile\n    piles = []       # negated numbers, so they go up\n    totals = []      # running totals of ways, from 0\n    for x in nums:\n        k = bisect_left(tails, x)\n        if k == len(tails):\n            tails.append(x)\n            piles.append([])\n            totals.append([0])\n        else:\n            tails[k] = x\n        ways = 1\n        if k > 0:\n            # numbers >= x at the front cannot come before x\n            big = bisect_right(piles[k - 1], -x)\n            ways = totals[k - 1][-1] - totals[k - 1][big]\n        piles[k].append(-x)\n        totals[k].append(totals[k][-1] + ways)\n    return totals[-1][-1] if totals else 0",
+     "time": "O(n log n)",
+     "space": "O(n)",
+     "why": "Each number needs two binary searches, one subtraction and a few appends, so `O(log n)` per number. Every number sits on exactly one pile with one running total, so all piles together hold `O(n)` entries. The look back over all smaller numbers became a search on one pile.",
+     "test": "import itertools\nimport random\n\nassert count_lis([4, 10, 3, 5, 8, 6, 9]) == 4\nassert count_lis([2, 2, 2]) == 3\nassert count_lis([1, 2, 3]) == 1\nassert count_lis([]) == 0\nassert count_lis([8]) == 1\nassert count_lis([3, 2, 1]) == 3\nassert count_lis([1, 3, 5, 4, 7]) == 2\nassert count_lis([1, 1, 2, 2]) == 4\nassert count_lis([2, 1, 4, 3, 6, 5, 8, 7]) == 16\nassert count_lis([-1, -2, 0, -3, 5]) == 2\nassert count_lis([1, 5, 2, 2, 6, 3]) == 5\n\ndef _brute(nums):\n    for r in range(len(nums), 0, -1):\n        count = sum(all(a < b for a, b in zip(c, c[1:]))\n                    for c in itertools.combinations(nums, r))\n        if count:\n            return count\n    return 0\n\n_rng = random.Random(1)\nfor _ in range(200):\n    _nums = [_rng.randint(-4, 5) for _ in range(_rng.randint(0, 9))]\n    assert count_lis(_nums[:]) == _brute(_nums)"
+    }
+   ],
+   "takeaway": "To count optimal answers, carry a count next to the best value: replace it on a new record, add to it on a tie.",
+   "bench": "def bench(n):\n    \"\"\"n: length of nums\"\"\"\n    # falling, falling then rising, and shuffled\n    down = list(range(n))[::-1]\n    late = down[n // 2:] + list(range(n, n + n // 2))\n    mixed = random.sample(range(n), n)\n    calls = [lambda: count_lis(late), lambda: count_lis(down),\n             lambda: count_lis(mixed)]\n    if n <= 32:                # rising: worst for trying all subsets\n        calls.append(lambda: count_lis(down[::-1]))\n    return calls"
+  }
+ ]
+}

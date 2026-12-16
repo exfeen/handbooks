@@ -286,7 +286,8 @@
      "test": "assert row_with_max_ones([[0, 1, 1], [1, 1, 1], [0, 0, 1]]) == 1\nassert row_with_max_ones([[0, 0], [0, 0]]) == -1\nassert row_with_max_ones([]) == -1\nassert row_with_max_ones([[]]) == -1\nassert row_with_max_ones([[1, 1], [1, 1]]) == 0\nassert row_with_max_ones([[0, 0, 1], [0, 1, 1], [0, 1, 1]]) == 1\nassert row_with_max_ones([[0], [1], [1]]) == 1\nimport random as _r\n_r.seed(4)\nfor _ in range(300):\n    n, m = _r.randint(1, 6), _r.randint(1, 6)\n    mat = []\n    for _ in range(n):\n        z = _r.randint(0, m)\n        mat.append([0] * z + [1] * (m - z))\n    counts = [sum(row) for row in mat]\n    want = -1 if max(counts) == 0 else counts.index(max(counts))\n    assert row_with_max_ones([r[:] for r in mat]) == want, mat"
     }
    ],
-   "takeaway": "Sorted rows let you count by finding a boundary, and a shared pointer that only moves one way can make the whole scan O(n + m)."
+   "takeaway": "Sorted rows let you count by finding a boundary, and a shared pointer that only moves one way can make the whole scan O(n + m).",
+   "bench": "def bench(n, m):\n    \"\"\"n: number of rows, m: number of columns (only the last row has 1s)\"\"\"\n    mat = [[0] * m for _ in range(n - 1)] + [[1] * m]\n    return lambda: row_with_max_ones(mat)"
   },
   {
    "t": "drill",
@@ -316,7 +317,8 @@
      "test": "mat = [[1, 3, 5, 7], [10, 11, 16, 20], [23, 30, 34, 60]]\nassert search_matrix(mat, 16) is True\nassert search_matrix(mat, 13) is False\nassert search_matrix(mat, 1) is True\nassert search_matrix(mat, 60) is True\nassert search_matrix(mat, 0) is False\nassert search_matrix(mat, 61) is False\nassert search_matrix([], 3) is False\nassert search_matrix([[]], 3) is False\nassert search_matrix([[5]], 5) is True\nassert search_matrix([[-4], [-2], [3]], -2) is True\nimport random as _r\n_r.seed(8)\nfor _ in range(300):\n    n, m = _r.randint(1, 5), _r.randint(1, 5)\n    vals = sorted(_r.sample(range(-40, 40), n * m))\n    g = [vals[i * m:(i + 1) * m] for i in range(n)]\n    t = _r.randint(-42, 42)\n    assert search_matrix(g, t) is (t in vals), (g, t)"
     }
    ],
-   "takeaway": "If reading a matrix row by row gives sorted values, it is a 1D binary search with row = k // m and column = k % m."
+   "takeaway": "If reading a matrix row by row gives sorted values, it is a 1D binary search with row = k // m and column = k % m.",
+   "bench": "def bench(n, m):\n    \"\"\"n: number of rows, m: number of columns (the target is too big)\"\"\"\n    mat = [list(range(r * m, r * m + m)) for r in range(n)]\n    return lambda: search_matrix(mat, n * m)"
   },
   {
    "t": "drill",
@@ -355,7 +357,8 @@
      "test": "mat = [[1, 4, 7, 11, 15], [2, 5, 8, 12, 19],\n       [3, 6, 9, 16, 22], [10, 13, 14, 17, 24],\n       [18, 21, 23, 26, 30]]\nassert search_matrix_ii(mat, 5) is True\nassert search_matrix_ii(mat, 20) is False\nassert search_matrix_ii(mat, 1) is True\nassert search_matrix_ii(mat, 30) is True\nassert search_matrix_ii(mat, 0) is False\nassert search_matrix_ii([], 1) is False\nassert search_matrix_ii([[]], 1) is False\nassert search_matrix_ii([[2, 2], [2, 2]], 2) is True\nassert search_matrix_ii([[-5, -1], [-3, 4]], -3) is True\nimport random as _r\n_r.seed(12)\nfor _ in range(300):\n    n, m = _r.randint(1, 6), _r.randint(1, 6)\n    g = [[0] * m for _ in range(n)]\n    for i in range(n):\n        for j in range(m):\n            up = g[i - 1][j] if i else -10\n            left = g[i][j - 1] if j else -10\n            g[i][j] = max(up, left) + _r.randint(0, 3)\n    t = _r.randint(-12, 40)\n    want = any(t in row for row in g)\n    assert search_matrix_ii(g, t) is want, (g, t)"
     }
    ],
-   "takeaway": "With rows and columns both sorted, start at the top-right corner: every comparison throws away a whole row or column."
+   "takeaway": "With rows and columns both sorted, start at the top-right corner: every comparison throws away a whole row or column.",
+   "bench": "def bench(n, m):\n    \"\"\"n: number of rows, m: number of columns (the target is not there)\"\"\"\n    # the last row starts just above the target, so the staircase\n    # walks down every row and then left along the whole last one\n    mat = [list(range(m)) for _ in range(n - 1)]\n    mat.append(list(range(m + 1, 2 * m + 1)))\n    return lambda: search_matrix_ii(mat, m)"
   },
   {
    "t": "drill",
@@ -385,7 +388,8 @@
      "test": "def _ok(mat, p):\n    r, c = p\n    n, m = len(mat), len(mat[0])\n    if not (0 <= r < n and 0 <= c < m):\n        return False\n    for dr, dc in ((1, 0), (-1, 0), (0, 1), (0, -1)):\n        i, j = r + dr, c + dc\n        if 0 <= i < n and 0 <= j < m and mat[i][j] >= mat[r][c]:\n            return False\n    return True\n\nfor g in ([[1, 4, 3, 2, 9], [2, 5, 6, 7, 8], [3, 2, 1, 0, 10]],\n          [[10, 20, 15], [21, 30, 14], [7, 16, 32]],\n          [[5]], [[1, 2, 3, 4]], [[4], [3], [8], [1]],\n          [[-3, -1], [-2, -5]]):\n    res = find_peak_2d(g)\n    assert isinstance(res, list) and len(res) == 2\n    assert _ok(g, res), g\nassert find_peak_2d([[5]]) == [0, 0]\nassert find_peak_2d([[1, 2, 3, 4]]) == [0, 3]\nimport random as _r\n_r.seed(6)\nfor _ in range(300):\n    n, m = _r.randint(1, 6), _r.randint(1, 6)\n    vals = _r.sample(range(-100, 100), n * m)\n    g = [vals[i * m:(i + 1) * m] for i in range(n)]\n    assert _ok(g, find_peak_2d(g)), g"
     }
    ],
-   "takeaway": "A 2D peak is the 1D peak idea applied to columns: the column maximum handles up and down, binary search handles left and right."
+   "takeaway": "A 2D peak is the 1D peak idea applied to columns: the column maximum handles up and down, binary search handles left and right.",
+   "bench": "def bench(n, m):\n    \"\"\"n: number of rows, m: number of columns (the peak is the last cell)\"\"\"\n    mat = [[r + c for c in range(m)] for r in range(n)]\n    return lambda: find_peak_2d(mat)"
   },
   {
    "t": "drill",
@@ -415,7 +419,8 @@
      "test": "assert matrix_median([[1, 3, 5], [2, 6, 9], [3, 6, 9]]) == 5\nassert matrix_median([[1], [2], [3]]) == 2\nassert matrix_median([[7]]) == 7\nassert matrix_median([[1, 1, 1]]) == 1\nassert matrix_median([[-5, -1, 3]]) == -1\nassert matrix_median([[1, 2, 3], [4, 5, 6], [7, 8, 9]]) == 5\nassert matrix_median([[2, 2, 2], [2, 2, 2], [1, 3, 3]]) == 2\nimport random as _r\n_r.seed(10)\nfor _ in range(300):\n    n = _r.choice([1, 3, 5])\n    m = _r.choice([1, 3, 5, 7])\n    g = [sorted(_r.randint(-30, 30) for _ in range(m))\n         for _ in range(n)]\n    flat = sorted(v for row in g for v in row)\n    want = flat[len(flat) // 2]\n    assert matrix_median([r[:] for r in g]) == want, g"
     }
    ],
-   "takeaway": "When you cannot sort everything cheaply, binary search the answer value and count how many items are at most that value."
+   "takeaway": "When you cannot sort everything cheaply, binary search the answer value and count how many items are at most that value.",
+   "bench": "def bench(n, m):\n    \"\"\"n: number of rows, m: number of columns (values up to 1000, so log R stays the same)\"\"\"\n    mat = [sorted(random.randint(1, 1000) for _ in range(m)) for _ in range(n)]\n    mat[0][0], mat[-1][-1] = 1, 1000\n    return lambda: matrix_median(mat)"
   }
  ]
 }

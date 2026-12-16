@@ -5,10 +5,11 @@
 (() => {
   const PYODIDE = "https://cdn.jsdelivr.net/pyodide/v0.27.2/full/";
   const CORE = __JUDGE_CORE__;
+  const GROWTH = __COMPLEXITY_CORE__;
   const dataEl = document.getElementById("sheet-judge");
   const DATA = dataEl ? JSON.parse(dataEl.textContent) : {};
   const STORE = "dsa-python-handbook:code:";
-  const RUN_LIMIT = 10000, SUBMIT_LIMIT = 20000, LOAD_LIMIT = 120000;
+  const RUN_LIMIT = 10000, SUBMIT_LIMIT = 20000, GROWTH_LIMIT = 30000, LOAD_LIMIT = 120000;
   const SCRATCH = { key: "scratch", title: "Scratchpad", starter: "# Write any Python here and press Run.\nprint(\"hello\")\n" };
 
   // ---------- Python in a worker, so a stuck program never freezes the page
@@ -21,11 +22,13 @@
           importScripts(payload.indexURL + "pyodide.js");
           py = await loadPyodide({ indexURL: payload.indexURL });
           py.runPython(payload.core);
+          py.globals.set("_growth_source", payload.growth);
+          py.runPython("import types; _growth = types.ModuleType('growth'); exec(compile(_growth_source, '<growth>', 'exec'), _growth.__dict__)");
           self.postMessage({ id, ok: true });
           return;
         }
         py.globals.set("_args", py.toPy(payload.args));
-        const fn = { judge: "judge_json", cases: "cases_json", run: "run_json" }[type];
+        const fn = { judge: "judge_json", cases: "cases_json", run: "run_json", growth: "_growth.complexity_json" }[type];
         const out = py.runPython(fn + "(*_args)");
         self.postMessage({ id, ok: true, result: JSON.parse(out) });
       } catch (err) {
@@ -44,7 +47,7 @@
         this.pending.delete(e.data.id);
         e.data.ok ? p.resolve(e.data.result) : p.reject(new Error(e.data.error));
       };
-      this.ready = this.call("init", { indexURL: PYODIDE, core: CORE }, LOAD_LIMIT);
+      this.ready = this.call("init", { indexURL: PYODIDE, core: CORE, growth: GROWTH }, LOAD_LIMIT);
       this.ready.catch(() => { this.stop(); });
       return this.ready;
     },
@@ -192,7 +195,7 @@
   }
 
   // ---------- the dialog
-  let ui = null, current = null, busy = false;
+  let ui = null, current = null, busy = false, measuring = null;
 
   function build() {
     const fab = h("button", { class: "rn-fab", type: "button", "aria-label": "Open the Python runner", onclick: () => open(SCRATCH) },
@@ -387,14 +390,22 @@
     ui.show("result");
     ui.result.replaceChildren(h("p", { class: "rn-hint" }, mode === "run" ? "Running…" : "Judging…"));
     const p = current;
+    let measure = null;
     try {
+      if (measuring) await measuring;     // one Python, one job at a time
+      const source = ui.code.value;
       if (mode === "run") {
         const s = readCases();
         const r = await py.exec("cases", [ui.code.value, p.prelude || "", s.setup, JSON.stringify(s.cases), ui.stdin.value], RUN_LIMIT);
         showRun(r);
+        const checked = r.cases.filter((x) => x.status !== "ran");
+        if (!r.error && !r.cases.some((x) => x.status === "error") && (!checked.length || checked.some((x) => x.status === "pass"))) {
+          measure = () => showGrowth(p, source, [s.setup, ...s.cases.map((c) => c.call)].filter((x) => x.trim()).join("\n"), ui.stdin.value, false);
+        }
       } else {
         const r = await py.exec("judge", [ui.code.value, p.tests, ui.stdin.value], SUBMIT_LIMIT);
         showJudge(r, p);
+        if (r.verdict === "Accepted") measure = () => showGrowth(p, source, "", ui.stdin.value, true);
       }
       setStatus("");
     } catch (e) {
@@ -409,6 +420,53 @@
       ui.runBtn.disabled = ui.subBtn.disabled = false;
       ui.stopBtn.hidden = true;
     }
+    if (measure) { measuring = measure().catch(() => {}).finally(() => { measuring = null; }); }
+  }
+
+  // ---------- time and space: run the code on growing inputs and show how it grew
+  const num = (x) => x.toLocaleString("en-GB");
+  const bytes = (x) => x < 1000 ? `${x} B` : x < 1e6 ? `${(x / 1000).toFixed(x < 1e4 ? 1 : 0)} KB` : `${(x / 1e6).toFixed(1)} MB`;
+  const NO_GROWTH = {
+    fixed: "There is no input to grow here, so there is nothing to measure. Put the data in a variable, such as nums = [3, 1, 2] or n = 10, or pass it to a function.",
+    slow: "Even tiny inputs ran out of steps. That usually means the work explodes (exponential time) or a loop never ends.",
+    shape: "Couldn't make bigger data that this program accepts.",
+  };
+
+  async function showGrowth(p, source, calls, stdin, accepted) {
+    const box = h("div", { class: "rn-growth" }, h("p", { class: "rn-hint" }, "Measuring time and space\u2026"));
+    const first = ui.result.querySelector(".rn-detail, .rn-verdict");
+    const after = accepted ? ui.result.querySelector(".rn-detail") || first : first;
+    if (after) after.after(box); else ui.result.prepend(box);
+    let g;
+    try {
+      g = p.bench ? await py.exec("growth", ["problem", source, p.prelude || "", p.bench], GROWTH_LIMIT) : null;
+      if (!g || g.failed === "error") g = await py.exec("growth", ["script", source, calls, stdin], GROWTH_LIMIT);
+    } catch (e) {
+      if (e.stopped) { box.remove(); return; }
+      g = { failed: "slow" };
+    }
+    if (!box.isConnected) return;
+    if (g.failed) {
+      box.replaceChildren(h("p", { class: "rn-hint" }, NO_GROWTH[g.failed] || `Couldn't measure time and space: the code stopped on a bigger input. ${g.error || ""}`));
+      return;
+    }
+    const about = g.sure ? "" : "about ";
+    const kids = [h("div", { class: "rn-bigo" },
+      h("span", {}, "Time ", h("b", {}, about + g.time)), h("span", {}, "Space ", h("b", {}, g.space)))];
+    if (accepted && p.best) kids.push(h("p", { class: "rn-detail" }, `The sheet's best solution: time ${p.best[0]}, space ${p.best[1]}.`));
+    const said = [g.legend ? g.legend.replace(/\.$/, "") + "." : ""];
+    if (g.together) said.push(`${g.together.join(" and ")} were made bigger together.`);
+    if (/1\.618/.test(g.time)) said.push("1.618 to the n is what two calls, on n - 1 and n - 2, add up to. Books round it up to O(2\u207f).");
+    if (accepted && p.best && /^O\((1|n)\)/.test(p.best[1]) && g.space !== p.best[1] && g.space !== "O(1)") said.push("Space counts everything your code makes, including the answer it returns. Books often leave the answer out.");
+    if (!g.sure) said.push("The counts don't follow one pattern neatly, so this is a close guess.");
+    kids.push(h("p", { class: "rn-hint" }, said.filter(Boolean).join(" ")));
+    if (g.rows.length) {
+      kids.push(h("details", {}, h("summary", {}, "how it was measured"),
+        h("p", { class: "rn-hint" }, `Your code ran on inputs from size ${num(g.from)} to ${num(g.to)}. Every loop turn, call and item copied or compared counts as a step. Memory is the most it held at once, with the answer but without the input.`),
+        h("table", {}, h("thead", {}, h("tr", {}, ...g.vars.map((v) => h("th", {}, v)), h("th", {}, "steps"), h("th", {}, "memory"))),
+          h("tbody", {}, g.rows.map(([sizes, steps, mem]) => h("tr", {}, ...sizes.map((x) => h("td", {}, num(x))), h("td", {}, num(steps)), h("td", {}, bytes(mem))))))));
+    }
+    box.replaceChildren(...kids);
   }
 
   function verdict(name, detail) {
@@ -486,7 +544,7 @@
   // ---------- hooks into the page: "practice" on problems, "try" on examples
   function problemFor(key, title) {
     const d = DATA[key];
-    return d && { key, title, starter: d.starter, sample: d.sample, prelude: d.prelude, tests: d.tests };
+    return d && { key, title, starter: d.starter, sample: d.sample, prelude: d.prelude, tests: d.tests, bench: d.bench, best: d.best };
   }
 
   function decorate() {
@@ -592,6 +650,14 @@
     .rn-verdict{font-size:24px;line-height:1.3}
     .rn-verdict.ok{color:#2E6B3F}.rn-verdict.bad{color:#B23A26}.rn-verdict.warn{color:#A8481A}
     .rn-detail{margin:0;color:#3F3D38}.rn-ok{color:#2E6B3F}
+    .rn-growth{padding:4px 0 6px}
+    .rn-growth p{margin:0 0 4px}
+    .rn-bigo{display:flex;flex-wrap:wrap;gap:2px 24px;font-size:18px;color:#5E5A51}
+    .rn-bigo b{font-weight:400;color:#1F4E8C;font-size:21px}
+    .rn-growth summary{cursor:pointer;color:#24468A;font-size:15px;outline:none;-webkit-tap-highlight-color:transparent}
+    .rn-growth table{border-collapse:collapse;font:13.5px/1.7 var(--code,ui-monospace,monospace);color:#2B2A27}
+    .rn-growth :is(th,td){padding:0 22px 0 0;text-align:right;font-weight:400;border:0}
+    .rn-growth th{color:#5E5A51}
     .rn-label{margin-top:6px;font-size:14px;color:#5E5A51}.rn-bad{color:#B23A26}
     .rn-pre{margin:0;padding:8px 12px;border-radius:4px;background:#1E2227;color:#D9DEE3;white-space:pre;overflow:auto;
       font:13.5px/1.55 var(--code,ui-monospace,monospace);max-height:220px}

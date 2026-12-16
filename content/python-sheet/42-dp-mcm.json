@@ -1,0 +1,718 @@
+{
+ "id": "sheet-dp-mcm",
+ "title": "Dynamic programming: matrix chain and partitions",
+ "blurb": "Solve every range by trying every split: matrix chains, balloons, sticks, brackets and front partitions.",
+ "blocks": [
+  {
+   "t": "p",
+   "x": "Some problems ask for the best **order** to do things in: which matrices to multiply first, which balloon to burst last, where to cut a stick first. The number of orders explodes, but most of them share the same smaller pieces. This section covers two ways to use that. **Interval DP** solves every range of the input by trying every place to split it. **Partition DP** walks along the input, cuts off one piece at the front, and solves the rest."
+  },
+  {
+   "t": "p",
+   "x": "You should know memoisation and tabulation from the earlier dynamic programming sections. A quick recap: describe a subproblem by a few numbers (the **state**), store its answer so it is worked out once, and either recurse from the top or fill a table from the smallest states up. The new part here is that computing one state needs a **loop over all the choices**, so time is the number of states times the number of choices."
+  },
+  {
+   "t": "h",
+   "x": "Interval DP: solve every range, try every split"
+  },
+  {
+   "t": "p",
+   "x": "An **interval** or **range** is a run of neighbouring items, described by where it starts and ends: `(i, j)`. In interval DP, the state is a range and the answer for a range is built from shorter ranges inside it. The steps are always the same:"
+  },
+  {
+   "t": "ul",
+   "x": [
+    "Say what `best(i, j)` means in one sentence, for example \"the cheapest way to multiply everything between `i` and `j`\".",
+    "Choose one special action in the range, usually the **first** or the **last** one. It happens at some position `k` between `i` and `j`.",
+    "That action splits the range into a left part and a right part that no longer affect each other. The total is `best(left) + best(right) + cost of the action`.",
+    "Nobody tells you the right `k`, so try them all and keep the best.",
+    "Ranges too short to need any action are the base cases."
+   ],
+   "ord": true
+  },
+  {
+   "t": "code",
+   "x": "best(i, j) = best over every k with i < k < j of\n\n     best(i, k)  +  best(k, j)  +  cost of acting at k\n\n  i ............ k ............ j\n  |<--- left --->|<-- right --->|",
+   "cap": "The template for this section. Only the cost and min or max change."
+  },
+  {
+   "t": "p",
+   "x": "The choice in step 2 decides whether the method works. After the special action, the two sides must be **independent**: what you do on the left must not change any cost on the right. For matrices and sticks that is easy to see. For balloons it only works if you pick the last action, as a later topic shows."
+  },
+  {
+   "t": "h",
+   "x": "Matrix chain multiplication from zero"
+  },
+  {
+   "t": "p",
+   "x": "A **matrix** is a grid of numbers. A matrix with 10 rows and 30 columns is called `10 x 30`. You can multiply an `a x b` matrix by a `b x c` matrix (the inner sizes must be equal), and the result is `a x c`. Each of the `a·c` results is a sum of `b` products, so the usual method does `a·b·c` number multiplications. That is all the matrix knowledge you need here."
+  },
+  {
+   "t": "p",
+   "x": "To multiply several matrices in a row, such as `A B C`, you may choose which neighbours to multiply first. The final result is the same: `(AB)C = A(BC)`. The work is not. Take `A` as `10 x 30`, `B` as `30 x 5` and `C` as `5 x 60`:"
+  },
+  {
+   "t": "table",
+   "head": [
+    "Order",
+    "First product",
+    "Second product",
+    "Total"
+   ],
+   "rows": [
+    [
+     "`(AB)C`",
+     "10·30·5 = 1,500, giving `10 x 5`",
+     "10·5·60 = 3,000",
+     "**4,500**"
+    ],
+    [
+     "`A(BC)`",
+     "30·5·60 = 9,000, giving `30 x 60`",
+     "10·30·60 = 18,000",
+     "**27,000**"
+    ]
+   ]
+  },
+  {
+   "t": "p",
+   "x": "The same answer costs six times more work in the second order. With many matrices there are far too many orders to try one by one, so we use ranges."
+  },
+  {
+   "t": "p",
+   "x": "**The input.** Since inner sizes match, a chain of `n` matrices is described by `n + 1` numbers. `dims = [10, 30, 5, 60]` means `10 x 30`, then `30 x 5`, then `5 x 60`. It helps to think of these numbers as **posts** with the matrices sitting between them:"
+  },
+  {
+   "t": "code",
+   "x": "index      0      1      2      3\ndims      10     30      5     60\n           |--A---|--B---|--C---|\n\nbetween posts i and j: one product of size dims[i] x dims[j]"
+  },
+  {
+   "t": "p",
+   "x": "Let `best(i, j)` be the cheapest way to multiply all matrices between post `i` and post `j`. Look at the **last** multiplication. It joins a finished left product (from post `i` to some post `k`) with a finished right product (from post `k` to post `j`). Their sizes are `dims[i] x dims[k]` and `dims[k] x dims[j]`, so this last step costs `dims[i]·dims[k]·dims[j]`. If `j == i + 1` there is a single matrix and nothing to multiply: cost 0."
+  },
+  {
+   "t": "code",
+   "x": "from functools import cache\n\ndef matrix_chain(dims):\n    @cache\n    def best(i, j):\n        if j == i + 1:\n            return 0                 # a single matrix\n        options = {}\n        for k in range(i + 1, j):\n            join = dims[i] * dims[k] * dims[j]\n            options[k] = best(i, k) + best(k, j) + join\n        low = min(options.values())\n        print((i, j), options, \"->\", low)\n        return low\n    return best(0, len(dims) - 1)\n\nprint(matrix_chain([10, 20, 5, 30, 10]))",
+   "out": "(2, 4) {3: 1500} -> 1500\n(1, 3) {2: 3000} -> 3000\n(1, 4) {2: 2500, 3: 9000} -> 2500\n(0, 2) {1: 1000} -> 1000\n(0, 3) {1: 9000, 2: 2500} -> 2500\n(0, 4) {1: 4500, 2: 3000, 3: 5500} -> 3000\n3000",
+   "cap": "Each line: the range, the total for each split k, and the best one. Short ranges finish first."
+  },
+  {
+   "t": "p",
+   "x": "Read the last range, `(0, 4)`, by hand. It has three possible splits:"
+  },
+  {
+   "t": "table",
+   "head": [
+    "k",
+    "Left",
+    "Right",
+    "Last step",
+    "Total"
+   ],
+   "rows": [
+    [
+     "1",
+     "`best(0, 1)` = 0",
+     "`best(1, 4)` = 2,500",
+     "10·20·10 = 2,000",
+     "4,500"
+    ],
+    [
+     "2",
+     "`best(0, 2)` = 1,000",
+     "`best(2, 4)` = 1,500",
+     "10·5·10 = 500",
+     "**3,000**"
+    ],
+    [
+     "3",
+     "`best(0, 3)` = 2,500",
+     "`best(3, 4)` = 0",
+     "10·30·10 = 3,000",
+     "5,500"
+    ]
+   ]
+  },
+  {
+   "t": "p",
+   "x": "So the best plan is `(AB)(CD)`: split at the post with the small size 5. Is it enough to use the **best** left and the **best** right? Yes. The last step costs the same however the two sides were computed, so replacing a side by a cheaper plan can only lower the total."
+  },
+  {
+   "t": "h",
+   "x": "Filling order: shorter ranges first"
+  },
+  {
+   "t": "p",
+   "x": "To use a table instead of recursion, every range must be filled **after** the shorter ranges inside it. `best(i, j)` needs `best(i, k)`, further left in the same row, and `best(k, j)`, in a lower row. Two loop orders do this:"
+  },
+  {
+   "t": "ul",
+   "x": [
+    "**By length.** First all ranges of length 2, then length 3, and so on. Easy to believe, with slightly more index work.",
+    "**By start, from the end.** Let `i` go from high to low, and `j` from low to high. When you fill row `i`, all rows below it are finished, and so is everything to the left in the same row."
+   ]
+  },
+  {
+   "t": "code",
+   "x": "          j=0  j=1  j=2  j=3  j=4        . unused   0 base case\n   i=0     .    0    c    e    f\n   i=1     .    .    0    b    d         f needs c, e (same row)\n   i=2     .    .    .    0    a         and d, a (same column)\n   i=3     .    .    .    .    0\n                                  i from the end: a b d c e f",
+   "cap": "Rows are filled from the bottom up. The answer is the top right cell."
+  },
+  {
+   "t": "code",
+   "x": "def by_length(dims):\n    p = len(dims)\n    best = [[0] * p for _ in range(p)]\n    for size in range(2, p):\n        for i in range(p - size):\n            j = i + size\n            best[i][j] = min(best[i][k] + best[k][j]\n                             + dims[i] * dims[k] * dims[j]\n                             for k in range(i + 1, j))\n    return best\n\ndef by_start(dims):\n    p = len(dims)\n    best = [[0] * p for _ in range(p)]\n    for i in range(p - 3, -1, -1):\n        for j in range(i + 2, p):\n            best[i][j] = min(best[i][k] + best[k][j]\n                             + dims[i] * dims[k] * dims[j]\n                             for k in range(i + 1, j))\n    return best\n\na = by_length([10, 20, 5, 30, 10])\nb = by_start([10, 20, 5, 30, 10])\nprint(a == b)\nfor row in b:\n    print(row)",
+   "out": "True\n[0, 0, 1000, 2500, 3000]\n[0, 0, 0, 3000, 2500]\n[0, 0, 0, 0, 1500]\n[0, 0, 0, 0, 0]\n[0, 0, 0, 0, 0]"
+  },
+  {
+   "t": "p",
+   "x": "Both give the same table. The rest of this section uses the second order, because its loops read directly from the definition: start, end, split."
+  },
+  {
+   "t": "guess",
+   "code": "def wrong_order(dims):\n    p = len(dims)\n    best = [[0] * p for _ in range(p)]\n    for i in range(p):                  # from the start!\n        for j in range(i + 2, p):\n            best[i][j] = min(best[i][k] + best[k][j]\n                             + dims[i] * dims[k] * dims[j]\n                             for k in range(i + 1, j))\n    return best[0][p - 1]\n\nprint(wrong_order([60, 5, 30, 10]))",
+   "out": "3000",
+   "why": "The true answer is 4,500: multiply the last two (5·30·10 = 1,500), then 60·5·10 = 3,000. But row 0 is filled before row 1, so when it reads `best[1][3]` it still finds the starting value 0 and misses the 1,500. There is no error message, only a wrong number."
+  },
+  {
+   "t": "note",
+   "k": "gotcha",
+   "x": "An unfilled cell that holds 0 looks like a real answer. While testing, start the table with `None` for every cell that is not a base case. A wrong filling order then stops with an error instead of giving a wrong result."
+  },
+  {
+   "t": "h",
+   "x": "Why the time is cubic"
+  },
+  {
+   "t": "p",
+   "x": "With `n` matrices there are `n + 1` posts, so about `n²/2` ranges. Each range tries up to `n - 1` splits. Every split is a triple `i < k < j`, and the number of triples that can be picked from `n + 1` posts is `(n + 1)·n·(n - 1) / 6`. That is `O(n³)` time. The table stores one number per range: `O(n²)` space."
+  },
+  {
+   "t": "p",
+   "x": "Plain recursion without stored answers is much worse. Each call restarts both sides for every split, and the number of calls is multiplied by 3 with each extra matrix: exactly `3ⁿ⁻¹` calls for `n` matrices."
+  },
+  {
+   "t": "code",
+   "x": "def count_work(n):\n    calls = 0\n\n    def plain(i, j):\n        nonlocal calls\n        calls += 1\n        for k in range(i + 1, j):\n            plain(i, k)\n            plain(k, j)\n\n    plain(0, n)\n    splits = sum(1 for i in range(n + 1)\n                 for j in range(i + 2, n + 1)\n                 for k in range(i + 1, j))\n    return calls, splits\n\nfor n in [3, 6, 9, 12]:\n    calls, splits = count_work(n)\n    print(n, \"matrices:\", calls, \"calls,\", splits, \"splits\")",
+   "out": "3 matrices: 9 calls, 4 splits\n6 matrices: 243 calls, 35 splits\n9 matrices: 6561 calls, 120 splits\n12 matrices: 177147 calls, 286 splits",
+   "cap": "Plain recursion against the number of splits the table looks at."
+  },
+  {
+   "t": "p",
+   "x": "The division by 6 matters in practice. For `n = 300` the table looks at about 4.5 million splits, which is a few seconds at most in Python. For `n = 3,000` it would be 4.5 billion, far too many."
+  },
+  {
+   "t": "note",
+   "k": "perf",
+   "x": "There is no rolling row for this pattern. `best(i, j)` reads its whole row to the left and its whole column below, not just the neighbouring cells, so all `n²/2` answers have to stay. Faster special methods do exist for some of these problems. One of them, Knuth's optimisation, narrows the range of splits to try and solves the stick problem below in `O(n²)`. The `O(n³)` version is the one people expect you to know."
+  },
+  {
+   "t": "h",
+   "x": "Think about the last action: burst balloons"
+  },
+  {
+   "t": "p",
+   "x": "You have a row of balloons, each with a number. Bursting one earns **left neighbour × its own number × right neighbour**, where neighbours are the balloons still there. A missing neighbour at the end of the row counts as 1. After a burst, the two neighbours become next to each other. Find the order that earns the most."
+  },
+  {
+   "t": "p",
+   "x": "The natural idea is to ask which balloon to burst **first**. It fails. Say you burst the `4` in `2, 4, 3`. The `2` and the `3` are now neighbours, so what you earn for one depends on whether the other is still there. The left side and the right side are not independent, so you cannot solve them separately."
+  },
+  {
+   "t": "p",
+   "x": "Now ask which balloon is burst **last** in a range. Suppose the range lies between two balloons `i` and `j` that stay in place, and balloon `k` is the last one to go inside it. Until then, `k` stands like a wall:"
+  },
+  {
+   "t": "ul",
+   "x": [
+    "Everything between `i` and `k` is burst while both `i` and `k` are still there.",
+    "Everything between `k` and `j` is burst while both `k` and `j` are still there.",
+    "The two sides never touch, so they are independent.",
+    "When `k` finally goes, its neighbours are exactly `i` and `j`, so it earns `v[i]·v[k]·v[j]`."
+   ]
+  },
+  {
+   "t": "p",
+   "x": "**Sentinels.** A **sentinel** is a fake item added at the edge so that the code needs no special cases. Here we put a `1` at both ends of the list. These two are never burst. They play the part of the missing neighbours, and the whole problem becomes \"burst everything between the two sentinels\". The formula is then the matrix chain formula with `max` in place of `min`."
+  },
+  {
+   "t": "code",
+   "x": "from functools import cache\n\ndef max_coins(nums):\n    v = [1] + nums + [1]             # sentinels\n    @cache\n    def best(i, j):                  # burst all strictly between\n        if j == i + 1:\n            return 0                 # nothing in between\n        options = {}\n        for k in range(i + 1, j):    # k is burst last\n            options[v[k]] = (best(i, k) + best(k, j)\n                             + v[i] * v[k] * v[j])\n        top = max(options.values())\n        print(\"between\", v[i], \"and\", v[j], options, \"->\", top)\n        return top\n    return best(0, len(v) - 1)\n\nprint(max_coins([2, 4, 3]))",
+   "out": "between 4 and 1 {3: 12} -> 12\nbetween 2 and 3 {4: 24} -> 24\nbetween 2 and 1 {4: 20, 3: 30} -> 30\nbetween 1 and 4 {2: 8} -> 8\nbetween 1 and 3 {2: 30, 4: 20} -> 30\nbetween 1 and 1 {2: 32, 4: 24, 3: 33} -> 33\n33",
+   "cap": "Each option is shown as the last balloon and the total it leads to."
+  },
+  {
+   "t": "p",
+   "x": "The best total, 33, leaves the `3` for last. The real order is: burst `4` between `2` and `3` (2·4·3 = 24), then `2` between the edge and `3` (1·2·3 = 6), then `3` alone (1·3·1 = 3). Note that the recursion works backwards in time: the top level decides the final burst, and the deepest level decides the first ones."
+  },
+  {
+   "t": "note",
+   "k": "tip",
+   "x": "If the first action makes the two sides mix, try the last action, and the other way round. Ask: \"after this choice, can something on the left still change a cost on the right?\" If not, you have the right choice to loop over.",
+   "title": "First or last?"
+  },
+  {
+   "t": "h",
+   "x": "Cutting a stick: sort the cuts, then add the ends"
+  },
+  {
+   "t": "p",
+   "x": "A stick has marks where it must be cut. Each cut costs the **length of the piece being cut** at that moment. You choose the order. For a stick of length 10 with marks at 2, 4 and 7, cutting left to right costs 10 + 8 + 6 = 24. Cutting at 4 first costs 10, then the left piece of length 4 is cut at 2 (cost 4) and the right piece of length 6 is cut at 7 (cost 6): 20 in total."
+  },
+  {
+   "t": "p",
+   "x": "Here the **first** cut works as the special action. Once a piece is cut in two, the halves have nothing more to do with each other. Two steps of preparation turn this into the familiar shape:"
+  },
+  {
+   "t": "ul",
+   "x": [
+    "**Sort the marks.** The input may list them in any order. A range of the sorted list is a set of neighbouring marks, which is exactly what one piece of the stick contains. In an unsorted list, a range of indices would mean nothing.",
+    "**Add the two ends**, 0 and the length, as sentinels. Then every piece runs from one post to another, and its length is `pos[j] - pos[i]`."
+   ]
+  },
+  {
+   "t": "code",
+   "x": "from functools import cache\n\ndef min_cut_cost(length, cuts):\n    pos = [0] + sorted(cuts) + [length]\n    print(\"posts:\", pos)\n    @cache\n    def best(i, j):\n        if j == i + 1:\n            return 0                 # no mark inside\n        inside = min(best(i, k) + best(k, j)\n                     for k in range(i + 1, j))\n        total = inside + pos[j] - pos[i]\n        print(\"piece\", pos[i], \"to\", pos[j], \"costs\", total)\n        return total\n    return best(0, len(pos) - 1)\n\nprint(min_cut_cost(10, [7, 2, 4]))",
+   "out": "posts: [0, 2, 4, 7, 10]\npiece 4 to 10 costs 6\npiece 2 to 7 costs 5\npiece 2 to 10 costs 13\npiece 0 to 4 costs 4\npiece 0 to 7 costs 11\npiece 0 to 10 costs 20\n20"
+  },
+  {
+   "t": "p",
+   "x": "The cost of the cut itself does not depend on which mark is chosen, only on the piece, so it can be added outside the `min`. The size of the problem is the **number of cuts**, not the length of the stick. A stick a million units long with 5 marks is a tiny problem."
+  },
+  {
+   "t": "h",
+   "x": "Front partition: cut the first piece, solve the rest"
+  },
+  {
+   "t": "p",
+   "x": "Not every splitting problem needs ranges with two free ends. Suppose a string or list must be cut into pieces, and each piece has its own cost or value that does not depend on the other pieces. Then you can always handle the pieces **from left to right**. Choose where the first piece ends. The rest is the same problem on a shorter suffix, so the state is a single index: where the rest starts."
+  },
+  {
+   "t": "code",
+   "x": "best(i) = best over every end j > i of\n\n     value of the piece i..j-1   +   best(j)\n\n  i ........... j .................... n\n  | first piece |  the rest: best(j)  |",
+   "cap": "One index for the state, one loop for the end of the first piece."
+  },
+  {
+   "t": "p",
+   "x": "**Fewest cuts into palindromes.** A palindrome reads the same in both directions. Cut `s` into palindromic pieces with as few cuts as possible. A single letter is a palindrome, so some way always exists. The first piece must be a palindrome, and it costs one cut, except when it is also the last piece. The neat way to handle that exception is to say that the empty rest costs `-1`: it cancels the one cut too many."
+  },
+  {
+   "t": "code",
+   "x": "from functools import cache\n\ndef min_cuts(s):\n    @cache\n    def cuts(i):                     # for the part s[i:]\n        if i == len(s):\n            return -1                # cancels the final cut\n        options = {}\n        for j in range(i + 1, len(s) + 1):\n            piece = s[i:j]\n            if piece == piece[::-1]:\n                options[piece] = 1 + cuts(j)\n        low = min(options.values())\n        print(s[i:], options, \"->\", low)\n        return low\n    return cuts(0)\n\nprint(min_cuts(\"aabcb\"))",
+   "out": "b {'b': 0} -> 0\ncb {'c': 1} -> 1\nbcb {'b': 2, 'bcb': 0} -> 0\nabcb {'a': 1} -> 1\naabcb {'a': 2, 'aa': 1} -> 1\n1",
+   "cap": "For each rest: every palindrome it can start with, and the cuts that choice needs."
+  },
+  {
+   "t": "p",
+   "x": "The states are cheap, just `n + 1` of them, but checking `piece == piece[::-1]` costs as much as the piece is long. With `n²/2` pieces that is `O(n³)`. Two ways to remove the repeated checking:"
+  },
+  {
+   "t": "ul",
+   "x": [
+    "**A palindrome table.** The piece from `i` to `j` is a palindrome if its two end letters are equal and the inside, from `i + 1` to `j - 1`, is one too. That is a small interval DP with fixed work per range: `O(n²)` time and space, and then every check is a lookup.",
+    "**Grow from centres.** Every palindrome has a centre: a letter, or the gap between two letters. Start at each centre and grow outwards while both ends are equal. Each step of growth finds one palindrome `s[left..right]`, and gives one candidate: the cuts needed before `left`, plus 1. This keeps only one list of `n + 1` numbers."
+   ]
+  },
+  {
+   "t": "code",
+   "x": "def palindromes(s):\n    found = []\n    for c in range(len(s)):\n        for left, right in ((c, c), (c, c + 1)):\n            while (left >= 0 and right < len(s)\n                   and s[left] == s[right]):\n                found.append(s[left:right + 1])\n                left, right = left - 1, right + 1\n    return found\n\nprint(palindromes(\"aabcb\"))",
+   "out": "['a', 'aa', 'a', 'b', 'c', 'bcb', 'b']",
+   "cap": "Each centre is tried as a letter (c, c) and as a gap (c, c + 1)."
+  },
+  {
+   "t": "note",
+   "k": "why",
+   "x": "When centres are used from left to right, is the count for the part before `left` already final? Yes. Any palindrome that ends before `left` has its own centre before `left`, so before the current centre. All those centres have been processed already.",
+   "title": "Why the order of centres is safe"
+  },
+  {
+   "t": "p",
+   "x": "**Blocks of limited size.** The same shape solves this: cut a list into blocks of at most `k` values, replace every value in a block by the block's largest value, and make the total as big as possible. A block that starts at `i` with `size` values adds `largest·size`. While the loop makes the block longer, keep the largest value in a variable, so there is no need to scan the block again."
+  },
+  {
+   "t": "code",
+   "x": "from functools import cache\n\ndef max_sum_blocks(arr, k):\n    @cache\n    def best(i):\n        if i == len(arr):\n            return 0\n        top, options = arr[i], {}\n        for size in range(1, min(k, len(arr) - i) + 1):\n            top = max(top, arr[i + size - 1])\n            options[size] = top * size + best(i + size)\n        high = max(options.values())\n        print(arr[i:], options, \"->\", high)\n        return high\n    return best(0)\n\nprint(max_sum_blocks([1, 9, 3, 2, 8], 2))",
+   "out": "[8] {1: 8} -> 8\n[2, 8] {1: 10, 2: 16} -> 16\n[3, 2, 8] {1: 19, 2: 14} -> 19\n[9, 3, 2, 8] {1: 28, 2: 34} -> 34\n[1, 9, 3, 2, 8] {1: 35, 2: 37} -> 37\n37",
+   "cap": "For each rest: block size and the total it leads to."
+  },
+  {
+   "t": "p",
+   "x": "Each state tries only `k` sizes, so time is `O(n·k)`. A state looks at most `k` places ahead, which means only the last `k` answers are ever needed. They fit in a list of length `k` used in a circle, with index `i % k`."
+  },
+  {
+   "t": "guess",
+   "code": "def cuts(s, empty):\n    best = [empty] + [0] * len(s)\n    for end in range(1, len(s) + 1):\n        best[end] = min(best[start] + 1\n                        for start in range(end)\n                        if s[start:end] == s[start:end][::-1])\n    return best[-1]\n\nprint(cuts(\"noon\", -1), cuts(\"noon\", 0))",
+   "out": "0 1",
+   "why": "`noon` is already a palindrome, so it needs no cuts: with `-1` for the empty part the count is `-1 + 1 = 0`. Starting from 0 counts the **pieces** instead of the cuts, which is always one more."
+  },
+  {
+   "t": "h",
+   "x": "When one number per range is not enough: true and false counts"
+  },
+  {
+   "t": "p",
+   "x": "Take an expression such as `T|T&F`, where `T` is true, `F` is false, `&` is and, `|` is or, and `^` is **xor** (true when exactly one side is true). Ignore the usual precedence rules: brackets decide everything. In how many ways can you place brackets so that the result is true?"
+  },
+  {
+   "t": "p",
+   "x": "Every full bracketing has one operator that is applied **last**. It splits the expression into a left and a right part, so this is interval DP again. But to know how often `left ^ right` is true, the number of true ways on each side is not enough. You also need the number of **false** ways. So each range stores two numbers: `t`, the ways to make it true, and `f`, the ways to make it false."
+  },
+  {
+   "t": "p",
+   "x": "Each left way can be combined with each right way, so numbers of ways are **multiplied**. Different last operators give different bracketings, so over the splits they are **added**."
+  },
+  {
+   "t": "table",
+   "head": [
+    "Last operator",
+    "Ways to be true",
+    "Ways to be false"
+   ],
+   "rows": [
+    [
+     "`&`",
+     "`lt·rt`",
+     "everything else"
+    ],
+    [
+     "`|`",
+     "everything else",
+     "`lf·rf`"
+    ],
+    [
+     "`^`",
+     "`lt·rf + lf·rt`",
+     "everything else"
+    ]
+   ]
+  },
+  {
+   "t": "p",
+   "x": "Here `lt` and `lf` are the true and false ways of the left part, `rt` and `rf` those of the right part, and \"everything\" is `(lt + lf)·(rt + rf)`."
+  },
+  {
+   "t": "code",
+   "x": "def ways(text):\n    # (true ways, false ways), plain recursion\n    if len(text) == 1:\n        return (1, 0) if text == \"T\" else (0, 1)\n    t = f = 0\n    for k in range(1, len(text), 2):       # each operator\n        lt, lf = ways(text[:k])\n        rt, rf = ways(text[k + 1:])\n        total = (lt + lf) * (rt + rf)\n        if text[k] == \"&\":\n            good = lt * rt\n        elif text[k] == \"|\":\n            good = total - lf * rf\n        else:\n            good = lt * rf + lf * rt\n        t += good\n        f += total - good\n    return t, f\n\nfor text in [\"T|T&F\", \"T^F\", \"T^T^F\", \"T^F|T&F\"]:\n    print(text, ways(text))",
+   "out": "T|T&F (1, 1)\nT^F (1, 0)\nT^T^F (0, 2)\nT^F|T&F (3, 2)",
+   "cap": "True ways and false ways for each expression."
+  },
+  {
+   "t": "p",
+   "x": "Check the first line by hand. `(T|T)&F` is false and `T|(T&F)` is true, so there is one way each. The true and false ways together count all bracketings: 2 for three operands, 5 for four."
+  },
+  {
+   "t": "p",
+   "x": "**Cost.** With `n` operands there are about `n²/2` ranges and up to `n - 1` splits each: `O(n³)` time with stored answers, and `O(n²)` space for two numbers per range. The plain recursion above makes `3ⁿ⁻¹` calls, as before."
+  },
+  {
+   "t": "note",
+   "k": "tip",
+   "x": "The number of bracketings grows very quickly, so such problems usually ask for the answer **modulo** a number like `1_000_000_007`: the remainder after dividing by it. Take `%` each time you store a value. Remainders can be added, subtracted and multiplied without changing the final remainder, and in Python `%` with a positive number never gives a negative result, so a subtraction is safe too."
+  },
+  {
+   "t": "note",
+   "k": "ask",
+   "x": "If an answer for a range cannot be built from the answers of its parts, the state is missing something. Ask what extra fact you would need about each part, and add it to the state: true and false counts here, or both a minimum and a maximum when negative numbers are involved.",
+   "title": "What is my state missing?"
+  },
+  {
+   "t": "h",
+   "x": "Which pattern is it?"
+  },
+  {
+   "t": "table",
+   "head": [
+    "Clue in the problem",
+    "State",
+    "Choice to loop over",
+    "Time"
+   ],
+   "rows": [
+    [
+     "best order to join or split neighbours",
+     "range `(i, j)`",
+     "the last join or the first split",
+     "`O(n³)`"
+    ],
+    [
+     "an action changes who the neighbours are",
+     "range between two fixed items",
+     "the last item to go",
+     "`O(n³)`"
+    ],
+    [
+     "place brackets in an expression",
+     "range, plus a flag",
+     "the last operator",
+     "`O(n³)`"
+    ],
+    [
+     "cut into pieces, each with its own cost",
+     "one index",
+     "where the first or last piece ends",
+     "`O(n²)`, or `O(n·k)` with a size limit"
+    ]
+   ]
+  },
+  {
+   "t": "p",
+   "x": "A range state is needed when the pieces are combined again and the order matters. One index is enough when the pieces are simply placed next to each other and their costs added."
+  },
+  {
+   "t": "drill",
+   "lvl": "hard",
+   "title": "Matrix chain multiplication",
+   "tag": "interval dp",
+   "stmt": "A chain of `n` matrices is given by a list `dims` of `n + 1` positive integers: matrix number `i` (from 0) has `dims[i]` rows and `dims[i + 1]` columns. Multiplying an `a x b` matrix by a `b x c` matrix costs `a·b·c`. Write `matrix_chain(dims)` that returns the smallest total cost of multiplying the whole chain, in the given order from left to right, when you may choose which neighbours to multiply first. There is at least one matrix; a single matrix costs 0.",
+   "ex": "dims = [10, 30, 5, 60]  ->  4500   ((AB)C)\ndims = [10, 20, 5, 30, 10]  ->  3000   ((AB)(CD))\ndims = [5, 8]  ->  0",
+   "hint": "Think about the very last multiplication. Where could it split the chain, and what does that one step cost?",
+   "approaches": [
+    {
+     "name": "Plain recursion",
+     "idea": "Let `best(i, j)` be the cheapest way to multiply everything between posts `i` and `j` of `dims`. Try each post `k` in between as the place of the last multiplication.",
+     "code": "def matrix_chain(dims):\n    def best(i, j):\n        if j == i + 1:\n            return 0             # a single matrix\n        return min(best(i, k) + best(k, j)\n                   + dims[i] * dims[k] * dims[j]\n                   for k in range(i + 1, j))\n\n    return best(0, len(dims) - 1)",
+     "time": "O(3ⁿ)",
+     "space": "O(n)",
+     "why": "A range of `n` matrices calls every shorter range on its left and on its right. Adding these up, each extra matrix triples the number of calls, giving `3ⁿ⁻¹`. The loop work is in proportion to the calls. The deepest chain of calls has `n` levels.",
+     "test": "assert matrix_chain([10, 30, 5, 60]) == 4500\nassert matrix_chain([10, 20, 5, 30, 10]) == 3000\nassert matrix_chain([5, 8]) == 0\nassert matrix_chain([2, 3, 4]) == 24\nassert matrix_chain([1, 1, 1, 1, 1]) == 3\nassert matrix_chain([60, 5, 30, 10]) == 4500\nassert matrix_chain([40, 20, 30, 10, 30]) == 26000\nimport random\n\ndef _brute(dims):\n    # Try each neighbouring pair as the FIRST multiplication.\n    if len(dims) <= 2:\n        return 0\n    return min(dims[k - 1] * dims[k] * dims[k + 1]\n               + _brute(dims[:k] + dims[k + 1:])\n               for k in range(1, len(dims) - 1))\n\n_rng = random.Random(1)\nfor _ in range(50):\n    _d = [_rng.randint(1, 20) for _ in range(_rng.randint(2, 7))]\n    assert matrix_chain(_d) == _brute(_d)"
+    },
+    {
+     "name": "Memoised recursion",
+     "idea": "The same ranges come up again and again. There are only about `n²/2`, so store each answer.",
+     "code": "from functools import cache\n\ndef matrix_chain(dims):\n    @cache\n    def best(i, j):\n        if j == i + 1:\n            return 0\n        return min(best(i, k) + best(k, j)\n                   + dims[i] * dims[k] * dims[j]\n                   for k in range(i + 1, j))\n\n    return best(0, len(dims) - 1)",
+     "time": "O(n³)",
+     "space": "O(n²)",
+     "why": "Each of the `O(n²)` ranges is solved once, with a loop over up to `n - 1` splits, so `O(n³)` in total. The cache holds one number per range, and the stack adds `O(n)`.",
+     "test": "assert matrix_chain([10, 30, 5, 60]) == 4500\nassert matrix_chain([10, 20, 5, 30, 10]) == 3000\nassert matrix_chain([5, 8]) == 0\nassert matrix_chain([2, 3, 4]) == 24\nassert matrix_chain([1, 1, 1, 1, 1]) == 3\nassert matrix_chain([60, 5, 30, 10]) == 4500\nassert matrix_chain([40, 20, 30, 10, 30]) == 26000\nimport random\n\ndef _brute(dims):\n    # Try each neighbouring pair as the FIRST multiplication.\n    if len(dims) <= 2:\n        return 0\n    return min(dims[k - 1] * dims[k] * dims[k + 1]\n               + _brute(dims[:k] + dims[k + 1:])\n               for k in range(1, len(dims) - 1))\n\n_rng = random.Random(1)\nfor _ in range(50):\n    _d = [_rng.randint(1, 20) for _ in range(_rng.randint(2, 7))]\n    assert matrix_chain(_d) == _brute(_d)"
+    },
+    {
+     "name": "Table",
+     "idea": "Fill the ranges with loops. Let the start go from the end to the beginning, so that all ranges inside the current one are ready.",
+     "code": "def matrix_chain(dims):\n    p = len(dims)                # n + 1 posts\n    best = [[0] * p for _ in range(p)]\n    for i in range(p - 3, -1, -1):\n        for j in range(i + 2, p):\n            best[i][j] = min(best[i][k] + best[k][j]\n                             + dims[i] * dims[k] * dims[j]\n                             for k in range(i + 1, j))\n    return best[0][p - 1]",
+     "time": "O(n³)",
+     "space": "O(n²)",
+     "why": "Three nested levels, start, end and split, look at about `n³/6` triples. The grid has `(n + 1)²` cells. The growth is the same as with memoisation, but there is no call overhead and no recursion limit. The grid cannot be rolled up, because a range reads its whole row and its whole column.",
+     "test": "assert matrix_chain([10, 30, 5, 60]) == 4500\nassert matrix_chain([10, 20, 5, 30, 10]) == 3000\nassert matrix_chain([5, 8]) == 0\nassert matrix_chain([2, 3, 4]) == 24\nassert matrix_chain([1, 1, 1, 1, 1]) == 3\nassert matrix_chain([60, 5, 30, 10]) == 4500\nassert matrix_chain([40, 20, 30, 10, 30]) == 26000\nimport random\n\ndef _brute(dims):\n    # Try each neighbouring pair as the FIRST multiplication.\n    if len(dims) <= 2:\n        return 0\n    return min(dims[k - 1] * dims[k] * dims[k + 1]\n               + _brute(dims[:k] + dims[k + 1:])\n               for k in range(1, len(dims) - 1))\n\n_rng = random.Random(1)\nfor _ in range(50):\n    _d = [_rng.randint(1, 20) for _ in range(_rng.randint(2, 7))]\n    assert matrix_chain(_d) == _brute(_d)"
+    }
+   ],
+   "takeaway": "For the best order over a chain, fix the last step, try every split, and add the best of both sides.",
+   "bench": "def bench(n):\n    \"\"\"n: number of matrices\"\"\"\n    dims = [random.randint(1, 50) for _ in range(n + 1)]\n    return lambda: matrix_chain(dims)"
+  },
+  {
+   "t": "drill",
+   "lvl": "hard",
+   "title": "Burst balloons",
+   "tag": "last action",
+   "stmt": "You are given a list `nums` of `n` non-negative integers, one per balloon in a row. Bursting a balloon earns `left · value · right`, where `left` and `right` are the values of the balloons next to it **at that moment**, and a missing neighbour counts as 1. The burst balloon then disappears and its neighbours become next to each other. Write `max_coins(nums)` that returns the most you can earn by bursting all balloons. For an empty list return 0.",
+   "ex": "nums = [2, 4, 3]  ->  33   (burst 4, then 2, then 3)\nnums = [3, 1, 5, 8]  ->  167\nnums = [7]  ->  7",
+   "hint": "Choosing the first balloon mixes the two sides. Which balloon's neighbours are known for certain if you think about the end instead?",
+   "approaches": [
+    {
+     "name": "Plain recursion on the last balloon",
+     "idea": "Put a 1 at both ends. Let `best(i, j)` be the most you can earn from the balloons strictly between `i` and `j`, while those two stay. If `k` is burst last, its neighbours are `i` and `j`.",
+     "code": "def max_coins(nums):\n    v = [1] + nums + [1]         # sentinels\n\n    def best(i, j):\n        if j == i + 1:\n            return 0             # nothing in between\n        return max(best(i, k) + best(k, j)\n                   + v[i] * v[k] * v[j]\n                   for k in range(i + 1, j))\n\n    return best(0, len(v) - 1)",
+     "time": "O(3ⁿ)",
+     "space": "O(n)",
+     "why": "Every balloon in the range is tried as the last one, and both sides are solved again each time. Each extra balloon triples the number of calls. That is bad, but for more than a few balloons it already beats trying all `n!` orders. The stack is at most `n + 1` deep and the padded list has `n + 2` values.",
+     "test": "assert max_coins([2, 4, 3]) == 33\nassert max_coins([3, 1, 5, 8]) == 167\nassert max_coins([7]) == 7\nassert max_coins([]) == 0\nassert max_coins([1, 5]) == 10\nassert max_coins([0, 0, 0]) == 0\nassert max_coins([5, 0, 5]) == 30\nassert max_coins([1, 1, 1, 1]) == 4\nimport random\n\ndef _brute(nums):\n    # Try every balloon as the FIRST one to burst.\n    if not nums:\n        return 0\n    v = [1] + nums + [1]\n    return max(v[i] * v[i + 1] * v[i + 2] + _brute(nums[:i] + nums[i + 1:])\n               for i in range(len(nums)))\n\n_rng = random.Random(1)\nfor _ in range(50):\n    _n = [_rng.randint(0, 9) for _ in range(_rng.randint(0, 6))]\n    assert max_coins(_n) == _brute(_n)"
+    },
+    {
+     "name": "Memoised recursion",
+     "idea": "The result depends only on the two fixed ends `(i, j)`. Cache it.",
+     "code": "from functools import cache\n\ndef max_coins(nums):\n    v = [1] + nums + [1]\n\n    @cache\n    def best(i, j):\n        if j == i + 1:\n            return 0\n        return max(best(i, k) + best(k, j)\n                   + v[i] * v[k] * v[j]\n                   for k in range(i + 1, j))\n\n    return best(0, len(v) - 1)",
+     "time": "O(n³)",
+     "space": "O(n²)",
+     "why": "There are `O(n²)` pairs of ends, each solved once with up to `n` choices for the last balloon. The cache stores one number per pair, and the stack adds `O(n)`.",
+     "test": "assert max_coins([2, 4, 3]) == 33\nassert max_coins([3, 1, 5, 8]) == 167\nassert max_coins([7]) == 7\nassert max_coins([]) == 0\nassert max_coins([1, 5]) == 10\nassert max_coins([0, 0, 0]) == 0\nassert max_coins([5, 0, 5]) == 30\nassert max_coins([1, 1, 1, 1]) == 4\nimport random\n\ndef _brute(nums):\n    # Try every balloon as the FIRST one to burst.\n    if not nums:\n        return 0\n    v = [1] + nums + [1]\n    return max(v[i] * v[i + 1] * v[i + 2] + _brute(nums[:i] + nums[i + 1:])\n               for i in range(len(nums)))\n\n_rng = random.Random(1)\nfor _ in range(50):\n    _n = [_rng.randint(0, 9) for _ in range(_rng.randint(0, 6))]\n    assert max_coins(_n) == _brute(_n)"
+    },
+    {
+     "name": "Table",
+     "idea": "Fill the pairs with loops: left end from high to low, right end from low to high. Neighbouring ends have nothing between them and stay 0.",
+     "code": "def max_coins(nums):\n    v = [1] + nums + [1]\n    p = len(v)\n    best = [[0] * p for _ in range(p)]\n    for i in range(p - 3, -1, -1):\n        for j in range(i + 2, p):\n            best[i][j] = max(best[i][k] + best[k][j]\n                             + v[i] * v[k] * v[j]\n                             for k in range(i + 1, j))\n    return best[0][p - 1]",
+     "time": "O(n³)",
+     "space": "O(n²)",
+     "why": "The loops look at about `n³/6` triples of left end, last balloon and right end. The grid has `(n + 2)²` cells. Same growth as memoisation, without the recursion.",
+     "test": "assert max_coins([2, 4, 3]) == 33\nassert max_coins([3, 1, 5, 8]) == 167\nassert max_coins([7]) == 7\nassert max_coins([]) == 0\nassert max_coins([1, 5]) == 10\nassert max_coins([0, 0, 0]) == 0\nassert max_coins([5, 0, 5]) == 30\nassert max_coins([1, 1, 1, 1]) == 4\nimport random\n\ndef _brute(nums):\n    # Try every balloon as the FIRST one to burst.\n    if not nums:\n        return 0\n    v = [1] + nums + [1]\n    return max(v[i] * v[i + 1] * v[i + 2] + _brute(nums[:i] + nums[i + 1:])\n               for i in range(len(nums)))\n\n_rng = random.Random(1)\nfor _ in range(50):\n    _n = [_rng.randint(0, 9) for _ in range(_rng.randint(0, 6))]\n    assert max_coins(_n) == _brute(_n)"
+    }
+   ],
+   "takeaway": "When an action changes the neighbours, loop over the last action in the range: everything else is then split into two independent sides.",
+   "bench": "def bench(n):\n    \"\"\"n: number of balloons\"\"\"\n    nums = [random.randint(1, 50) for _ in range(n)]\n    return lambda: max_coins(nums)"
+  },
+  {
+   "t": "drill",
+   "lvl": "hard",
+   "title": "Palindrome partitioning II",
+   "tag": "front partition",
+   "stmt": "Write `min_cuts(s)` that returns the smallest number of cuts that split the string `s` into pieces which are all palindromes (each piece reads the same forwards and backwards). A string that is already a palindrome needs 0 cuts, and so does an empty string. `s` has lowercase letters and length `n`.",
+   "ex": "s = \"aabcb\"  ->  1   (\"aa\", \"bcb\")\ns = \"noon\"  ->  0\ns = \"abc\"  ->  2",
+   "hint": "Choose the first piece. It must be a palindrome. What is left is the same question on a shorter string.",
+   "approaches": [
+    {
+     "name": "Plain recursion",
+     "idea": "Try every palindrome the rest of the string can start with, count one cut, and solve what follows. The empty rest counts as `-1`, which cancels the cut after the final piece.",
+     "code": "def min_cuts(s):\n    def cuts(i):\n        if i == len(s):\n            return -1\n        best = len(s)\n        for j in range(i + 1, len(s) + 1):\n            piece = s[i:j]\n            if piece == piece[::-1]:\n                best = min(best, 1 + cuts(j))\n        return best\n\n    return max(0, cuts(0))       # max covers the empty string",
+     "time": "O(2ⁿ)",
+     "space": "O(n)",
+     "why": "When every piece is a palindrome (`aaaa...`), all `2ⁿ⁻¹` ways of cutting are tried. The palindrome checks do not raise the bound, because long pieces are checked only in the few calls near the start. The stack is up to `n` deep. Each waiting call holds its current piece, but those pieces lie side by side in `s`, so together they have at most `n` letters.",
+     "test": "assert min_cuts(\"aabcb\") == 1\nassert min_cuts(\"noon\") == 0\nassert min_cuts(\"abc\") == 2\nassert min_cuts(\"\") == 0\nassert min_cuts(\"a\") == 0\nassert min_cuts(\"ab\") == 1\nassert min_cuts(\"aaaaaaaa\") == 0\nassert min_cuts(\"banana\") == 1\nassert min_cuts(\"abacdc\") == 1\nassert min_cuts(\"leveled\") == 2\nimport random\n\ndef _brute(s):\n    # Every way to choose the cut gaps.\n    best = len(s)\n    for mask in range(1 << max(0, len(s) - 1)):\n        at = [0] + [g + 1 for g in range(len(s)) if mask >> g & 1] + [len(s)]\n        parts = [s[x:y] for x, y in zip(at, at[1:])]\n        if all(x == x[::-1] for x in parts):\n            best = min(best, len(parts) - 1)\n    return best\n\n_rng = random.Random(1)\nfor _ in range(80):\n    _s = \"\".join(_rng.choice(\"abc\") for _ in range(_rng.randint(0, 9)))\n    assert min_cuts(_s) == _brute(_s), _s"
+    },
+    {
+     "name": "Memoised, checking each piece",
+     "idea": "The answer depends only on where the rest starts, so cache it by `i`. The check stays as it is.",
+     "code": "from functools import cache\n\ndef min_cuts(s):\n    @cache\n    def cuts(i):\n        if i == len(s):\n            return -1\n        best = len(s)\n        for j in range(i + 1, len(s) + 1):\n            piece = s[i:j]\n            if piece == piece[::-1]:\n                best = min(best, 1 + cuts(j))\n        return best\n\n    return max(0, cuts(0))",
+     "time": "O(n³)",
+     "space": "O(n)",
+     "why": "There are `n + 1` starts and up to `n` ends for each, about `n²/2` pieces. Copying, reversing and comparing a piece costs its length, so the total is `O(n³)`.",
+     "test": "assert min_cuts(\"aabcb\") == 1\nassert min_cuts(\"noon\") == 0\nassert min_cuts(\"abc\") == 2\nassert min_cuts(\"\") == 0\nassert min_cuts(\"a\") == 0\nassert min_cuts(\"ab\") == 1\nassert min_cuts(\"aaaaaaaa\") == 0\nassert min_cuts(\"banana\") == 1\nassert min_cuts(\"abacdc\") == 1\nassert min_cuts(\"leveled\") == 2\nimport random\n\ndef _brute(s):\n    # Every way to choose the cut gaps.\n    best = len(s)\n    for mask in range(1 << max(0, len(s) - 1)):\n        at = [0] + [g + 1 for g in range(len(s)) if mask >> g & 1] + [len(s)]\n        parts = [s[x:y] for x, y in zip(at, at[1:])]\n        if all(x == x[::-1] for x in parts):\n            best = min(best, len(parts) - 1)\n    return best\n\n_rng = random.Random(1)\nfor _ in range(80):\n    _s = \"\".join(_rng.choice(\"abc\") for _ in range(_rng.randint(0, 9)))\n    assert min_cuts(_s) == _brute(_s), _s"
+    },
+    {
+     "name": "Palindrome table",
+     "idea": "Work out for every pair `(i, j)` whether `s[i..j]` is a palindrome, using the smaller piece inside it. Then every check is one lookup.",
+     "code": "def min_cuts(s):\n    n = len(s)\n    if n == 0:\n        return 0\n    pal = [[False] * n for _ in range(n)]\n    cuts = [0] * n + [-1]        # cuts[i] is for s[i:]\n    for i in range(n - 1, -1, -1):\n        best = n\n        for j in range(i, n):\n            if s[i] == s[j] and (j - i < 2\n                                 or pal[i + 1][j - 1]):\n                pal[i][j] = True\n                best = min(best, 1 + cuts[j + 1])\n        cuts[i] = best\n    return cuts[0]",
+     "time": "O(n²)",
+     "space": "O(n²)",
+     "why": "Each pair `(i, j)` is handled once with fixed work, because the inside of the piece has been checked already in row `i + 1`. This removes one factor of `n` from the time. The price is a grid of `n²` true or false values.",
+     "test": "assert min_cuts(\"aabcb\") == 1\nassert min_cuts(\"noon\") == 0\nassert min_cuts(\"abc\") == 2\nassert min_cuts(\"\") == 0\nassert min_cuts(\"a\") == 0\nassert min_cuts(\"ab\") == 1\nassert min_cuts(\"aaaaaaaa\") == 0\nassert min_cuts(\"banana\") == 1\nassert min_cuts(\"abacdc\") == 1\nassert min_cuts(\"leveled\") == 2\nimport random\n\ndef _brute(s):\n    # Every way to choose the cut gaps.\n    best = len(s)\n    for mask in range(1 << max(0, len(s) - 1)):\n        at = [0] + [g + 1 for g in range(len(s)) if mask >> g & 1] + [len(s)]\n        parts = [s[x:y] for x, y in zip(at, at[1:])]\n        if all(x == x[::-1] for x in parts):\n            best = min(best, len(parts) - 1)\n    return best\n\n_rng = random.Random(1)\nfor _ in range(80):\n    _s = \"\".join(_rng.choice(\"abc\") for _ in range(_rng.randint(0, 9)))\n    assert min_cuts(_s) == _brute(_s), _s"
+    },
+    {
+     "name": "Grow from centres",
+     "idea": "Go through the centres from left to right and grow each palindrome outwards. A palindrome from `left` to `right` says: the first `right + 1` letters need at most one cut more than the first `left` letters.",
+     "code": "def min_cuts(s):\n    n = len(s)\n    if n == 0:\n        return 0\n    # cuts[e]: fewest cuts for the first e letters\n    cuts = [e - 1 for e in range(n + 1)]\n    for c in range(n):\n        for left, right in ((c, c), (c, c + 1)):\n            while (left >= 0 and right < n\n                   and s[left] == s[right]):\n                cuts[right + 1] = min(cuts[right + 1],\n                                      cuts[left] + 1)\n                left -= 1\n                right += 1\n    return cuts[n]",
+     "time": "O(n²)",
+     "space": "O(n)",
+     "why": "There are `2n` centres, and each grows at most `n/2` steps with fixed work per step, so `O(n²)`. When a centre is processed, `cuts[left]` is final, because every palindrome ending before `left` has an earlier centre. Only one list of `n + 1` numbers is kept, so the grid is no longer needed.",
+     "test": "assert min_cuts(\"aabcb\") == 1\nassert min_cuts(\"noon\") == 0\nassert min_cuts(\"abc\") == 2\nassert min_cuts(\"\") == 0\nassert min_cuts(\"a\") == 0\nassert min_cuts(\"ab\") == 1\nassert min_cuts(\"aaaaaaaa\") == 0\nassert min_cuts(\"banana\") == 1\nassert min_cuts(\"abacdc\") == 1\nassert min_cuts(\"leveled\") == 2\nimport random\n\ndef _brute(s):\n    # Every way to choose the cut gaps.\n    best = len(s)\n    for mask in range(1 << max(0, len(s) - 1)):\n        at = [0] + [g + 1 for g in range(len(s)) if mask >> g & 1] + [len(s)]\n        parts = [s[x:y] for x, y in zip(at, at[1:])]\n        if all(x == x[::-1] for x in parts):\n            best = min(best, len(parts) - 1)\n    return best\n\n_rng = random.Random(1)\nfor _ in range(80):\n    _s = \"\".join(_rng.choice(\"abc\") for _ in range(_rng.randint(0, 9)))\n    assert min_cuts(_s) == _brute(_s), _s"
+    }
+   ],
+   "takeaway": "When the pieces are independent, one index is the whole state. Then look for a way to avoid testing the same pieces again and again.",
+   "bench": "def bench(n):\n    \"\"\"n: length of s\"\"\"\n    s = \"a\" * n\n    return lambda: min_cuts(s)"
+  },
+  {
+   "t": "drill",
+   "lvl": "medium",
+   "title": "Partition array for maximum sum",
+   "tag": "front partition",
+   "stmt": "Write `max_sum_blocks(arr, k)`. Cut the list `arr` of `n` integers into blocks of neighbouring values, each with at least 1 and at most `k` values (`k >= 1`). Then every value in a block is replaced by the largest value of that block. Return the largest possible total of the whole list after the change. For an empty list return 0. Do not change `arr`.",
+   "ex": "arr = [1, 9, 3, 2, 8], k = 2  ->  37   (9 9 | 3 | 8 8)\narr = [1, 15, 7, 9, 2, 5, 10], k = 3  ->  84\narr = [4, 2], k = 1  ->  6",
+   "hint": "Decide how long the last block is. While you make it longer, you can keep its largest value up to date without scanning it again.",
+   "approaches": [
+    {
+     "name": "Plain recursion",
+     "idea": "Let `best(i)` be the largest total for the values from index `i` on. Try each size for the first block, then solve the rest.",
+     "code": "def max_sum_blocks(arr, k):\n    n = len(arr)\n\n    def best(i):\n        if i == n:\n            return 0\n        top = high = float(\"-inf\")\n        for size in range(1, min(k, n - i) + 1):\n            top = max(top, arr[i + size - 1])\n            high = max(high, top * size + best(i + size))\n        return high\n\n    return best(0)",
+     "time": "O(2ⁿ)",
+     "space": "O(n)",
+     "why": "If `k` is large, every gap between values can be a cut or not, which gives up to `2ⁿ⁻¹` ways, and all are tried. A small `k` allows fewer ways, but the number still grows exponentially for any `k` of 2 or more. The stack is at most `n` deep.",
+     "test": "assert max_sum_blocks([1, 9, 3, 2, 8], 2) == 37\nassert max_sum_blocks([1, 15, 7, 9, 2, 5, 10], 3) == 84\nassert max_sum_blocks([4, 2], 1) == 6\nassert max_sum_blocks([], 3) == 0\nassert max_sum_blocks([5], 4) == 5\nassert max_sum_blocks([1, 2, 3], 3) == 9\nassert max_sum_blocks([7, 7, 7], 2) == 21\nassert max_sum_blocks([-5, -1, -4], 2) == -6\nimport random\n\ndef _brute(arr, k):\n    best = None\n    for mask in range(1 << (len(arr) - 1)):\n        at = ([0] + [g + 1 for g in range(len(arr)) if mask >> g & 1]\n              + [len(arr)])\n        parts = [arr[x:y] for x, y in zip(at, at[1:])]\n        if max(map(len, parts)) <= k:\n            total = sum(max(x) * len(x) for x in parts)\n            best = total if best is None else max(best, total)\n    return best\n\n_rng = random.Random(1)\nfor _ in range(100):\n    _a = [_rng.randint(-3, 12) for _ in range(_rng.randint(1, 8))]\n    _k = _rng.randint(1, 5)\n    assert max_sum_blocks(_a, _k) == _brute(_a, _k)"
+    },
+    {
+     "name": "Memoised recursion",
+     "idea": "`best(i)` depends only on `i`, so store it.",
+     "code": "from functools import cache\n\ndef max_sum_blocks(arr, k):\n    n = len(arr)\n\n    @cache\n    def best(i):\n        if i == n:\n            return 0\n        top = high = float(\"-inf\")\n        for size in range(1, min(k, n - i) + 1):\n            top = max(top, arr[i + size - 1])\n            high = max(high, top * size + best(i + size))\n        return high\n\n    return best(0)",
+     "time": "O(n·k)",
+     "space": "O(n)",
+     "why": "There are `n + 1` states, and each tries at most `k` block sizes with fixed work, because `top` is updated rather than recomputed. The cache and the stack are both `O(n)`.",
+     "test": "assert max_sum_blocks([1, 9, 3, 2, 8], 2) == 37\nassert max_sum_blocks([1, 15, 7, 9, 2, 5, 10], 3) == 84\nassert max_sum_blocks([4, 2], 1) == 6\nassert max_sum_blocks([], 3) == 0\nassert max_sum_blocks([5], 4) == 5\nassert max_sum_blocks([1, 2, 3], 3) == 9\nassert max_sum_blocks([7, 7, 7], 2) == 21\nassert max_sum_blocks([-5, -1, -4], 2) == -6\nimport random\n\ndef _brute(arr, k):\n    best = None\n    for mask in range(1 << (len(arr) - 1)):\n        at = ([0] + [g + 1 for g in range(len(arr)) if mask >> g & 1]\n              + [len(arr)])\n        parts = [arr[x:y] for x, y in zip(at, at[1:])]\n        if max(map(len, parts)) <= k:\n            total = sum(max(x) * len(x) for x in parts)\n            best = total if best is None else max(best, total)\n    return best\n\n_rng = random.Random(1)\nfor _ in range(100):\n    _a = [_rng.randint(-3, 12) for _ in range(_rng.randint(1, 8))]\n    _k = _rng.randint(1, 5)\n    assert max_sum_blocks(_a, _k) == _brute(_a, _k)"
+    },
+    {
+     "name": "Table with the last block",
+     "idea": "Let `best[i]` be the answer for the first `i` values. The last block has `size` values and ends at index `i - 1`, so grow it backwards.",
+     "code": "def max_sum_blocks(arr, k):\n    n = len(arr)\n    best = [0] * (n + 1)\n    for i in range(1, n + 1):\n        top = high = float(\"-inf\")\n        for size in range(1, min(k, i) + 1):\n            top = max(top, arr[i - size])\n            high = max(high, top * size + best[i - size])\n        best[i] = high\n    return best[n]",
+     "time": "O(n·k)",
+     "space": "O(n)",
+     "why": "The same `n` states with up to `k` sizes each, now filled by two loops with no recursion. The list holds `n + 1` totals.",
+     "test": "assert max_sum_blocks([1, 9, 3, 2, 8], 2) == 37\nassert max_sum_blocks([1, 15, 7, 9, 2, 5, 10], 3) == 84\nassert max_sum_blocks([4, 2], 1) == 6\nassert max_sum_blocks([], 3) == 0\nassert max_sum_blocks([5], 4) == 5\nassert max_sum_blocks([1, 2, 3], 3) == 9\nassert max_sum_blocks([7, 7, 7], 2) == 21\nassert max_sum_blocks([-5, -1, -4], 2) == -6\nimport random\n\ndef _brute(arr, k):\n    best = None\n    for mask in range(1 << (len(arr) - 1)):\n        at = ([0] + [g + 1 for g in range(len(arr)) if mask >> g & 1]\n              + [len(arr)])\n        parts = [arr[x:y] for x, y in zip(at, at[1:])]\n        if max(map(len, parts)) <= k:\n            total = sum(max(x) * len(x) for x in parts)\n            best = total if best is None else max(best, total)\n    return best\n\n_rng = random.Random(1)\nfor _ in range(100):\n    _a = [_rng.randint(-3, 12) for _ in range(_rng.randint(1, 8))]\n    _k = _rng.randint(1, 5)\n    assert max_sum_blocks(_a, _k) == _brute(_a, _k)"
+    },
+    {
+     "name": "Keep only k totals",
+     "idea": "`best[i]` reads only the `k` totals before it. Store them in a list of length `k` used in a circle: position `i % k` holds the total for `i`, until the total for `i + k` replaces it.",
+     "code": "def max_sum_blocks(arr, k):\n    last = [0] * k               # last[i % k] is best[i]\n    for i in range(1, len(arr) + 1):\n        top = high = float(\"-inf\")\n        for size in range(1, min(k, i) + 1):\n            top = max(top, arr[i - size])\n            high = max(high,\n                       top * size + last[(i - size) % k])\n        last[i % k] = high       # replaces best[i - k]\n    return last[len(arr) % k]",
+     "time": "O(n·k)",
+     "space": "O(k)",
+     "why": "The loops are unchanged, so time stays `O(n·k)`. The oldest total, `best[i - k]`, is read in the final step of the inner loop and only then overwritten, so nothing is lost. The list has `k` numbers instead of `n + 1`.",
+     "test": "assert max_sum_blocks([1, 9, 3, 2, 8], 2) == 37\nassert max_sum_blocks([1, 15, 7, 9, 2, 5, 10], 3) == 84\nassert max_sum_blocks([4, 2], 1) == 6\nassert max_sum_blocks([], 3) == 0\nassert max_sum_blocks([5], 4) == 5\nassert max_sum_blocks([1, 2, 3], 3) == 9\nassert max_sum_blocks([7, 7, 7], 2) == 21\nassert max_sum_blocks([-5, -1, -4], 2) == -6\nimport random\n\ndef _brute(arr, k):\n    best = None\n    for mask in range(1 << (len(arr) - 1)):\n        at = ([0] + [g + 1 for g in range(len(arr)) if mask >> g & 1]\n              + [len(arr)])\n        parts = [arr[x:y] for x, y in zip(at, at[1:])]\n        if max(map(len, parts)) <= k:\n            total = sum(max(x) * len(x) for x in parts)\n            best = total if best is None else max(best, total)\n    return best\n\n_rng = random.Random(1)\nfor _ in range(100):\n    _a = [_rng.randint(-3, 12) for _ in range(_rng.randint(1, 8))]\n    _k = _rng.randint(1, 5)\n    assert max_sum_blocks(_a, _k) == _brute(_a, _k)"
+    }
+   ],
+   "takeaway": "With pieces of limited size, each state looks back at most `k` places, so both the time per state and the memory depend on `k`.",
+   "bench": "def bench(n, k):\n    \"\"\"n: length of arr, k: largest block size\"\"\"\n    if 2 * k > n: return None    # keep the two sizes apart\n    arr = [random.randint(0, 1000) for _ in range(n)]\n    return lambda: max_sum_blocks(arr, k)"
+  },
+  {
+   "t": "drill",
+   "lvl": "hard",
+   "title": "Minimum cost to cut the stick",
+   "tag": "interval dp",
+   "stmt": "A stick of `length` units has marks from 0 to `length`. Write `min_cut_cost(length, cuts)`, where `cuts` is a list of `c` different integer positions, in any order, each strictly between 0 and `length`. You must cut at every position, in an order you choose. One cut costs the length of the piece being cut at that moment. Return the smallest total cost. With no cuts return 0. Do not change `cuts`.",
+   "ex": "length = 10, cuts = [7, 2, 4]  ->  20   (cut at 4 first)\nlength = 7, cuts = [1, 3, 4, 5]  ->  16\nlength = 5, cuts = []  ->  0",
+   "hint": "Sort the positions and add the two ends. Which piece does a range of that list describe, and what does its first cut cost?",
+   "approaches": [
+    {
+     "name": "Plain recursion",
+     "idea": "Sort the cuts and add 0 and `length`. For the piece between posts `i` and `j`, try every mark inside it as the first cut. The cut costs the length of the piece, and the two halves are separate problems.",
+     "code": "def min_cut_cost(length, cuts):\n    pos = [0] + sorted(cuts) + [length]\n\n    def best(i, j):\n        if j == i + 1:\n            return 0             # no mark inside\n        return pos[j] - pos[i] + min(\n            best(i, k) + best(k, j)\n            for k in range(i + 1, j))\n\n    return best(0, len(pos) - 1)",
+     "time": "O(3ᶜ)",
+     "space": "O(c)",
+     "why": "A piece with `c` marks solves both halves again for every possible first cut, and each extra mark triples the number of calls. Sorting costs `O(c log c)`, which is small next to that. The stack is at most `c + 1` deep and `pos` has `c + 2` values.",
+     "test": "assert min_cut_cost(10, [7, 2, 4]) == 20\nassert min_cut_cost(7, [1, 3, 4, 5]) == 16\nassert min_cut_cost(5, []) == 0\nassert min_cut_cost(9, [5, 6, 1, 4, 2]) == 22\nassert min_cut_cost(2, [1]) == 2\nassert min_cut_cost(1000000, [1, 999999]) == 1999999\nassert min_cut_cost(4, [1, 2, 3]) == 8\nimport random\nfrom itertools import permutations\n\ndef _brute(length, cuts):\n    best = None\n    for order in permutations(cuts):\n        ends, cost = {0, length}, 0\n        for x in order:\n            cost += (min(e for e in ends if e > x)\n                     - max(e for e in ends if e < x))\n            ends.add(x)\n        best = cost if best is None else min(best, cost)\n    return best\n\n_rng = random.Random(1)\nfor _ in range(50):\n    _len = _rng.randint(7, 30)\n    _c = _rng.sample(range(1, _len), _rng.randint(0, 5))\n    assert min_cut_cost(_len, _c) == _brute(_len, _c)"
+    },
+    {
+     "name": "Memoised recursion",
+     "idea": "The same pieces appear in many orders. Store the cost of each piece `(i, j)`.",
+     "code": "from functools import cache\n\ndef min_cut_cost(length, cuts):\n    pos = [0] + sorted(cuts) + [length]\n\n    @cache\n    def best(i, j):\n        if j == i + 1:\n            return 0\n        return pos[j] - pos[i] + min(\n            best(i, k) + best(k, j)\n            for k in range(i + 1, j))\n\n    return best(0, len(pos) - 1)",
+     "time": "O(c³)",
+     "space": "O(c²)",
+     "why": "There are `O(c²)` pieces and up to `c` first cuts for each. The cache holds one number per piece. The length of the stick does not appear in the cost at all.",
+     "test": "assert min_cut_cost(10, [7, 2, 4]) == 20\nassert min_cut_cost(7, [1, 3, 4, 5]) == 16\nassert min_cut_cost(5, []) == 0\nassert min_cut_cost(9, [5, 6, 1, 4, 2]) == 22\nassert min_cut_cost(2, [1]) == 2\nassert min_cut_cost(1000000, [1, 999999]) == 1999999\nassert min_cut_cost(4, [1, 2, 3]) == 8\nimport random\nfrom itertools import permutations\n\ndef _brute(length, cuts):\n    best = None\n    for order in permutations(cuts):\n        ends, cost = {0, length}, 0\n        for x in order:\n            cost += (min(e for e in ends if e > x)\n                     - max(e for e in ends if e < x))\n            ends.add(x)\n        best = cost if best is None else min(best, cost)\n    return best\n\n_rng = random.Random(1)\nfor _ in range(50):\n    _len = _rng.randint(7, 30)\n    _c = _rng.sample(range(1, _len), _rng.randint(0, 5))\n    assert min_cut_cost(_len, _c) == _brute(_len, _c)"
+    },
+    {
+     "name": "Table",
+     "idea": "Fill the pieces with loops, the left post from the end, the right post going up.",
+     "code": "def min_cut_cost(length, cuts):\n    pos = [0] + sorted(cuts) + [length]\n    p = len(pos)\n    best = [[0] * p for _ in range(p)]\n    for i in range(p - 3, -1, -1):\n        for j in range(i + 2, p):\n            inside = min(best[i][k] + best[k][j]\n                         for k in range(i + 1, j))\n            best[i][j] = inside + pos[j] - pos[i]\n    return best[0][p - 1]",
+     "time": "O(c³)",
+     "space": "O(c²)",
+     "why": "About `c³/6` triples of left post, cut and right post are examined, and the grid has `(c + 2)²` cells. The growth matches memoisation, with less overhead and no recursion limit.",
+     "test": "assert min_cut_cost(10, [7, 2, 4]) == 20\nassert min_cut_cost(7, [1, 3, 4, 5]) == 16\nassert min_cut_cost(5, []) == 0\nassert min_cut_cost(9, [5, 6, 1, 4, 2]) == 22\nassert min_cut_cost(2, [1]) == 2\nassert min_cut_cost(1000000, [1, 999999]) == 1999999\nassert min_cut_cost(4, [1, 2, 3]) == 8\nimport random\nfrom itertools import permutations\n\ndef _brute(length, cuts):\n    best = None\n    for order in permutations(cuts):\n        ends, cost = {0, length}, 0\n        for x in order:\n            cost += (min(e for e in ends if e > x)\n                     - max(e for e in ends if e < x))\n            ends.add(x)\n        best = cost if best is None else min(best, cost)\n    return best\n\n_rng = random.Random(1)\nfor _ in range(50):\n    _len = _rng.randint(7, 30)\n    _c = _rng.sample(range(1, _len), _rng.randint(0, 5))\n    assert min_cut_cost(_len, _c) == _brute(_len, _c)"
+    }
+   ],
+   "takeaway": "Sort first, so that a range of indices is a real piece of the problem, and add the ends as sentinels so that every piece has two borders.",
+   "bench": "def bench(c):\n    \"\"\"c: number of cuts\"\"\"\n    cuts = random.sample(range(1, 10 * c), c)\n    return lambda: min_cut_cost(10 * c, cuts)"
+  },
+  {
+   "t": "drill",
+   "lvl": "hard",
+   "title": "Different ways to evaluate a boolean expression",
+   "tag": "true and false counts",
+   "stmt": "A string `expr` holds `n` operands, each `T` (true) or `F` (false), with one operator between each pair of neighbours: `&` (and), `|` (or) or `^` (xor, true when exactly one side is true). There are no spaces, and `n` is at least 1. Write `count_true(expr)` that returns the number of ways to place brackets fully around the expression so that it evaluates to **true**. Brackets alone decide the order; no operator comes before another by itself. Return the count modulo `1_000_000_007`.",
+   "ex": "expr = \"T|T&F\"  ->  1   (T|(T&F))\nexpr = \"T^F\"  ->  1\nexpr = \"T|F&T^F\"  ->  5",
+   "hint": "Pick the operator that is applied last. What do you need to know about the left and right parts to count the true results of an xor?",
+   "approaches": [
+    {
+     "name": "Memoised on the text",
+     "idea": "Let `ways(text)` return the pair (true ways, false ways). Try each operator as the last one, cut the text there and combine the two sides. Cache by the text, since the same piece comes up many times.",
+     "code": "from functools import cache\nMOD = 1_000_000_007\n\ndef count_true(expr):\n    @cache\n    def ways(text):\n        if len(text) == 1:\n            return (1, 0) if text == \"T\" else (0, 1)\n        t = f = 0\n        for k in range(1, len(text), 2):\n            lt, lf = ways(text[:k])\n            rt, rf = ways(text[k + 1:])\n            total = (lt + lf) * (rt + rf)\n            if text[k] == \"&\":\n                good = lt * rt\n            elif text[k] == \"|\":\n                good = total - lf * rf\n            else:\n                good = lt * rf + lf * rt\n            t += good\n            f += total - good\n        return t % MOD, f % MOD\n\n    return ways(expr)[0]",
+     "time": "O(n⁴)",
+     "space": "O(n³)",
+     "why": "Without the cache this is plain recursion with `3ⁿ⁻¹` calls. With it, at most `O(n²)` different pieces are solved, each with up to `n` splits. Every split copies two pieces of up to `n` letters and hashes them for the lookup, so the total is `O(n⁴)`. The cache keeps `O(n²)` texts of up to `O(n)` letters each.",
+     "test": "assert count_true(\"T|T&F\") == 1\nassert count_true(\"T^F\") == 1\nassert count_true(\"T|F&T^F\") == 5\nassert count_true(\"T\") == 1\nassert count_true(\"F\") == 0\nassert count_true(\"F|F|F\") == 0\nassert count_true(\"T&T&T&T\") == 5\nassert count_true(\"T^T^F\") == 0\nimport random\nfrom math import comb\n# All true: every bracketing counts. 25 operands pass the modulus.\nassert count_true(\"&\".join(\"T\" * 25)) == comb(48, 24) // 25 % 1_000_000_007\nassert count_true(\"&\".join(\"F\" * 25)) == 0\n\ndef _values(e):\n    # The result of every single bracketing, one by one.\n    if len(e) == 1:\n        return [e == \"T\"]\n    out = []\n    for k in range(1, len(e), 2):\n        for x in _values(e[:k]):\n            for y in _values(e[k + 1:]):\n                out.append(x and y if e[k] == \"&\" else\n                           x or y if e[k] == \"|\" else x != y)\n    return out\n\n_rng = random.Random(1)\nfor _ in range(60):\n    _e = _rng.choice(\"TF\")\n    for _ in range(_rng.randint(0, 6)):\n        _e += _rng.choice(\"&|^\") + _rng.choice(\"TF\")\n    assert count_true(_e) == sum(_values(_e)), _e"
+    },
+    {
+     "name": "Memoised on positions",
+     "idea": "Do not copy text. Separate the operands from the operators and describe a piece by its first and last operand. The operator after operand `k` has index `k`.",
+     "code": "from functools import cache\nMOD = 1_000_000_007\n\ndef count_true(expr):\n    vals, ops = expr[::2], expr[1::2]\n\n    @cache\n    def ways(i, j):              # operands i to j\n        if i == j:\n            return (1, 0) if vals[i] == \"T\" else (0, 1)\n        t = f = 0\n        for k in range(i, j):    # ops[k] is applied last\n            lt, lf = ways(i, k)\n            rt, rf = ways(k + 1, j)\n            total = (lt + lf) * (rt + rf)\n            if ops[k] == \"&\":\n                good = lt * rt\n            elif ops[k] == \"|\":\n                good = total - lf * rf\n            else:\n                good = lt * rf + lf * rt\n            t += good\n            f += total - good\n        return t % MOD, f % MOD\n\n    return ways(0, len(vals) - 1)[0]",
+     "time": "O(n³)",
+     "space": "O(n²)",
+     "why": "There are `O(n²)` pairs `(i, j)` with up to `n - 1` splits each, and a split now costs a fixed number of steps because nothing is copied. The cache keeps two small numbers per pair. Both time and space lose one factor of `n`.",
+     "test": "assert count_true(\"T|T&F\") == 1\nassert count_true(\"T^F\") == 1\nassert count_true(\"T|F&T^F\") == 5\nassert count_true(\"T\") == 1\nassert count_true(\"F\") == 0\nassert count_true(\"F|F|F\") == 0\nassert count_true(\"T&T&T&T\") == 5\nassert count_true(\"T^T^F\") == 0\nimport random\nfrom math import comb\n# All true: every bracketing counts. 25 operands pass the modulus.\nassert count_true(\"&\".join(\"T\" * 25)) == comb(48, 24) // 25 % 1_000_000_007\nassert count_true(\"&\".join(\"F\" * 25)) == 0\n\ndef _values(e):\n    # The result of every single bracketing, one by one.\n    if len(e) == 1:\n        return [e == \"T\"]\n    out = []\n    for k in range(1, len(e), 2):\n        for x in _values(e[:k]):\n            for y in _values(e[k + 1:]):\n                out.append(x and y if e[k] == \"&\" else\n                           x or y if e[k] == \"|\" else x != y)\n    return out\n\n_rng = random.Random(1)\nfor _ in range(60):\n    _e = _rng.choice(\"TF\")\n    for _ in range(_rng.randint(0, 6)):\n        _e += _rng.choice(\"&|^\") + _rng.choice(\"TF\")\n    assert count_true(_e) == sum(_values(_e)), _e"
+    },
+    {
+     "name": "Two tables",
+     "idea": "Keep one grid for the true ways and one for the false ways. Fill the start from the end, so that the pieces inside are ready.",
+     "code": "MOD = 1_000_000_007\n\ndef count_true(expr):\n    vals, ops = expr[::2], expr[1::2]\n    n = len(vals)\n    T = [[0] * n for _ in range(n)]\n    F = [[0] * n for _ in range(n)]\n    for i in range(n - 1, -1, -1):\n        T[i][i] = int(vals[i] == \"T\")\n        F[i][i] = 1 - T[i][i]\n        for j in range(i + 1, n):\n            t = f = 0\n            for k in range(i, j):\n                lt, lf = T[i][k], F[i][k]\n                rt, rf = T[k + 1][j], F[k + 1][j]\n                total = (lt + lf) * (rt + rf)\n                if ops[k] == \"&\":\n                    good = lt * rt\n                elif ops[k] == \"|\":\n                    good = total - lf * rf\n                else:\n                    good = lt * rf + lf * rt\n                t += good\n                f += total - good\n            T[i][j], F[i][j] = t % MOD, f % MOD\n    return T[0][n - 1]",
+     "time": "O(n³)",
+     "space": "O(n²)",
+     "why": "The three loops look at about `n³/6` combinations of start, last operator and end. Two grids of `n²` numbers are stored, and the modulus keeps each of them small. The growth is the same as before, without recursion.",
+     "test": "assert count_true(\"T|T&F\") == 1\nassert count_true(\"T^F\") == 1\nassert count_true(\"T|F&T^F\") == 5\nassert count_true(\"T\") == 1\nassert count_true(\"F\") == 0\nassert count_true(\"F|F|F\") == 0\nassert count_true(\"T&T&T&T\") == 5\nassert count_true(\"T^T^F\") == 0\nimport random\nfrom math import comb\n# All true: every bracketing counts. 25 operands pass the modulus.\nassert count_true(\"&\".join(\"T\" * 25)) == comb(48, 24) // 25 % 1_000_000_007\nassert count_true(\"&\".join(\"F\" * 25)) == 0\n\ndef _values(e):\n    # The result of every single bracketing, one by one.\n    if len(e) == 1:\n        return [e == \"T\"]\n    out = []\n    for k in range(1, len(e), 2):\n        for x in _values(e[:k]):\n            for y in _values(e[k + 1:]):\n                out.append(x and y if e[k] == \"&\" else\n                           x or y if e[k] == \"|\" else x != y)\n    return out\n\n_rng = random.Random(1)\nfor _ in range(60):\n    _e = _rng.choice(\"TF\")\n    for _ in range(_rng.randint(0, 6)):\n        _e += _rng.choice(\"&|^\") + _rng.choice(\"TF\")\n    assert count_true(_e) == sum(_values(_e)), _e"
+    }
+   ],
+   "takeaway": "If a range's answer cannot be built from the parts' answers alone, store more per range: here the false ways as well as the true ways.",
+   "bench": "def bench(n):\n    \"\"\"n: number of operands (T or F)\"\"\"\n    expr = random.choice(\"TF\")\n    for _ in range(n - 1):\n        expr += random.choice(\"&|^\") + random.choice(\"TF\")\n    return lambda: count_true(expr)"
+  }
+ ]
+}

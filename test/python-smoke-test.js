@@ -220,6 +220,9 @@
   check("editor colours the code", $$(".rn-hl .rn-t-kw").length > 0);
   check("problem comes with test cases", $$(".rn-caserow").length >= 2, $$(".rn-caserow").length);
   check("run and submit buttons", !!$(".rn-run") && !$(".rn-submit").hidden);
+  const judged = Object.values(JSON.parse($("#sheet-judge").textContent));
+  const unmeasured = judged.filter((d) => !/def bench\(/.test(d.bench || "") || d.best?.length !== 2);
+  check("every problem can have its time and space measured", judged.length > 0 && unmeasured.length === 0, `${judged.length - unmeasured.length} of ${judged.length}`);
   dlg.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); await tick();
   check("Escape closes the runner", dlg.hidden && !$(".rn-fab").hidden);
 

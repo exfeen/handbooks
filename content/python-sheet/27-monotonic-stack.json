@@ -857,7 +857,8 @@
           "test": "assert next_greater([1, 3, 2, 4]) == [3, 4, 4, -1]\nassert next_greater([]) == []\nassert next_greater([5]) == [-1]\nassert next_greater([4, 3, 2, 1]) == [-1, -1, -1, -1]\nassert next_greater([1, 2, 3]) == [2, 3, -1]\nassert next_greater([2, 2, 2]) == [-1, -1, -1]\nassert next_greater([-5, -2, -7, 0]) == [-2, 0, 0, -1]\nassert next_greater([6, 8, 0, 1, 3]) == [8, -1, 1, 3, -1]"
         }
       ],
-      "takeaway": "When you need the nearest bigger or smaller value, keep a stack of the candidates that are still able to win."
+      "takeaway": "When you need the nearest bigger or smaller value, keep a stack of the candidates that are still able to win.",
+      "bench": "def bench(n):\n    \"\"\"n: length of the list\"\"\"\n    up = list(range(1, n + 1))\n    down, mixed = up[::-1], random.sample(up, n)\n    return [lambda: next_greater(up), lambda: next_greater(down), lambda: next_greater(mixed)]"
     },
     {
       "t": "drill",
@@ -887,7 +888,8 @@
           "test": "assert next_greater_circular([1, 2, 1]) == [2, -1, 2]\nassert next_greater_circular([]) == []\nassert next_greater_circular([7]) == [-1]\nassert next_greater_circular([3, 3, 3]) == [-1, -1, -1]\nassert next_greater_circular([5, 4, 3, 2, 1]) == [-1, 5, 5, 5, 5]\nassert next_greater_circular([1, 2, 3, 4, 3]) == [2, 3, 4, -1, 4]\nassert next_greater_circular([-2, -5, -3]) == [-1, -3, -2]"
         }
       ],
-      "takeaway": "For a circular list, loop to `2n` and index with `i % n`; push only on the first lap."
+      "takeaway": "For a circular list, loop to `2n` and index with `i % n`; push only on the first lap.",
+      "bench": "def bench(n):\n    \"\"\"n: length of the list\"\"\"\n    up = list(range(1, n + 1))\n    down, mixed = up[::-1], random.sample(up, n)\n    return [lambda: next_greater_circular(up), lambda: next_greater_circular(down), lambda: next_greater_circular(mixed)]"
     },
     {
       "t": "drill",
@@ -917,7 +919,8 @@
           "test": "assert next_smaller([4, 8, 5, 2, 25]) == [2, 5, 2, -1, -1]\nassert next_smaller([]) == []\nassert next_smaller([1]) == [-1]\nassert next_smaller([2, 2]) == [-1, -1]\nassert next_smaller([1, 2, 3]) == [-1, -1, -1]\nassert next_smaller([3, 2, 1]) == [2, 1, -1]\nassert next_smaller([0, -1, 5, -3]) == [-1, -3, -3, -1]"
         }
       ],
-      "takeaway": "Next smaller is next greater with the comparison flipped; the stack keeps only values that can still be an answer."
+      "takeaway": "Next smaller is next greater with the comparison flipped; the stack keeps only values that can still be an answer.",
+      "bench": "def bench(n):\n    \"\"\"n: length of the list\"\"\"\n    up = list(range(1, n + 1))\n    down, mixed = up[::-1], random.sample(up, n)\n    return [lambda: next_smaller(up), lambda: next_smaller(down), lambda: next_smaller(mixed)]"
     },
     {
       "t": "drill",
@@ -947,7 +950,8 @@
           "test": "assert asteroid_collision([5, 10, -5]) == [5, 10]\nassert asteroid_collision([8, -8]) == []\nassert asteroid_collision([10, 2, -5]) == [10]\nassert asteroid_collision([-2, -1, 1, 2]) == [-2, -1, 1, 2]\nassert asteroid_collision([]) == []\nassert asteroid_collision([3]) == [3]\nassert asteroid_collision([1, -2, -2, -2]) == [-2, -2, -2]\nassert asteroid_collision([1, 1, -1]) == [1]"
         }
       ],
-      "takeaway": "When a new item interacts only with the most recent survivors, a stack is the natural simulation."
+      "takeaway": "When a new item interacts only with the most recent survivors, a stack is the natural simulation.",
+      "bench": "def bench(n):\n    \"\"\"n: number of asteroids\"\"\"\n    k = n // 2\n    crash, right = [5] * k + [-5] * k, list(range(1, n + 1))\n    last = [1] * (n - 1) + [-2]\n    return [lambda: asteroid_collision(crash), lambda: asteroid_collision(right),\n            lambda: asteroid_collision(last)]"
     },
     {
       "t": "drill",
@@ -986,7 +990,8 @@
           "test": "assert sum_subarray_mins([3, 1, 2, 4]) == 17\nassert sum_subarray_mins([11, 81, 94, 43, 3]) == 444\nassert sum_subarray_mins([]) == 0\nassert sum_subarray_mins([5]) == 5\nassert sum_subarray_mins([2, 2, 2]) == 12\nassert sum_subarray_mins([1, 2, 3]) == 10\nassert sum_subarray_mins([3, 2, 1]) == 10\nbig = 10 ** 9\nassert sum_subarray_mins([big, big]) == 3 * big % (big + 7)"
         }
       ],
-      "takeaway": "To sum something over all subarrays, count how many subarrays each element wins, and break ties with strict on one side only."
+      "takeaway": "To sum something over all subarrays, count how many subarrays each element wins, and break ties with strict on one side only.",
+      "bench": "def bench(n):\n    \"\"\"n: length of the list\"\"\"\n    up = list(range(1, n + 1))\n    down, mixed = up[::-1], random.sample(up, n)\n    return [lambda: sum_subarray_mins(up), lambda: sum_subarray_mins(down), lambda: sum_subarray_mins(mixed)]"
     },
     {
       "t": "drill",
@@ -1025,7 +1030,8 @@
           "test": "assert subarray_ranges([1, 2, 3]) == 4\nassert subarray_ranges([1, 3, 3]) == 4\nassert subarray_ranges([4, -2, -3, 4, 1]) == 59\nassert subarray_ranges([]) == 0\nassert subarray_ranges([7]) == 0\nassert subarray_ranges([2, 2, 2]) == 0\nassert subarray_ranges([3, 2, 1]) == 4"
         }
       ],
-      "takeaway": "A sum of differences can be split into two sums, and each one solved with the contribution trick."
+      "takeaway": "A sum of differences can be split into two sums, and each one solved with the contribution trick.",
+      "bench": "def bench(n):\n    \"\"\"n: length of the list\"\"\"\n    up = list(range(1, n + 1))\n    down, mixed = up[::-1], random.sample(up, n)\n    return [lambda: subarray_ranges(up), lambda: subarray_ranges(down), lambda: subarray_ranges(mixed)]"
     },
     {
       "t": "drill",
@@ -1064,7 +1070,8 @@
           "test": "assert remove_k_digits(\"1432219\", 3) == \"1219\"\nassert remove_k_digits(\"10200\", 1) == \"200\"\nassert remove_k_digits(\"10\", 2) == \"0\"\nassert remove_k_digits(\"12345\", 2) == \"123\"\nassert remove_k_digits(\"54321\", 2) == \"321\"\nassert remove_k_digits(\"1111\", 2) == \"11\"\nassert remove_k_digits(\"9\", 1) == \"0\"\nassert remove_k_digits(\"123\", 0) == \"123\"\nassert remove_k_digits(\"100200\", 1) == \"200\""
         }
       ],
-      "takeaway": "Greedy deletion of the first peak, done with a monotonic stack, builds the smallest number from left to right."
+      "takeaway": "Greedy deletion of the first peak, done with a monotonic stack, builds the smallest number from left to right.",
+      "bench": "def bench(n, k):\n    \"\"\"n: number of digits, k: how many to remove (at most 3n/4)\"\"\"\n    if 4 * k > 3 * n:\n        return None\n    flat, mixed = \"1\" * n, \"\".join(random.choice(\"123456789\") for _ in range(n))\n    return [lambda: remove_k_digits(flat, k), lambda: remove_k_digits(mixed, k)]"
     },
     {
       "t": "drill",
@@ -1103,7 +1110,8 @@
           "test": "s = MinStack()\ns.push(-2)\ns.push(0)\ns.push(-3)\nassert s.get_min() == -3\nassert s.pop() == -3\nassert s.top() == 0\nassert s.get_min() == -2\ns = MinStack()\nfor x in [3, 3, 1, 1]:\n    s.push(x)\nassert s.get_min() == 1\ns.pop()\nassert s.get_min() == 1\ns.pop()\nassert s.get_min() == 3\ns.pop()\nassert s.get_min() == 3 and s.top() == 3\ns = MinStack()\ns.push(7)\nassert s.top() == 7 and s.get_min() == 7"
         }
       ],
-      "takeaway": "Store the answer to the hard question at the moment it is cheap to compute, then just read it back."
+      "takeaway": "Store the answer to the hard question at the moment it is cheap to compute, then just read it back.",
+      "bench": "def bench(n):\n    \"\"\"n: number of pushes, each followed by get_min, then n pops (all calls are measured together)\"\"\"\n    def work():\n        s = MinStack()\n        for i in range(n):\n            s.push(-i)\n            s.get_min()\n        for i in range(n):\n            s.top()\n            s.pop()\n    return work"
     },
     {
       "t": "drill",
@@ -1142,7 +1150,8 @@
           "test": "assert window_max([1, 3, -1, -3, 5, 3, 6, 7], 3) == [3, 3, 5, 5, 6, 7]\nassert window_max([1], 1) == [1]\nassert window_max([], 2) == []\nassert window_max([4, 2, 12, 3], 1) == [4, 2, 12, 3]\nassert window_max([9, 8, 7, 6], 4) == [9]\nassert window_max([2, 2, 2, 2], 2) == [2, 2, 2]\nassert window_max([1, 2, 3, 4], 2) == [2, 3, 4]\nassert window_max([-1, -5, -3], 2) == [-1, -3]"
         }
       ],
-      "takeaway": "A deque that is kept decreasing gives every window maximum in one pass: drop from the back by value and from the front by index."
+      "takeaway": "A deque that is kept decreasing gives every window maximum in one pass: drop from the back by value and from the front by index.",
+      "bench": "def bench(n, k):\n    \"\"\"n: length of a, k: window size\"\"\"\n    if k > n:\n        return None\n    half = n // 2                        # rising, then falling\n    a = list(range(n, n + half)) + list(range(n - half, 0, -1))\n    return lambda: window_max(a, k)"
     },
     {
       "t": "drill",
@@ -1181,7 +1190,8 @@
           "test": "assert trap([0, 1, 0, 2, 1, 0, 1, 3, 2, 1, 2, 1]) == 6\nassert trap([4, 2, 0, 3, 2, 5]) == 9\nassert trap([]) == 0\nassert trap([5]) == 0\nassert trap([3, 3, 3]) == 0\nassert trap([1, 2, 3]) == 0\nassert trap([3, 2, 1]) == 0\nassert trap([5, 0, 5]) == 5\nassert trap([2, 0, 2, 0, 2]) == 4"
         }
       ],
-      "takeaway": "Water at a bar is the lower of the tallest walls on each side, minus the bar; two pointers find that without extra space."
+      "takeaway": "Water at a bar is the lower of the tallest walls on each side, minus the bar; two pointers find that without extra space.",
+      "bench": "def bench(n):\n    \"\"\"n: length of the list\"\"\"\n    up = list(range(1, n + 1))\n    down, mixed = up[::-1], random.sample(up, n)\n    return [lambda: trap(up), lambda: trap(down), lambda: trap(mixed)]"
     },
     {
       "t": "drill",
@@ -1220,7 +1230,8 @@
           "test": "assert largest_rectangle([2, 1, 5, 6, 2, 3]) == 10\nassert largest_rectangle([2, 4]) == 4\nassert largest_rectangle([]) == 0\nassert largest_rectangle([5]) == 5\nassert largest_rectangle([3, 3, 3]) == 9\nassert largest_rectangle([1, 2, 3, 4, 5]) == 9\nassert largest_rectangle([5, 4, 3, 2, 1]) == 9\nassert largest_rectangle([0, 0]) == 0\nassert largest_rectangle([6, 2, 5, 4, 5, 1, 6]) == 12"
         }
       ],
-      "takeaway": "For each bar as the shortest, the best rectangle spans from its previous smaller bar to its next smaller bar."
+      "takeaway": "For each bar as the shortest, the best rectangle spans from its previous smaller bar to its next smaller bar.",
+      "bench": "def bench(n):\n    \"\"\"n: length of the list\"\"\"\n    up = list(range(1, n + 1))\n    down, mixed = up[::-1], random.sample(up, n)\n    return [lambda: largest_rectangle(up), lambda: largest_rectangle(down), lambda: largest_rectangle(mixed)]"
     },
     {
       "t": "drill",
@@ -1259,7 +1270,8 @@
           "test": "grid = [[1, 0, 1, 0, 0],\n        [1, 0, 1, 1, 1],\n        [1, 1, 1, 1, 1],\n        [1, 0, 0, 1, 0]]\nassert maximal_rectangle(grid) == 6\nassert maximal_rectangle([]) == 0\nassert maximal_rectangle([[0]]) == 0\nassert maximal_rectangle([[1]]) == 1\nassert maximal_rectangle([[1, 1], [1, 1]]) == 4\nassert maximal_rectangle([[0, 1], [1, 0]]) == 1\nassert maximal_rectangle([[1, 1, 1]]) == 3\nassert maximal_rectangle([[1], [1], [0], [1]]) == 2"
         }
       ],
-      "takeaway": "A 2D rectangle-of-ones problem becomes one histogram problem per row."
+      "takeaway": "A 2D rectangle-of-ones problem becomes one histogram problem per row.",
+      "bench": "def bench(R, C):\n    \"\"\"R: number of rows, C: number of columns (all cells are 1)\"\"\"\n    grid = [[1] * C for _ in range(R)]\n    return lambda: maximal_rectangle(grid)"
     },
     {
       "t": "drill",
@@ -1289,7 +1301,8 @@
           "test": "s = StockSpanner()\ngot = [s.next(p) for p in [100, 80, 60, 70, 60, 75, 85]]\nassert got == [1, 1, 1, 2, 1, 4, 6]\ns = StockSpanner()\nassert [s.next(p) for p in [5, 5, 5]] == [1, 2, 3]\ns = StockSpanner()\nassert [s.next(p) for p in [1, 2, 3]] == [1, 2, 3]\ns = StockSpanner()\nassert [s.next(p) for p in [3, 2, 1]] == [1, 1, 1]\ns = StockSpanner()\nassert s.next(10) == 1"
         }
       ],
-      "takeaway": "Merging a run of dominated items into one stack entry turns repeated backward scans into amortised O(1) work."
+      "takeaway": "Merging a run of dominated items into one stack entry turns repeated backward scans into amortised O(1) work.",
+      "bench": "def bench(n):\n    \"\"\"n: number of days (all n calls are measured together)\"\"\"\n    def work(prices):\n        s = StockSpanner()\n        for p in prices:\n            s.next(p)\n    up = list(range(n))\n    down = up[::-1]\n    return [lambda: work(up), lambda: work(down)]"
     },
     {
       "t": "drill",
@@ -1328,7 +1341,8 @@
           "test": "assert celebrity([[0, 1, 0], [0, 0, 0], [0, 1, 0]]) == 1\nassert celebrity([[0, 1], [1, 0]]) == -1\nassert celebrity([[0]]) == 0\nassert celebrity([]) == -1\nassert celebrity([[0, 0], [0, 0]]) == -1\nassert celebrity([[0, 1, 0], [0, 0, 1], [0, 1, 0]]) == -1\nassert celebrity([[0, 0, 1], [0, 0, 1], [0, 0, 0]]) == 2\nassert celebrity([[0, 1, 1], [0, 0, 0], [1, 1, 0]]) == 1"
         }
       ],
-      "takeaway": "Each comparison can rule someone out, so `n - 1` questions narrow the field to one candidate, which you must still verify."
+      "takeaway": "Each comparison can rule someone out, so `n - 1` questions narrow the field to one candidate, which you must still verify.",
+      "bench": "def bench(n):\n    \"\"\"n: number of people (the last one is the celebrity)\"\"\"\n    fan, star = [0] * (n - 1) + [1], [0] * n\n    M = [fan] * (n - 1) + [star]         # rows can be shared: they are only read\n    return lambda: celebrity(M)"
     },
     {
       "t": "drill",
@@ -1367,7 +1381,8 @@
           "test": "c = LRUCache(2)\nc.put(1, 1)\nc.put(2, 2)\nassert c.get(1) == 1\nc.put(3, 3)          # evicts 2\nassert c.get(2) == -1\nc.put(4, 4)          # evicts 1\nassert c.get(1) == -1\nassert c.get(3) == 3\nassert c.get(4) == 4\nc = LRUCache(2)\nc.put(1, 1)\nc.put(2, 2)\nc.put(1, 10)         # update, 1 is now recent\nc.put(3, 3)          # evicts 2\nassert c.get(2) == -1 and c.get(1) == 10\nc = LRUCache(1)\nc.put(5, 5)\nc.put(6, 6)\nassert c.get(5) == -1 and c.get(6) == 6\nassert LRUCache(3).get(9) == -1"
         }
       ],
-      "takeaway": "LRU is a hash map for finding keys plus a doubly linked list for keeping usage order."
+      "takeaway": "LRU is a hash map for finding keys plus a doubly linked list for keeping usage order.",
+      "bench": "def bench(n):\n    \"\"\"n: number of put calls and of get calls, on a cache of capacity n/2 (all calls are measured together)\"\"\"\n    def work():\n        c = LRUCache(max(1, n // 2))\n        for i in range(n):\n            c.put(i, i)\n            c.get(i)\n    return work"
     },
     {
       "t": "drill",
@@ -1397,7 +1412,8 @@
           "test": "c = LFUCache(2)\nc.put(1, 1)\nc.put(2, 2)\nassert c.get(1) == 1\nc.put(3, 3)          # 2 has the lowest count\nassert c.get(2) == -1\nassert c.get(3) == 3\nc.put(4, 4)          # 1 and 3 tie, 1 is older\nassert c.get(1) == -1\nassert c.get(3) == 3\nassert c.get(4) == 4\nc = LFUCache(0)\nc.put(1, 1)\nassert c.get(1) == -1\nc = LFUCache(2)\nc.put(1, 1)\nc.put(2, 2)\nc.put(3, 3)          # tie at count 1, evict 1\nassert c.get(1) == -1 and c.get(2) == 2\nc = LFUCache(2)\nc.put(1, 1)\nc.put(1, 5)          # update counts as a use\nc.put(2, 2)\nc.put(3, 3)          # evicts 2\nassert c.get(2) == -1 and c.get(1) == 5"
         }
       ],
-      "takeaway": "LFU is LRU inside each use count: buckets of ordered keys plus a pointer to the lowest non-empty count."
+      "takeaway": "LFU is LRU inside each use count: buckets of ordered keys plus a pointer to the lowest non-empty count.",
+      "bench": "def bench(n):\n    \"\"\"n: number of put calls and of get calls, on a cache of capacity n/2 (all calls are measured together)\"\"\"\n    def work():\n        c = LFUCache(max(1, n // 2))\n        for i in range(n):\n            c.put(i, i)\n            c.get(i // 2)\n    return work"
     },
     {
       "t": "drill",
@@ -1436,7 +1452,8 @@
           "test": "a = [3, 4, 2, 7, 5, 8, 10, 6]\nassert count_greater(a, [0, 5]) == [6, 1]\nassert count_greater(a, []) == []\nassert count_greater([5], [0]) == [0]\nassert count_greater([2, 2, 2], [0, 1, 2]) == [0, 0, 0]\nassert count_greater([1, 2, 3, 4], [0, 1, 2, 3]) == [3, 2, 1, 0]\nassert count_greater([4, 3, 2, 1], [0, 3]) == [0, 0]\nassert count_greater([-1, -3, 0, -2], [0, 1, 1]) == [1, 2, 2]"
         }
       ],
-      "takeaway": "Counting \"later and bigger\" pairs is an inversion count in disguise: merge sort, or a sorted structure built from the right."
+      "takeaway": "Counting \"later and bigger\" pairs is an inversion count in disguise: merge sort, or a sorted structure built from the right.",
+      "bench": "def bench(n, q):\n    \"\"\"n: length of a, q: number of queries\"\"\"\n    up, qs = list(range(n)), [0] * q\n    down = up[::-1]\n    return [lambda: count_greater(up, qs), lambda: count_greater(down, qs)]"
     }
   ]
 }

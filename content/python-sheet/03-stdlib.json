@@ -374,7 +374,8 @@
      "test": "assert word_freq(\"the cat and The dog\") == {'the': 2, 'cat': 1, 'and': 1, 'dog': 1}\nassert word_freq(\"\") == {}\nassert word_freq(\"hi\") == {'hi': 1}\nassert word_freq(\"a a a\") == {'a': 3}"
     }
    ],
-   "takeaway": "Whenever a problem says \"how many times\", think of `Counter`."
+   "takeaway": "Whenever a problem says \"how many times\", think of `Counter`.",
+   "bench": "def bench(n):\n    \"\"\"n: number of words, all different\"\"\"\n    text = \" \".join(f\"w{i:06d}\" for i in range(n))\n    return lambda: word_freq(text)"
   },
   {
    "t": "drill",
@@ -404,7 +405,8 @@
      "test": "assert group_first([\"ant\", \"bee\", \"ape\"]) == {'a': ['ant', 'ape'], 'b': ['bee']}\nassert group_first([]) == {}\nassert group_first([\"\", \"x\"]) == {'x': ['x']}\nassert group_first([\"a\", \"a\"]) == {'a': ['a', 'a']}"
     }
    ],
-   "takeaway": "Grouping into lists is the classic job for `defaultdict(list)`."
+   "takeaway": "Grouping into lists is the classic job for `defaultdict(list)`.",
+   "bench": "def bench(n):\n    \"\"\"n: number of words\"\"\"\n    words = [random.choice(\"abcdefghij\") + \"word\" for _ in range(n)]\n    return lambda: group_first(words)"
   },
   {
    "t": "drill",
@@ -434,7 +436,8 @@
      "test": "assert last_k([1, 2, 3, 4, 5], 2) == [4, 5]\nassert last_k([1, 2], 5) == [1, 2]\nassert last_k([1, 2], 0) == []\nassert last_k([], 3) == []\nassert last_k(range(10), 3) == [7, 8, 9]"
     }
    ],
-   "takeaway": "`deque(maxlen=k)` is a ready-made \"keep only the most recent k\" buffer."
+   "takeaway": "`deque(maxlen=k)` is a ready-made \"keep only the most recent k\" buffer.",
+   "bench": "def bench(n, k):\n    \"\"\"n: length of items, k: how many to keep\"\"\"\n    if k > n:\n        return None\n    items = list(range(n))\n    return lambda: last_k(items, k)"
   },
   {
    "t": "drill",
@@ -464,7 +467,8 @@
      "test": "assert k_smallest([5, 1, 9, 3, 7], 2) == [1, 3]\nassert k_smallest([4, -2, 4], 3) == [-2, 4, 4]\nassert k_smallest([], 2) == []\nassert k_smallest([1, 2], 0) == []\nassert k_smallest([8], 5) == [8]"
     }
    ],
-   "takeaway": "\"The k smallest\" or \"the k largest\" is a signal to reach for a heap."
+   "takeaway": "\"The k smallest\" or \"the k largest\" is a signal to reach for a heap.",
+   "bench": "def bench(n, k):\n    \"\"\"n: length of nums, k: how many to return\"\"\"\n    if k > n:\n        return None\n    nums = random.sample(range(10 * n), n)\n    return lambda: k_smallest(nums, k)"
   },
   {
    "t": "drill",
@@ -494,7 +498,8 @@
      "test": "assert insert_pos([1, 3, 5, 6], 5) == 2\nassert insert_pos([1, 3, 5, 6], 2) == 1\nassert insert_pos([1, 3, 5, 6], 7) == 4\nassert insert_pos([1, 3, 5, 6], 0) == 0\nassert insert_pos([], 4) == 0\nassert insert_pos([2, 2, 2], 2) == 0\nassert insert_pos([-5, -1], -3) == 1"
     }
    ],
-   "takeaway": "On a sorted list, think binary search first: `bisect` gives it to you for free."
+   "takeaway": "On a sorted list, think binary search first: `bisect` gives it to you for free.",
+   "bench": "def bench(n):\n    \"\"\"n: length of the list, with a target past its end\"\"\"\n    a = list(range(n))\n    return lambda: insert_pos(a, n)"
   },
   {
    "t": "drill",
@@ -519,12 +524,13 @@
      "idea": "`combinations(a, 2)` produces every pair with i < j in the same order as the nested loops.",
      "code": "from itertools import combinations\n\ndef pairs_sum(a, target):\n    return [(x, y)\n            for x, y in combinations(a, 2)\n            if x + y == target]",
      "time": "O(n^2)",
-     "space": "O(1)",
-     "why": "It still checks every pair, so the time is the same; `combinations` hands out pairs one by one without building them all first.",
+     "space": "O(n)",
+     "why": "It still checks every pair, so the time is the same. `combinations` hands out pairs one by one without building them all first, but it starts by copying the n items into a tuple of its own, which is O(n) extra space besides the answer list.",
      "test": "assert pairs_sum([1, 2, 3, 4], 5) == [(1, 4), (2, 3)]\nassert pairs_sum([-1, 1, 0], 0) == [(-1, 1)]\nassert pairs_sum([3], 6) == []\nassert pairs_sum([], 0) == []\nassert pairs_sum([2, 2, 2], 4) == [(2, 2), (2, 2), (2, 2)]"
     }
    ],
-   "takeaway": "`combinations(a, 2)` replaces the \"for i, for j > i\" double loop."
+   "takeaway": "`combinations(a, 2)` replaces the \"for i, for j > i\" double loop.",
+   "bench": "def bench(n):\n    \"\"\"n: length of the list, with no pair that matches\"\"\"\n    a = random.sample(range(10 * n), n)\n    return lambda: pairs_sum(a, -1)"
   }
  ]
 }

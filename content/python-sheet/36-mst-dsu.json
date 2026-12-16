@@ -1,0 +1,1008 @@
+{
+ "id": "sheet-mst-dsu",
+ "title": "Graphs: spanning trees, disjoint sets and connectivity",
+ "blurb": "Minimum spanning trees with Prim and Kruskal, union-find, growing networks, strong components, bridges and articulation points.",
+ "blocks": [
+  {
+   "t": "p",
+   "x": "This section is about how a graph **holds together**. What is the cheapest way to keep everything connected? Which nodes belong to the same group, and how do you keep track while links are still being added? Which single link or node would split the network if it failed? You will meet minimum spanning trees with Prim's and Kruskal's algorithms, a small and very fast structure called a disjoint set, strongly connected components for directed graphs, and the discovery-time trick that finds bridges and articulation points in one walk. You should be comfortable with adjacency lists, DFS and BFS, and with the heap-based Dijkstra from the previous section."
+  },
+  {
+   "t": "p",
+   "x": "As before, `V` is the number of nodes and `E` is the number of edges."
+  },
+  {
+   "t": "h",
+   "x": "Spanning trees and minimum spanning trees"
+  },
+  {
+   "t": "p",
+   "x": "Take a connected undirected graph. A **spanning tree** is a choice of its edges that keeps all the nodes connected and contains no cycle. It always has exactly `V - 1` edges: with fewer, some node is cut off, and with more, there must be a cycle. One graph usually has many spanning trees."
+  },
+  {
+   "t": "p",
+   "x": "If the edges have weights, the **weight** of a spanning tree is the sum of its edges. A **minimum spanning tree**, or MST, is one with the smallest possible weight. Think of villages that need electricity: every edge is a cable you could lay, its weight is the price, and you want every village on the grid for the least money."
+  },
+  {
+   "t": "code",
+   "x": "          2         3\n     0 ------- 1 ------- 2\n     |       / |         |\n   6 |    8 /  | 5       | 4\n     |     /   |         |\n     3 ---+    4 --------+\n     |         |\n     +---------+\n          9",
+   "cap": "Edges: 0-1 (2), 1-2 (3), 2-4 (4), 1-4 (5), 0-3 (6), 1-3 (8), 3-4 (9)."
+  },
+  {
+   "t": "p",
+   "x": "This graph is small enough to try every choice of 4 edges out of 7 and keep the ones that connect all 5 nodes:"
+  },
+  {
+   "t": "code",
+   "x": "from itertools import combinations\n\nV = 5\nedges = [(2, 0, 1), (3, 1, 2), (4, 2, 4), (5, 1, 4),\n         (6, 0, 3), (8, 1, 3), (9, 3, 4)]   # weight first\n\ndef connects_all(chosen):\n    reached = {0}\n    for _ in range(V):\n        for w, a, b in chosen:\n            if a in reached or b in reached:\n                reached |= {a, b}\n    return len(reached) == V\n\ntrees = [c for c in combinations(edges, V - 1)\n         if connects_all(c)]\nbest = min(trees, key=lambda c: sum(e[0] for e in c))\nprint(len(trees), \"spanning trees\")\nprint(\"weights\", sorted(sum(e[0] for e in c) for c in trees))\nprint(\"best\", sum(e[0] for e in best), best)",
+   "out": "21 spanning trees\nweights [15, 16, 17, 17, 18, 18, 19, 19, 20, 20, 21, 21, 22, 22, 22, 23, 23, 23, 24, 26, 27]\nbest 15 ((2, 0, 1), (3, 1, 2), (4, 2, 4), (6, 0, 3))"
+  },
+  {
+   "t": "p",
+   "x": "The cheapest tree weighs 15 and uses the edges 2, 3, 4 and 6:"
+  },
+  {
+   "t": "code",
+   "x": "          2         3\n     0 ------- 1 ------- 2\n     |                   |\n   6 |                   | 4\n     |                   |\n     3         4 --------+",
+   "cap": "The minimum spanning tree. The edge of weight 5 is not used, although 6 is."
+  },
+  {
+   "t": "p",
+   "x": "Edge 1-4 (5) is cheaper than edge 0-3 (6), yet it is left out: nodes 1 and 4 are already joined through 2, so it would only close a cycle. Node 3 still needs a connection, and 6 is the cheapest one it has. Trying all choices takes exponential time, so a better method is needed. It rests on one simple fact."
+  },
+  {
+   "t": "note",
+   "k": "tip",
+   "x": "If two edges have equal weights there may be several minimum spanning trees, but they all have the same total weight. If all weights are different, there is only one. A graph that is not connected has no spanning tree at all."
+  },
+  {
+   "t": "h",
+   "x": "The cut idea: why the cheapest edge is safe"
+  },
+  {
+   "t": "p",
+   "x": "Split the nodes into two groups in any way you like. Such a split is called a **cut**, and the edges with one end in each group **cross** the cut. A spanning tree has to use at least one crossing edge, otherwise the two groups would not be connected. The fact behind every MST algorithm is this: **the cheapest edge that crosses a cut is always a safe choice.** There is a minimum spanning tree that contains it."
+  },
+  {
+   "t": "p",
+   "x": "Here is why, in plain words. Suppose somebody shows you a minimum spanning tree that does **not** use the cheapest crossing edge. Add that edge to their tree. The tree already connected its two ends by another route, so you now have a cycle. That cycle crosses from one group to the other on your new edge, so it has to come back on some other crossing edge. Remove that one. Everything is still connected, there are again `V - 1` edges, and the total has not gone up, because the edge you removed was at least as expensive as the one you added. So your tree is at least as good as theirs."
+  },
+  {
+   "t": "p",
+   "x": "Try it on the graph above with the groups `{0, 1}` and `{2, 3, 4}`. The crossing edges are 1-2 (3), 1-4 (5), 0-3 (6) and 1-3 (8). The cheapest is 1-2, and it is indeed in the tree."
+  },
+  {
+   "t": "p",
+   "x": "The same swap read backwards says which edges are useless: **the most expensive edge on a cycle can always be left out.** Edge 1-4 (5) is the most expensive on the cycle 1, 2, 4, so it is not needed."
+  },
+  {
+   "t": "p",
+   "x": "The two classic algorithms are two ways of picking cuts. Prim grows one tree and always looks at the cut between the tree and the rest. Kruskal goes through the edges from cheapest to most expensive and joins many small trees."
+  },
+  {
+   "t": "h",
+   "x": "Prim's algorithm"
+  },
+  {
+   "t": "p",
+   "x": "**Prim's algorithm** starts with a single node and adds one node at a time. At each step, the two groups are \"in the tree\" and \"not yet in the tree\". Take the cheapest edge between them, and add the node at its far end. By the cut idea, every edge chosen this way is safe."
+  },
+  {
+   "t": "p",
+   "x": "To find the cheapest crossing edge quickly, keep the candidate edges in a heap as `(weight, node outside)`. When a node joins the tree, push its edges to nodes that are still outside. A popped pair whose node has joined in the meantime no longer crosses the cut, so skip it. That is the lazy deletion you know from Dijkstra."
+  },
+  {
+   "t": "code",
+   "x": "import heapq\n\nedges = [(0, 1, 2), (1, 2, 3), (2, 4, 4), (1, 4, 5),\n         (0, 3, 6), (1, 3, 8), (3, 4, 9)]\nadj = [[] for _ in range(5)]\nfor u, v, w in edges:\n    adj[u].append((v, w))\n    adj[v].append((u, w))\n\nin_tree = [False] * 5\ntotal = 0\nheap = [(0, 0)]                # weight, node\nwhile heap:\n    w, u = heapq.heappop(heap)\n    if in_tree[u]:\n        print(\"pop\", (w, u), \"already in the tree, skip\")\n        continue\n    in_tree[u] = True\n    total += w\n    for v, weight in adj[u]:\n        if not in_tree[v]:\n            heapq.heappush(heap, (weight, v))\n    print(\"pop\", (w, u), \"total\", total, sorted(heap))",
+   "out": "pop (0, 0) total 0 [(2, 1), (6, 3)]\npop (2, 1) total 2 [(3, 2), (5, 4), (6, 3), (8, 3)]\npop (3, 2) total 5 [(4, 4), (5, 4), (6, 3), (8, 3)]\npop (4, 4) total 9 [(5, 4), (6, 3), (8, 3), (9, 3)]\npop (5, 4) already in the tree, skip\npop (6, 3) total 15 [(8, 3), (9, 3)]\npop (8, 3) already in the tree, skip\npop (9, 3) already in the tree, skip",
+   "cap": "Prim from node 0. The starting pair has weight 0 because no edge is needed for the first node."
+  },
+  {
+   "t": "p",
+   "x": "Every edge is pushed at most once, when its first end joins the tree, so there are at most `E + 1` pushes and pops at `O(log E)` each. As `log E` is at most `2 log V`, the total is `O((V + E) log V)` time with the adjacency list included, and `O(V + E)` space."
+  },
+  {
+   "t": "p",
+   "x": "**Prim is not Dijkstra.** The code looks almost the same, but Prim pushes the weight of **one edge**, while Dijkstra pushes the length of the **whole path** from the source. They answer different questions, and the trees they build can differ:"
+  },
+  {
+   "t": "guess",
+   "code": "import heapq\n\nadj = [[(1, 2), (2, 3)], [(0, 2), (2, 2)], [(0, 3), (1, 2)]]\n\ndef tree_weight(whole_path):\n    done, total = set(), 0\n    heap = [(0, 0, 0)]          # key, node, edge weight\n    while heap:\n        key, u, w = heapq.heappop(heap)\n        if u in done:\n            continue\n        done.add(u)\n        total += w\n        for v, nw in adj[u]:\n            new = key + nw if whole_path else nw\n            heapq.heappush(heap, (new, v, nw))\n    return total\n\nprint(tree_weight(False), tree_weight(True))",
+   "out": "4 5",
+   "why": "The graph is a triangle: 0-1 (2), 1-2 (2), 0-2 (3). Prim (`False`) takes the two edges of weight 2, for a total of 4. Dijkstra (`True`) reaches node 2 directly for 3, because going through 1 costs 4, so its tree weighs 2 + 3 = 5. Shortest paths from one node do not give the cheapest network, and the cheapest network does not give shortest paths."
+  },
+  {
+   "t": "h",
+   "x": "Disjoint sets from zero"
+  },
+  {
+   "t": "p",
+   "x": "Kruskal's algorithm needs to answer one question many times: are these two nodes already connected? Running a BFS for each question would be slow. A **disjoint set**, also called **union-find** or DSU, is a structure made for it. It keeps items in groups that do not overlap and offers two operations:"
+  },
+  {
+   "t": "ul",
+   "x": [
+    "**find**(x): which group is `x` in? The answer is one particular member that stands for the whole group, called its **root**. Two items are in the same group exactly when their roots are equal.",
+    "**union**(a, b): merge the group of `a` and the group of `b` into one."
+   ]
+  },
+  {
+   "t": "p",
+   "x": "The whole structure can be one list. Each item stores a **parent**, and an item that is its own parent is a root. At the start everyone is their own root: `n` groups of one. To find the root of `x`, follow the parents upwards until you reach an item that is its own parent. To merge two groups, find both roots and hang one under the other."
+  },
+  {
+   "t": "code",
+   "x": "parent = list(range(6))        # everyone is a root\n\ndef find(x):\n    while parent[x] != x:\n        x = parent[x]\n    return x\n\ndef union(a, b):\n    a, b = find(a), find(b)\n    if a == b:\n        return False           # already together\n    parent[a] = b\n    return True\n\nprint(union(0, 1), parent)\nprint(union(2, 3), parent)\nprint(union(0, 2), parent)\nprint(union(1, 3), parent)\nprint(find(0), find(2), find(4))",
+   "out": "True [1, 1, 2, 3, 4, 5]\nTrue [1, 1, 3, 3, 4, 5]\nTrue [1, 3, 3, 3, 4, 5]\nFalse [1, 3, 3, 3, 4, 5]\n3 3 4",
+   "cap": "The fourth call finds both items in the same group and changes nothing."
+  },
+  {
+   "t": "code",
+   "x": "      3         4       5\n     / \\\n    1   2\n    |\n    0",
+   "cap": "The groups afterwards: {0, 1, 2, 3} with root 3, and two single items."
+  },
+  {
+   "t": "p",
+   "x": "The links are not the edges of a graph. Item 1 hangs under 3 because of `union(0, 2)`, which linked the roots of the two groups, not 0 and 2 themselves. The little trees only record who is in the same group."
+  },
+  {
+   "t": "guess",
+   "code": "parent = [0, 1, 2]\n\ndef find(x):\n    while parent[x] != x:\n        x = parent[x]\n    return x\n\ndef union(a, b):\n    parent[a] = b              # something is missing here\n\nunion(0, 1)\nunion(0, 2)\nprint(find(0) == find(1), find(0) == find(2))",
+   "out": "False True",
+   "why": "The second call overwrites the parent of 0, so the link from 0 to 1 is lost. You must link the **roots**, never the items themselves: `parent[find(a)] = find(b)`. Then the whole group of `a` moves together."
+  },
+  {
+   "t": "p",
+   "x": "This simple version is correct but can be slow. If each union hangs a tall tree under a single item, the structure turns into one long chain, and a `find` from the bottom has to walk through all `n` items: `O(n)` for one operation. Two small improvements fix that."
+  },
+  {
+   "t": "h",
+   "x": "Union by rank and by size"
+  },
+  {
+   "t": "p",
+   "x": "The first improvement is to choose carefully **which** root goes under the other. Hang the smaller tree under the bigger one, so that few items move further from their root. There are two common ways to say what smaller means:"
+  },
+  {
+   "t": "ul",
+   "x": [
+    "**Union by size**: keep the number of items in each root's group. The root with fewer items goes under the other, and the sizes are added.",
+    "**Union by rank**: keep a **rank** for each root, which is the height of its tree. The root with the lower rank goes under the other, and no rank changes. If they are equal, either may go under, and the rank of the remaining root goes up by 1."
+   ]
+  },
+  {
+   "t": "code",
+   "x": "def make(n):\n    return list(range(n)), [1] * n, [0] * n\n\ndef find(parent, x):\n    while parent[x] != x:\n        x = parent[x]\n    return x\n\ndef union_by_size(parent, size, a, b):\n    a, b = find(parent, a), find(parent, b)\n    if a == b:\n        return\n    if size[a] < size[b]:\n        a, b = b, a            # a is the bigger one\n    parent[b] = a\n    size[a] += size[b]\n\ndef union_by_rank(parent, rank, a, b):\n    a, b = find(parent, a), find(parent, b)\n    if a == b:\n        return\n    if rank[a] < rank[b]:\n        a, b = b, a            # a is the taller one\n    parent[b] = a\n    if rank[a] == rank[b]:\n        rank[a] += 1\n\npairs = [(0, 1), (2, 3), (0, 2), (4, 0)]\np1, size, _ = make(5)\np2, _, rank = make(5)\nfor a, b in pairs:\n    union_by_size(p1, size, a, b)\n    union_by_rank(p2, rank, a, b)\nprint(\"by size\", p1, \"size of root:\", size[0])\nprint(\"by rank\", p2, \"rank of root:\", rank[0])",
+   "out": "by size [0, 0, 0, 2, 0] size of root: 5\nby rank [0, 0, 0, 2, 0] rank of root: 2"
+  },
+  {
+   "t": "p",
+   "x": "**How tall can a tree get?** Look at one item. It moves one step further from its root only when its group is hung under another one that is at least as big. Then its group at least doubles in size. A group cannot double more than `log2 n` times before it holds all `n` items, so no item is ever more than `log2 n` steps from its root. The same is true for ranks: a tree of rank `r` has at least `2^r` items. Either way, `find` and `union` cost `O(log n)`."
+  },
+  {
+   "t": "p",
+   "x": "Both work equally well. Size is often the more useful one, because problems like to ask how big a group is, and then you already have the number."
+  },
+  {
+   "t": "h",
+   "x": "Path compression and the near-constant cost"
+  },
+  {
+   "t": "p",
+   "x": "The second improvement happens during `find`. After walking up from `x` to the root, you know the root of every item on the way. So link them all straight to it, and the next `find` from any of them takes one step. This is called **path compression**."
+  },
+  {
+   "t": "code",
+   "x": "   before find(0)          after find(0)\n\n        3                        3\n        |                      / | \\\n        2                     2  1  0\n        |\n        1\n        |\n        0"
+  },
+  {
+   "t": "code",
+   "x": "parent = [1, 2, 3, 3]          # the chain 0 -> 1 -> 2 -> 3\n\ndef find(x):\n    root = x\n    while parent[root] != root:     # 1. walk to the root\n        root = parent[root]\n    while parent[x] != root:        # 2. relink the path\n        parent[x], x = root, parent[x]\n    return root\n\nprint(find(0), parent)\n\nparent = [1, 2, 3, 3]\n\ndef find_short(x):\n    while parent[x] != x:\n        parent[x] = parent[parent[x]]   # skip one level\n        x = parent[x]\n    return x\n\nprint(find_short(0), parent)",
+   "out": "3 [3, 3, 3, 3]\n3 [2, 2, 3, 3]",
+   "cap": "Full compression, and a shorter version called path halving."
+  },
+  {
+   "t": "p",
+   "x": "The second version makes every other item on the path point to its grandparent, which roughly halves the path each time. It needs only one loop and has the same guarantee in the long run, so the drills use it. You will also see a recursive one-liner, `parent[x] = find(parent[x])`. That is fine when trees are kept low, but without union by size or rank a long chain can run into Python's recursion limit."
+  },
+  {
+   "t": "p",
+   "x": "**The cost with both improvements.** A single `find` can still take `log n` steps, but it flattens the path as it goes, so it cannot stay expensive. Averaged over a long run of operations, one operation costs `O(α(n))`. An average over a whole run like this is called **amortised** cost. The letter α (alpha) stands for a function that grows so slowly that it is at most 4 for any number of items that could ever be stored in a computer. It is not exactly constant, but you may think of it as \"at most 4\"."
+  },
+  {
+   "t": "table",
+   "head": [
+    "Version",
+    "Cost of one operation",
+    "n operations"
+   ],
+   "rows": [
+    [
+     "parent links only",
+     "O(n) worst case",
+     "O(n²)"
+    ],
+    [
+     "with union by size or rank",
+     "O(log n) worst case",
+     "O(n log n)"
+    ],
+    [
+     "with path compression as well",
+     "O(α(n)) amortised",
+     "O(n·α(n)), in practice linear"
+    ]
+   ]
+  },
+  {
+   "t": "code",
+   "x": "def count_steps(n, by_size):\n    parent, size, steps = list(range(n)), [1] * n, 0\n\n    def find(x):\n        nonlocal steps\n        while parent[x] != x:\n            if by_size:                     # also compress\n                parent[x] = parent[parent[x]]\n            x = parent[x]\n            steps += 1\n        return x\n\n    for i in range(1, n):\n        a, b = find(0), find(i)\n        if by_size and size[a] > size[b]:\n            a, b = b, a\n        parent[a] = b                       # a goes under b\n        size[b] += size[a]\n    return steps\n\nfor n in [500, 1000, 2000]:\n    print(n, count_steps(n, False), count_steps(n, True))",
+   "out": "500 124251 498\n1000 498501 998\n2000 1997001 1998",
+   "cap": "Steps taken inside find while joining n items one by one: without and with the improvements."
+  },
+  {
+   "t": "p",
+   "x": "Doubling `n` makes the simple version four times as slow, the sign of `O(n²)`, while the improved version only doubles."
+  },
+  {
+   "t": "note",
+   "k": "gotcha",
+   "x": "With path compression, trees get lower but ranks are not updated, so a rank is then only an upper limit on the height. That does not matter: it is used only to decide which root goes on top, and the guarantee still holds."
+  },
+  {
+   "t": "h",
+   "x": "Kruskal's algorithm"
+  },
+  {
+   "t": "p",
+   "x": "**Kruskal's algorithm** sorts all edges from cheapest to most expensive and goes through them once. If an edge joins two different groups, take it and merge the groups. If both ends are in the same group already, the edge would close a cycle, so skip it. Stop after `V - 1` edges. The groups are kept in a disjoint set, and `union` returning `False` is exactly the signal for skipping."
+  },
+  {
+   "t": "code",
+   "x": "edges = [(0, 1, 2), (1, 2, 3), (2, 4, 4), (1, 4, 5),\n         (0, 3, 6), (1, 3, 8), (3, 4, 9)]\nV = 5\nparent, size = list(range(V)), [1] * V\n\ndef find(x):\n    while parent[x] != x:\n        parent[x] = parent[parent[x]]\n        x = parent[x]\n    return x\n\ndef union(a, b):\n    a, b = find(a), find(b)\n    if a == b:\n        return False\n    if size[a] < size[b]:\n        a, b = b, a\n    parent[b] = a\n    size[a] += size[b]\n    return True\n\ntotal = taken = 0\nfor u, v, w in sorted(edges, key=lambda e: e[2]):\n    if union(u, v):\n        total += w\n        taken += 1\n        print(\"take\", (u, v, w), \"total\", total)\n        if taken == V - 1:\n            break\n    else:\n        print(\"skip\", (u, v, w))",
+   "out": "take (0, 1, 2) total 2\ntake (1, 2, 3) total 5\ntake (2, 4, 4) total 9\nskip (1, 4, 5)\ntake (0, 3, 6) total 15"
+  },
+  {
+   "t": "table",
+   "head": [
+    "Edge",
+    "Weight",
+    "Groups before",
+    "Decision"
+   ],
+   "rows": [
+    [
+     "0-1",
+     "2",
+     "{0} {1} {2} {3} {4}",
+     "take"
+    ],
+    [
+     "1-2",
+     "3",
+     "{0, 1} {2} {3} {4}",
+     "take"
+    ],
+    [
+     "2-4",
+     "4",
+     "{0, 1, 2} {3} {4}",
+     "take"
+    ],
+    [
+     "1-4",
+     "5",
+     "{0, 1, 2, 4} {3}",
+     "skip: same group"
+    ],
+    [
+     "0-3",
+     "6",
+     "{0, 1, 2, 4} {3}",
+     "take, done"
+    ]
+   ]
+  },
+  {
+   "t": "p",
+   "x": "**Why it is correct.** Suppose the next edge joins the group of `u` with another group. Look at the cut between the group of `u` and everything else. A cheaper edge across this cut would have come earlier in the sorted order and would have been taken, and then it would not be crossing any more. So the current edge is the cheapest one that crosses, and by the cut idea it is safe."
+  },
+  {
+   "t": "p",
+   "x": "**Cost.** Sorting takes `O(E log E)`. The loop does at most `E` unions at `O(α(V))` each, which is less. Setting up the disjoint set takes `O(V)`. Together that is `O(V + E log E)` time, and `O(V + E)` space because of the sorted copy."
+  },
+  {
+   "t": "table",
+   "head": [
+    "",
+    "Prim",
+    "Kruskal"
+   ],
+   "rows": [
+    [
+     "Grows",
+     "one tree, node by node",
+     "many small trees that merge"
+    ],
+    [
+     "Needs",
+     "adjacency list and heap",
+     "edge list, sorting and a DSU"
+    ],
+    [
+     "Time",
+     "O((V + E) log V)",
+     "O(V + E log E)"
+    ],
+    [
+     "Good when",
+     "the graph is already an adjacency list",
+     "the edges come as a list, or already sorted"
+    ],
+    [
+     "If not connected",
+     "reaches only one part",
+     "gives a tree for every part"
+    ]
+   ]
+  },
+  {
+   "t": "note",
+   "k": "ask",
+   "x": "To notice that a graph is not connected, count the edges you took. Fewer than `V - 1` means there is no spanning tree."
+  },
+  {
+   "t": "h",
+   "x": "Growing networks and grids as disjoint sets"
+  },
+  {
+   "t": "p",
+   "x": "BFS and DFS answer \"what is connected?\" for a graph that stands still. If edges keep **arriving** and you are asked again after each one, starting a new search every time is wasteful. A disjoint set just does one more `union`. This is called **dynamic connectivity**."
+  },
+  {
+   "t": "p",
+   "x": "**Counting groups** needs no extra search either. Start with `n` groups. Every `union` that really merges two groups lowers the number by one. A `union` that returns `False` is an edge that was not needed for connectivity."
+  },
+  {
+   "t": "p",
+   "x": "**Grids.** To use cells as items, give each one a number: cell `(r, c)` in a grid with `C` columns becomes `r * C + c`. When a cell turns into land, it starts as a new group, and then you try to join it with the land cells above, below, left and right:"
+  },
+  {
+   "t": "code",
+   "x": "R, C = 3, 3\nparent = {}                    # only land cells are in here\n\ndef find(x):\n    while parent[x] != x:\n        parent[x] = parent[parent[x]]\n        x = parent[x]\n    return x\n\nislands = 0\nfor r, c in [(0, 0), (0, 2), (2, 1), (0, 1), (1, 1)]:\n    me = r * C + c\n    parent[me] = me\n    islands += 1               # a new island ...\n    for nr, nc in ((r + 1, c), (r - 1, c),\n                   (r, c + 1), (r, c - 1)):\n        other = nr * C + nc\n        if 0 <= nr < R and 0 <= nc < C and other in parent:\n            a, b = find(me), find(other)\n            if a != b:\n                parent[a] = b\n                islands -= 1   # ... that joins another one\n    print((r, c), \"cell\", me, \"islands\", islands)",
+   "out": "(0, 0) cell 0 islands 1\n(0, 2) cell 2 islands 2\n(2, 1) cell 7 islands 3\n(0, 1) cell 1 islands 2\n(1, 1) cell 4 islands 1",
+   "cap": "Land cells appear one at a time."
+  },
+  {
+   "t": "p",
+   "x": "The parents here are in a dictionary instead of a list. That is handy when only a few of the possible items ever appear, or when the items are not small numbers: e-mail addresses, words, coordinates. The example leaves out union by size to stay short. The drills include it."
+  },
+  {
+   "t": "p",
+   "x": "**Choosing what the items are.** The items do not have to be the obvious objects. If two points belong together whenever they share a row or a column, let the **rows and columns** be the items, and let each point join its row with its column. Then nobody has to compare points with each other. If accounts belong together when they share an e-mail address, remember the first account that listed each address and join later ones with it."
+  },
+  {
+   "t": "note",
+   "k": "gotcha",
+   "x": "A disjoint set can only merge. It cannot take an edge away again, because it does not remember which edges made a group. If edges are only **removed**, and you know all the removals in advance, go through them backwards: then every removal becomes an addition."
+  },
+  {
+   "t": "h",
+   "x": "Strongly connected components"
+  },
+  {
+   "t": "p",
+   "x": "In a directed graph, being able to get from `a` to `b` does not mean that you can get back. A **strongly connected component**, or SCC, is a group of nodes in which every node can reach every other one, and which is as large as possible. Every node belongs to exactly one SCC, and a node that lies on no cycle is an SCC by itself."
+  },
+  {
+   "t": "code",
+   "x": "    0 ----> 1         3 <---> 4 ----> 5\n    ^       |         ^\n    |       v         |\n    +------ 2 --------+",
+   "cap": "Edges: 0 to 1, 1 to 2, 2 to 0, 2 to 3, 3 to 4, 4 to 3, 4 to 5. The components are {0, 1, 2}, {3, 4} and {5}."
+  },
+  {
+   "t": "p",
+   "x": "If you shrink each component to a single dot, the result has no cycles: a cycle through two dots would make them one component. Here it is `{0, 1, 2}`, then `{3, 4}`, then `{5}`, in a row. That gives an idea. A search started in the **last** dot, `{5}`, cannot leave it, so it finds exactly that component. Then start in `{3, 4}`: it can only leave towards nodes already found. The trouble is knowing where the last dot is."
+  },
+  {
+   "t": "p",
+   "x": "**Kosaraju's algorithm** solves this with two searches:"
+  },
+  {
+   "t": "ul",
+   "x": [
+    "Run DFS over the whole graph and write down each node when it is **finished**, meaning that everything reachable from it has been explored.",
+    "Reverse every edge. The components stay the same, because a cycle walked backwards is still a cycle. But the order of the dots is turned round.",
+    "Go through the nodes from **last finished to first finished**. From each node not yet taken, search the reversed graph. Everything it reaches that is not yet taken is one component."
+   ],
+   "ord": true
+  },
+  {
+   "t": "code",
+   "x": "edges = [(0, 1), (1, 2), (2, 0), (2, 3),\n         (3, 4), (4, 3), (4, 5)]\nV = 6\nadj = [[] for _ in range(V)]\nrev = [[] for _ in range(V)]\nfor u, v in edges:\n    adj[u].append(v)\n    rev[v].append(u)\n\ndef dfs(graph, u, seen, out):\n    seen.add(u)\n    for v in graph[u]:\n        if v not in seen:\n            dfs(graph, v, seen, out)\n    out.append(u)              # finished\n\norder, seen = [], set()\nfor u in range(V):\n    if u not in seen:\n        dfs(adj, u, seen, order)\nprint(\"finished in this order:\", order)\n\nseen = set()\nfor u in reversed(order):\n    if u not in seen:\n        group = []\n        dfs(rev, u, seen, group)\n        print(\"component\", sorted(group))",
+   "out": "finished in this order: [5, 4, 3, 2, 1, 0]\ncomponent [0, 1, 2]\ncomponent [3, 4]\ncomponent [5]"
+  },
+  {
+   "t": "p",
+   "x": "**Why it works.** If there is an edge from component `A` to component `B`, then the node of `A` and `B` together that finishes last is always in `A`. If the DFS enters `A` first, it explores all of `B` before it can finish its starting node in `A`. If it enters `B` first, it cannot get from `B` to `A`, so `B` is completely finished before `A` even starts. So the node that finishes last of all lies in a component with no edge coming **in** from another one. In the reversed graph, that component has no edge going **out**, so a search from there finds it and nothing else. Once it is taken, the same argument applies to the rest."
+  },
+  {
+   "t": "p",
+   "x": "Each of the two searches visits every node and edge once, and so does reversing the edges: `O(V + E)` time and `O(V + E)` space for the second adjacency list."
+  },
+  {
+   "t": "note",
+   "k": "gotcha",
+   "x": "Do not skip the reversing. In the original graph, a search from the last finished node, 0, would run through all six nodes and report one single component."
+  },
+  {
+   "t": "h",
+   "x": "Discovery and low times"
+  },
+  {
+   "t": "p",
+   "x": "Back to undirected graphs, and to the question of weak spots. A **bridge** is an edge whose removal splits its part of the graph in two. An **articulation point** is a node whose removal (together with its edges) does that. You could remove each one in turn and search again, but one DFS is enough if it keeps two numbers per node."
+  },
+  {
+   "t": "p",
+   "x": "The edges along which the DFS discovers new nodes form the **DFS tree**. If the DFS enters `v` from `u`, then `u` is the parent of `v`, and the **subtree** of `v` is everything discovered from `v` onwards before the DFS returns to `u`. Any other edge is called a **back edge**. In an undirected graph, a back edge always joins a node to one of its ancestors in the tree, never to a different branch, because DFS would have walked along that edge before leaving the branch."
+  },
+  {
+   "t": "ul",
+   "x": [
+    "`disc[u]`, the **discovery time**: the position of `u` in the order of discovery: 0, 1, 2 and so on. Ancestors always have smaller numbers.",
+    "`low[u]`: the smallest discovery time you can get to from the subtree of `u` by walking down tree edges and then using **at most one** back edge."
+   ]
+  },
+  {
+   "t": "p",
+   "x": "So `low[u]` says how far up the subtree of `u` can climb without using the edge it was entered by. Three rules compute it. Start with `low[u] = disc[u]`. For a back edge to `v`, take the smaller of `low[u]` and `disc[v]`. After returning from a child `v`, take the smaller of `low[u]` and `low[v]`."
+  },
+  {
+   "t": "code",
+   "x": "    0 --- 1 --- 3 --- 4\n     \\   /       \\   /\n      \\ /         \\ /\n       2           5",
+   "cap": "Two triangles joined by the edge 1-3."
+  },
+  {
+   "t": "code",
+   "x": "edges = [(0, 1), (1, 2), (2, 0), (1, 3),\n         (3, 4), (4, 5), (5, 3)]\nV = 6\nadj = [[] for _ in range(V)]\nfor i, (u, v) in enumerate(edges):\n    adj[u].append((v, i))      # i is the edge number\n    adj[v].append((u, i))\n\ndisc, low = [-1] * V, [-1] * V\ntimer = 0\n\ndef dfs(u, came):              # came: edge we entered by\n    global timer\n    disc[u] = low[u] = timer\n    timer += 1\n    for v, i in adj[u]:\n        if i == came:\n            continue\n        if disc[v] == -1:      # tree edge\n            dfs(v, i)\n            low[u] = min(low[u], low[v])\n        else:                  # back edge\n            low[u] = min(low[u], disc[v])\n\ndfs(0, -1)\nprint(\"disc\", disc)\nprint(\"low \", low)",
+   "out": "disc [0, 1, 2, 3, 4, 5]\nlow  [0, 0, 0, 3, 3, 3]"
+  },
+  {
+   "t": "table",
+   "head": [
+    "Node",
+    "disc",
+    "low",
+    "Why"
+   ],
+   "rows": [
+    [
+     "2",
+     "2",
+     "0",
+     "back edge to 0"
+    ],
+    [
+     "5",
+     "5",
+     "3",
+     "back edge to 3"
+    ],
+    [
+     "4",
+     "4",
+     "3",
+     "through its child 5"
+    ],
+    [
+     "3",
+     "3",
+     "3",
+     "its subtree reaches nothing above 3"
+    ],
+    [
+     "1",
+     "1",
+     "0",
+     "through its child 2"
+    ],
+    [
+     "0",
+     "0",
+     "0",
+     "the start"
+    ]
+   ]
+  },
+  {
+   "t": "note",
+   "k": "gotcha",
+   "x": "Do not go straight back along the edge you came by, or every node would seem to have a back edge to its parent. Compare the **edge number**, not the parent's node number. If two separate edges join the same pair of nodes, the second one is a real back edge, and then neither of them is a bridge."
+  },
+  {
+   "t": "h",
+   "x": "Bridges"
+  },
+  {
+   "t": "p",
+   "x": "Let `v` be a child of `u` in the DFS tree. The edge between them is a **bridge** exactly when `low[v] > disc[u]`. In words: nothing in the subtree of `v` can get to `u` or above it without using this edge. So if the edge goes, the subtree is cut off. If `low[v] <= disc[u]`, some back edge gives a second way round, the edge lies on a cycle, and removing it does no damage."
+  },
+  {
+   "t": "p",
+   "x": "Back edges are never bridges, because each of them lies on a cycle with the tree edges between its ends. So only the `V - 1` tree edges need to be tested, one comparison each."
+  },
+  {
+   "t": "table",
+   "head": [
+    "Tree edge, parent first",
+    "disc of parent",
+    "low of child",
+    "Bridge?"
+   ],
+   "rows": [
+    [
+     "0-1",
+     "0",
+     "0",
+     "no"
+    ],
+    [
+     "1-2",
+     "1",
+     "0",
+     "no"
+    ],
+    [
+     "1-3",
+     "1",
+     "3",
+     "**yes**: 3 > 1"
+    ],
+    [
+     "3-4",
+     "3",
+     "3",
+     "no"
+    ],
+    [
+     "4-5",
+     "4",
+     "3",
+     "no"
+    ]
+   ]
+  },
+  {
+   "t": "p",
+   "x": "The test is a single extra line in the DFS, right after the child has been handled: `if low[v] > disc[u]`, report the edge. The whole search is still one visit to each node and edge: `O(V + E)` time and `O(V + E)` space. If the graph has several parts, start the DFS once in each."
+  },
+  {
+   "t": "h",
+   "x": "Articulation points"
+  },
+  {
+   "t": "p",
+   "x": "For nodes, the test changes a little. Let `v` be a child of `u`. If the subtree of `v` cannot climb **above** `u`, then removing `u` cuts that subtree off from the rest. Reaching `u` itself is no help any more, because `u` is the node being removed. So `u` is an articulation point when it has a child `v` with `low[v] >= disc[u]`. Notice `>=` here, and `>` for bridges."
+  },
+  {
+   "t": "p",
+   "x": "**The root is different.** Nothing lies above the starting node, so `low[v] >= disc[root]` is true for every child and says nothing. Look at the number of children instead. If the root has two or more children in the DFS tree, there is no edge between their subtrees (DFS would have used it and made one of them part of the other), so the root is all that holds them together. If it has one child, the rest stays connected without it. So: the root is an articulation point exactly when it has **at least two DFS children**. That is not the same as having two neighbours: in a triangle every node has two neighbours, but the root has only one DFS child."
+  },
+  {
+   "t": "p",
+   "x": "In the graph of the two triangles, node 1 has the child 3 with `low[3] = 3 >= 1`, and node 3 has the child 4 with `low[4] = 3 >= 3`. Both are articulation points. The root 0 has one child, so it is not."
+  },
+  {
+   "t": "p",
+   "x": "**Why `low` uses the discovery time.** For a back edge to `v` the rule takes `disc[v]`, not `low[v]`. It is tempting to take `low[v]`, since it may be even smaller. But that would mean going up to `v` and then **through `v`** further up. When `v` is the very node we are thinking of removing, that route is gone. Here two triangles share node 2, which is clearly an articulation point:"
+  },
+  {
+   "t": "code",
+   "x": "    0         3\n    | \\     / |\n    |   \\ /   |\n    |    2    |\n    |   / \\   |\n    | /     \\ |\n    1         4"
+  },
+  {
+   "t": "code",
+   "x": "adj = [[1, 2], [0, 2], [1, 0, 3, 4], [2, 4], [3, 2]]\n\ndef cut_nodes(use_low):\n    disc, low, found, timer = {}, {}, set(), 0\n\n    def dfs(u, parent):\n        nonlocal timer\n        disc[u] = low[u] = timer\n        timer += 1\n        children = 0\n        for v in adj[u]:\n            if v == parent:\n                continue\n            if v in disc:\n                seen = low[v] if use_low else disc[v]\n                low[u] = min(low[u], seen)\n            else:\n                children += 1\n                dfs(v, u)\n                low[u] = min(low[u], low[v])\n                if parent is not None and low[v] >= disc[u]:\n                    found.add(u)\n        if parent is None and children > 1:\n            found.add(u)\n\n    dfs(0, None)\n    return sorted(found), list(low.values())\n\nprint(\"with disc\", *cut_nodes(False))\nprint(\"with low \", *cut_nodes(True))",
+   "out": "with disc [2] [0, 0, 0, 2, 2]\nwith low  [] [0, 0, 0, 0, 0]",
+   "cap": "The articulation points, then the low values of nodes 0 to 4."
+  },
+  {
+   "t": "p",
+   "x": "With `low[v]` in the rule, node 4 looks at node 2, sees that 2 can climb to 0, and claims that it can climb to 0 as well. But that climb goes through node 2. So the subtree of 3 seems to have a way round node 2, and the articulation point is missed. With `disc[v]`, node 4 gets to 2 and no further, and the test succeeds."
+  },
+  {
+   "t": "note",
+   "k": "ask",
+   "x": "A bridge has an articulation point at an end only if that end has other edges too. With just two nodes and one edge, the edge is a bridge, but removing either node leaves one node, which is still connected. So there is no articulation point."
+  },
+  {
+   "t": "h",
+   "x": "Depth-first search without recursion"
+  },
+  {
+   "t": "p",
+   "x": "All the DFS code above is recursive, because that is the clearest way to write it. But Python stops at about 1,000 nested calls by default, and a graph that is one long line of 1,000 nodes gets there. You can raise the limit with `sys.setrecursionlimit`, or use your own stack, which has no such limit."
+  },
+  {
+   "t": "p",
+   "x": "For a simple \"visit everything\" walk, a list of nodes is enough. Finish times and `low` values need more: you have to know when **all** neighbours of a node have been dealt with, and come back to the parent at that moment. The trick is to keep each node on the stack together with an **iterator** over its neighbours. An iterator remembers where it stopped, so after a child is finished the parent carries on with its next neighbour."
+  },
+  {
+   "t": "code",
+   "x": "adj = [[1, 2], [0, 2, 3], [1, 0], [1]]\n\nseen = {0}\nstack = [(0, iter(adj[0]))]\nprint(\"enter\", 0)\nwhile stack:\n    u, rest = stack[-1]        # look, do not pop yet\n    for v in rest:\n        if v not in seen:\n            seen.add(v)\n            print(\"enter\", v)\n            stack.append((v, iter(adj[v])))\n            break              # go down to v first\n    else:                      # no neighbours left\n        stack.pop()\n        parent = stack[-1][0] if stack else None\n        print(\"leave\", u, \"back to\", parent)",
+   "out": "enter 0\nenter 1\nenter 2\nleave 2 back to 1\nenter 3\nleave 3 back to 1\nleave 1 back to 0\nleave 0 back to None",
+   "cap": "The same order as the recursive version: enter before the children, leave after them."
+  },
+  {
+   "t": "p",
+   "x": "The `else` belongs to the `for`. It runs when the loop gets to the end without `break`, which means that `u` has no new neighbours left. That is the place for everything that comes **after** the recursive call or at the end of the function: write `u` into the finishing order, update the parent's `low`, and test for a bridge or an articulation point."
+  },
+  {
+   "t": "p",
+   "x": "Every node is pushed and popped once, and each iterator moves over its list once in total, so the cost is still `O(V + E)`. The stack holds at most `V` entries."
+  },
+  {
+   "t": "table",
+   "head": [
+    "Question",
+    "Tool",
+    "Time"
+   ],
+   "rows": [
+    [
+     "Cheapest way to connect everything",
+     "Prim or Kruskal",
+     "O((V + E) log V)"
+    ],
+    [
+     "Are these connected, while edges are added?",
+     "Disjoint set",
+     "O(α(V)) amortised each"
+    ],
+    [
+     "Connected parts of a fixed graph",
+     "BFS, DFS or disjoint set",
+     "O(V + E)"
+    ],
+    [
+     "Groups that can all reach each other, directed",
+     "Kosaraju",
+     "O(V + E)"
+    ],
+    [
+     "Which edge or node would split the graph?",
+     "DFS with disc and low",
+     "O(V + E)"
+    ]
+   ]
+  },
+  {
+   "t": "drill",
+   "lvl": "medium",
+   "title": "Disjoint set",
+   "tag": "union-find",
+   "stmt": "Write a class `DisjointSet(n)` for the items `0` to `n - 1` (`n >= 1`), each in a group of its own at the start. `find(x)` returns the representative of the group of `x`: one fixed member that is the same for all items of the group until the group changes. Which member you use is up to you. `union(a, b)` merges the two groups and returns `True`, or returns `False` if `a` and `b` are already together. `size(x)` returns the number of items in the group of `x`. Aim for nearly constant time per operation.",
+   "ex": "d = DisjointSet(5): union(0, 1) -> True, union(1, 0) -> False, size(1) -> 2\nunion(2, 3) -> True, union(1, 3) -> True, size(0) -> 4\nfind(0) == find(2) -> True, find(0) == find(4) -> False",
+   "hint": "Let each item point to a parent and each group have one root. How do you keep the paths to the root short?",
+   "approaches": [
+    {
+     "name": "A label per item",
+     "idea": "Give every item a label, and let equal labels mean the same group. Finding is just reading the label. Merging has to repaint one whole group.",
+     "code": "class DisjointSet:\n    def __init__(self, n):\n        self.label = list(range(n))\n\n    def find(self, x):\n        return self.label[x]\n\n    def union(self, a, b):\n        a, b = self.label[a], self.label[b]\n        if a == b:\n            return False\n        for i in range(len(self.label)):\n            if self.label[i] == a:\n                self.label[i] = b       # repaint\n        return True\n\n    def size(self, x):\n        return self.label.count(self.label[x])",
+     "time": "O(1) find, O(n) union and size, O(n²) for n calls",
+     "space": "O(n)",
+     "why": "`find` is one list lookup. `union` and `size` go through all `n` labels, so joining everything takes `O(n²)`. One list of `n` labels is stored.",
+     "test": "d = DisjointSet(5)\nassert d.union(0, 1) == True\nassert d.union(1, 0) == False\nassert d.size(1) == 2\nassert d.union(2, 3) == True\nassert d.union(1, 3) == True\nassert d.size(0) == 4 and d.size(4) == 1\nassert d.find(0) == d.find(2)\nassert d.find(0) != d.find(4)\nassert d.find(4) == 4\nassert d.find(1) in (0, 1, 2, 3)\none = DisjointSet(1)\nassert one.union(0, 0) == False\nassert one.find(0) == 0 and one.size(0) == 1\nimport random\n_rng = random.Random(1)\ndef _run(n, steps):\n    d = DisjointSet(n)\n    groups = [{i} for i in range(n)]      # plain sets as the reference\n    for _ in range(steps):\n        a, b = _rng.randrange(n), _rng.randrange(n)\n        new = groups[a] is not groups[b]\n        assert d.union(a, b) == new\n        if new:\n            both = groups[a] | groups[b]\n            for x in both:\n                groups[x] = both\n        x, y = _rng.randrange(n), _rng.randrange(n)\n        assert (d.find(x) == d.find(y)) == (groups[x] is groups[y])\n        assert d.size(x) == len(groups[x])\n        assert d.find(x) in groups[x]\nfor _ in range(60):\n    _run(_rng.randint(1, 20), 25)\n    assert True\nd = DisjointSet(400)\nassert all(d.union(0, i) for i in range(1, 400))\nassert d.size(399) == 400 and len({d.find(i) for i in range(400)}) == 1"
+    },
+    {
+     "name": "Parent links",
+     "idea": "Repainting is the slow part, so do not repaint. Let each item point to a parent, and merge two groups by changing a single link between their roots.",
+     "code": "class DisjointSet:\n    def __init__(self, n):\n        self.parent = list(range(n))\n        self.count = [1] * n        # correct for roots only\n\n    def find(self, x):\n        while self.parent[x] != x:\n            x = self.parent[x]\n        return x\n\n    def union(self, a, b):\n        a, b = self.find(a), self.find(b)\n        if a == b:\n            return False\n        self.parent[a] = b\n        self.count[b] += self.count[a]\n        return True\n\n    def size(self, x):\n        return self.count[self.find(x)]",
+     "time": "O(n) worst case per operation, O(n²) for n calls",
+     "space": "O(n)",
+     "why": "The link itself is `O(1)`, but every operation first walks to a root. With `union(0, 1)`, `union(0, 2)`, `union(0, 3)` and so on, each time the whole tree is hung under a single item, so the tree becomes a chain of up to `n` items. `n` operations can then take `O(n²)`. Two lists of `n` numbers are stored.",
+     "test": "d = DisjointSet(5)\nassert d.union(0, 1) == True\nassert d.union(1, 0) == False\nassert d.size(1) == 2\nassert d.union(2, 3) == True\nassert d.union(1, 3) == True\nassert d.size(0) == 4 and d.size(4) == 1\nassert d.find(0) == d.find(2)\nassert d.find(0) != d.find(4)\nassert d.find(4) == 4\nassert d.find(1) in (0, 1, 2, 3)\none = DisjointSet(1)\nassert one.union(0, 0) == False\nassert one.find(0) == 0 and one.size(0) == 1\nimport random\n_rng = random.Random(1)\ndef _run(n, steps):\n    d = DisjointSet(n)\n    groups = [{i} for i in range(n)]      # plain sets as the reference\n    for _ in range(steps):\n        a, b = _rng.randrange(n), _rng.randrange(n)\n        new = groups[a] is not groups[b]\n        assert d.union(a, b) == new\n        if new:\n            both = groups[a] | groups[b]\n            for x in both:\n                groups[x] = both\n        x, y = _rng.randrange(n), _rng.randrange(n)\n        assert (d.find(x) == d.find(y)) == (groups[x] is groups[y])\n        assert d.size(x) == len(groups[x])\n        assert d.find(x) in groups[x]\nfor _ in range(60):\n    _run(_rng.randint(1, 20), 25)\n    assert True\nd = DisjointSet(400)\nassert all(d.union(0, i) for i in range(1, 400))\nassert d.size(399) == 400 and len({d.find(i) for i in range(400)}) == 1"
+    },
+    {
+     "name": "Union by size and path halving",
+     "idea": "Keep the trees low in two ways. The smaller group always goes under the bigger one, and every `find` lets the items on its way skip one level.",
+     "code": "class DisjointSet:\n    def __init__(self, n):\n        self.parent = list(range(n))\n        self.count = [1] * n        # correct for roots only\n\n    def find(self, x):\n        parent = self.parent\n        while parent[x] != x:\n            parent[x] = parent[parent[x]]   # skip a level\n            x = parent[x]\n        return x\n\n    def union(self, a, b):\n        a, b = self.find(a), self.find(b)\n        if a == b:\n            return False\n        if self.count[a] < self.count[b]:\n            a, b = b, a\n        self.parent[b] = a          # smaller under bigger\n        self.count[a] += self.count[b]\n        return True\n\n    def size(self, x):\n        return self.count[self.find(x)]",
+     "time": "O(α(n)) amortised per operation, O(n·α(n)) for n calls",
+     "space": "O(n)",
+     "why": "Union by size alone keeps every path at most `log2 n` long. Shortening the paths during `find` brings the average over a long run of operations down to `O(α(n))`, which is at most 4 for any realistic `n`. A single call may still take `O(log n)`, and creating the object takes `O(n)`. The space is the same two lists of `n` numbers as before; only two lines are new.",
+     "test": "d = DisjointSet(5)\nassert d.union(0, 1) == True\nassert d.union(1, 0) == False\nassert d.size(1) == 2\nassert d.union(2, 3) == True\nassert d.union(1, 3) == True\nassert d.size(0) == 4 and d.size(4) == 1\nassert d.find(0) == d.find(2)\nassert d.find(0) != d.find(4)\nassert d.find(4) == 4\nassert d.find(1) in (0, 1, 2, 3)\none = DisjointSet(1)\nassert one.union(0, 0) == False\nassert one.find(0) == 0 and one.size(0) == 1\nimport random\n_rng = random.Random(1)\ndef _run(n, steps):\n    d = DisjointSet(n)\n    groups = [{i} for i in range(n)]      # plain sets as the reference\n    for _ in range(steps):\n        a, b = _rng.randrange(n), _rng.randrange(n)\n        new = groups[a] is not groups[b]\n        assert d.union(a, b) == new\n        if new:\n            both = groups[a] | groups[b]\n            for x in both:\n                groups[x] = both\n        x, y = _rng.randrange(n), _rng.randrange(n)\n        assert (d.find(x) == d.find(y)) == (groups[x] is groups[y])\n        assert d.size(x) == len(groups[x])\n        assert d.find(x) in groups[x]\nfor _ in range(60):\n    _run(_rng.randint(1, 20), 25)\n    assert True\nd = DisjointSet(400)\nassert all(d.union(0, i) for i in range(1, 400))\nassert d.size(399) == 400 and len({d.find(i) for i in range(400)}) == 1"
+    }
+   ],
+   "takeaway": "Link roots, put the smaller group under the bigger one, and shorten paths while you walk them.",
+   "bench": "def bench(n):\n    \"\"\"n: number of items; the total time of about 2n calls (n unions, n finds) is measured\"\"\"\n    def work(swap):\n        d = DisjointSet(n)\n        for i in range(1, n):\n            if swap:\n                d.union(i, 0)\n            else:\n                d.union(0, i)\n        for i in range(n):\n            d.find(i)\n        return d\n    return [lambda: work(False), lambda: work(True)]"
+  },
+  {
+   "t": "drill",
+   "lvl": "medium",
+   "title": "Find the MST weight",
+   "tag": "spanning tree",
+   "stmt": "Write `mst_weight(V, edges)`. The graph is undirected with nodes `0` to `V - 1` (`V >= 1`), and `edges` is a list of `[u, v, w]` with `w >= 0`, at most one edge between two nodes. Return the total weight of a minimum spanning tree, or `-1` if the graph is not connected. A single node needs no edges, so its answer is 0.",
+   "ex": "V = 4, edges = [[0, 1, 1], [1, 2, 4], [0, 2, 3], [2, 3, 2]]  ->  6   (1 + 3 + 2)\nV = 3, edges = [[0, 1, 5]]  ->  -1\nV = 1, edges = []  ->  0",
+   "hint": "The cheapest edge between two groups of nodes is always safe. Which groups could you look at first?",
+   "approaches": [
+    {
+     "name": "Prim with a heap",
+     "idea": "Grow one tree from node 0. Keep the edges that leave the tree in a heap, take the cheapest, and add the node at its other end. Skip a popped pair if its node has joined already.",
+     "code": "import heapq\n\ndef mst_weight(V, edges):\n    adj = [[] for _ in range(V)]\n    for u, v, w in edges:\n        adj[u].append((v, w))\n        adj[v].append((u, w))\n    in_tree = [False] * V\n    total = joined = 0\n    heap = [(0, 0)]                 # edge weight, node\n    while heap and joined < V:\n        w, u = heapq.heappop(heap)\n        if in_tree[u]:\n            continue\n        in_tree[u] = True\n        joined += 1\n        total += w\n        for v, nw in adj[u]:\n            if not in_tree[v]:\n                heapq.heappush(heap, (nw, v))\n    return total if joined == V else -1",
+     "time": "O((V + E) log V)",
+     "space": "O(V + E)",
+     "why": "Each edge is pushed at most once, when its first end joins the tree, so there are at most `E + 1` pushes and pops of `O(log E)`, which is `O(log V)` because `E < V²`. Building the adjacency list adds `O(V + E)`. The list and the heap hold `O(V + E)` items.",
+     "test": "assert mst_weight(4, [[0, 1, 1], [1, 2, 4], [0, 2, 3], [2, 3, 2]]) == 6\nassert mst_weight(3, [[0, 1, 5]]) == -1\nassert mst_weight(1, []) == 0\nassert mst_weight(2, []) == -1\nassert mst_weight(2, [[1, 0, 0]]) == 0\nassert mst_weight(5, [[0, 1, 2], [1, 2, 3], [2, 4, 4], [1, 4, 5], [0, 3, 6], [1, 3, 8], [3, 4, 9]]) == 15\nassert mst_weight(3, [[0, 1, 2], [1, 2, 2], [0, 2, 2]]) == 4\nassert mst_weight(4, [[0, 1, 1], [1, 2, 1], [0, 2, 1]]) == -1\nassert mst_weight(300, [[i, i + 1, i] for i in range(299)]) == 299 * 298 // 2\n\nimport random\n_rng = random.Random(1)\n\ndef _rand_pairs(V, E, directed=False):\n    pairs = [(a, b) for a in range(V) for b in range(V)\n             if a < b or (directed and a != b)]\n    picked = _rng.sample(pairs, min(E, len(pairs)))\n    return [[b, a] if not directed and _rng.random() < 0.5 else [a, b]\n            for a, b in picked]\n\ndef _parts(V, edges, gone=None):\n    # Connected parts, ignoring the node `gone`.\n    label = list(range(V))\n    for _ in range(V):\n        for e in edges:\n            a, b = e[0], e[1]\n            if gone not in (a, b):\n                label[a] = label[b] = min(label[a], label[b])\n    return len({label[v] for v in range(V) if v != gone})\n\nfrom itertools import combinations\n\ndef _ref(V, edges):\n    # Try every choice of V - 1 edges.\n    totals = [sum(e[2] for e in c) for c in combinations(edges, V - 1)\n              if _parts(V, c) == 1]\n    return min(totals, default=-1)\n\nfor _ in range(60):\n    V = _rng.randint(1, 5)\n    edges = [[a, b, _rng.randint(0, 9)] for a, b in _rand_pairs(V, _rng.randint(0, 8))]\n    assert mst_weight(V, edges) == _ref(V, edges)"
+    },
+    {
+     "name": "Kruskal with a disjoint set",
+     "idea": "Work with the edge list directly. Sort it by weight and take every edge that joins two different groups. A disjoint set tells you whether it does.",
+     "code": "def mst_weight(V, edges):\n    parent, size = list(range(V)), [1] * V\n\n    def find(x):\n        while parent[x] != x:\n            parent[x] = parent[parent[x]]\n            x = parent[x]\n        return x\n\n    total = taken = 0\n    for u, v, w in sorted(edges, key=lambda e: e[2]):\n        a, b = find(u), find(v)\n        if a == b:\n            continue                # would close a cycle\n        if size[a] < size[b]:\n            a, b = b, a\n        parent[b] = a\n        size[a] += size[b]\n        total += w\n        taken += 1\n    return total if taken == V - 1 else -1",
+     "time": "O(V + E log E)",
+     "space": "O(V + E)",
+     "why": "Sorting costs `O(E log E)` and is the main part. The loop does two `find` calls per edge at `O(α(V))` each, and the two lists take `O(V)` to set up. `log E` is at most `2 log V`, so the big O is practically the same as Prim's. What changed is the machinery: no adjacency list and no heap, only a sorted copy of the edges and two lists of `V` numbers. Python's sort is very fast, so this is often quicker in practice.",
+     "test": "assert mst_weight(4, [[0, 1, 1], [1, 2, 4], [0, 2, 3], [2, 3, 2]]) == 6\nassert mst_weight(3, [[0, 1, 5]]) == -1\nassert mst_weight(1, []) == 0\nassert mst_weight(2, []) == -1\nassert mst_weight(2, [[1, 0, 0]]) == 0\nassert mst_weight(5, [[0, 1, 2], [1, 2, 3], [2, 4, 4], [1, 4, 5], [0, 3, 6], [1, 3, 8], [3, 4, 9]]) == 15\nassert mst_weight(3, [[0, 1, 2], [1, 2, 2], [0, 2, 2]]) == 4\nassert mst_weight(4, [[0, 1, 1], [1, 2, 1], [0, 2, 1]]) == -1\nassert mst_weight(300, [[i, i + 1, i] for i in range(299)]) == 299 * 298 // 2\n\nimport random\n_rng = random.Random(1)\n\ndef _rand_pairs(V, E, directed=False):\n    pairs = [(a, b) for a in range(V) for b in range(V)\n             if a < b or (directed and a != b)]\n    picked = _rng.sample(pairs, min(E, len(pairs)))\n    return [[b, a] if not directed and _rng.random() < 0.5 else [a, b]\n            for a, b in picked]\n\ndef _parts(V, edges, gone=None):\n    # Connected parts, ignoring the node `gone`.\n    label = list(range(V))\n    for _ in range(V):\n        for e in edges:\n            a, b = e[0], e[1]\n            if gone not in (a, b):\n                label[a] = label[b] = min(label[a], label[b])\n    return len({label[v] for v in range(V) if v != gone})\n\nfrom itertools import combinations\n\ndef _ref(V, edges):\n    # Try every choice of V - 1 edges.\n    totals = [sum(e[2] for e in c) for c in combinations(edges, V - 1)\n              if _parts(V, c) == 1]\n    return min(totals, default=-1)\n\nfor _ in range(60):\n    V = _rng.randint(1, 5)\n    edges = [[a, b, _rng.randint(0, 9)] for a, b in _rand_pairs(V, _rng.randint(0, 8))]\n    assert mst_weight(V, edges) == _ref(V, edges)"
+    }
+   ],
+   "takeaway": "Keep taking the cheapest edge that joins two separate groups, and skip any edge that would close a cycle.",
+   "bench": "def bench(V):\n    \"\"\"V: number of nodes, with about 4V edges\"\"\"\n    # A line, shortcuts over 2 and 3 nodes, and node 0 joined to all.\n    edges = [[i, i + g] for g in (1, 2, 3) for i in range(V - g)]\n    edges += [[0, j] for j in range(4, V)]\n    edges = [[a, b, random.randrange(10 * V)] for a, b in edges]\n    random.shuffle(edges)\n    # A second shape: the last node hangs on the most expensive edges.\n    far = [[a, b, w + (V - 1 in (a, b)) * 10 * V] for a, b, w in edges]\n    return [lambda: mst_weight(V, edges),\n            lambda: mst_weight(V, far)]"
+  },
+  {
+   "t": "drill",
+   "lvl": "easy",
+   "title": "Number of operations to make the network connected",
+   "tag": "components",
+   "stmt": "There are `V` computers (`V >= 1`) numbered `0` to `V - 1`, and `cables` is a list of `[a, b]`, each a cable between two different computers, with at most one cable per pair. In one operation you may unplug any cable and use it to connect any two computers. Write `make_connected(V, cables)` that returns the fewest operations needed to connect all computers, directly or through others, or `-1` if there are not enough cables.",
+   "ex": "V = 4, cables = [[0, 1], [0, 2], [1, 2]]  ->  1\nV = 6, cables = [[0, 1], [0, 2], [1, 2], [3, 4]]  ->  -1\nV = 5, cables = [[0, 1], [1, 2], [2, 0], [3, 4]]  ->  1",
+   "hint": "How many cables does it take to connect `V` computers at least? And how many separate parts does one moved cable join?",
+   "approaches": [
+    {
+     "name": "Count the parts with DFS",
+     "idea": "With fewer than `V - 1` cables it cannot be done. Otherwise there are always enough spare ones: a cable that closes a cycle can be moved without disconnecting anything. Each moved cable joins two parts, so count the parts and subtract 1.",
+     "code": "def make_connected(V, cables):\n    if len(cables) < V - 1:\n        return -1\n    adj = [[] for _ in range(V)]\n    for a, b in cables:\n        adj[a].append(b)\n        adj[b].append(a)\n    seen = [False] * V\n    parts = 0\n    for start in range(V):\n        if seen[start]:\n            continue\n        parts += 1\n        seen[start] = True\n        stack = [start]\n        while stack:\n            u = stack.pop()\n            for v in adj[u]:\n                if not seen[v]:\n                    seen[v] = True\n                    stack.append(v)\n    return parts - 1",
+     "time": "O(V + E)",
+     "space": "O(V + E)",
+     "why": "Building the adjacency list and visiting every computer and cable once takes `O(V + E)`. The list holds every cable twice, which makes the space `O(V + E)`.",
+     "test": "assert make_connected(4, [[0, 1], [0, 2], [1, 2]]) == 1\nassert make_connected(6, [[0, 1], [0, 2], [1, 2], [3, 4]]) == -1\nassert make_connected(5, [[0, 1], [1, 2], [2, 0], [3, 4]]) == 1\nassert make_connected(1, []) == 0\nassert make_connected(2, []) == -1\nassert make_connected(2, [[1, 0]]) == 0\nassert make_connected(6, [[0, 1], [0, 2], [0, 3], [1, 2], [1, 3]]) == 2\nassert make_connected(400, [[i, i + 1] for i in range(399)]) == 0\n\nimport random\n_rng = random.Random(1)\n\ndef _rand_pairs(V, E, directed=False):\n    pairs = [(a, b) for a in range(V) for b in range(V)\n             if a < b or (directed and a != b)]\n    picked = _rng.sample(pairs, min(E, len(pairs)))\n    return [[b, a] if not directed and _rng.random() < 0.5 else [a, b]\n            for a, b in picked]\n\ndef _parts(V, edges, gone=None):\n    # Connected parts, ignoring the node `gone`.\n    label = list(range(V))\n    for _ in range(V):\n        for e in edges:\n            a, b = e[0], e[1]\n            if gone not in (a, b):\n                label[a] = label[b] = min(label[a], label[b])\n    return len({label[v] for v in range(V) if v != gone})\n\nfor _ in range(200):\n    V = _rng.randint(1, 9)\n    cables = _rand_pairs(V, _rng.randint(0, 14))\n    want = _parts(V, cables) - 1 if len(cables) >= V - 1 else -1\n    assert make_connected(V, cables) == want"
+    },
+    {
+     "name": "Count merges with a disjoint set",
+     "idea": "Start with `V` parts and go through the cables. Each cable that joins two different groups lowers the number of parts by one. The others are the spare ones.",
+     "code": "def make_connected(V, cables):\n    if len(cables) < V - 1:\n        return -1\n    parent, size = list(range(V)), [1] * V\n\n    def find(x):\n        while parent[x] != x:\n            parent[x] = parent[parent[x]]\n            x = parent[x]\n        return x\n\n    parts = V\n    for a, b in cables:\n        a, b = find(a), find(b)\n        if a == b:\n            continue                # a spare cable\n        if size[a] < size[b]:\n            a, b = b, a\n        parent[b] = a\n        size[a] += size[b]\n        parts -= 1\n    return parts - 1",
+     "time": "O(V + E·α(V))",
+     "space": "O(V)",
+     "why": "Setting up takes `O(V)`, and each cable costs two `find` calls and at most one link, `O(α(V))` on average, which is constant in practice. The time is therefore about the same as for DFS. What improves is the space: the cables are read straight from the input, so only two lists of `V` numbers are needed and no adjacency list. It would also work if the cables arrived one at a time.",
+     "test": "assert make_connected(4, [[0, 1], [0, 2], [1, 2]]) == 1\nassert make_connected(6, [[0, 1], [0, 2], [1, 2], [3, 4]]) == -1\nassert make_connected(5, [[0, 1], [1, 2], [2, 0], [3, 4]]) == 1\nassert make_connected(1, []) == 0\nassert make_connected(2, []) == -1\nassert make_connected(2, [[1, 0]]) == 0\nassert make_connected(6, [[0, 1], [0, 2], [0, 3], [1, 2], [1, 3]]) == 2\nassert make_connected(400, [[i, i + 1] for i in range(399)]) == 0\n\nimport random\n_rng = random.Random(1)\n\ndef _rand_pairs(V, E, directed=False):\n    pairs = [(a, b) for a in range(V) for b in range(V)\n             if a < b or (directed and a != b)]\n    picked = _rng.sample(pairs, min(E, len(pairs)))\n    return [[b, a] if not directed and _rng.random() < 0.5 else [a, b]\n            for a, b in picked]\n\ndef _parts(V, edges, gone=None):\n    # Connected parts, ignoring the node `gone`.\n    label = list(range(V))\n    for _ in range(V):\n        for e in edges:\n            a, b = e[0], e[1]\n            if gone not in (a, b):\n                label[a] = label[b] = min(label[a], label[b])\n    return len({label[v] for v in range(V) if v != gone})\n\nfor _ in range(200):\n    V = _rng.randint(1, 9)\n    cables = _rand_pairs(V, _rng.randint(0, 14))\n    want = _parts(V, cables) - 1 if len(cables) >= V - 1 else -1\n    assert make_connected(V, cables) == want"
+    }
+   ],
+   "takeaway": "Joining `k` separate parts always takes `k - 1` links, so the answer is just a count of components.",
+   "bench": "def bench(V, E):\n    \"\"\"V: number of computers, E: number of cables (at least V - 1)\"\"\"\n    if E < V - 1 or E > V * (V - 1) // 2:\n        return None\n    # A line 0-1-2-... first, then longer and longer shortcuts.\n    edges = []\n    for g in range(1, V):\n        if len(edges) == E:\n            break\n        for i in range(min(V - g, E - len(edges))):\n            edges.append([i, i + g])\n    # A star first, which is slow for an unbalanced disjoint set.\n    star = [[0, i] for i in range(1, V)]\n    star += [e for e in edges if e[0] > 0][:E - len(star)]\n    return [lambda: make_connected(V, edges),\n            lambda: make_connected(V, star)]"
+  },
+  {
+   "t": "drill",
+   "lvl": "medium",
+   "title": "Accounts merge",
+   "tag": "grouping",
+   "stmt": "Each account is a list `[name, email, email, ...]` with at least one e-mail address. Two accounts belong to the same person if they have an address in common, directly or through a chain of other accounts. Accounts of one person always have the same name, but different people may share a name too. Write `merge_accounts(accounts)` that returns one list per person: the name, followed by all their different addresses in sorted order. Return these lists in sorted order as well. Below, `n` is the total number of addresses listed in all accounts, and the length of an address counts as a constant.",
+   "ex": "[[\"Ann\", \"a@x\", \"b@x\"], [\"Bob\", \"c@x\"], [\"Ann\", \"b@x\", \"d@x\"]]  ->  [[\"Ann\", \"a@x\", \"b@x\", \"d@x\"], [\"Bob\", \"c@x\"]]\n[[\"Ann\", \"z@x\"], [\"Ann\", \"a@x\"]]  ->  [[\"Ann\", \"a@x\"], [\"Ann\", \"z@x\"]]\n[]  ->  []",
+   "hint": "Treat accounts as the items of a disjoint set. What do you need to remember about each address to know which accounts to join?",
+   "approaches": [
+    {
+     "name": "Merge sets one account at a time",
+     "idea": "Keep a list of people found so far, each with a set of addresses. For every new account, pick out all people who share an address with it and melt them together with it into one.",
+     "code": "def merge_accounts(accounts):\n    people = []                     # pairs (name, set)\n    for name, *emails in accounts:\n        new = set(emails)\n        merged = set(new)\n        others = []\n        for person in people:\n            if new.isdisjoint(person[1]):\n                others.append(person)\n            else:\n                merged |= person[1]\n        people = others + [(name, merged)]\n    return sorted([name] + sorted(mails)\n                  for name, mails in people)",
+     "time": "O(n²)",
+     "space": "O(n)",
+     "why": "There can be `n` people so far, and checking an account with `k` addresses against one of them takes up to `k` lookups, so an account costs up to `k·n`. The values of `k` add up to `n`, which gives `O(n²)`. Merging moves at most `n` addresses per account, which is `O(n²)` too, and the final sorting costs only `O(n log n)`. The sets hold each address once.",
+     "test": "assert merge_accounts([[\"Ann\", \"a@x\", \"b@x\"], [\"Bob\", \"c@x\"], [\"Ann\", \"b@x\", \"d@x\"]]) == [[\"Ann\", \"a@x\", \"b@x\", \"d@x\"], [\"Bob\", \"c@x\"]]\nassert merge_accounts([[\"Ann\", \"z@x\"], [\"Ann\", \"a@x\"]]) == [[\"Ann\", \"a@x\"], [\"Ann\", \"z@x\"]]\nassert merge_accounts([]) == []\nassert merge_accounts([[\"Cy\", \"b@x\", \"a@x\", \"b@x\"]]) == [[\"Cy\", \"a@x\", \"b@x\"]]\nassert merge_accounts([[\"A\", \"1\", \"2\"], [\"A\", \"3\", \"4\"], [\"A\", \"5\", \"6\"], [\"A\", \"2\", \"3\", \"5\"]]) == [[\"A\", \"1\", \"2\", \"3\", \"4\", \"5\", \"6\"]]\nassert merge_accounts([[\"A\", \"1\"], [\"A\", \"1\"], [\"A\", \"1\"]]) == [[\"A\", \"1\"]]\nimport random\n_rng = random.Random(1)\n\ndef _ref(accounts):\n    # Grow one person at a time until no account shares an address.\n    left, out = [(a[0], set(a[1:])) for a in accounts], []\n    while left:\n        name, mails = left.pop()\n        grown = True\n        while grown:\n            near = [x for x in left if x[1] & mails]\n            left = [x for x in left if not x[1] & mails]\n            for x in near:\n                mails = mails | x[1]\n            grown = bool(near)\n        out.append([name] + sorted(mails))\n    return sorted(out)\n\nfor _ in range(150):\n    # Address k belongs to person k % people, so names always agree.\n    people = _rng.randint(1, 4)\n    acc = []\n    for _ in range(_rng.randint(0, 9)):\n        who = _rng.randrange(people)\n        acc.append([\"PQ\"[who % 2]] + [\"m%d\" % (who + people * _rng.randrange(6))\n                                      for _ in range(_rng.randint(1, 3))])\n    assert merge_accounts([a[:] for a in acc]) == _ref(acc)"
+    },
+    {
+     "name": "Disjoint set over the accounts",
+     "idea": "Give each account a number. For every address, remember the first account that listed it, and join any later account with that one. At the end, collect the addresses by the root of their account.",
+     "code": "def merge_accounts(accounts):\n    parent = list(range(len(accounts)))\n    size = [1] * len(accounts)\n\n    def find(x):\n        while parent[x] != x:\n            parent[x] = parent[parent[x]]\n            x = parent[x]\n        return x\n\n    owner = {}                      # address -> first account\n    for i, account in enumerate(accounts):\n        for mail in account[1:]:\n            a, b = find(owner.setdefault(mail, i)), find(i)\n            if a != b:\n                if size[a] < size[b]:\n                    a, b = b, a\n                parent[b] = a\n                size[a] += size[b]\n\n    groups = {}\n    for mail, i in owner.items():\n        groups.setdefault(find(i), []).append(mail)\n    return sorted([accounts[i][0]] + sorted(mails)\n                  for i, mails in groups.items())",
+     "time": "O(n log n)",
+     "space": "O(n)",
+     "why": "Each listed address needs one dictionary step (`O(1)` on average) and two `find` calls, so grouping costs `O(n·α(n))`. Sorting the addresses inside the groups and then the groups themselves costs `O(n log n)` in total, and that is now the largest part. There are at most `n` accounts, so the lists, the dictionary and the groups are all `O(n)`. Looking up the owner of an address replaces the comparison with every earlier person.",
+     "test": "assert merge_accounts([[\"Ann\", \"a@x\", \"b@x\"], [\"Bob\", \"c@x\"], [\"Ann\", \"b@x\", \"d@x\"]]) == [[\"Ann\", \"a@x\", \"b@x\", \"d@x\"], [\"Bob\", \"c@x\"]]\nassert merge_accounts([[\"Ann\", \"z@x\"], [\"Ann\", \"a@x\"]]) == [[\"Ann\", \"a@x\"], [\"Ann\", \"z@x\"]]\nassert merge_accounts([]) == []\nassert merge_accounts([[\"Cy\", \"b@x\", \"a@x\", \"b@x\"]]) == [[\"Cy\", \"a@x\", \"b@x\"]]\nassert merge_accounts([[\"A\", \"1\", \"2\"], [\"A\", \"3\", \"4\"], [\"A\", \"5\", \"6\"], [\"A\", \"2\", \"3\", \"5\"]]) == [[\"A\", \"1\", \"2\", \"3\", \"4\", \"5\", \"6\"]]\nassert merge_accounts([[\"A\", \"1\"], [\"A\", \"1\"], [\"A\", \"1\"]]) == [[\"A\", \"1\"]]\nimport random\n_rng = random.Random(1)\n\ndef _ref(accounts):\n    # Grow one person at a time until no account shares an address.\n    left, out = [(a[0], set(a[1:])) for a in accounts], []\n    while left:\n        name, mails = left.pop()\n        grown = True\n        while grown:\n            near = [x for x in left if x[1] & mails]\n            left = [x for x in left if not x[1] & mails]\n            for x in near:\n                mails = mails | x[1]\n            grown = bool(near)\n        out.append([name] + sorted(mails))\n    return sorted(out)\n\nfor _ in range(150):\n    # Address k belongs to person k % people, so names always agree.\n    people = _rng.randint(1, 4)\n    acc = []\n    for _ in range(_rng.randint(0, 9)):\n        who = _rng.randrange(people)\n        acc.append([\"PQ\"[who % 2]] + [\"m%d\" % (who + people * _rng.randrange(6))\n                                      for _ in range(_rng.randint(1, 3))])\n    assert merge_accounts([a[:] for a in acc]) == _ref(acc)"
+    }
+   ],
+   "takeaway": "To group things that share a key, remember the first owner of each key and join every later owner with it.",
+   "bench": "def bench(n):\n    \"\"\"n: total number of e-mail addresses listed in all accounts\"\"\"\n    mail = [\"m%d@x\" % i for i in range(n + 1)]\n    random.shuffle(mail)\n    # A chain: neighbouring accounts share one address.\n    chain = [[\"A\", mail[i], mail[i + 1]] for i in range(n // 2)]\n    mixed = random.sample(chain, len(chain))\n    apart = [[\"A\", mail[i]] for i in range(n)]\n    return [lambda: merge_accounts(chain),\n            lambda: merge_accounts(mixed),\n            lambda: merge_accounts(apart)]"
+  },
+  {
+   "t": "drill",
+   "lvl": "hard",
+   "title": "Number of islands II",
+   "tag": "dynamic connectivity",
+   "stmt": "A map of `R` rows and `C` columns is all water at the start. `positions` is a list of `k` cells `[r, c]` inside the map that turn into land one after another; the same cell may be listed again, which changes nothing. An **island** is a group of land cells connected up, down, left or right. Write `count_islands(R, C, positions)` that returns a list with the number of islands after each of the `k` steps.",
+   "ex": "R = 3, C = 3, positions = [[0, 0], [0, 2], [0, 1], [2, 2]]  ->  [1, 2, 1, 2]\nR = 1, C = 4, positions = [[0, 0], [0, 0], [0, 3]]  ->  [1, 1, 2]\nR = 2, C = 2, positions = []  ->  []",
+   "hint": "A new land cell is a new island at first. What happens to the count each time it touches an island it was not yet joined to?",
+   "approaches": [
+    {
+     "name": "Count again after every step",
+     "idea": "Keep the set of land cells. After each new cell, count the islands from the beginning with a search.",
+     "code": "def count_islands(R, C, positions):\n    land = set()\n    answer = []\n    for r, c in positions:\n        land.add((r, c))\n        seen = set()\n        islands = 0\n        for cell in land:\n            if cell in seen:\n                continue\n            islands += 1\n            seen.add(cell)\n            stack = [cell]\n            while stack:\n                a, b = stack.pop()\n                for q in ((a + 1, b), (a - 1, b),\n                          (a, b + 1), (a, b - 1)):\n                    if q in land and q not in seen:\n                        seen.add(q)\n                        stack.append(q)\n        answer.append(islands)\n    return answer",
+     "time": "O(k²)",
+     "space": "O(k)",
+     "why": "After step `i` there are up to `i` land cells, and the search visits each of them once. Adding up 1, 2, ..., `k` gives about `k²/2` visits. The sets hold at most `k` cells. The size of the map does not matter, because only land is stored.",
+     "test": "assert count_islands(3, 3, [[0, 0], [0, 2], [0, 1], [2, 2]]) == [1, 2, 1, 2]\nassert count_islands(1, 4, [[0, 0], [0, 0], [0, 3]]) == [1, 1, 2]\nassert count_islands(2, 2, []) == []\nassert count_islands(1, 1, [[0, 0]]) == [1]\nassert count_islands(3, 3, [[0, 1], [1, 0], [1, 2], [2, 1], [1, 1]]) == [1, 2, 3, 4, 1]\nassert count_islands(2, 3, [[0, 2], [1, 0]]) == [1, 2]\nassert count_islands(2, 2, [[0, 0], [0, 1], [1, 1], [1, 0], [0, 0]]) == [1, 1, 1, 1, 1]\nassert count_islands(10 ** 6, 10 ** 6, [[0, 0], [999999, 999999]]) == [1, 2]\nimport random\n_rng = random.Random(1)\n\ndef _ref(R, C, positions):\n    out = []\n    for i in range(len(positions)):\n        label = {(r, c): r * C + c for r, c in positions[:i + 1]}\n        changed = True\n        while changed:\n            changed = False\n            for r, c in label:\n                for q in ((r + 1, c), (r, c + 1), (r - 1, c), (r, c - 1)):\n                    if label.get(q, 10 ** 9) < label[r, c]:\n                        label[r, c] = label[q]\n                        changed = True\n        out.append(len(set(label.values())))\n    return out\n\nfor _ in range(60):\n    R, C = _rng.randint(1, 5), _rng.randint(1, 5)\n    pos = [[_rng.randrange(R), _rng.randrange(C)] for _ in range(_rng.randint(0, 16))]\n    assert count_islands(R, C, pos) == _ref(R, C, pos)"
+    },
+    {
+     "name": "Disjoint set with a running count",
+     "idea": "One new cell can only change its own neighbourhood. Count it as a new island, then join it with each land neighbour. Every join that really merges two groups removes one island.",
+     "code": "def count_islands(R, C, positions):\n    parent, size = {}, {}\n\n    def find(x):\n        while parent[x] != x:\n            parent[x] = parent[parent[x]]\n            x = parent[x]\n        return x\n\n    islands = 0\n    answer = []\n    for r, c in positions:\n        cell = (r, c)\n        if cell not in parent:      # not land yet\n            parent[cell], size[cell] = cell, 1\n            islands += 1\n            for q in ((r + 1, c), (r - 1, c),\n                      (r, c + 1), (r, c - 1)):\n                if q not in parent:\n                    continue        # water or outside\n                a, b = find(cell), find(q)\n                if a != b:\n                    if size[a] < size[b]:\n                        a, b = b, a\n                    parent[b] = a\n                    size[a] += size[b]\n                    islands -= 1\n        answer.append(islands)\n    return answer",
+     "time": "O(k·α(k))",
+     "space": "O(k)",
+     "why": "Each step does at most four joins, each `O(α(k))` amortised, and dictionary lookups are `O(1)` on average, so the total is practically linear in `k`. Nothing is ever counted again. The dictionaries hold only land cells, at most `k`, so even a huge map costs nothing. With a list of `R·C` parents instead, setting up alone would take `O(R·C)`.",
+     "test": "assert count_islands(3, 3, [[0, 0], [0, 2], [0, 1], [2, 2]]) == [1, 2, 1, 2]\nassert count_islands(1, 4, [[0, 0], [0, 0], [0, 3]]) == [1, 1, 2]\nassert count_islands(2, 2, []) == []\nassert count_islands(1, 1, [[0, 0]]) == [1]\nassert count_islands(3, 3, [[0, 1], [1, 0], [1, 2], [2, 1], [1, 1]]) == [1, 2, 3, 4, 1]\nassert count_islands(2, 3, [[0, 2], [1, 0]]) == [1, 2]\nassert count_islands(2, 2, [[0, 0], [0, 1], [1, 1], [1, 0], [0, 0]]) == [1, 1, 1, 1, 1]\nassert count_islands(10 ** 6, 10 ** 6, [[0, 0], [999999, 999999]]) == [1, 2]\nimport random\n_rng = random.Random(1)\n\ndef _ref(R, C, positions):\n    out = []\n    for i in range(len(positions)):\n        label = {(r, c): r * C + c for r, c in positions[:i + 1]}\n        changed = True\n        while changed:\n            changed = False\n            for r, c in label:\n                for q in ((r + 1, c), (r, c + 1), (r - 1, c), (r, c - 1)):\n                    if label.get(q, 10 ** 9) < label[r, c]:\n                        label[r, c] = label[q]\n                        changed = True\n        out.append(len(set(label.values())))\n    return out\n\nfor _ in range(60):\n    R, C = _rng.randint(1, 5), _rng.randint(1, 5)\n    pos = [[_rng.randrange(R), _rng.randrange(C)] for _ in range(_rng.randint(0, 16))]\n    assert count_islands(R, C, pos) == _ref(R, C, pos)"
+    }
+   ],
+   "takeaway": "When connections only ever get added, keep a running count: plus one for a new item, minus one for each real merge.",
+   "bench": "def bench(k):\n    \"\"\"k: number of cells that turn into land\"\"\"\n    side = int(k ** 0.5) + 1\n    block = [[i // side, i % side] for i in range(k)]\n    mixed = random.sample(block, k)\n    row = [[0, i] for i in range(k)]\n    apart = [[2 * i, 0] for i in range(k)]\n    return [lambda: count_islands(side, side, block),\n            lambda: count_islands(side, side, mixed),\n            lambda: count_islands(1, k, row[::-1]),\n            lambda: count_islands(2 * k, 1, apart)]"
+  },
+  {
+   "t": "drill",
+   "lvl": "hard",
+   "title": "Making a large island",
+   "tag": "component sizes",
+   "stmt": "`grid` is a table with `R` rows and `C` columns (both at least 1) of 0s (water) and 1s (land). An island is a group of 1s connected up, down, left or right. You may change **at most one** 0 into a 1. Write `largest_island(grid)` that returns the size of the largest island you can have afterwards. Do not change the input.",
+   "ex": "[[1, 0], [0, 1]]  ->  3\n[[1, 1], [1, 1]]  ->  4\n[[0, 0], [0, 0]]  ->  1",
+   "hint": "Filling one water cell joins the islands around it. What would you like to know about each island in advance, and how do you avoid counting one twice?",
+   "approaches": [
+    {
+     "name": "Fill each cell and measure",
+     "idea": "Pretend that one water cell is land and measure the island around it with a search. Do that for every water cell and keep the largest. If there is no water, everything is one island.",
+     "code": "def largest_island(grid):\n    R, C = len(grid), len(grid[0])\n\n    def measure(start):\n        seen = {start}\n        stack = [start]\n        while stack:\n            r, c = stack.pop()\n            for q in ((r + 1, c), (r - 1, c),\n                      (r, c + 1), (r, c - 1)):\n                if (0 <= q[0] < R and 0 <= q[1] < C\n                        and q not in seen\n                        and grid[q[0]][q[1]]):\n                    seen.add(q)\n                    stack.append(q)\n        return len(seen)\n\n    return max((measure((r, c)) for r in range(R)\n                for c in range(C) if not grid[r][c]),\n               default=R * C)",
+     "time": "O((R·C)²)",
+     "space": "O(R·C)",
+     "why": "There can be about `R·C` water cells, and each measurement may walk over about `R·C` land cells. The `seen` set and the stack hold up to `R·C` cells. An island without any water next to it must fill the whole grid, so trying only water cells misses nothing.",
+     "test": "assert largest_island([[1, 0], [0, 1]]) == 3\nassert largest_island([[1, 1], [1, 1]]) == 4\nassert largest_island([[0, 0], [0, 0]]) == 1\nassert largest_island([[0]]) == 1\nassert largest_island([[1]]) == 1\nassert largest_island([[1, 0, 1, 1, 0, 1]]) == 4\nassert largest_island([[1, 1, 1], [1, 0, 1], [1, 1, 1]]) == 9\nassert largest_island([[1, 0, 1], [0, 0, 0], [1, 0, 1]]) == 3\nassert largest_island([[0, 1, 0], [1, 0, 1], [0, 1, 0]]) == 5\nassert largest_island([[1, 1, 0], [0, 0, 1], [0, 0, 1]]) == 5\nimport random\n_rng = random.Random(1)\n\ndef _ref(grid):\n    R, C, best = len(grid), len(grid[0]), 0\n    def biggest(g):\n        label = {(r, c): (r, c) for r in range(R) for c in range(C) if g[r][c]}\n        for _ in range(R * C):\n            for r, c in label:\n                for q in ((r + 1, c), (r, c + 1), (r - 1, c), (r, c - 1)):\n                    if q in label and label[q] < label[r, c]:\n                        label[r, c] = label[q]\n        vals = list(label.values())\n        return max((vals.count(v) for v in set(vals)), default=0)\n    best = biggest(grid)\n    for r in range(R):\n        for c in range(C):\n            if not grid[r][c]:\n                g = [row[:] for row in grid]\n                g[r][c] = 1\n                best = max(best, biggest(g))\n    return best\n\nfor _ in range(60):\n    R, C = _rng.randint(1, 4), _rng.randint(1, 4)\n    p = _rng.choice([0.3, 0.5, 0.8])\n    g = [[int(_rng.random() < p) for _ in range(C)] for _ in range(R)]\n    keep = [row[:] for row in g]\n    assert largest_island(g) == _ref(keep)\n    assert g == keep"
+    },
+    {
+     "name": "Disjoint set with sizes",
+     "idea": "The same islands are measured over and over. Join all neighbouring land cells in a disjoint set once, with sizes. Then for each water cell, collect the different roots around it and add up their sizes.",
+     "code": "def largest_island(grid):\n    R, C = len(grid), len(grid[0])\n    parent, size = list(range(R * C)), [1] * (R * C)\n\n    def find(x):\n        while parent[x] != x:\n            parent[x] = parent[parent[x]]\n            x = parent[x]\n        return x\n\n    for r in range(R):\n        for c in range(C):\n            for nr, nc in ((r + 1, c), (r, c + 1)):\n                if (nr < R and nc < C and grid[r][c]\n                        and grid[nr][nc]):\n                    a, b = find(r * C + c), find(nr * C + nc)\n                    if a != b:\n                        if size[a] < size[b]:\n                            a, b = b, a\n                        parent[b] = a\n                        size[a] += size[b]\n\n    best = 0\n    for r in range(R):\n        for c in range(C):\n            if not grid[r][c]:\n                roots = {find(nr * C + nc) for nr, nc in\n                         ((r + 1, c), (r - 1, c),\n                          (r, c + 1), (r, c - 1))\n                         if 0 <= nr < R and 0 <= nc < C\n                         and grid[nr][nc]}\n                best = max(best, 1 + sum(size[x]\n                                         for x in roots))\n    return best or R * C",
+     "time": "O(R·C·α(R·C))",
+     "space": "O(R·C)",
+     "why": "Each cell tries two joins (right and down are enough to cover every neighbouring pair), and each water cell does at most four `find` calls, all `O(α(R·C))` amortised. Each island is measured once instead of once per water cell. The two lists have `R·C` entries. `best` stays 0 only when there is no water at all.",
+     "test": "assert largest_island([[1, 0], [0, 1]]) == 3\nassert largest_island([[1, 1], [1, 1]]) == 4\nassert largest_island([[0, 0], [0, 0]]) == 1\nassert largest_island([[0]]) == 1\nassert largest_island([[1]]) == 1\nassert largest_island([[1, 0, 1, 1, 0, 1]]) == 4\nassert largest_island([[1, 1, 1], [1, 0, 1], [1, 1, 1]]) == 9\nassert largest_island([[1, 0, 1], [0, 0, 0], [1, 0, 1]]) == 3\nassert largest_island([[0, 1, 0], [1, 0, 1], [0, 1, 0]]) == 5\nassert largest_island([[1, 1, 0], [0, 0, 1], [0, 0, 1]]) == 5\nimport random\n_rng = random.Random(1)\n\ndef _ref(grid):\n    R, C, best = len(grid), len(grid[0]), 0\n    def biggest(g):\n        label = {(r, c): (r, c) for r in range(R) for c in range(C) if g[r][c]}\n        for _ in range(R * C):\n            for r, c in label:\n                for q in ((r + 1, c), (r, c + 1), (r - 1, c), (r, c - 1)):\n                    if q in label and label[q] < label[r, c]:\n                        label[r, c] = label[q]\n        vals = list(label.values())\n        return max((vals.count(v) for v in set(vals)), default=0)\n    best = biggest(grid)\n    for r in range(R):\n        for c in range(C):\n            if not grid[r][c]:\n                g = [row[:] for row in grid]\n                g[r][c] = 1\n                best = max(best, biggest(g))\n    return best\n\nfor _ in range(60):\n    R, C = _rng.randint(1, 4), _rng.randint(1, 4)\n    p = _rng.choice([0.3, 0.5, 0.8])\n    g = [[int(_rng.random() < p) for _ in range(C)] for _ in range(R)]\n    keep = [row[:] for row in g]\n    assert largest_island(g) == _ref(keep)\n    assert g == keep"
+    },
+    {
+     "name": "Number the islands",
+     "idea": "The land does not change while you measure, so a plain search is enough. Give each island a number, write it into a table, and note its size. Then look at the different numbers around each water cell.",
+     "code": "def largest_island(grid):\n    R, C = len(grid), len(grid[0])\n    island = [[0] * C for _ in range(R)]\n    size = [0]                      # island 0 is water\n\n    def around(r, c):\n        for nr, nc in ((r + 1, c), (r - 1, c),\n                       (r, c + 1), (r, c - 1)):\n            if 0 <= nr < R and 0 <= nc < C:\n                yield nr, nc\n\n    for r in range(R):\n        for c in range(C):\n            if not grid[r][c] or island[r][c]:\n                continue\n            me = len(size)          # number of a new island\n            island[r][c] = me\n            stack, cells = [(r, c)], 0\n            while stack:\n                a, b = stack.pop()\n                cells += 1\n                for x, y in around(a, b):\n                    if grid[x][y] and not island[x][y]:\n                        island[x][y] = me\n                        stack.append((x, y))\n            size.append(cells)\n\n    best = 0\n    for r in range(R):\n        for c in range(C):\n            if not grid[r][c]:\n                near = {island[x][y] for x, y in around(r, c)}\n                total = 1 + sum(size[i] for i in near)\n                best = max(best, total)\n    return best or R * C",
+     "time": "O(R·C)",
+     "space": "O(R·C)",
+     "why": "The first pass visits every cell once and looks at four neighbours. The second pass looks at four numbers per water cell and puts them in a small set, so an island that touches the cell twice is counted once. Both are `O(R·C)`, the same as reading the grid. The table of numbers and the list of sizes take `O(R·C)` space. Compared with the disjoint set, the α factor is gone, though in practice both are fast.",
+     "test": "assert largest_island([[1, 0], [0, 1]]) == 3\nassert largest_island([[1, 1], [1, 1]]) == 4\nassert largest_island([[0, 0], [0, 0]]) == 1\nassert largest_island([[0]]) == 1\nassert largest_island([[1]]) == 1\nassert largest_island([[1, 0, 1, 1, 0, 1]]) == 4\nassert largest_island([[1, 1, 1], [1, 0, 1], [1, 1, 1]]) == 9\nassert largest_island([[1, 0, 1], [0, 0, 0], [1, 0, 1]]) == 3\nassert largest_island([[0, 1, 0], [1, 0, 1], [0, 1, 0]]) == 5\nassert largest_island([[1, 1, 0], [0, 0, 1], [0, 0, 1]]) == 5\nimport random\n_rng = random.Random(1)\n\ndef _ref(grid):\n    R, C, best = len(grid), len(grid[0]), 0\n    def biggest(g):\n        label = {(r, c): (r, c) for r in range(R) for c in range(C) if g[r][c]}\n        for _ in range(R * C):\n            for r, c in label:\n                for q in ((r + 1, c), (r, c + 1), (r - 1, c), (r, c - 1)):\n                    if q in label and label[q] < label[r, c]:\n                        label[r, c] = label[q]\n        vals = list(label.values())\n        return max((vals.count(v) for v in set(vals)), default=0)\n    best = biggest(grid)\n    for r in range(R):\n        for c in range(C):\n            if not grid[r][c]:\n                g = [row[:] for row in grid]\n                g[r][c] = 1\n                best = max(best, biggest(g))\n    return best\n\nfor _ in range(60):\n    R, C = _rng.randint(1, 4), _rng.randint(1, 4)\n    p = _rng.choice([0.3, 0.5, 0.8])\n    g = [[int(_rng.random() < p) for _ in range(C)] for _ in range(R)]\n    keep = [row[:] for row in g]\n    assert largest_island(g) == _ref(keep)\n    assert g == keep"
+    }
+   ],
+   "takeaway": "Measure every component once, then answer each \"what if\" by adding up the different components next to it.",
+   "bench": "def bench(n):\n    \"\"\"n: number of cells in the grid (rows × columns)\"\"\"\n    R = 2 ** (n.bit_length() // 2)\n    C = max(1, n // R)\n    # A comb: one big island with water between all its teeth.\n    comb = [[1] * C] + [[1 - c % 2 for c in range(C)] for _ in range(R - 1)]\n    full = [[1] * C for _ in range(R)]\n    dots = [[(r + c) % 2 for c in range(C)] for r in range(R)]\n    return [lambda: largest_island(comb),\n            lambda: largest_island(full),\n            lambda: largest_island(dots)]"
+  },
+  {
+   "t": "drill",
+   "lvl": "medium",
+   "title": "Most stones removed with the same row or column",
+   "tag": "components",
+   "stmt": "`stones` is a list of `n` different points `[row, column]` with non-negative coordinates. You may remove a stone if, at that moment, another stone that is still there has the same row or the same column. Write `remove_stones(stones)` that returns the largest number of stones you can remove. An empty list gives 0.",
+   "ex": "[[0, 0], [0, 2], [2, 2], [5, 5]]  ->  2\n[[0, 0], [0, 1], [1, 0], [1, 1]]  ->  3\n[[3, 3]]  ->  0",
+   "hint": "Link stones that share a row or a column. In one connected group, how many stones are always left at the end?",
+   "approaches": [
+    {
+     "name": "Search from stone to stone",
+     "idea": "Two stones are linked if they share a row or a column. In a connected group you can remove all stones but one: walk through the group from some stone and then remove the stones in the opposite order, so that the stone each one was reached from is still there. So the answer is `n` minus the number of groups.",
+     "code": "def remove_stones(stones):\n    left = list(stones)             # not visited yet\n    groups = 0\n    while left:\n        groups += 1\n        stack = [left.pop()]\n        while stack:\n            r, c = stack.pop()\n            rest = []\n            for s in left:\n                if s[0] == r or s[1] == c:\n                    stack.append(s)\n                else:\n                    rest.append(s)\n            left = rest\n    return len(stones) - groups",
+     "time": "O(n²)",
+     "space": "O(n)",
+     "why": "Each stone is taken from the stack once and is then compared with every stone not visited yet, up to `n` of them. When no two stones are linked, that is about `n²/2` comparisons. The lists hold at most `n` stones.",
+     "test": "assert remove_stones([[0, 0], [0, 2], [2, 2], [5, 5]]) == 2\nassert remove_stones([[0, 0], [0, 1], [1, 0], [1, 1]]) == 3\nassert remove_stones([[3, 3]]) == 0\nassert remove_stones([]) == 0\nassert remove_stones([[0, 1], [1, 0]]) == 0\nassert remove_stones([[0, 0], [1, 1], [2, 2], [0, 1], [1, 2]]) == 4\nassert remove_stones([[0, i] for i in range(300)]) == 299\nimport random\n_rng = random.Random(1)\n\ndef _ref(stones):\n    # Try every order of removal.\n    memo = {}\n    def best(left):\n        if left not in memo:\n            memo[left] = max((1 + best(left - {s}) for s in left\n                              if any(t != s and (t[0] == s[0] or t[1] == s[1]) for t in left)),\n                             default=0)\n        return memo[left]\n    return best(frozenset(map(tuple, stones)))\n\nfor _ in range(60):\n    R, C = _rng.randint(1, 5), _rng.randint(1, 5)\n    cells = [[r, c] for r in range(R) for c in range(C)]\n    stones = _rng.sample(cells, min(len(cells), _rng.randint(0, 8)))\n    assert remove_stones(stones) == _ref(stones)"
+    },
+    {
+     "name": "Disjoint set over rows and columns",
+     "idea": "Comparing stones is the slow part. Let the rows and columns be the items instead: a stone at `(r, c)` joins row `r` with column `c`. Linked stones end up in the same group, so count the groups. To keep row 3 and column 3 apart, store column `c` as `~c`, which is `-c - 1` and therefore always negative.",
+     "code": "def remove_stones(stones):\n    parent, size = {}, {}\n\n    def find(x):\n        if x not in parent:\n            parent[x], size[x] = x, 1\n        while parent[x] != x:\n            parent[x] = parent[parent[x]]\n            x = parent[x]\n        return x\n\n    for r, c in stones:\n        a, b = find(r), find(~c)    # ~c marks a column\n        if a != b:\n            if size[a] < size[b]:\n                a, b = b, a\n            parent[b] = a\n            size[a] += size[b]\n    groups = sum(parent[x] == x for x in parent)\n    return len(stones) - groups",
+     "time": "O(n·α(n))",
+     "space": "O(n)",
+     "why": "Each stone does two `find` calls and at most one link, `O(α(n))` amortised, with dictionary steps that are `O(1)` on average. Counting the roots looks at no more than `2n` rows and columns. The dictionaries hold only the rows and columns that are used, at most `2n`. No stone is ever compared with another one, which removes a whole factor of `n`.",
+     "test": "assert remove_stones([[0, 0], [0, 2], [2, 2], [5, 5]]) == 2\nassert remove_stones([[0, 0], [0, 1], [1, 0], [1, 1]]) == 3\nassert remove_stones([[3, 3]]) == 0\nassert remove_stones([]) == 0\nassert remove_stones([[0, 1], [1, 0]]) == 0\nassert remove_stones([[0, 0], [1, 1], [2, 2], [0, 1], [1, 2]]) == 4\nassert remove_stones([[0, i] for i in range(300)]) == 299\nimport random\n_rng = random.Random(1)\n\ndef _ref(stones):\n    # Try every order of removal.\n    memo = {}\n    def best(left):\n        if left not in memo:\n            memo[left] = max((1 + best(left - {s}) for s in left\n                              if any(t != s and (t[0] == s[0] or t[1] == s[1]) for t in left)),\n                             default=0)\n        return memo[left]\n    return best(frozenset(map(tuple, stones)))\n\nfor _ in range(60):\n    R, C = _rng.randint(1, 5), _rng.randint(1, 5)\n    cells = [[r, c] for r in range(R) for c in range(C)]\n    stones = _rng.sample(cells, min(len(cells), _rng.randint(0, 8)))\n    assert remove_stones(stones) == _ref(stones)"
+    }
+   ],
+   "takeaway": "Join the rows and columns instead of comparing the objects, and the answer is objects minus groups.",
+   "bench": "def bench(n):\n    \"\"\"n: number of stones\"\"\"\n    stairs = [[(i + 1) // 2, i // 2] for i in range(n)]\n    mixed = random.sample(stairs, n)\n    row = [[0, i] for i in range(n)]\n    apart = [[i, i] for i in range(n)]\n    return [lambda: remove_stones(stairs), lambda: remove_stones(mixed),\n            lambda: remove_stones(row), lambda: remove_stones(apart)]"
+  },
+  {
+   "t": "drill",
+   "lvl": "hard",
+   "title": "Kosaraju's algorithm",
+   "tag": "strong components",
+   "stmt": "Write `count_sccs(V, edges)`. A directed graph has nodes `0` to `V - 1` (`V >= 1`) and `edges` is a list of `[u, v]`, an edge from `u` to `v`, with no edge repeated. Return the number of strongly connected components: largest possible groups in which every node can reach every other node. A node that lies on no cycle is a component by itself.",
+   "ex": "V = 5, edges = [[0, 1], [1, 2], [2, 0], [2, 3], [3, 4]]  ->  3\nV = 3, edges = [[0, 1], [1, 2], [2, 0]]  ->  1\nV = 3, edges = []  ->  3",
+   "hint": "If you could start a search in a component with no way out, it would find exactly that component. Finishing times and reversed edges tell you where to start.",
+   "approaches": [
+    {
+     "name": "Search from every node",
+     "idea": "Find everything each node can reach. Two nodes are in the same component if each can reach the other. Count a node only if no smaller node is in its component, so that every component is counted once.",
+     "code": "def count_sccs(V, edges):\n    adj = [[] for _ in range(V)]\n    for u, v in edges:\n        adj[u].append(v)\n\n    def reach(start):\n        seen = {start}\n        stack = [start]\n        while stack:\n            for v in adj[stack.pop()]:\n                if v not in seen:\n                    seen.add(v)\n                    stack.append(v)\n        return seen\n\n    can = [reach(u) for u in range(V)]\n    return sum(not any(u in can[v] and v in can[u]\n                       for v in range(u))\n               for u in range(V))",
+     "time": "O(V·(V + E))",
+     "space": "O(V² + E)",
+     "why": "`V` searches of up to `O(V + E)` each, and then up to `V²/2` pairs are compared with set lookups that are `O(1)` on average. The sets of reachable nodes can hold `V²/2` entries together, and the adjacency list adds `O(V + E)`.",
+     "test": "assert count_sccs(5, [[0, 1], [1, 2], [2, 0], [2, 3], [3, 4]]) == 3\nassert count_sccs(3, [[0, 1], [1, 2], [2, 0]]) == 1\nassert count_sccs(3, []) == 3\nassert count_sccs(1, []) == 1\nassert count_sccs(2, [[0, 1]]) == 2\nassert count_sccs(2, [[0, 1], [1, 0]]) == 1\nassert count_sccs(6, [[0, 1], [1, 2], [2, 0], [2, 3], [3, 4], [4, 3], [4, 5]]) == 3\nassert count_sccs(6, [[5, 4], [4, 5], [0, 4], [1, 0], [0, 1], [3, 2]]) == 4\nassert count_sccs(300, [[i, (i + 1) % 300] for i in range(300)]) == 1\nassert count_sccs(300, [[i + 1, i] for i in range(299)]) == 300\n\nimport random\n_rng = random.Random(1)\n\ndef _rand_pairs(V, E, directed=False):\n    pairs = [(a, b) for a in range(V) for b in range(V)\n             if a < b or (directed and a != b)]\n    picked = _rng.sample(pairs, min(E, len(pairs)))\n    return [[b, a] if not directed and _rng.random() < 0.5 else [a, b]\n            for a, b in picked]\n\ndef _parts(V, edges, gone=None):\n    # Connected parts, ignoring the node `gone`.\n    label = list(range(V))\n    for _ in range(V):\n        for e in edges:\n            a, b = e[0], e[1]\n            if gone not in (a, b):\n                label[a] = label[b] = min(label[a], label[b])\n    return len({label[v] for v in range(V) if v != gone})\n\ndef _ref(V, edges):\n    can = [[i == j for j in range(V)] for i in range(V)]\n    for a, b in edges:\n        can[a][b] = True\n    for k in range(V):\n        for i in range(V):\n            for j in range(V):\n                can[i][j] = can[i][j] or (can[i][k] and can[k][j])\n    return len({tuple(can[i][j] and can[j][i] for j in range(V)) for i in range(V)})\n\nfor _ in range(200):\n    V = _rng.randint(1, 8)\n    edges = _rand_pairs(V, _rng.randint(0, 14), True)\n    assert count_sccs(V, edges) == _ref(V, edges)"
+    },
+    {
+     "name": "Kosaraju with two searches",
+     "idea": "First DFS: write down the nodes in the order in which they are finished. Then reverse the edges and search again, from the last finished node to the first. Each new start is one component. The first DFS uses its own stack with iterators, so that long paths are no problem.",
+     "code": "def count_sccs(V, edges):\n    adj = [[] for _ in range(V)]\n    rev = [[] for _ in range(V)]\n    for u, v in edges:\n        adj[u].append(v)\n        rev[v].append(u)\n\n    seen, order = [False] * V, []\n    for start in range(V):\n        if seen[start]:\n            continue\n        seen[start] = True\n        stack = [(start, iter(adj[start]))]\n        while stack:\n            u, rest = stack[-1]\n            for v in rest:\n                if not seen[v]:\n                    seen[v] = True\n                    stack.append((v, iter(adj[v])))\n                    break           # go down to v first\n            else:\n                order.append(u)     # u is finished\n                stack.pop()\n\n    taken, count = [False] * V, 0\n    for start in reversed(order):\n        if taken[start]:\n            continue\n        count += 1                  # a new component\n        taken[start] = True\n        stack = [start]\n        while stack:\n            for v in rev[stack.pop()]:\n                if not taken[v]:\n                    taken[v] = True\n                    stack.append(v)\n    return count",
+     "time": "O(V + E)",
+     "space": "O(V + E)",
+     "why": "Each search visits every node once and every edge once, so two searches and the building of two adjacency lists take `O(V + E)`. Both lists together hold every edge twice, and the stack, the order and the marks take `O(V)`. Two searches in the right order replace `V` searches. A recursive first DFS would have the same cost, but it would fail in Python on a path of about 1,000 nodes.",
+     "test": "assert count_sccs(5, [[0, 1], [1, 2], [2, 0], [2, 3], [3, 4]]) == 3\nassert count_sccs(3, [[0, 1], [1, 2], [2, 0]]) == 1\nassert count_sccs(3, []) == 3\nassert count_sccs(1, []) == 1\nassert count_sccs(2, [[0, 1]]) == 2\nassert count_sccs(2, [[0, 1], [1, 0]]) == 1\nassert count_sccs(6, [[0, 1], [1, 2], [2, 0], [2, 3], [3, 4], [4, 3], [4, 5]]) == 3\nassert count_sccs(6, [[5, 4], [4, 5], [0, 4], [1, 0], [0, 1], [3, 2]]) == 4\nassert count_sccs(300, [[i, (i + 1) % 300] for i in range(300)]) == 1\nassert count_sccs(300, [[i + 1, i] for i in range(299)]) == 300\n\nimport random\n_rng = random.Random(1)\n\ndef _rand_pairs(V, E, directed=False):\n    pairs = [(a, b) for a in range(V) for b in range(V)\n             if a < b or (directed and a != b)]\n    picked = _rng.sample(pairs, min(E, len(pairs)))\n    return [[b, a] if not directed and _rng.random() < 0.5 else [a, b]\n            for a, b in picked]\n\ndef _parts(V, edges, gone=None):\n    # Connected parts, ignoring the node `gone`.\n    label = list(range(V))\n    for _ in range(V):\n        for e in edges:\n            a, b = e[0], e[1]\n            if gone not in (a, b):\n                label[a] = label[b] = min(label[a], label[b])\n    return len({label[v] for v in range(V) if v != gone})\n\ndef _ref(V, edges):\n    can = [[i == j for j in range(V)] for i in range(V)]\n    for a, b in edges:\n        can[a][b] = True\n    for k in range(V):\n        for i in range(V):\n            for j in range(V):\n                can[i][j] = can[i][j] or (can[i][k] and can[k][j])\n    return len({tuple(can[i][j] and can[j][i] for j in range(V)) for i in range(V)})\n\nfor _ in range(200):\n    V = _rng.randint(1, 8)\n    edges = _rand_pairs(V, _rng.randint(0, 14), True)\n    assert count_sccs(V, edges) == _ref(V, edges)"
+    }
+   ],
+   "takeaway": "One DFS gives the order, and a second search over the reversed edges in that order peels off one component at a time.",
+   "bench": "def bench(V, E):\n    \"\"\"V: number of nodes, E: number of edges\"\"\"\n    if E < V - 1 or E > V * (V - 1) // 2:\n        return None\n    # A line 0-1-2-... first, then longer and longer shortcuts.\n    edges = []\n    for g in range(1, V):\n        if len(edges) == E:\n            break\n        for i in range(min(V - g, E - len(edges))):\n            edges.append([i, i + g])\n    shapes = [lambda: count_sccs(V, edges)]\n    if E >= V:\n        ring = edges[:-1] + [[V - 1, 0]]   # one big component\n        shapes.append(lambda: count_sccs(V, ring))\n    return shapes"
+  },
+  {
+   "t": "drill",
+   "lvl": "hard",
+   "title": "Bridges in a graph",
+   "tag": "low times",
+   "stmt": "Write `find_bridges(V, edges)`. The graph is undirected with nodes `0` to `V - 1` (`V >= 1`) and `edges` is a list of `[u, v]` between two different nodes, with no edge repeated. The graph does not have to be connected. A **bridge** is an edge whose removal leaves its two ends with no path between them. Return all bridges as a sorted list of `[a, b]` with `a < b`, or `[]` if there are none.",
+   "ex": "V = 4, edges = [[0, 1], [1, 2], [2, 0], [3, 1]]  ->  [[1, 3]]\nV = 3, edges = [[2, 1], [1, 0]]  ->  [[0, 1], [1, 2]]\nV = 3, edges = [[0, 1], [1, 2], [2, 0]]  ->  []",
+   "hint": "An edge is safe exactly when it lies on a cycle. During a DFS, how could you notice that the part below an edge has another way up?",
+   "approaches": [
+    {
+     "name": "Remove each edge in turn",
+     "idea": "Take one edge away and search from one of its ends. If the other end is not reached, the edge was a bridge. Repeat for every edge.",
+     "code": "def find_bridges(V, edges):\n    adj = [[] for _ in range(V)]\n    for i, (u, v) in enumerate(edges):\n        adj[u].append((v, i))\n        adj[v].append((u, i))\n\n    def connected_without(skip):\n        start, goal = edges[skip]\n        seen = [False] * V\n        seen[start] = True\n        stack = [start]\n        while stack:\n            for v, i in adj[stack.pop()]:\n                if i != skip and not seen[v]:\n                    seen[v] = True\n                    stack.append(v)\n        return seen[goal]\n\n    return sorted(sorted(e) for i, e in enumerate(edges)\n                  if not connected_without(i))",
+     "time": "O(V + E·(V + E))",
+     "space": "O(V + E)",
+     "why": "There are `E` searches, and each may visit every node and edge, `O(V + E)`. Sorting the result is small in comparison. The adjacency list takes `O(V + E)` space and each search marks `V` nodes.",
+     "test": "assert find_bridges(4, [[0, 1], [1, 2], [2, 0], [3, 1]]) == [[1, 3]]\nassert find_bridges(3, [[2, 1], [1, 0]]) == [[0, 1], [1, 2]]\nassert find_bridges(3, [[0, 1], [1, 2], [2, 0]]) == []\nassert find_bridges(1, []) == []\nassert find_bridges(2, [[1, 0]]) == [[0, 1]]\nassert find_bridges(6, [[0, 1], [1, 2], [2, 0], [1, 3], [3, 4], [4, 5], [5, 3]]) == [[1, 3]]\nassert find_bridges(5, [[3, 4], [0, 1]]) == [[0, 1], [3, 4]]\nassert find_bridges(200, [[i, i + 1] for i in range(199)]) == [[i, i + 1] for i in range(199)]\n\nimport random\n_rng = random.Random(1)\n\ndef _rand_pairs(V, E, directed=False):\n    pairs = [(a, b) for a in range(V) for b in range(V)\n             if a < b or (directed and a != b)]\n    picked = _rng.sample(pairs, min(E, len(pairs)))\n    return [[b, a] if not directed and _rng.random() < 0.5 else [a, b]\n            for a, b in picked]\n\ndef _parts(V, edges, gone=None):\n    # Connected parts, ignoring the node `gone`.\n    label = list(range(V))\n    for _ in range(V):\n        for e in edges:\n            a, b = e[0], e[1]\n            if gone not in (a, b):\n                label[a] = label[b] = min(label[a], label[b])\n    return len({label[v] for v in range(V) if v != gone})\n\ndef _ref(V, edges):\n    # A bridge raises the number of connected parts.\n    parts = _parts(V, edges)\n    return sorted(sorted(e) for i, e in enumerate(edges)\n                  if _parts(V, edges[:i] + edges[i + 1:]) > parts)\n\nfor _ in range(150):\n    V = _rng.randint(1, 8)\n    edges = _rand_pairs(V, _rng.randint(0, 11))\n    assert [list(e) for e in find_bridges(V, edges)] == _ref(V, edges)"
+    },
+    {
+     "name": "One DFS with low times",
+     "idea": "`low[v]` is the earliest node that the part below `v` can climb to without the edge it was entered by. If it is later than the parent `u`, so `low[v] > disc[u]`, that edge is the only connection. Your own stack with iterators replaces the recursion.",
+     "code": "def find_bridges(V, edges):\n    adj = [[] for _ in range(V)]\n    for i, (u, v) in enumerate(edges):\n        adj[u].append((v, i))\n        adj[v].append((u, i))\n    disc, low = [-1] * V, [-1] * V\n    timer = 0\n    bridges = []\n    for root in range(V):\n        if disc[root] != -1:\n            continue\n        disc[root] = low[root] = timer\n        timer += 1\n        # node, edge used to enter it, neighbours left\n        stack = [(root, -1, iter(adj[root]))]\n        while stack:\n            u, came, rest = stack[-1]\n            for v, i in rest:\n                if i == came:\n                    continue\n                if disc[v] == -1:       # tree edge: go down\n                    disc[v] = low[v] = timer\n                    timer += 1\n                    stack.append((v, i, iter(adj[v])))\n                    break\n                low[u] = min(low[u], disc[v])   # back edge\n            else:                       # u is finished\n                stack.pop()\n                if stack:\n                    p = stack[-1][0]\n                    low[p] = min(low[p], low[u])\n                    if low[u] > disc[p]:\n                        bridges.append(sorted((p, u)))\n    return sorted(bridges)",
+     "time": "O(V log V + E)",
+     "space": "O(V + E)",
+     "why": "The search visits every node once and looks at every edge from both ends, so finding the bridges takes `O(V + E)`. That is the figure usually quoted. This problem also wants them sorted: there are at most `V - 1` bridges, because only tree edges can be bridges, so sorting adds `O(V log V)`. The adjacency list is `O(V + E)`, and the stack and the two lists of times are `O(V)`. One search replaces `E` searches. Without the stack, a recursive version would stop with an error on a path of about 1,000 nodes.",
+     "test": "assert find_bridges(4, [[0, 1], [1, 2], [2, 0], [3, 1]]) == [[1, 3]]\nassert find_bridges(3, [[2, 1], [1, 0]]) == [[0, 1], [1, 2]]\nassert find_bridges(3, [[0, 1], [1, 2], [2, 0]]) == []\nassert find_bridges(1, []) == []\nassert find_bridges(2, [[1, 0]]) == [[0, 1]]\nassert find_bridges(6, [[0, 1], [1, 2], [2, 0], [1, 3], [3, 4], [4, 5], [5, 3]]) == [[1, 3]]\nassert find_bridges(5, [[3, 4], [0, 1]]) == [[0, 1], [3, 4]]\nassert find_bridges(200, [[i, i + 1] for i in range(199)]) == [[i, i + 1] for i in range(199)]\n\nimport random\n_rng = random.Random(1)\n\ndef _rand_pairs(V, E, directed=False):\n    pairs = [(a, b) for a in range(V) for b in range(V)\n             if a < b or (directed and a != b)]\n    picked = _rng.sample(pairs, min(E, len(pairs)))\n    return [[b, a] if not directed and _rng.random() < 0.5 else [a, b]\n            for a, b in picked]\n\ndef _parts(V, edges, gone=None):\n    # Connected parts, ignoring the node `gone`.\n    label = list(range(V))\n    for _ in range(V):\n        for e in edges:\n            a, b = e[0], e[1]\n            if gone not in (a, b):\n                label[a] = label[b] = min(label[a], label[b])\n    return len({label[v] for v in range(V) if v != gone})\n\ndef _ref(V, edges):\n    # A bridge raises the number of connected parts.\n    parts = _parts(V, edges)\n    return sorted(sorted(e) for i, e in enumerate(edges)\n                  if _parts(V, edges[:i] + edges[i + 1:]) > parts)\n\nfor _ in range(150):\n    V = _rng.randint(1, 8)\n    edges = _rand_pairs(V, _rng.randint(0, 11))\n    assert [list(e) for e in find_bridges(V, edges)] == _ref(V, edges)"
+    }
+   ],
+   "takeaway": "One DFS with discovery and low times shows, for every tree edge, whether there is a second way round it.",
+   "bench": "def bench(V, E):\n    \"\"\"V: number of nodes, E: number of edges\"\"\"\n    m = V // 2\n    extra = E - (V - 1)\n    if extra < 0 or extra > max(0, (m - 1) * (m - 2) // 2):\n        return None\n    # One long line. All shortcuts are in its first half, so the second\n    # half always consists of weak spots.\n    edges = [[i, i + 1] for i in range(V - 1)]\n    for g in range(2, m):\n        edges += [[i, i + g] for i in range(min(m - g, V - 1 + extra - len(edges)))]\n    name = random.sample(range(V), V)\n    mixed = [[name[a], name[b]] for a, b in random.sample(edges, E)]\n    return [lambda: find_bridges(V, edges),\n            lambda: find_bridges(V, mixed)]"
+  },
+  {
+   "t": "drill",
+   "lvl": "hard",
+   "title": "Articulation points in a graph",
+   "tag": "low times",
+   "stmt": "Write `articulation_points(V, edges)`. The graph is undirected with nodes `0` to `V - 1` (`V >= 1`) and `edges` is a list of `[u, v]` between two different nodes, with no edge repeated. The graph does not have to be connected. An **articulation point** is a node that, when it is removed together with its edges, leaves some of the other nodes of its part of the graph unable to reach each other. Return all articulation points in increasing order, or `[]` if there are none.",
+   "ex": "V = 3, edges = [[0, 1], [1, 2]]  ->  [1]\nV = 5, edges = [[0, 1], [1, 2], [2, 0], [2, 3], [3, 4], [4, 2]]  ->  [2]\nV = 2, edges = [[0, 1]]  ->  []",
+   "hint": "If the part below a child cannot climb above `u`, it depends on `u`. But nothing is above the starting node, so what can you check there?",
+   "approaches": [
+    {
+     "name": "Remove each node in turn",
+     "idea": "Take a node `x` away and search from one of its neighbours. If some other neighbour of `x` is not reached, `x` was holding them together.",
+     "code": "def articulation_points(V, edges):\n    adj = [[] for _ in range(V)]\n    for u, v in edges:\n        adj[u].append(v)\n        adj[v].append(u)\n\n    def is_cut(x):\n        if len(adj[x]) < 2:\n            return False\n        seen = [False] * V\n        seen[x] = True              # never walk through x\n        seen[adj[x][0]] = True\n        stack = [adj[x][0]]\n        while stack:\n            for v in adj[stack.pop()]:\n                if not seen[v]:\n                    seen[v] = True\n                    stack.append(v)\n        return not all(seen[v] for v in adj[x])\n\n    return [x for x in range(V) if is_cut(x)]",
+     "time": "O(V·(V + E))",
+     "space": "O(V + E)",
+     "why": "There are `V` searches, each of which may visit every node and edge. The adjacency list takes `O(V + E)` space, and each search marks `V` nodes and is then thrown away.",
+     "test": "assert articulation_points(3, [[0, 1], [1, 2]]) == [1]\nassert articulation_points(5, [[0, 1], [1, 2], [2, 0], [2, 3], [3, 4], [4, 2]]) == [2]\nassert articulation_points(2, [[0, 1]]) == []\nassert articulation_points(1, []) == []\nassert articulation_points(3, [[0, 1], [1, 2], [2, 0]]) == []\nassert articulation_points(4, [[0, 1], [0, 2], [0, 3]]) == [0]\nassert articulation_points(6, [[0, 1], [1, 2], [2, 0], [1, 3], [3, 4], [4, 5], [5, 3]]) == [1, 3]\nassert articulation_points(7, [[6, 5], [5, 4], [0, 1], [1, 2]]) == [1, 5]\nassert articulation_points(200, [[i, i + 1] for i in range(199)]) == list(range(1, 199))\n\nimport random\n_rng = random.Random(1)\n\ndef _rand_pairs(V, E, directed=False):\n    pairs = [(a, b) for a in range(V) for b in range(V)\n             if a < b or (directed and a != b)]\n    picked = _rng.sample(pairs, min(E, len(pairs)))\n    return [[b, a] if not directed and _rng.random() < 0.5 else [a, b]\n            for a, b in picked]\n\ndef _parts(V, edges, gone=None):\n    # Connected parts, ignoring the node `gone`.\n    label = list(range(V))\n    for _ in range(V):\n        for e in edges:\n            a, b = e[0], e[1]\n            if gone not in (a, b):\n                label[a] = label[b] = min(label[a], label[b])\n    return len({label[v] for v in range(V) if v != gone})\n\ndef _ref(V, edges):\n    # Removing x: a lonely node disappears, a cut node adds parts.\n    parts = _parts(V, edges)\n    return [x for x in range(V) if _parts(V, edges, x) > parts]\n\nfor _ in range(200):\n    V = _rng.randint(1, 8)\n    edges = _rand_pairs(V, _rng.randint(0, 11))\n    assert articulation_points(V, edges) == _ref(V, edges)"
+    },
+    {
+     "name": "One DFS with low times",
+     "idea": "After finishing a child `u` of `p`, check whether the part below `u` can climb above `p`. If `low[u] >= disc[p]`, it cannot, so `p` is an articulation point, unless `p` is the root. For the root, count its DFS children. The parent does not have to be skipped here: reaching `p` itself gives exactly `disc[p]`, and that still passes the `>=` test.",
+     "code": "def articulation_points(V, edges):\n    adj = [[] for _ in range(V)]\n    for u, v in edges:\n        adj[u].append(v)\n        adj[v].append(u)\n    disc, low = [-1] * V, [-1] * V\n    cut = [False] * V\n    timer = 0\n    for root in range(V):\n        if disc[root] != -1:\n            continue\n        disc[root] = low[root] = timer\n        timer += 1\n        children = 0\n        stack = [(root, iter(adj[root]))]\n        while stack:\n            u, rest = stack[-1]\n            for v in rest:\n                if disc[v] == -1:       # tree edge: go down\n                    disc[v] = low[v] = timer\n                    timer += 1\n                    stack.append((v, iter(adj[v])))\n                    break\n                low[u] = min(low[u], disc[v])\n            else:                       # u is finished\n                stack.pop()\n                if not stack:\n                    break               # u was the root\n                p = stack[-1][0]\n                low[p] = min(low[p], low[u])\n                if p == root:\n                    children += 1\n                elif low[u] >= disc[p]:\n                    cut[p] = True\n        cut[root] = children > 1\n    return [v for v in range(V) if cut[v]]",
+     "time": "O(V + E)",
+     "space": "O(V + E)",
+     "why": "Each node is entered and left once and each edge is looked at from both ends, so `O(V + E)`. Marking nodes in `cut` avoids duplicates (a node may pass the test for several children), and reading the marks from 0 to `V - 1` gives the sorted order for free. The adjacency list takes `O(V + E)`, everything else `O(V)`. One search replaces the `V` searches of the first approach.",
+     "test": "assert articulation_points(3, [[0, 1], [1, 2]]) == [1]\nassert articulation_points(5, [[0, 1], [1, 2], [2, 0], [2, 3], [3, 4], [4, 2]]) == [2]\nassert articulation_points(2, [[0, 1]]) == []\nassert articulation_points(1, []) == []\nassert articulation_points(3, [[0, 1], [1, 2], [2, 0]]) == []\nassert articulation_points(4, [[0, 1], [0, 2], [0, 3]]) == [0]\nassert articulation_points(6, [[0, 1], [1, 2], [2, 0], [1, 3], [3, 4], [4, 5], [5, 3]]) == [1, 3]\nassert articulation_points(7, [[6, 5], [5, 4], [0, 1], [1, 2]]) == [1, 5]\nassert articulation_points(200, [[i, i + 1] for i in range(199)]) == list(range(1, 199))\n\nimport random\n_rng = random.Random(1)\n\ndef _rand_pairs(V, E, directed=False):\n    pairs = [(a, b) for a in range(V) for b in range(V)\n             if a < b or (directed and a != b)]\n    picked = _rng.sample(pairs, min(E, len(pairs)))\n    return [[b, a] if not directed and _rng.random() < 0.5 else [a, b]\n            for a, b in picked]\n\ndef _parts(V, edges, gone=None):\n    # Connected parts, ignoring the node `gone`.\n    label = list(range(V))\n    for _ in range(V):\n        for e in edges:\n            a, b = e[0], e[1]\n            if gone not in (a, b):\n                label[a] = label[b] = min(label[a], label[b])\n    return len({label[v] for v in range(V) if v != gone})\n\ndef _ref(V, edges):\n    # Removing x: a lonely node disappears, a cut node adds parts.\n    parts = _parts(V, edges)\n    return [x for x in range(V) if _parts(V, edges, x) > parts]\n\nfor _ in range(200):\n    V = _rng.randint(1, 8)\n    edges = _rand_pairs(V, _rng.randint(0, 11))\n    assert articulation_points(V, edges) == _ref(V, edges)"
+    }
+   ],
+   "takeaway": "Same DFS as for bridges with `>=` instead of `>`, plus a separate rule for the root: two or more DFS children.",
+   "bench": "def bench(V, E):\n    \"\"\"V: number of nodes, E: number of edges\"\"\"\n    m = V // 2\n    extra = E - (V - 1)\n    if extra < 0 or extra > max(0, (m - 1) * (m - 2) // 2):\n        return None\n    # One long line. All shortcuts are in its first half, so the second\n    # half always consists of weak spots.\n    edges = [[i, i + 1] for i in range(V - 1)]\n    for g in range(2, m):\n        edges += [[i, i + g] for i in range(min(m - g, V - 1 + extra - len(edges)))]\n    name = random.sample(range(V), V)\n    mixed = [[name[a], name[b]] for a, b in random.sample(edges, E)]\n    return [lambda: articulation_points(V, edges),\n            lambda: articulation_points(V, mixed)]"
+  }
+ ]
+}

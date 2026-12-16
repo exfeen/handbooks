@@ -255,7 +255,8 @@
           "test": "assert longest_consecutive([100, 4, 200, 1, 3, 2]) == 4\nassert longest_consecutive([]) == 0\nassert longest_consecutive([7]) == 1\nassert longest_consecutive([5, 5, 5]) == 1\nassert longest_consecutive([1, 2, 2, 3]) == 3\nassert longest_consecutive([0, -1, -3, -2, 5]) == 4\nassert longest_consecutive([9, 1, 4, 7, 3, 2, 8, 6, 5]) == 9\nassert longest_consecutive([10, 30, 20]) == 1"
         }
       ],
-      "takeaway": "Start work only where a sequence starts, and every item is visited a constant number of times."
+      "takeaway": "Start work only where a sequence starts, and every item is visited a constant number of times.",
+      "bench": "def bench(n):\n    \"\"\"n: length of nums (one long run, in mixed order)\"\"\"\n    nums = list(range(1, n + 1))\n    random.shuffle(nums)\n    return lambda: longest_consecutive(nums)"
     },
     {
       "t": "drill",
@@ -294,7 +295,8 @@
           "test": "assert longest_sum_k([1, 2, 1, 1], 3) == 2\nassert longest_sum_k([2, 3, 5, 1, 9], 10) == 3\nassert longest_sum_k([1, 2, 3], 7) == 0\nassert longest_sum_k([], 4) == 0\nassert longest_sum_k([4], 4) == 1\nassert longest_sum_k([0, 0, 0], 0) == 3\nassert longest_sum_k([1, 0, 0, 2, 0], 2) == 4\nassert longest_sum_k([5, 5, 5], 5) == 1"
         }
       ],
-      "takeaway": "Prefix sums plus a dict of first positions handle any numbers; the window is a space saver for non-negative input only."
+      "takeaway": "Prefix sums plus a dict of first positions handle any numbers; the window is a space saver for non-negative input only.",
+      "bench": "def bench(n):\n    \"\"\"n: length of a (positive values, k is about half of their sum)\"\"\"\n    a = [random.randint(1, 9) for _ in range(n)]\n    k = sum(a) // 2\n    return lambda: longest_sum_k(a, k)"
     },
     {
       "t": "drill",
@@ -324,7 +326,8 @@
           "test": "assert longest_zero_sum([15, -2, 2, -8, 1, 7, 10, 23]) == 5\nassert longest_zero_sum([1, 2, 3]) == 0\nassert longest_zero_sum([]) == 0\nassert longest_zero_sum([0]) == 1\nassert longest_zero_sum([0, 0, 0]) == 3\nassert longest_zero_sum([1, -1]) == 2\nassert longest_zero_sum([3, 1, -1, -3, 5]) == 4\nassert longest_zero_sum([-4, 4, -4, 4]) == 4"
         }
       ],
-      "takeaway": "A repeated running sum means a zero-sum stretch, and the first repeat position gives the longest one."
+      "takeaway": "A repeated running sum means a zero-sum stretch, and the first repeat position gives the longest one.",
+      "bench": "def bench(n):\n    \"\"\"n: length of a (no subarray adds up to 0)\"\"\"\n    a = [random.randint(1, 9) for _ in range(n)]\n    return lambda: longest_zero_sum(a)"
     },
     {
       "t": "drill",
@@ -354,7 +357,8 @@
           "test": "def slow(a, k):\n    n = len(a)\n    return sum(sum(a[i:j]) == k\n               for i in range(n) for j in range(i + 1, n + 1))\n\nassert count_sum_k([1, 1, 1], 2) == 2\nassert count_sum_k([1, 2, 3], 3) == 2\nassert count_sum_k([3, 0, 0, 3], 3) == 6\nassert count_sum_k([], 0) == 0\nassert count_sum_k([5], 5) == 1\nassert count_sum_k([0, 0, 0], 0) == 6\nassert count_sum_k([1, -1, 1, -1], 0) == 4\nassert count_sum_k([2, 4], 1) == 0\nimport random\nrandom.seed(11)\nfor _ in range(300):\n    xs = [random.randint(-3, 3) for _ in range(8)]\n    k = random.randint(-3, 3)\n    assert count_sum_k(xs, k) == slow(xs, k)"
         }
       ],
-      "takeaway": "For counting, store how many times each running sum appeared, not where."
+      "takeaway": "For counting, store how many times each running sum appeared, not where.",
+      "bench": "def bench(n):\n    \"\"\"n: length of a\"\"\"\n    a = [random.randint(1, 9) for _ in range(n)]\n    return lambda: count_sum_k(a, 10)"
     },
     {
       "t": "drill",
@@ -384,7 +388,8 @@
           "test": "def slow(a, k):\n    count = 0\n    for i in range(len(a)):\n        x = 0\n        for j in range(i, len(a)):\n            x ^= a[j]\n            count += x == k\n    return count\n\nassert count_xor_k([4, 2, 2, 6, 4], 6) == 4\nassert count_xor_k([5, 6, 7, 8, 9], 5) == 2\nassert count_xor_k([], 0) == 0\nassert count_xor_k([3], 3) == 1\nassert count_xor_k([3], 0) == 0\nassert count_xor_k([0, 0, 0], 0) == 6\nassert count_xor_k([1, 1, 1], 1) == 4\nimport random\nrandom.seed(5)\nfor _ in range(300):\n    xs = [random.randint(0, 7) for _ in range(8)]\n    k = random.randint(0, 7)\n    assert count_xor_k(xs, k) == slow(xs, k)"
         }
       ],
-      "takeaway": "Any operation that can be undone (subtraction for sums, XOR for XOR) turns run questions into prefix lookups."
+      "takeaway": "Any operation that can be undone (subtraction for sums, XOR for XOR) turns run questions into prefix lookups.",
+      "bench": "def bench(n):\n    \"\"\"n: length of a\"\"\"\n    a = [random.randrange(1 << 30) for _ in range(n)]\n    return lambda: count_xor_k(a, a[0])"
     }
   ]
 }

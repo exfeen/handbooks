@@ -391,7 +391,8 @@
      "test": "assert sum_to(5) == 15\nassert sum_to(1) == 1\nassert sum_to(0) == 0\nassert sum_to(-3) == 0\nassert sum_to(100) == 5050"
     }
    ],
-   "takeaway": "When a loop total is slightly off, check the end value of `range` first."
+   "takeaway": "When a loop total is slightly off, check the end value of `range` first.",
+   "bench": "def bench(n):\n    \"\"\"n: the last number added\"\"\"\n    return lambda: sum_to(n)"
   },
   {
    "t": "drill",
@@ -421,7 +422,8 @@
      "test": "assert largest([3, 9, 4]) == 9\nassert largest([-5, -2, -8]) == -2\nassert largest([]) is None\nassert largest([7]) == 7"
     }
    ],
-   "takeaway": "Never start a running max at 0: start at the first item, or at `-math.inf`."
+   "takeaway": "Never start a running max at 0: start at the first item, or at `-math.inf`.",
+   "bench": "def bench(n):\n    \"\"\"n: length of nums\"\"\"\n    nums = [-x for x in range(n, 0, -1)]\n    return lambda: largest(nums)"
   },
   {
    "t": "drill",
@@ -451,7 +453,8 @@
      "test": "orig = [1, 2, 3]\nassert reversed_copy(orig) == [3, 2, 1]\nassert orig == [1, 2, 3]\nassert reversed_copy([]) == []\nassert reversed_copy([-1, 0]) == [0, -1]"
     }
    ],
-   "takeaway": "Assigning a list to a new name never copies it; use `a[:]`, `list(a)` or a slice."
+   "takeaway": "Assigning a list to a new name never copies it; use `a[:]`, `list(a)` or a slice.",
+   "bench": "def bench(n):\n    \"\"\"n: length of the list\"\"\"\n    a = list(range(n))\n    return lambda: reversed_copy(a)"
   },
   {
    "t": "drill",
@@ -481,7 +484,8 @@
      "test": "assert is_pal(\"level\") is True\nassert is_pal(\"abc\") is False\nassert is_pal(\"\") is True\nassert is_pal(\"a\") is True\nassert is_pal(\"ab\") is False"
     }
    ],
-   "takeaway": "The mirror of index i is `n - 1 - i`; check the first and last loop steps to catch this kind of bug."
+   "takeaway": "The mirror of index i is `n - 1 - i`; check the first and last loop steps to catch this kind of bug.",
+   "bench": "def bench(n):\n    \"\"\"n: length of s, a palindrome\"\"\"\n    half = \"\".join(random.choice(\"abc\") for _ in range(n // 2))\n    s = half + \"x\" * (n % 2) + half[::-1]\n    return lambda: is_pal(s)"
   }
  ]
 }

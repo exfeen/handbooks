@@ -1,0 +1,779 @@
+{
+ "id": "sheet-tries",
+ "title": "Tries",
+ "blurb": "Prefix trees for words, counters and erasing, binary tries, and the greedy walk behind maximum XOR problems.",
+ "blocks": [
+  {
+   "t": "p",
+   "x": "A **trie** (say \"try\", from the word retrieval) is a tree that stores words letter by letter, so that words with the same beginning share the same path. It answers questions about **prefixes** (the first few letters of a word) that a set or a dictionary cannot answer quickly: is there any word starting with `ca`, and how many? The same structure, built from the bits of numbers instead of letters, also solves a well-known family of XOR problems. You should already be comfortable with dictionaries, with the idea of a tree made of nodes, and with the bit operators `&`, `|`, `^`, `<<` and `>>`. The bit ideas are refreshed below before they are used."
+  },
+  {
+   "t": "p",
+   "x": "Two letters are used all through this section: `N` is the number of words and `L` is the length of the longest word (or of the word being looked up)."
+  },
+  {
+   "t": "h",
+   "x": "What a trie is"
+  },
+  {
+   "t": "p",
+   "x": "Take the words `to`, `tea`, `ted`, `in` and `inn`. Start from an empty **root** node. For each word, walk down from the root one letter at a time, making a new node whenever the next letter is not there yet. After all five words the tree looks like this, where `*` marks a node at which a word ends:"
+  },
+  {
+   "t": "code",
+   "x": "            (root)\n           /      \\\n          t        i\n         / \\        \\\n        o*  e        n*\n           / \\        \\\n          a*  d*       n*",
+   "cap": "Five words, eight letters stored. Written out separately they have 13 letters."
+  },
+  {
+   "t": "p",
+   "x": "Three facts to read off the picture:"
+  },
+  {
+   "t": "ul",
+   "x": [
+    "**A node stands for a prefix.** The letters on the path from the root to a node spell that prefix. The node `e` stands for `te`, and the root stands for the empty prefix.",
+    "**Shared beginnings are stored once.** `tea` and `ted` both use the nodes `t` and `e`, and only split at the third letter.",
+    "**The path alone does not make a word.** `te` has a node because longer words pass through it, but it was never added. That is why each node needs a mark that says \"a word ends here\". `in` is a word even though `inn` continues below it."
+   ]
+  },
+  {
+   "t": "p",
+   "x": "So there are two different questions. \"Is `te` a stored word?\" needs the path **and** the mark. \"Does any stored word start with `te`?\" needs only the path."
+  },
+  {
+   "t": "h",
+   "x": "Inside a node: children, end marker and counters"
+  },
+  {
+   "t": "p",
+   "x": "A node has to answer one question fast: where do I go for the letter `c`? There are two common ways to store the **children** (the nodes one step below)."
+  },
+  {
+   "t": "table",
+   "head": [
+    "",
+    "Dictionary of children",
+    "List of 26 slots"
+   ],
+   "rows": [
+    [
+     "Find the child for `c`",
+     "`node.kids.get(c)`",
+     "`node.kids[ord(c) - ord(\"a\")]`"
+    ],
+    [
+     "Time for one step",
+     "`O(1)` on average",
+     "`O(1)` always"
+    ],
+    [
+     "Memory per node",
+     "only the letters in use",
+     "26 slots, mostly empty"
+    ],
+    [
+     "Which characters",
+     "any",
+     "only a fixed, small alphabet"
+    ]
+   ]
+  },
+  {
+   "t": "p",
+   "x": "`ord(c) - ord(\"a\")` turns `a` into 0, `b` into 1, and so on up to `z`, which is 25. In languages such as C++ and Java the fixed list is the usual choice. In Python the dictionary is simpler and works for every character, so this section uses it."
+  },
+  {
+   "t": "p",
+   "x": "Besides its children, a node carries a little information about the prefix it stands for:"
+  },
+  {
+   "t": "ul",
+   "x": [
+    "an **end marker** such as `is_end`, which is `True` when a word stops here;",
+    "or, when repeated words matter, **counters**: `ends` (how many copies of a word stop here) and `passing` (how many stored words go through this node, including those that stop at it)."
+   ]
+  },
+  {
+   "t": "code",
+   "x": "class Node:\n    def __init__(self):\n        self.kids = {}        # letter -> Node\n        self.is_end = False   # does a word stop here?\n\nroot = Node()\nfor word in [\"to\", \"tea\", \"ted\", \"in\", \"inn\"]:\n    node = root\n    for c in word:\n        if c not in node.kids:\n            node.kids[c] = Node()\n        node = node.kids[c]\n    node.is_end = True\n\nprint(sorted(root.kids))\nte = root.kids[\"t\"].kids[\"e\"]\nprint(sorted(te.kids), te.is_end)\nprint(te.kids[\"a\"].is_end)\n\ndef count(node):\n    return 1 + sum(count(k) for k in node.kids.values())\n\nprint(count(root) - 1, \"nodes below the root\")",
+   "out": "['i', 't']\n['a', 'd'] False\nTrue\n8 nodes below the root",
+   "cap": "The tree from the picture, built by hand. The node for te exists, but no word ends there."
+  },
+  {
+   "t": "h",
+   "x": "Insert, search and prefix walk"
+  },
+  {
+   "t": "p",
+   "x": "Every trie operation is the same walk: start at the root and follow one letter after another. They differ only in what happens when a letter is missing and in what is checked at the end."
+  },
+  {
+   "t": "table",
+   "head": [
+    "Operation",
+    "Letter missing",
+    "After the last letter"
+   ],
+   "rows": [
+    [
+     "`insert(word)`",
+     "create the node",
+     "set `is_end = True`"
+    ],
+    [
+     "`search(word)`",
+     "return `False`",
+     "return `node.is_end`"
+    ],
+    [
+     "`starts_with(prefix)`",
+     "return `False`",
+     "return `True`"
+    ]
+   ]
+  },
+  {
+   "t": "p",
+   "x": "Because `search` and `starts_with` share the walk, put it in a helper that returns the node reached, or `None`:"
+  },
+  {
+   "t": "code",
+   "x": "class Node:\n    def __init__(self):\n        self.kids = {}\n        self.is_end = False\n\nclass Trie:\n    def __init__(self):\n        self.root = Node()\n\n    def insert(self, word):\n        node = self.root\n        for c in word:\n            if c not in node.kids:\n                node.kids[c] = Node()\n            node = node.kids[c]\n        node.is_end = True\n\n    def walk(self, text):\n        node = self.root\n        for c in text:\n            node = node.kids.get(c)\n            if node is None:\n                return None\n        return node\n\nt = Trie()\nfor w in [\"car\", \"cart\", \"dog\"]:\n    t.insert(w)\n\nfor text in [\"car\", \"ca\", \"cat\", \"carts\"]:\n    node = t.walk(text)\n    print(text, node is not None and node.is_end,\n          node is not None)",
+   "out": "car True True\nca False True\ncat False False\ncarts False False",
+   "cap": "Each line: the text, is it a stored word, is it a prefix of one."
+  },
+  {
+   "t": "p",
+   "x": "Here are the four walks, letter by letter:"
+  },
+  {
+   "t": "table",
+   "head": [
+    "Text",
+    "Walk",
+    "Word?",
+    "Prefix?"
+   ],
+   "rows": [
+    [
+     "`car`",
+     "c, a, r: all found, `is_end` is true",
+     "yes",
+     "yes"
+    ],
+    [
+     "`ca`",
+     "c, a: both found, `is_end` is false",
+     "no",
+     "yes"
+    ],
+    [
+     "`cat`",
+     "c, a, then no `t` below `ca`",
+     "no",
+     "no"
+    ],
+    [
+     "`carts`",
+     "c, a, r, t, then no `s` below `cart`",
+     "no",
+     "no"
+    ]
+   ]
+  },
+  {
+   "t": "p",
+   "x": "**Cost.** Each letter costs one dictionary step, so all three operations take `O(L)` time, where `L` is the length of the text you pass in. The number of stored words does not appear at all: looking up a 5-letter word takes 5 steps whether the trie holds ten words or ten million. A walk needs no extra space; an insert creates at most `L` new nodes."
+  },
+  {
+   "t": "guess",
+   "code": "END = \"*\"\nroot = {}\nfor word in [\"hen\", \"hens\", \"he\"]:\n    node = root\n    for c in word:\n        node = node.setdefault(c, {})\n    node[END] = True\n\nprint(root)\nprint(END in root[\"h\"], END in root[\"h\"][\"e\"])",
+   "out": "{'h': {'e': {'n': {'*': True, 's': {'*': True}}, '*': True}}}\nFalse True",
+   "why": "This is a trie made of plain nested dictionaries: `setdefault` returns the child for a letter, creating an empty one if needed, and the key `*` is the end marker. The keys appear in the order they were added, so `n` comes before `*` inside `he`, because `he` was inserted last. Nobody inserted `h`, so it has no marker."
+  },
+  {
+   "t": "note",
+   "k": "ask",
+   "x": "When a problem says \"implement a trie\", agree on a few details first: which characters can appear, whether the same word can be inserted twice, and whether an empty word or prefix can be passed in."
+  },
+  {
+   "t": "h",
+   "x": "Counting words and prefixes, and erasing"
+  },
+  {
+   "t": "p",
+   "x": "With a plain end marker you cannot tell one copy of a word from three, and you cannot safely remove anything, because you do not know who else uses a node. Two counters per node solve both problems:"
+  },
+  {
+   "t": "ul",
+   "x": [
+    "`passing`: how many stored words go through this node. This is exactly the number of stored words that start with this node's prefix.",
+    "`ends`: how many copies of a word stop at this node."
+   ]
+  },
+  {
+   "t": "p",
+   "x": "Insert adds 1 to `passing` at every node on the path and 1 to `ends` at the last node. Erase does the reverse. Counting is then just a walk followed by reading one number. Here is the path `c`, `a`, `r` and its children after inserting `car` twice, then `cart` and `care`:"
+  },
+  {
+   "t": "code",
+   "x": "c   passing 4, ends 0\n|\na   passing 4, ends 0\n|\nr   passing 4, ends 2\n| \\\n|  t   passing 1, ends 1\n|\ne   passing 1, ends 1",
+   "cap": "Four stored words start with car, and two of them are exactly car."
+  },
+  {
+   "t": "p",
+   "x": "Now erase `cart`. Walk down and subtract 1 from `passing` at each node. When a child's counter drops to 0, no stored word uses that child or anything below it, so the whole branch can be cut off in one go:"
+  },
+  {
+   "t": "table",
+   "head": [
+    "Step",
+    "Node",
+    "`passing` before",
+    "after",
+    "Action"
+   ],
+   "rows": [
+    [
+     "1",
+     "`c`",
+     "4",
+     "3",
+     "keep walking"
+    ],
+    [
+     "2",
+     "`a`",
+     "4",
+     "3",
+     "keep walking"
+    ],
+    [
+     "3",
+     "`r`",
+     "4",
+     "3",
+     "keep walking"
+    ],
+    [
+     "4",
+     "`t`",
+     "1",
+     "0",
+     "delete `t` from the children of `r`, stop"
+    ]
+   ]
+  },
+  {
+   "t": "note",
+   "k": "gotcha",
+   "x": "Check that the word is really stored **before** you subtract anything. Erasing a word that is not there would lower the counters of other words that share its first letters, and every later answer would be wrong."
+  },
+  {
+   "t": "code",
+   "x": "class Node:\n    def __init__(self):\n        self.kids = {}\n        self.passing = 0\n        self.ends = 0\n\nroot = Node()\n\ndef insert(word):\n    node = root\n    for c in word:\n        if c not in node.kids:\n            node.kids[c] = Node()\n        node = node.kids[c]\n        node.passing += 1\n    node.ends += 1\n\ndef find(text):\n    node = root\n    for c in text:\n        node = node.kids.get(c)\n        if node is None:\n            return None\n    return node\n\nfor w in [\"car\", \"car\", \"cart\", \"care\"]:\n    insert(w)\nprint(find(\"car\").ends, find(\"car\").passing)\n\nnode = root                  # erase one copy of \"cart\"\nfor c in \"cart\":\n    kid = node.kids[c]\n    kid.passing -= 1\n    if kid.passing == 0:\n        del node.kids[c]     # nobody else uses it\n        break\n    node = kid\n\nprint(find(\"car\").ends, find(\"car\").passing, find(\"cart\"))",
+   "out": "2 4\n2 3 None"
+  },
+  {
+   "t": "p",
+   "x": "Both counting questions and both updates are single walks, so each costs `O(L)`. Cutting off empty branches keeps the memory in line with the words stored **now**, rather than with every word ever inserted."
+  },
+  {
+   "t": "h",
+   "x": "Memory, and when a set or a sorted list is enough"
+  },
+  {
+   "t": "p",
+   "x": "In the worst case no two words share a beginning and every letter gets its own node, so a trie uses `O(N·L)` nodes. Each node is a whole object with its own dictionary (or 26 slots), which in Python costs a few hundred bytes for what is really one letter. Sharing helps when many words have common beginnings, but a trie is usually the **largest** of the options below. Use it when you need what it offers."
+  },
+  {
+   "t": "table",
+   "head": [
+    "Job",
+    "Trie",
+    "Set of words",
+    "Sorted list"
+   ],
+   "rows": [
+    [
+     "Is this exact word stored?",
+     "`O(L)`",
+     "`O(L)` on average, to hash the word",
+     "`O(L log N)`"
+    ],
+    [
+     "Does any word start with this prefix?",
+     "`O(L)`",
+     "`O(N·L)`, scan everything",
+     "`O(L log N)`"
+    ],
+    [
+     "How many words start with it?",
+     "`O(L)` with counters",
+     "`O(N·L)`",
+     "`O(L log N)`, two binary searches"
+    ],
+    [
+     "Add a word",
+     "`O(L)`",
+     "`O(L)` on average",
+     "`O(L log N + N)`, items shift along"
+    ],
+    [
+     "Walk letter by letter as someone types",
+     "`O(1)` per letter",
+     "not possible",
+     "awkward"
+    ]
+   ]
+  },
+  {
+   "t": "p",
+   "x": "The sorted list works because words with the same prefix stand next to each other in alphabetical order. Binary search finds where the prefix would go, and the word at that place is the only one you need to check:"
+  },
+  {
+   "t": "code",
+   "x": "from bisect import bisect_left\n\nwords = sorted([\"dog\", \"cart\", \"car\", \"cow\", \"care\"])\nprint(words)\nfor prefix in [\"ca\", \"cat\"]:\n    i = bisect_left(words, prefix)\n    found = i < len(words) and words[i].startswith(prefix)\n    print(prefix, i, found)",
+   "out": "['car', 'care', 'cart', 'cow', 'dog']\nca 0 True\ncat 3 False"
+  },
+  {
+   "t": "note",
+   "k": "tip",
+   "x": "How to recognise a trie problem: many words (or numbers) are known in advance, and you repeatedly ask about **beginnings**, or you grow a string one character at a time and want to know at each step whether it can still lead to a stored word. If the questions are only about whole words, use a set."
+  },
+  {
+   "t": "h",
+   "x": "Every substring is a prefix of a suffix"
+  },
+  {
+   "t": "p",
+   "x": "A **suffix** is what remains of a string when you remove some letters from the front. A **substring** is any unbroken piece. The two are linked: to reach the substring that starts at position `i`, take the suffix starting at `i` and keep its first few letters. So every substring is a prefix of some suffix."
+  },
+  {
+   "t": "p",
+   "x": "Now insert **all suffixes** of a string into one trie. Every prefix of every suffix gets a node, and equal prefixes share the same node. So each node below the root is one **distinct** substring. For `aba` the suffixes are `aba`, `ba` and `a`:"
+  },
+  {
+   "t": "code",
+   "x": "   (root)\n   /    \\\n  a      b\n  |      |\n  b      a\n  |\n  a",
+   "cap": "Five nodes below the root: a, ab, aba, b, ba. The second a added nothing new."
+  },
+  {
+   "t": "p",
+   "x": "Inserting the suffixes of a string of length `n` takes `n + (n - 1) + ... + 1` steps, which is `O(n²)`, and creates up to that many nodes. Making every slice and putting it in a set takes `O(n³)`, because each slice also has to be copied and hashed letter by letter."
+  },
+  {
+   "t": "note",
+   "k": "why",
+   "x": "The trie saves a factor of `n` because the substring `s[i:j + 1]` is reached from `s[i:j]` with **one** step, rather than being rebuilt from its first letter. There are more advanced structures (the **suffix array** and the **suffix automaton**) that count distinct substrings in close to `O(n)`, but they are far longer to write and rarely asked for."
+  },
+  {
+   "t": "h",
+   "x": "Bits as a fixed-width word"
+  },
+  {
+   "t": "p",
+   "x": "The rest of this section stores numbers in a trie. A number is written in **binary** as a row of bits, each 0 or 1, and that row can be treated as a word over an alphabet of two letters. Bits are numbered from the right starting at 0, and **bit i** is worth `2 ** i`. Three tools are enough:"
+  },
+  {
+   "t": "ul",
+   "x": [
+    "**Read bit i:** `(x >> i) & 1` slides bit `i` down to position 0 and throws the others away.",
+    "**Set bit i:** `x | (1 << i)` makes bit `i` equal to 1 and leaves the rest alone.",
+    "**Keep only the bits from i upwards:** `x >> i`. Two numbers have the same top part exactly when these are equal."
+   ]
+  },
+  {
+   "t": "p",
+   "x": "Words in a trie are read from the front, and the front of a number is its **highest** bit. But 5 is `101` and 25 is `11001`, so the fronts do not line up. The fix is to write every number with the same **fixed width**, adding zeros on the left: with 5 bits, 5 is `00101` and 25 is `11001`. Then step 1 of every walk is bit 4, step 2 is bit 3, and so on. A width of `B` bits can hold every number below `2 ** B`."
+  },
+  {
+   "t": "code",
+   "x": "B = 5\nfor x in (5, 25):\n    bits = [(x >> i) & 1 for i in range(B - 1, -1, -1)]\n    print(x, format(x, \"05b\"), bits)\n\nx = 0\nfor i in (4, 1):\n    x |= 1 << i\nprint(x, format(x, \"05b\"))",
+   "out": "5 00101 [0, 0, 1, 0, 1]\n25 11001 [1, 1, 0, 0, 1]\n18 10010",
+   "cap": "range(B - 1, -1, -1) goes from the highest bit down to bit 0."
+  },
+  {
+   "t": "note",
+   "k": "gotcha",
+   "x": "Pick one width for the whole problem, large enough for every number in it, including the query values. If the limit is \"below `2 ** 31`\", use bits 30 down to 0. Never use each number's own `bit_length()`, or the levels of the trie stop meaning the same thing."
+  },
+  {
+   "t": "h",
+   "x": "XOR, and why the highest bit wins"
+  },
+  {
+   "t": "p",
+   "x": "**XOR**, written `a ^ b`, compares two numbers bit by bit: the result has a 1 wherever the bits **differ** and a 0 wherever they are the same. Three rules follow from that:"
+  },
+  {
+   "t": "ul",
+   "x": [
+    "`a ^ a == 0` and `a ^ 0 == a`.",
+    "The order does not matter: `a ^ b == b ^ a`.",
+    "XOR undoes itself: if `a ^ b == c`, then `a ^ c == b`. So if you know `a` and the result you want, you know exactly which partner to look for."
+   ]
+  },
+  {
+   "t": "p",
+   "x": "To make `x ^ v` large, we want `v` to differ from `x` in as many **high** bits as possible. High bits come first, always, because one high bit is worth more than all the lower bits put together:"
+  },
+  {
+   "t": "code",
+   "x": "bit 3                  = 8\nbits 2, 1, 0 together  = 4 + 2 + 1 = 7"
+  },
+  {
+   "t": "p",
+   "x": "In general `2 ** i` is one more than `2 ** (i - 1) + ... + 2 + 1`. So a result with bit `i` set beats every result that agrees with it above bit `i` but has a 0 there, whatever the lower bits are. This is what makes a **greedy** choice safe: decide the highest bit first, take the 1 if it is possible, and never regret it."
+  },
+  {
+   "t": "guess",
+   "code": "x = 6                       # 0110\nfor v in [1, 7, 8]:         # 0001, 0111, 1000\n    print(v, x ^ v)",
+   "out": "1 7\n7 1\n8 14",
+   "why": "8 is the only value that differs from 6 in bit 3, so it wins with `0110 ^ 1000 = 1110`, which is 14. The value 1 differs in all three lower bits, and still only reaches 7. The value 7 differs in bit 0 alone."
+  },
+  {
+   "t": "h",
+   "x": "Binary trie and the opposite-bit walk"
+  },
+  {
+   "t": "p",
+   "x": "A **binary trie** stores numbers as fixed-width rows of bits, highest bit first. Each node has at most two children, 0 and 1, so a small list `[None, None]` is enough. All numbers have the same length, so no end marker is needed: every path goes down exactly `B` levels. Here are 3, 5, 9 and 10 with 4 bits:"
+  },
+  {
+   "t": "code",
+   "x": "                  (root)\n                /        \\\nbit 3:         0          1\n             /   \\        |\nbit 2:      0     1       0\n            |     |      / \\\nbit 1:      1     0     0   1\n            |     |     |   |\nbit 0:      1     1     1   0\n\nnumber:     3     5     9   10",
+   "cap": "Read each number from the top down: 5 is 0, 1, 0, 1."
+  },
+  {
+   "t": "p",
+   "x": "To find the stored number that gives the largest XOR with `x`, walk down from the root. At each level look at the bit of `x` and try to take the child with the **opposite** bit, because different bits give a 1 in the result. If that child does not exist, take the other one: that bit of the result is 0, and there was no way to avoid it. Here is the walk for `x = 2`, which is `0010`:"
+  },
+  {
+   "t": "table",
+   "head": [
+    "Bit",
+    "Bit of x",
+    "Want",
+    "Is it there?",
+    "Go to",
+    "Result so far"
+   ],
+   "rows": [
+    [
+     "3",
+     "0",
+     "1",
+     "yes",
+     "1",
+     "`1000` = 8"
+    ],
+    [
+     "2",
+     "0",
+     "1",
+     "no",
+     "0",
+     "`1000` = 8"
+    ],
+    [
+     "1",
+     "1",
+     "0",
+     "yes",
+     "0",
+     "`1010` = 10"
+    ],
+    [
+     "0",
+     "0",
+     "1",
+     "yes",
+     "1",
+     "`1011` = 11"
+    ]
+   ]
+  },
+  {
+   "t": "p",
+   "x": "The path taken is 1, 0, 0, 1, which is 9, and `2 ^ 9` is 11. The walk is correct because at every level it takes the larger option for the current bit, and by the last topic no gain in the lower bits could ever make up for giving that bit away."
+  },
+  {
+   "t": "code",
+   "x": "B = 4\n\ndef insert(root, v):\n    node = root\n    for i in range(B - 1, -1, -1):\n        bit = (v >> i) & 1\n        if node[bit] is None:\n            node[bit] = [None, None]\n        node = node[bit]\n\ndef best_xor(root, x):\n    node, result = root, 0\n    for i in range(B - 1, -1, -1):\n        want = 1 - ((x >> i) & 1)    # the opposite bit\n        if node[want] is not None:\n            result |= 1 << i\n            node = node[want]\n        else:\n            node = node[1 - want]\n    return result\n\nnums = [3, 10, 5, 9]\nroot = [None, None]\nfor v in nums:\n    insert(root, v)\n\nfor x in (2, 12):\n    print(x, best_xor(root, x), max(x ^ v for v in nums))",
+   "out": "2 11 11\n12 15 15",
+   "cap": "The last column checks the walk against trying every number."
+  },
+  {
+   "t": "p",
+   "x": "**Cost.** Both functions do exactly `B` steps, so inserting `n` numbers and asking about each of them takes `O(n·B)` time, and the trie has at most `n·B` nodes below the root. When the limits fix the width, for example 31 bits, `B` is a constant and this grows in step with `n`."
+  },
+  {
+   "t": "note",
+   "k": "gotcha",
+   "x": "`best_xor` must not be called on an empty trie: with no number stored, both children are missing and the walk falls off the tree. Insert at least one number first, or handle that case separately."
+  },
+  {
+   "t": "h",
+   "x": "Answering queries offline by sorting"
+  },
+  {
+   "t": "p",
+   "x": "Some problems give you a list of questions up front, each with its own limit, such as \"using only the stored values that are at most `m`\". Building a new trie for every question would be far too slow. Two ideas avoid it."
+  },
+  {
+   "t": "p",
+   "x": "**Offline** means: read all the questions first, then answer them in whatever order suits you. Sort the questions by their limit, and sort the values too. Move through the questions from the smallest limit to the largest, adding values as they become allowed. A value that is allowed for one limit is allowed for every larger one, so nothing is ever removed. Remember where each question came from, and put its answer back in that place."
+  },
+  {
+   "t": "code",
+   "x": "values = sorted([8, 3, 12, 5])\nlimits = [10, 2, 5]\n\nanswer = [0] * len(limits)\norder = sorted(range(len(limits)), key=lambda i: limits[i])\nadded = 0\nfor i in order:\n    while added < len(values) and values[added] <= limits[i]:\n        added += 1        # values[added] becomes allowed\n    answer[i] = added\n    print(\"limit\", limits[i], \"allowed\", values[:added])\n\nprint(answer)",
+   "out": "limit 2 allowed []\nlimit 5 allowed [3, 5]\nlimit 10 allowed [3, 5, 8]\n[3, 0, 2]",
+   "cap": "Answered in the order 2, 5, 10, then returned in the original order."
+  },
+  {
+   "t": "p",
+   "x": "Sorting `n` values and `q` questions costs `O(n log n + q log q)`. After that the pointer `added` only moves forwards, so each value is added once, however many questions there are."
+  },
+  {
+   "t": "p",
+   "x": "**Online** means: answer each question at once, before seeing the next. For limits this is possible by storing one extra number per trie node, the **smallest value** below it. A branch may be used for limit `m` exactly when its smallest value is at most `m`. This is a common pattern: keep a small summary in each node so that a walk can tell, without looking inside, whether a branch is worth entering."
+  },
+  {
+   "t": "note",
+   "k": "ask",
+   "x": "Ask whether all the questions are known in advance. If they arrive one by one, the offline trick is not available and you need the summary in each node."
+  },
+  {
+   "t": "drill",
+   "lvl": "medium",
+   "title": "Trie implementation and operations",
+   "tag": "trie",
+   "stmt": "Write a class `Trie` with three methods. `insert(word)` stores a word. `search(word)` returns `True` if exactly that word was inserted before, otherwise `False`. `starts_with(prefix)` returns `True` if at least one inserted word begins with `prefix` (a word counts as a prefix of itself), otherwise `False`. Words and prefixes are non-empty and use only the letters `a` to `z`. Inserting the same word again changes nothing. In the costs, `N` is the number of inserted words and `L` is the length of the longest one.",
+   "ex": "insert(\"apple\"), search(\"apple\")  ->  True\nsearch(\"app\")  ->  False, starts_with(\"app\")  ->  True\ninsert(\"app\"), search(\"app\")  ->  True",
+   "hint": "All three methods follow letters down from the root. What does `search` have to check at the end that `starts_with` does not?",
+   "approaches": [
+    {
+     "name": "List of words",
+     "idea": "Keep every word in a list. `search` looks for the word in the list, and `starts_with` tests each word in turn.",
+     "code": "class Trie:\n    def __init__(self):\n        self.words = []\n\n    def insert(self, word):\n        self.words.append(word)\n\n    def search(self, word):\n        return word in self.words\n\n    def starts_with(self, prefix):\n        return any(w.startswith(prefix) for w in self.words)",
+     "time": "O(N·L) per lookup, O(N²·L) for N calls",
+     "space": "O(N)",
+     "why": "Adding to the end of a list is `O(1)`. A lookup may compare the text with all `N` words, and one comparison can read up to `L` letters when the words start alike, so `O(N·L)` each and `O(N²·L)` for `N` lookups. The list only holds references to the `N` words it was given, so `O(N)` extra.",
+     "test": "import random\n\nt = Trie()\nt.insert(\"apple\")\nassert t.search(\"apple\") is True\nassert t.search(\"app\") is False\nassert t.starts_with(\"app\") is True\nt.insert(\"app\")\nassert t.search(\"app\") is True\nassert t.search(\"apples\") is False\nassert t.starts_with(\"apples\") is False\nassert t.starts_with(\"b\") is False\nt.insert(\"app\")\nassert t.search(\"app\") is True and t.search(\"apple\") is True\nassert Trie().search(\"a\") is False\nassert Trie().starts_with(\"a\") is False\n\n_rng = random.Random(1)\nfor _ in range(60):\n    t, _seen = Trie(), []\n    for _ in range(60):\n        w = \"\".join(_rng.choices(\"abc\", k=_rng.randint(1, 5)))\n        kind = _rng.randint(0, 2)\n        if kind == 0:\n            t.insert(w)\n            _seen.append(w)\n        elif kind == 1:\n            assert t.search(w) is (w in _seen)\n        else:\n            assert t.starts_with(w) is any(\n                x[:len(w)] == w for x in _seen)"
+    },
+    {
+     "name": "Set of all prefixes",
+     "idea": "Do the work at insert time. Keep one set of whole words and a second set with every prefix of every word. Both lookups become a single set test.",
+     "code": "class Trie:\n    def __init__(self):\n        self.words = set()\n        self.prefixes = set()\n\n    def insert(self, word):\n        self.words.add(word)\n        for i in range(1, len(word) + 1):\n            self.prefixes.add(word[:i])\n\n    def search(self, word):\n        return word in self.words\n\n    def starts_with(self, prefix):\n        return prefix in self.prefixes",
+     "time": "O(L²) per insert, O(L) per lookup, O(N·L²) for N calls",
+     "space": "O(N·L²)",
+     "why": "A lookup now hashes one string of up to `L` letters, so it is `O(L)` on average and no longer depends on `N`. The price is paid on insert: the prefixes have lengths 1, 2, ..., `L`, and each is copied and hashed, which is about `L²/2` letters. All those copies are stored, so the space is `O(N·L²)` when the words share little.",
+     "test": "import random\n\nt = Trie()\nt.insert(\"apple\")\nassert t.search(\"apple\") is True\nassert t.search(\"app\") is False\nassert t.starts_with(\"app\") is True\nt.insert(\"app\")\nassert t.search(\"app\") is True\nassert t.search(\"apples\") is False\nassert t.starts_with(\"apples\") is False\nassert t.starts_with(\"b\") is False\nt.insert(\"app\")\nassert t.search(\"app\") is True and t.search(\"apple\") is True\nassert Trie().search(\"a\") is False\nassert Trie().starts_with(\"a\") is False\n\n_rng = random.Random(1)\nfor _ in range(60):\n    t, _seen = Trie(), []\n    for _ in range(60):\n        w = \"\".join(_rng.choices(\"abc\", k=_rng.randint(1, 5)))\n        kind = _rng.randint(0, 2)\n        if kind == 0:\n            t.insert(w)\n            _seen.append(w)\n        elif kind == 1:\n            assert t.search(w) is (w in _seen)\n        else:\n            assert t.starts_with(w) is any(\n                x[:len(w)] == w for x in _seen)"
+    },
+    {
+     "name": "Trie of nodes",
+     "idea": "Store each prefix as a node instead of a separate string. A node keeps a dictionary of children and an `is_end` mark. A helper follows the letters and returns the node reached or `None`; `search` then checks the mark, while `starts_with` only needs the node to exist.",
+     "code": "class Node:\n    def __init__(self):\n        self.kids = {}        # letter -> Node\n        self.is_end = False   # a word stops here\n\nclass Trie:\n    def __init__(self):\n        self.root = Node()\n\n    def insert(self, word):\n        node = self.root\n        for c in word:\n            if c not in node.kids:\n                node.kids[c] = Node()\n            node = node.kids[c]\n        node.is_end = True\n\n    def _walk(self, text):\n        node = self.root\n        for c in text:\n            node = node.kids.get(c)\n            if node is None:\n                return None\n        return node\n\n    def search(self, word):\n        node = self._walk(word)\n        return node is not None and node.is_end\n\n    def starts_with(self, prefix):\n        return self._walk(prefix) is not None",
+     "time": "O(L) per call, O(N·L) for N calls",
+     "space": "O(N·L)",
+     "why": "Every method does one dictionary step per letter, so `O(L)` (on average, as for any dictionary). An insert no longer copies prefixes: the prefix of length `i + 1` is the prefix of length `i` plus one node, which is what saves the extra factor `L` in both time and space. In the worst case, when no beginnings are shared, every letter of every word has its own node: `O(N·L)`.",
+     "test": "import random\n\nt = Trie()\nt.insert(\"apple\")\nassert t.search(\"apple\") is True\nassert t.search(\"app\") is False\nassert t.starts_with(\"app\") is True\nt.insert(\"app\")\nassert t.search(\"app\") is True\nassert t.search(\"apples\") is False\nassert t.starts_with(\"apples\") is False\nassert t.starts_with(\"b\") is False\nt.insert(\"app\")\nassert t.search(\"app\") is True and t.search(\"apple\") is True\nassert Trie().search(\"a\") is False\nassert Trie().starts_with(\"a\") is False\n\n_rng = random.Random(1)\nfor _ in range(60):\n    t, _seen = Trie(), []\n    for _ in range(60):\n        w = \"\".join(_rng.choices(\"abc\", k=_rng.randint(1, 5)))\n        kind = _rng.randint(0, 2)\n        if kind == 0:\n            t.insert(w)\n            _seen.append(w)\n        elif kind == 1:\n            assert t.search(w) is (w in _seen)\n        else:\n            assert t.starts_with(w) is any(\n                x[:len(w)] == w for x in _seen)"
+    }
+   ],
+   "takeaway": "A trie turns a question about many words into one walk as long as the text you ask about.",
+   "bench": "def bench(N, L):\n    \"\"\"N: number of words, L: length of each word; N inserts, N searches and N prefix checks are measured together\"\"\"\n    abc = \"abcdefghijklmnopqrstuvwxyz\"\n    far = [\"\".join(random.choices(abc, k=L)) for _ in range(N)]\n    t = min(L, 4)\n    near = [\"a\" * (L - t) + \"\".join(random.choices(abc, k=t))\n            for _ in range(N)]\n\n    def run(words):\n        t = Trie()\n        for w in words:\n            t.insert(w)\n        for w in words:\n            t.search(w)\n            t.starts_with(w)\n\n    return [lambda: run(far), lambda: run(near)]"
+  },
+  {
+   "t": "drill",
+   "lvl": "medium",
+   "title": "Trie implementation with counts and erase",
+   "tag": "trie with counters",
+   "stmt": "Write a class `Trie` that can hold the same word several times. `insert(word)` adds one copy. `count_words_equal_to(word)` returns how many copies of `word` are stored. `count_words_starting_with(prefix)` returns how many stored words begin with `prefix`, counting every copy. `erase(word)` removes **one** copy, and does nothing if the word is not stored. Words and prefixes are non-empty and use only the letters `a` to `z`. In the costs, `N` is the number of words inserted and `L` is the length of the longest one.",
+   "ex": "insert(\"car\"), insert(\"car\"), insert(\"cart\")\ncount_words_equal_to(\"car\")  ->  2, count_words_starting_with(\"ca\")  ->  3\nerase(\"car\"), count_words_equal_to(\"car\")  ->  1",
+   "hint": "Let each node remember how many stored words pass through it. Which nodes change when a word is added or removed?",
+   "approaches": [
+    {
+     "name": "List of words",
+     "idea": "Keep all copies in a list and scan it for every question.",
+     "code": "class Trie:\n    def __init__(self):\n        self.words = []\n\n    def insert(self, word):\n        self.words.append(word)\n\n    def count_words_equal_to(self, word):\n        return self.words.count(word)\n\n    def count_words_starting_with(self, prefix):\n        return sum(w.startswith(prefix) for w in self.words)\n\n    def erase(self, word):\n        if word in self.words:\n            self.words.remove(word)",
+     "time": "O(N·L) per count or erase, O(N²·L) for N calls",
+     "space": "O(N)",
+     "why": "An insert is `O(1)`. Each count compares the text with all `N` words, at up to `L` letters a time. An erase searches the list in the same way and then shifts the later items along, which is another `O(N)`. Only references to the words are stored.",
+     "test": "import random\n\nt = Trie()\nt.insert(\"car\")\nt.insert(\"car\")\nt.insert(\"cart\")\nassert t.count_words_equal_to(\"car\") == 2\nassert t.count_words_starting_with(\"ca\") == 3\nassert t.count_words_equal_to(\"ca\") == 0\nt.erase(\"car\")\nassert t.count_words_equal_to(\"car\") == 1\nassert t.count_words_starting_with(\"car\") == 2\nt.erase(\"ca\")\nt.erase(\"carts\")\nt.erase(\"dog\")\nassert t.count_words_starting_with(\"c\") == 2\nt.erase(\"car\")\nassert t.count_words_equal_to(\"car\") == 0\nassert t.count_words_equal_to(\"cart\") == 1\nt.erase(\"cart\")\nt.erase(\"cart\")\nassert t.count_words_starting_with(\"c\") == 0\nt.insert(\"car\")\nassert t.count_words_starting_with(\"c\") == 1\nassert Trie().count_words_equal_to(\"a\") == 0\n\n_rng = random.Random(1)\nfor _ in range(60):\n    t, _have = Trie(), []\n    for _ in range(80):\n        w = \"\".join(_rng.choices(\"ab\", k=_rng.randint(1, 4)))\n        kind = _rng.randint(0, 3)\n        if kind == 0:\n            t.insert(w)\n            _have.append(w)\n        elif kind == 1:\n            t.erase(w)\n            if w in _have:\n                _have.remove(w)\n        elif kind == 2:\n            assert t.count_words_equal_to(w) == sum(\n                x == w for x in _have)\n        else:\n            assert t.count_words_starting_with(w) == sum(\n                x[:len(w)] == w for x in _have)"
+    },
+    {
+     "name": "Two dictionaries of counts",
+     "idea": "Keep one dictionary from word to number of copies, and another from prefix to number of words that have it. Insert adds 1 to every prefix of the word, and erase subtracts 1.",
+     "code": "from collections import defaultdict\n\nclass Trie:\n    def __init__(self):\n        self.equal = defaultdict(int)\n        self.start = defaultdict(int)\n\n    def _change(self, word, by):\n        self.equal[word] += by\n        for i in range(1, len(word) + 1):\n            prefix = word[:i]\n            self.start[prefix] += by\n            if self.start[prefix] == 0:\n                del self.start[prefix]\n        if self.equal[word] == 0:\n            del self.equal[word]\n\n    def insert(self, word):\n        self._change(word, 1)\n\n    def count_words_equal_to(self, word):\n        return self.equal.get(word, 0)\n\n    def count_words_starting_with(self, prefix):\n        return self.start.get(prefix, 0)\n\n    def erase(self, word):\n        if word in self.equal:\n            self._change(word, -1)",
+     "time": "O(L²) per insert or erase, O(L) per count, O(N·L²) for N calls",
+     "space": "O(N·L²)",
+     "why": "A count hashes one string, `O(L)` on average, so the scan over `N` words is gone. An insert or an erase builds all `L` prefixes as new strings, and their lengths add up to about `L²/2`. With few shared beginnings all of those strings are stored as keys: `O(N·L²)` letters.",
+     "test": "import random\n\nt = Trie()\nt.insert(\"car\")\nt.insert(\"car\")\nt.insert(\"cart\")\nassert t.count_words_equal_to(\"car\") == 2\nassert t.count_words_starting_with(\"ca\") == 3\nassert t.count_words_equal_to(\"ca\") == 0\nt.erase(\"car\")\nassert t.count_words_equal_to(\"car\") == 1\nassert t.count_words_starting_with(\"car\") == 2\nt.erase(\"ca\")\nt.erase(\"carts\")\nt.erase(\"dog\")\nassert t.count_words_starting_with(\"c\") == 2\nt.erase(\"car\")\nassert t.count_words_equal_to(\"car\") == 0\nassert t.count_words_equal_to(\"cart\") == 1\nt.erase(\"cart\")\nt.erase(\"cart\")\nassert t.count_words_starting_with(\"c\") == 0\nt.insert(\"car\")\nassert t.count_words_starting_with(\"c\") == 1\nassert Trie().count_words_equal_to(\"a\") == 0\n\n_rng = random.Random(1)\nfor _ in range(60):\n    t, _have = Trie(), []\n    for _ in range(80):\n        w = \"\".join(_rng.choices(\"ab\", k=_rng.randint(1, 4)))\n        kind = _rng.randint(0, 3)\n        if kind == 0:\n            t.insert(w)\n            _have.append(w)\n        elif kind == 1:\n            t.erase(w)\n            if w in _have:\n                _have.remove(w)\n        elif kind == 2:\n            assert t.count_words_equal_to(w) == sum(\n                x == w for x in _have)\n        else:\n            assert t.count_words_starting_with(w) == sum(\n                x[:len(w)] == w for x in _have)"
+    },
+    {
+     "name": "Trie with two counters",
+     "idea": "Give each node `passing` and `ends`. Insert adds 1 to `passing` on the whole path and 1 to `ends` at the last node. A count is a walk and one read. For erase, first make sure the word is stored, then walk down subtracting; as soon as a child's `passing` reaches 0, cut that child off and stop, because the rest of the branch belonged only to this word.",
+     "code": "class Node:\n    def __init__(self):\n        self.kids = {}\n        self.passing = 0   # words through this node\n        self.ends = 0      # copies that stop here\n\nclass Trie:\n    def __init__(self):\n        self.root = Node()\n\n    def insert(self, word):\n        node = self.root\n        for c in word:\n            if c not in node.kids:\n                node.kids[c] = Node()\n            node = node.kids[c]\n            node.passing += 1\n        node.ends += 1\n\n    def _walk(self, text):\n        node = self.root\n        for c in text:\n            node = node.kids.get(c)\n            if node is None:\n                return None\n        return node\n\n    def count_words_equal_to(self, word):\n        node = self._walk(word)\n        return node.ends if node else 0\n\n    def count_words_starting_with(self, prefix):\n        node = self._walk(prefix)\n        return node.passing if node else 0\n\n    def erase(self, word):\n        if self.count_words_equal_to(word) == 0:\n            return\n        node = self.root\n        for c in word:\n            kid = node.kids[c]\n            kid.passing -= 1\n            if kid.passing == 0:\n                del node.kids[c]   # unused branch\n                return\n            node = kid\n        node.ends -= 1",
+     "time": "O(L) per call, O(N·L) for N calls",
+     "space": "O(N·L)",
+     "why": "Each method makes one walk of at most `L` steps (erase makes two: the check and the update), with constant work per step. Prefixes are nodes rather than copied strings, which removes the extra factor `L` from both time and space. There is at most one node per stored letter, `O(N·L)`, and cutting unused branches keeps it that way after many erases.",
+     "test": "import random\n\nt = Trie()\nt.insert(\"car\")\nt.insert(\"car\")\nt.insert(\"cart\")\nassert t.count_words_equal_to(\"car\") == 2\nassert t.count_words_starting_with(\"ca\") == 3\nassert t.count_words_equal_to(\"ca\") == 0\nt.erase(\"car\")\nassert t.count_words_equal_to(\"car\") == 1\nassert t.count_words_starting_with(\"car\") == 2\nt.erase(\"ca\")\nt.erase(\"carts\")\nt.erase(\"dog\")\nassert t.count_words_starting_with(\"c\") == 2\nt.erase(\"car\")\nassert t.count_words_equal_to(\"car\") == 0\nassert t.count_words_equal_to(\"cart\") == 1\nt.erase(\"cart\")\nt.erase(\"cart\")\nassert t.count_words_starting_with(\"c\") == 0\nt.insert(\"car\")\nassert t.count_words_starting_with(\"c\") == 1\nassert Trie().count_words_equal_to(\"a\") == 0\n\n_rng = random.Random(1)\nfor _ in range(60):\n    t, _have = Trie(), []\n    for _ in range(80):\n        w = \"\".join(_rng.choices(\"ab\", k=_rng.randint(1, 4)))\n        kind = _rng.randint(0, 3)\n        if kind == 0:\n            t.insert(w)\n            _have.append(w)\n        elif kind == 1:\n            t.erase(w)\n            if w in _have:\n                _have.remove(w)\n        elif kind == 2:\n            assert t.count_words_equal_to(w) == sum(\n                x == w for x in _have)\n        else:\n            assert t.count_words_starting_with(w) == sum(\n                x[:len(w)] == w for x in _have)"
+    }
+   ],
+   "takeaway": "A counter kept on every node of the path turns a \"how many below here\" question into a single read.",
+   "bench": "def bench(N, L):\n    \"\"\"N: number of words, L: length of each word; N inserts, N of each count and N erases are measured together\"\"\"\n    abc = \"abcdefghijklmnopqrstuvwxyz\"\n    far = [\"\".join(random.choices(abc, k=L)) for _ in range(N)]\n    t = min(L, 4)\n    near = [\"a\" * (L - t) + \"\".join(random.choices(abc, k=t))\n            for _ in range(N)]\n\n    def run(words):\n        t = Trie()\n        for w in words:\n            t.insert(w)\n        for w in words:\n            t.count_words_equal_to(w)\n            t.count_words_starting_with(w)\n        for w in reversed(words):\n            t.erase(w)\n\n    return [lambda: run(far), lambda: run(near)]"
+  },
+  {
+   "t": "drill",
+   "lvl": "medium",
+   "title": "Longest word with all prefixes",
+   "tag": "trie",
+   "stmt": "Given a list `words` of non-empty lowercase words, call a word **complete** if every one of its prefixes is also in the list. For `ninja` the prefixes are `n`, `ni`, `nin`, `ninj` and `ninja` itself. Write `longest_complete_word(words)` that returns the longest complete word. If several have the same greatest length, return the alphabetically smallest. If there is none, or the list is empty, return `\"\"`. Words may repeat. In the costs, `N` is the number of words and `L` is the length of the longest one.",
+   "ex": "[\"n\", \"ni\", \"nin\", \"ninj\", \"ninja\", \"nil\"]  ->  \"ninja\"\n[\"a\", \"b\", \"ab\", \"ba\", \"bat\"]  ->  \"bat\"\n[\"bc\", \"bcd\"]  ->  \"\"",
+   "hint": "Put all the words in a trie. What must be true of every node on the path of a complete word?",
+   "approaches": [
+    {
+     "name": "Set of words, test every prefix",
+     "idea": "Put the words in a set. For each word, cut out every prefix and look it up. Keep the word if all are present and it beats the best so far: longer, or the same length and alphabetically smaller.",
+     "code": "def longest_complete_word(words):\n    have = set(words)\n    best = \"\"\n    for w in words:\n        if all(w[:i] in have for i in range(1, len(w) + 1)):\n            if len(w) > len(best) or (\n                    len(w) == len(best) and w < best):\n                best = w\n    return best",
+     "time": "O(N·L²)",
+     "space": "O(N + L)",
+     "why": "A word has up to `L` prefixes. Each one is copied and hashed, which costs its length, so a word whose prefixes are all present costs about `L²/2`, and all words together `O(N·L²)`. The set holds references to the `N` words, and only one prefix of up to `L` letters exists at a time.",
+     "test": "import random\n\nassert longest_complete_word([\"n\", \"ni\", \"nin\", \"ninj\", \"ninja\", \"nil\"]) == \"ninja\"\nassert longest_complete_word([\"b\", \"a\", \"ba\", \"ab\"]) == \"ab\"\nassert longest_complete_word([\"bc\", \"bcd\"]) == \"\"\nassert longest_complete_word([\"a\", \"b\", \"ab\", \"ba\", \"bat\"]) == \"bat\"\nassert longest_complete_word([]) == \"\"\nassert longest_complete_word([\"z\", \"q\", \"q\"]) == \"q\"\nassert longest_complete_word([\"abc\", \"ab\", \"a\", \"abd\", \"x\"]) == \"abc\"\nassert longest_complete_word([\"abd\", \"ab\", \"a\", \"abc\", \"x\"]) == \"abc\"\nassert longest_complete_word([\"a\" * i for i in range(1, 60)]) == \"a\" * 59\n\ndef _brute(words):\n    good = [w for w in words\n            if all(w[:i] in words for i in range(1, len(w) + 1))]\n    return min(good, key=lambda w: (-len(w), w), default=\"\")\n\n_rng = random.Random(1)\nfor _ in range(400):\n    ws = [\"\".join(_rng.choices(\"ab\", k=_rng.randint(1, 5)))\n          for _ in range(_rng.randint(0, 25))]\n    before = list(ws)\n    assert longest_complete_word(ws) == _brute(before)"
+    },
+    {
+     "name": "Sort, then build up",
+     "idea": "Sort the words. A prefix always comes before the longer words that start with it, so when you reach a word, its prefixes have already been judged. A word is complete if it has one letter, or if the word without its last letter is complete. Equal lengths appear in alphabetical order, so replacing the best only when a word is **strictly longer** handles ties.",
+     "code": "def longest_complete_word(words):\n    complete = set()\n    best = \"\"\n    for w in sorted(words):\n        if len(w) == 1 or w[:-1] in complete:\n            complete.add(w)\n            if len(w) > len(best):\n                best = w\n    return best",
+     "time": "O(N·L·log N)",
+     "space": "O(N + L)",
+     "why": "Each word now needs one lookup instead of `L`, because one shorter answer stands for all the shorter prefixes: `O(L)` per word. The sort becomes the main cost: about `N log N` comparisons, each reading up to `L` letters. The sorted copy and the set hold references, and one slice of up to `L` letters exists at a time.",
+     "test": "import random\n\nassert longest_complete_word([\"n\", \"ni\", \"nin\", \"ninj\", \"ninja\", \"nil\"]) == \"ninja\"\nassert longest_complete_word([\"b\", \"a\", \"ba\", \"ab\"]) == \"ab\"\nassert longest_complete_word([\"bc\", \"bcd\"]) == \"\"\nassert longest_complete_word([\"a\", \"b\", \"ab\", \"ba\", \"bat\"]) == \"bat\"\nassert longest_complete_word([]) == \"\"\nassert longest_complete_word([\"z\", \"q\", \"q\"]) == \"q\"\nassert longest_complete_word([\"abc\", \"ab\", \"a\", \"abd\", \"x\"]) == \"abc\"\nassert longest_complete_word([\"abd\", \"ab\", \"a\", \"abc\", \"x\"]) == \"abc\"\nassert longest_complete_word([\"a\" * i for i in range(1, 60)]) == \"a\" * 59\n\ndef _brute(words):\n    good = [w for w in words\n            if all(w[:i] in words for i in range(1, len(w) + 1))]\n    return min(good, key=lambda w: (-len(w), w), default=\"\")\n\n_rng = random.Random(1)\nfor _ in range(400):\n    ws = [\"\".join(_rng.choices(\"ab\", k=_rng.randint(1, 5)))\n          for _ in range(_rng.randint(0, 25))]\n    before = list(ws)\n    assert longest_complete_word(ws) == _brute(before)"
+    },
+    {
+     "name": "Trie walk",
+     "idea": "Insert every word and mark its last node. Then walk each word once more: it is complete exactly when **every** node on its path carries an end mark. Compare with the best as before.",
+     "code": "def longest_complete_word(words):\n    root = {}\n    for w in words:\n        node = root\n        for c in w:\n            node = node.setdefault(c, {})\n        node[\"end\"] = True    # no clash: keys are 1 letter\n\n    def complete(w):\n        node = root\n        for c in w:\n            node = node[c]\n            if \"end\" not in node:\n                return False\n        return True\n\n    best = \"\"\n    for w in words:\n        if len(w) > len(best) or (\n                len(w) == len(best) and w < best):\n            if complete(w):\n                best = w\n    return best",
+     "time": "O(N·L)",
+     "space": "O(N·L)",
+     "why": "Inserting takes one step per letter, and so does checking, because moving to the next prefix is one step down rather than a new string. Comparing a word with the best reads at most `L` letters. That gives `O(N·L)`, without the `log N` of sorting. The price is memory: up to one node per letter when the words share little.",
+     "test": "import random\n\nassert longest_complete_word([\"n\", \"ni\", \"nin\", \"ninj\", \"ninja\", \"nil\"]) == \"ninja\"\nassert longest_complete_word([\"b\", \"a\", \"ba\", \"ab\"]) == \"ab\"\nassert longest_complete_word([\"bc\", \"bcd\"]) == \"\"\nassert longest_complete_word([\"a\", \"b\", \"ab\", \"ba\", \"bat\"]) == \"bat\"\nassert longest_complete_word([]) == \"\"\nassert longest_complete_word([\"z\", \"q\", \"q\"]) == \"q\"\nassert longest_complete_word([\"abc\", \"ab\", \"a\", \"abd\", \"x\"]) == \"abc\"\nassert longest_complete_word([\"abd\", \"ab\", \"a\", \"abc\", \"x\"]) == \"abc\"\nassert longest_complete_word([\"a\" * i for i in range(1, 60)]) == \"a\" * 59\n\ndef _brute(words):\n    good = [w for w in words\n            if all(w[:i] in words for i in range(1, len(w) + 1))]\n    return min(good, key=lambda w: (-len(w), w), default=\"\")\n\n_rng = random.Random(1)\nfor _ in range(400):\n    ws = [\"\".join(_rng.choices(\"ab\", k=_rng.randint(1, 5)))\n          for _ in range(_rng.randint(0, 25))]\n    before = list(ws)\n    assert longest_complete_word(ws) == _brute(before)"
+    }
+   ],
+   "takeaway": "When a rule must hold for every prefix, a single walk down the trie checks all the prefixes at once.",
+   "bench": "def bench(N, L):\n    \"\"\"N: number of words, L: length of the longest word (at most a quarter of N, so that all its prefixes fit in the list)\"\"\"\n    if 4 * L > N:\n        return None\n    abc = \"abcdefghijklmnopqrstuvwxyz\"\n    base = \"\".join(random.choices(abc, k=L))\n    # Long words with every prefix present, then words that\n    # share nothing, then the prefixes, then filler.\n    words = [base[:L - 1] + abc[-1 - i % 26] for i in range(N // 4)]\n    for _ in range(N // 4 - L // 2):\n        words.append(\"\".join(random.choices(abc, k=L)))\n    words += [base[:i + 1] for i in range(L)]\n    words += [base[0]] * (N - len(words))\n    return lambda: longest_complete_word(words)"
+  },
+  {
+   "t": "drill",
+   "lvl": "medium",
+   "title": "Number of distinct substrings in a string",
+   "tag": "suffix trie",
+   "stmt": "Given a string `s` of lowercase letters, write `count_distinct_substrings(s)` that returns how many **different** substrings it has. A substring is an unbroken piece of the string. The **empty string counts** as one substring, so the answer for `\"\"` is 1. In the costs, `n` is the length of `s`.",
+   "ex": "\"aba\"  ->  6   (\"\", a, b, ab, ba, aba)\n\"aaa\"  ->  4   (\"\", a, aa, aaa)\n\"\"  ->  1",
+   "hint": "Every substring is a prefix of some suffix. What does each node of a trie holding all the suffixes stand for?",
+   "approaches": [
+    {
+     "name": "Set of all slices",
+     "idea": "Cut out every substring with two loops and put it in a set. The set removes the repeats. Add 1 for the empty string.",
+     "code": "def count_distinct_substrings(s):\n    n = len(s)\n    seen = set()\n    for i in range(n):\n        for j in range(i + 1, n + 1):\n            seen.add(s[i:j])\n    return len(seen) + 1",
+     "time": "O(n³)",
+     "space": "O(n³)",
+     "why": "There are `n(n + 1)/2` slices, and their average length is about `n/3`. Copying and hashing a slice costs its length, so the total is about `n³/6` letters. If most substrings are different, the set keeps all those copies, so the space is `O(n³)` as well.",
+     "test": "import random\n\nassert count_distinct_substrings(\"aba\") == 6\nassert count_distinct_substrings(\"aaa\") == 4\nassert count_distinct_substrings(\"\") == 1\nassert count_distinct_substrings(\"a\") == 2\nassert count_distinct_substrings(\"ab\") == 4\nassert count_distinct_substrings(\"ababa\") == 10\nassert count_distinct_substrings(\"abcdefghij\") == 56\nassert count_distinct_substrings(\"a\" * 60) == 61\n\ndef _brute(s):\n    # For each length, count starts whose piece is new.\n    total = 1\n    for size in range(1, len(s) + 1):\n        pieces = [s[i:i + size] for i in range(len(s) - size + 1)]\n        total += sum(x not in pieces[:i] for i, x in enumerate(pieces))\n    return total\n\n_rng = random.Random(1)\nfor _ in range(150):\n    t = \"\".join(_rng.choices(\"abc\", k=_rng.randint(0, 14)))\n    assert count_distinct_substrings(t) == _brute(t)"
+    },
+    {
+     "name": "Trie of all suffixes",
+     "idea": "Insert the suffix starting at each position into a trie made of nested dictionaries. Each time a letter is missing, create a node and count it: that is a substring never seen before. If the node is already there, the substring is a repeat.",
+     "code": "def count_distinct_substrings(s):\n    root = {}\n    count = 1                  # the empty string\n    for i in range(len(s)):\n        node = root\n        for j in range(i, len(s)):\n            c = s[j]\n            if c not in node:\n                node[c] = {}   # s[i:j + 1] is new\n                count += 1\n            node = node[c]\n    return count",
+     "time": "O(n²)",
+     "space": "O(n²)",
+     "why": "The two loops visit each pair `(i, j)` once with a constant amount of work, because going from `s[i:j]` to `s[i:j + 1]` is one step down instead of a fresh copy. That removes a factor of `n` from the time. Each distinct substring is one node instead of a full string, so the space drops to at most `n(n + 1)/2` nodes.",
+     "test": "import random\n\nassert count_distinct_substrings(\"aba\") == 6\nassert count_distinct_substrings(\"aaa\") == 4\nassert count_distinct_substrings(\"\") == 1\nassert count_distinct_substrings(\"a\") == 2\nassert count_distinct_substrings(\"ab\") == 4\nassert count_distinct_substrings(\"ababa\") == 10\nassert count_distinct_substrings(\"abcdefghij\") == 56\nassert count_distinct_substrings(\"a\" * 60) == 61\n\ndef _brute(s):\n    # For each length, count starts whose piece is new.\n    total = 1\n    for size in range(1, len(s) + 1):\n        pieces = [s[i:i + size] for i in range(len(s) - size + 1)]\n        total += sum(x not in pieces[:i] for i, x in enumerate(pieces))\n    return total\n\n_rng = random.Random(1)\nfor _ in range(150):\n    t = \"\".join(_rng.choices(\"abc\", k=_rng.randint(0, 14)))\n    assert count_distinct_substrings(t) == _brute(t)"
+    }
+   ],
+   "takeaway": "In a trie of all suffixes each node is one distinct substring, so counting nodes counts substrings.",
+   "bench": "def bench(n):\n    \"\"\"n: length of s\"\"\"\n    abc = \"abcdefghijklmnopqrstuvwxyz\"\n    s = \"\".join(random.choices(abc, k=n))\n    return lambda: count_distinct_substrings(s)"
+  },
+  {
+   "t": "drill",
+   "lvl": "hard",
+   "title": "Maximum XOR of two numbers in an array",
+   "tag": "binary trie",
+   "stmt": "Given a list `nums` with at least one whole number, each from 0 up to `2 ** 31 - 1`, write `find_maximum_xor(nums)` that returns the largest value of `nums[i] ^ nums[j]` over all pairs of positions. You may take `i == j`, so a list with one number gives 0. In the costs, `n` is the length of `nums`.",
+   "ex": "[3, 10, 5, 25, 2, 8]  ->  28   (5 ^ 25)\n[8, 1, 2]  ->  10   (8 ^ 2)\n[7]  ->  0",
+   "hint": "Decide the answer from the highest bit down. For one number `x`, which bit would you like its partner to have at each level?",
+   "approaches": [
+    {
+     "name": "Every pair",
+     "idea": "Try all pairs and keep the largest XOR.",
+     "code": "def find_maximum_xor(nums):\n    best = 0\n    for i in range(len(nums)):\n        for j in range(i + 1, len(nums)):\n            best = max(best, nums[i] ^ nums[j])\n    return best",
+     "time": "O(n²)",
+     "space": "O(1)",
+     "why": "There are `n(n - 1)/2` pairs, each with one XOR and one comparison. Only the best value is stored.",
+     "test": "import random\n\nassert find_maximum_xor([3, 10, 5, 25, 2, 8]) == 28\nassert find_maximum_xor([8, 1, 2]) == 10\nassert find_maximum_xor([7]) == 0\nassert find_maximum_xor([0, 0]) == 0\nassert find_maximum_xor([4, 4, 4]) == 0\nassert find_maximum_xor([0, 2 ** 31 - 1]) == 2 ** 31 - 1\nassert find_maximum_xor([2 ** 30, 2 ** 30 + 1]) == 1\nassert find_maximum_xor([14, 70, 53, 83, 49, 91, 36, 80, 92, 51, 66, 70]) == 127\n\ndef _brute(a):\n    return max(x ^ y for x in a for y in a)\n\n_rng = random.Random(1)\nfor _ in range(120):\n    top = _rng.choice([3, 15, 1000, 2 ** 31 - 1])\n    a = [_rng.randint(0, top) for _ in range(_rng.randint(1, 20))]\n    assert find_maximum_xor(a) == _brute(a)"
+    },
+    {
+     "name": "Binary trie",
+     "idea": "Put every number in a binary trie, 31 bits each, highest bit first. Then, for each number, walk down choosing the opposite bit whenever that child exists. Each such step sets that bit of the result. The best result over all numbers is the answer.",
+     "code": "def find_maximum_xor(nums):\n    root = [None, None]\n    for v in nums:\n        node = root\n        for i in range(30, -1, -1):\n            bit = (v >> i) & 1\n            if node[bit] is None:\n                node[bit] = [None, None]\n            node = node[bit]\n\n    best = 0\n    for x in nums:\n        node, result = root, 0\n        for i in range(30, -1, -1):\n            want = 1 - ((x >> i) & 1)\n            if node[want] is not None:\n                result |= 1 << i\n                node = node[want]\n            else:\n                node = node[1 - want]\n        best = max(best, result)\n    return best",
+     "time": "O(31n), which is O(n)",
+     "space": "O(31n), which is O(n)",
+     "why": "Inserting a number and finding its best partner are both walks of exactly 31 steps, so the inner loop over all the other numbers is gone. The work is `62n` steps in all, which grows in step with `n` because the width is fixed by the limits. The trie holds at most 31 nodes per number.",
+     "test": "import random\n\nassert find_maximum_xor([3, 10, 5, 25, 2, 8]) == 28\nassert find_maximum_xor([8, 1, 2]) == 10\nassert find_maximum_xor([7]) == 0\nassert find_maximum_xor([0, 0]) == 0\nassert find_maximum_xor([4, 4, 4]) == 0\nassert find_maximum_xor([0, 2 ** 31 - 1]) == 2 ** 31 - 1\nassert find_maximum_xor([2 ** 30, 2 ** 30 + 1]) == 1\nassert find_maximum_xor([14, 70, 53, 83, 49, 91, 36, 80, 92, 51, 66, 70]) == 127\n\ndef _brute(a):\n    return max(x ^ y for x in a for y in a)\n\n_rng = random.Random(1)\nfor _ in range(120):\n    top = _rng.choice([3, 15, 1000, 2 ** 31 - 1])\n    a = [_rng.randint(0, top) for _ in range(_rng.randint(1, 20))]\n    assert find_maximum_xor(a) == _brute(a)"
+    },
+    {
+     "name": "Set of top parts",
+     "idea": "Build the answer itself bit by bit. Suppose the best possible top part so far is `best`. Hope that the next bit can be 1, giving `goal`. Put the top parts `v >> i` of all numbers in a set. Two of them XOR to `goal` exactly when, for some `p` in the set, `p ^ goal` is in the set too, because XOR undoes itself. If so, the bit is 1; if not, it has to be 0.",
+     "code": "def find_maximum_xor(nums):\n    best = 0\n    for i in range(30, -1, -1):\n        tops = {v >> i for v in nums}\n        goal = (best << 1) | 1     # hope for a 1 here\n        if any((p ^ goal) in tops for p in tops):\n            best = goal\n        else:\n            best = goal - 1        # this bit must be 0\n    return best",
+     "time": "O(31n), which is O(n)",
+     "space": "O(n)",
+     "why": "Each of the 31 rounds builds a set from `n` numbers and does at most `n` lookups, each `O(1)` on average, so the growth is the same as for the trie. Only one set of at most `n` numbers is alive at a time, instead of up to 31 nodes per number, so this uses much less memory. The trie is still worth knowing: it can answer about one given `x` at a time, which the next problem needs and this method cannot do.",
+     "test": "import random\n\nassert find_maximum_xor([3, 10, 5, 25, 2, 8]) == 28\nassert find_maximum_xor([8, 1, 2]) == 10\nassert find_maximum_xor([7]) == 0\nassert find_maximum_xor([0, 0]) == 0\nassert find_maximum_xor([4, 4, 4]) == 0\nassert find_maximum_xor([0, 2 ** 31 - 1]) == 2 ** 31 - 1\nassert find_maximum_xor([2 ** 30, 2 ** 30 + 1]) == 1\nassert find_maximum_xor([14, 70, 53, 83, 49, 91, 36, 80, 92, 51, 66, 70]) == 127\n\ndef _brute(a):\n    return max(x ^ y for x in a for y in a)\n\n_rng = random.Random(1)\nfor _ in range(120):\n    top = _rng.choice([3, 15, 1000, 2 ** 31 - 1])\n    a = [_rng.randint(0, top) for _ in range(_rng.randint(1, 20))]\n    assert find_maximum_xor(a) == _brute(a)"
+    }
+   ],
+   "takeaway": "Build the best XOR from the highest bit down: one high bit is worth more than all the lower ones together.",
+   "bench": "def bench(n):\n    \"\"\"n: length of nums; every number fits in 31 bits, so the bit count is a constant\"\"\"\n    nums = [2 ** 30 + i for i in range(n)]\n    random.shuffle(nums)\n    return lambda: find_maximum_xor(nums)"
+  },
+  {
+   "t": "drill",
+   "lvl": "hard",
+   "title": "Maximum XOR with an element from an array",
+   "tag": "binary trie",
+   "stmt": "You are given a list `nums` and a list `queries` of pairs `(x, m)`. For each query, find the largest value of `x ^ v` over all `v` in `nums` with `v <= m`. If no number in `nums` is at most `m`, the answer for that query is `-1`. Write `max_xor_queries(nums, queries)` that returns the answers in the order of the queries. All numbers are from 0 up to `2 ** 31 - 1`, and either list may be empty. In the costs, `n` is the length of `nums` and `q` is the number of queries.",
+   "ex": "nums = [0, 1, 2, 3, 4], queries = [(3, 1), (1, 3), (5, 6)]  ->  [3, 3, 7]\nnums = [5, 2, 4, 6, 3], queries = [(12, 4), (8, 1)]  ->  [15, -1]",
+   "hint": "The opposite-bit walk still works if you only step into branches that contain an allowed value. What single number per node would tell you that?",
+   "approaches": [
+    {
+     "name": "Scan for every query",
+     "idea": "For each query, go through all the numbers, skip those above the limit and keep the best XOR.",
+     "code": "def max_xor_queries(nums, queries):\n    out = []\n    for x, m in queries:\n        best = -1\n        for v in nums:\n            if v <= m:\n                best = max(best, x ^ v)\n        out.append(best)\n    return out",
+     "time": "O(n·q)",
+     "space": "O(q)",
+     "why": "Every one of the `q` queries looks at all `n` numbers. The returned list holds `q` answers; besides that only a few variables are used, `O(1)`.",
+     "test": "import random\n\nassert max_xor_queries([0, 1, 2, 3, 4], [(3, 1), (1, 3), (5, 6)]) == [3, 3, 7]\nassert max_xor_queries([5, 2, 4, 6, 3], [(12, 4), (8, 1)]) == [15, -1]\nassert max_xor_queries([7], [(7, 7), (0, 6), (0, 7)]) == [0, -1, 7]\nassert max_xor_queries([], [(1, 5)]) == [-1]\nassert max_xor_queries([1, 2], []) == []\nassert max_xor_queries([0], [(0, 0)]) == [0]\nassert max_xor_queries([4, 4, 4], [(1, 4), (1, 3)]) == [5, -1]\n_big = 2 ** 31 - 1\nassert max_xor_queries([0, _big], [(0, _big), (_big, _big - 1)]) == [_big, _big]\n\n_rng = random.Random(1)\nfor _ in range(100):\n    top = _rng.choice([7, 63, 1000, _big])\n    a = [_rng.randint(0, top) for _ in range(_rng.randint(0, 12))]\n    qs = [(_rng.randint(0, top), _rng.randint(0, top))\n          for _ in range(_rng.randint(0, 10))]\n    want = [max((x ^ v for v in a if v <= m), default=-1)\n            for x, m in qs]\n    assert max_xor_queries(list(a), list(qs)) == want"
+    },
+    {
+     "name": "Sort the queries, grow the trie",
+     "idea": "Work offline. Sort the numbers, and handle the queries from the smallest limit to the largest. Before each query, insert the numbers that have just become allowed. Then the trie holds exactly the allowed numbers, and the ordinary opposite-bit walk gives the answer. Store it at the query's original position.",
+     "code": "def max_xor_queries(nums, queries):\n    nums = sorted(nums)\n    order = sorted(range(len(queries)),\n                   key=lambda i: queries[i][1])\n    out = [-1] * len(queries)\n    root = [None, None]\n    added = 0\n    for qi in order:\n        x, m = queries[qi]\n        while added < len(nums) and nums[added] <= m:\n            node = root\n            for i in range(30, -1, -1):\n                bit = (nums[added] >> i) & 1\n                if node[bit] is None:\n                    node[bit] = [None, None]\n                node = node[bit]\n            added += 1\n        if added == 0:\n            continue          # nothing allowed: stays -1\n        node, best = root, 0\n        for i in range(30, -1, -1):\n            want = 1 - ((x >> i) & 1)\n            if node[want] is not None:\n                best |= 1 << i\n                node = node[want]\n            else:\n                node = node[1 - want]\n        out[qi] = best\n    return out",
+     "time": "O(n log n + q log q)",
+     "space": "O(n + q)",
+     "why": "Each number is inserted once and each query is one walk, 31 steps each, so that part is `31(n + q)` steps, which is `O(n + q)`. The two sorts cost `O(n log n + q log q)`, and that is what grows fastest. The `n·q` product is gone because the trie is never rebuilt. It holds up to `31n` nodes, and the sorted copies and the list of answers add `O(n + q)`.",
+     "test": "import random\n\nassert max_xor_queries([0, 1, 2, 3, 4], [(3, 1), (1, 3), (5, 6)]) == [3, 3, 7]\nassert max_xor_queries([5, 2, 4, 6, 3], [(12, 4), (8, 1)]) == [15, -1]\nassert max_xor_queries([7], [(7, 7), (0, 6), (0, 7)]) == [0, -1, 7]\nassert max_xor_queries([], [(1, 5)]) == [-1]\nassert max_xor_queries([1, 2], []) == []\nassert max_xor_queries([0], [(0, 0)]) == [0]\nassert max_xor_queries([4, 4, 4], [(1, 4), (1, 3)]) == [5, -1]\n_big = 2 ** 31 - 1\nassert max_xor_queries([0, _big], [(0, _big), (_big, _big - 1)]) == [_big, _big]\n\n_rng = random.Random(1)\nfor _ in range(100):\n    top = _rng.choice([7, 63, 1000, _big])\n    a = [_rng.randint(0, top) for _ in range(_rng.randint(0, 12))]\n    qs = [(_rng.randint(0, top), _rng.randint(0, top))\n          for _ in range(_rng.randint(0, 10))]\n    want = [max((x ^ v for v in a if v <= m), default=-1)\n            for x, m in qs]\n    assert max_xor_queries(list(a), list(qs)) == want"
+    },
+    {
+     "name": "One trie with the minimum in each node",
+     "idea": "Insert everything at the start, and let each node also keep the smallest number below it. A branch holds an allowed value exactly when its minimum is at most `m`. So take the opposite bit only if that child exists **and** its minimum is at most `m`. Otherwise the other child must hold the allowed value, since the current node has one.",
+     "code": "def max_xor_queries(nums, queries):\n    # node = [child 0, child 1, smallest value below]\n    root = [None, None, float(\"inf\")]\n    for v in nums:\n        node = root\n        node[2] = min(node[2], v)\n        for i in range(30, -1, -1):\n            bit = (v >> i) & 1\n            if node[bit] is None:\n                node[bit] = [None, None, v]\n            node = node[bit]\n            node[2] = min(node[2], v)\n\n    out = []\n    for x, m in queries:\n        if root[2] > m:\n            out.append(-1)\n            continue\n        node, best = root, 0\n        for i in range(30, -1, -1):\n            want = 1 - ((x >> i) & 1)\n            kid = node[want]\n            if kid is not None and kid[2] <= m:\n                best |= 1 << i\n                node = kid\n            else:\n                node = node[1 - want]\n        out.append(best)\n    return out",
+     "time": "O(31·(n + q)), which is O(n + q)",
+     "space": "O(31n + q), which is O(n + q)",
+     "why": "Every insert and every query is one walk of 31 steps with constant work per step, and 31 is fixed by the limits. Nothing is sorted any more, so both `log` factors disappear, and the queries can even arrive one at a time. The trie has at most 31 nodes per number, and each node holds one extra value. The returned list adds `q` answers. Compared with the offline version, the sorted copies are gone.",
+     "test": "import random\n\nassert max_xor_queries([0, 1, 2, 3, 4], [(3, 1), (1, 3), (5, 6)]) == [3, 3, 7]\nassert max_xor_queries([5, 2, 4, 6, 3], [(12, 4), (8, 1)]) == [15, -1]\nassert max_xor_queries([7], [(7, 7), (0, 6), (0, 7)]) == [0, -1, 7]\nassert max_xor_queries([], [(1, 5)]) == [-1]\nassert max_xor_queries([1, 2], []) == []\nassert max_xor_queries([0], [(0, 0)]) == [0]\nassert max_xor_queries([4, 4, 4], [(1, 4), (1, 3)]) == [5, -1]\n_big = 2 ** 31 - 1\nassert max_xor_queries([0, _big], [(0, _big), (_big, _big - 1)]) == [_big, _big]\n\n_rng = random.Random(1)\nfor _ in range(100):\n    top = _rng.choice([7, 63, 1000, _big])\n    a = [_rng.randint(0, top) for _ in range(_rng.randint(0, 12))]\n    qs = [(_rng.randint(0, top), _rng.randint(0, top))\n          for _ in range(_rng.randint(0, 10))]\n    want = [max((x ^ v for v in a if v <= m), default=-1)\n            for x, m in qs]\n    assert max_xor_queries(list(a), list(qs)) == want"
+    }
+   ],
+   "takeaway": "A small summary stored in each node, here the smallest value below it, lets one trie answer questions with different limits.",
+   "bench": "def bench(n, q):\n    \"\"\"n: length of nums, q: number of queries; every number fits in 31 bits, so the bit count is a constant\"\"\"\n    top = 2 ** 31\n    nums = list(range(n))\n    random.shuffle(nums)\n    queries = [(random.randrange(top), random.randrange(n))\n               for _ in range(q)]\n    return lambda: max_xor_queries(nums, queries)"
+  }
+ ]
+}

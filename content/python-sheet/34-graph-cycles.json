@@ -1,0 +1,950 @@
+{
+ "id": "sheet-graph-cycles",
+ "title": "Graphs: cycles, ordering and BFS paths",
+ "blurb": "Cycle checks, two-colouring, topological order, dependencies, shortest paths by BFS and in a DAG, and word ladders.",
+ "blocks": [
+  {
+   "t": "p",
+   "x": "Breadth-first search (BFS) and depth-first search (DFS) do more than visit nodes. By keeping a little extra information during the walk you can tell whether a graph has a cycle, split it into two groups, put tasks in an order that respects what depends on what, and find shortest routes. This section covers those questions. It builds on the previous graph section: adjacency lists, the visited record, both walks, and why a walk costs `O(V + E)`. `V` is the number of nodes, numbered `0` to `V - 1`, and `E` is the number of edges."
+  },
+  {
+   "t": "h",
+   "x": "Cycles in an undirected graph: remember the parent"
+  },
+  {
+   "t": "p",
+   "x": "A **cycle** is a route that leaves a node and comes back to it without using an edge twice. The plan for finding one is simple: walk through the graph, and if you meet a node that is already visited, there must be two routes to it, and two routes make a cycle."
+  },
+  {
+   "t": "p",
+   "x": "There is one catch. In an undirected graph every edge can be walked both ways, so from node 1 you always see the node you have just come from, and it is visited. That is the same edge again, not a second route. So remember each node's **parent**: the node it was first reached from. A visited neighbour means a cycle only if it is **not** the parent."
+  },
+  {
+   "t": "code",
+   "x": "0 --- 1        walk: 0, then 1 (parent 0) and 3 (parent 0),\n|     |              then 2 (parent 1)\n3 --- 2        at 2: neighbour 1 is the parent: ignore it\n               at 2: neighbour 3 is visited, not the parent: cycle"
+  },
+  {
+   "t": "code",
+   "x": "from collections import deque\n\ndef has_cycle(adj):\n    seen = [False] * len(adj)\n    for start in range(len(adj)):      # every component\n        if seen[start]:\n            continue\n        seen[start] = True\n        queue = deque([(start, -1)])   # (node, parent)\n        while queue:\n            node, parent = queue.popleft()\n            for nb in adj[node]:\n                if not seen[nb]:\n                    seen[nb] = True\n                    queue.append((nb, node))\n                elif nb != parent:\n                    return True        # a second route\n    return False\n\nsquare = [[1, 3], [0, 2], [1, 3], [0, 2]]\nline = [[1], [0, 2], [1, 3], [2]]\nprint(has_cycle(square), has_cycle(line))",
+   "out": "True False"
+  },
+  {
+   "t": "p",
+   "x": "**Why it is right.** The edges that first lead to a new node join each component into a tree. If those are all the edges there are, the graph has no cycle. Any further edge joins two nodes that the tree already connects, so it closes a cycle, and it will be seen from one of its ends as a visited neighbour that is not the parent. DFS works with the same test: pass the parent along in the call."
+  },
+  {
+   "t": "p",
+   "x": "The restart loop matters, because the cycle may be in a component you have not reached yet. The cost is one walk: `O(V + E)` time and `O(V)` extra space."
+  },
+  {
+   "t": "guess",
+   "code": "def looks_cyclic(adj, node, seen):\n    seen.add(node)\n    for nb in adj[node]:\n        if nb in seen:\n            return True               # no parent check\n        if looks_cyclic(adj, nb, seen):\n            return True\n    return False\n\nprint(looks_cyclic([[1], [0]], 0, set()))\nprint(looks_cyclic([[]], 0, set()))",
+   "out": "True\nFalse",
+   "why": "The first graph is a single edge between 0 and 1, which is certainly not a cycle. But from 1 the walk sees 0 again, and without the parent check it calls that a second route. Every graph with at least one edge would be reported as cyclic."
+  },
+  {
+   "t": "note",
+   "k": "tip",
+   "x": "Counting also works. A graph without cycles has at most `V - 1` edges, so if `E >= V` there must be a cycle and you can answer at once. More exactly, a graph has no cycle when `E` equals `V` minus the number of components."
+  },
+  {
+   "t": "h",
+   "x": "Two colours: bipartite graphs and odd cycles"
+  },
+  {
+   "t": "p",
+   "x": "A graph is **bipartite** if you can colour every node with one of two colours so that every edge joins two different colours. In other words, the nodes split into two groups, and all the edges run between the groups, none inside. Workers and the jobs they can do form such a graph, and so do pupils and the clubs they belong to."
+  },
+  {
+   "t": "code",
+   "x": "even cycle: works            odd cycle: fails\n\nA --- B                      A --- B\n|     |                       \\   /\nB --- A                         ?      next to both A and B"
+  },
+  {
+   "t": "p",
+   "x": "You never have to guess a colour. Give the start node colour 0. Its neighbours must then be colour 1, their neighbours must be colour 0, and so on: every choice is forced. So walk through the graph and give each new node the opposite colour of the node it was reached from. If you ever see an edge between two nodes of the **same** colour, the forced colouring has failed, and no other one exists. Each component is started separately; which colour it starts with makes no difference."
+  },
+  {
+   "t": "p",
+   "x": "**Odd cycles.** Going round a cycle, the colours must alternate. With an even number of nodes that works out. With an odd number, the last node ends up next to the first with the same colour. So a graph that contains a cycle of odd length is not bipartite. The opposite is true as well: if there is no odd cycle, the colouring never fails. A tree has no cycles at all, so every tree is bipartite."
+  },
+  {
+   "t": "code",
+   "x": "from collections import deque\n\ndef two_colour(adj):\n    colour = [-1] * len(adj)           # -1: no colour yet\n    for start in range(len(adj)):\n        if colour[start] != -1:\n            continue\n        colour[start] = 0\n        queue = deque([start])\n        while queue:\n            node = queue.popleft()\n            for nb in adj[node]:\n                if colour[nb] == -1:\n                    colour[nb] = 1 - colour[node]\n                    queue.append(nb)\n                elif colour[nb] == colour[node]:\n                    return None        # same colour: fails\n    return colour\n\nprint(two_colour([[1, 3], [0, 2], [1, 3], [0, 2]]))\nprint(two_colour([[1, 2], [0, 2], [0, 1]]))",
+   "out": "[0, 1, 0, 1]\nNone",
+   "cap": "A square can be coloured. A triangle, the smallest odd cycle, cannot."
+  },
+  {
+   "t": "p",
+   "x": "No parent check is needed here: the parent always has the other colour, so it never triggers the test. The colour list is also the visited record. The cost is again `O(V + E)` time and `O(V)` space."
+  },
+  {
+   "t": "h",
+   "x": "Directed graphs as dependencies"
+  },
+  {
+   "t": "p",
+   "x": "In a **directed** graph an edge `u -> v` goes one way only. A very common meaning is **dependency**: `u` must be done before `v`. You must put on socks before shoes; a course may require another course; one file of a program may need another to be built first."
+  },
+  {
+   "t": "p",
+   "x": "If the dependencies go round in a circle, the job is impossible: A waits for B, B waits for C, C waits for A. A directed graph with no cycle is called a **directed acyclic graph**, or **DAG**. For a DAG you can always write the nodes in a line so that every edge points forwards, from an earlier node to a later one. Such a line is a **topological order**."
+  },
+  {
+   "t": "code",
+   "x": "0 --> 2 --> 4 --> 5        edges: 0->2  1->2  1->3\n      ^     ^                     2->4  3->4  4->5\n      |     |\n      1 --> 3              one topological order:  0 1 2 3 4 5\n                           another:                1 3 0 2 4 5"
+  },
+  {
+   "t": "p",
+   "x": "There are usually several valid orders, because nodes that do not depend on each other can be swapped. A small function can check any of them: note the position of each node, and test that every edge goes forwards."
+  },
+  {
+   "t": "code",
+   "x": "edges = [(0, 2), (1, 2), (1, 3), (2, 4), (3, 4), (4, 5)]\n\ndef is_topo(order, V, edges):\n    if sorted(order) != list(range(V)):\n        return False                   # each node once\n    place = {node: i for i, node in enumerate(order)}\n    return all(place[u] < place[v] for u, v in edges)\n\nprint(is_topo([0, 1, 2, 3, 4, 5], 6, edges))\nprint(is_topo([1, 3, 0, 2, 4, 5], 6, edges))\nprint(is_topo([0, 2, 1, 3, 4, 5], 6, edges))",
+   "out": "True\nTrue\nFalse",
+   "cap": "The last order puts 2 before 1, but 2 depends on 1."
+  },
+  {
+   "t": "p",
+   "x": "**Why a DAG always has an order.** Every DAG has at least one node with no incoming edge. To see this, start anywhere and keep walking backwards along incoming edges. You can never meet a node twice, because that would be a cycle, so the walk has to stop, and it can only stop at a node with nothing coming in. Put that node first, remove it and its edges, and what is left is a smaller DAG. Repeat."
+  },
+  {
+   "t": "p",
+   "x": "If there is a cycle, no order exists: each node on the cycle would have to come before the next one, and so before itself. The two algorithms below build an order in `O(V + E)`. One works from the back, one from the front."
+  },
+  {
+   "t": "h",
+   "x": "Topological order from DFS finish times"
+  },
+  {
+   "t": "p",
+   "x": "In a DFS a node **finishes** when all the nodes it leads to have been dealt with, that is, when its call is about to return. At that moment everything that must come after it has already finished. So write each node down as it finishes. The list you get is a topological order backwards: turn it round at the end."
+  },
+  {
+   "t": "code",
+   "x": "def topo_dfs(adj):\n    seen = [False] * len(adj)\n    finished = []\n\n    def visit(node):\n        seen[node] = True\n        for nb in adj[node]:\n            if not seen[nb]:\n                visit(nb)\n        finished.append(node)          # all later nodes done\n\n    for start in range(len(adj)):\n        if not seen[start]:\n            visit(start)\n    print(\"finished:\", finished)\n    return finished[::-1]\n\nadj = [[2], [2, 3], [4], [4], [5], []]\nprint(\"order:   \", topo_dfs(adj))",
+   "out": "finished: [5, 4, 2, 0, 3, 1]\norder:    [1, 3, 0, 2, 4, 5]"
+  },
+  {
+   "t": "p",
+   "x": "From 0 the walk goes 0, 2, 4, 5. Node 5 leads nowhere and finishes first, then 4, 2 and 0. Next comes 1, which goes to 3 (2 is already visited); 3 finishes, then 1."
+  },
+  {
+   "t": "note",
+   "k": "why",
+   "x": "Take any edge `u -> v`. When DFS looks at this edge from `u`, either `v` is already finished, or it is visited now and finishes before `u` does. In both cases `v` finishes before `u`, so after turning the list round, `u` comes before `v`. The only other case would be that `v` has started but not finished, which means `v` leads to `u`, and that is a cycle.",
+   "title": "Why it works"
+  },
+  {
+   "t": "note",
+   "k": "gotcha",
+   "x": "Append the node **after** its loop, not before. Appending before gives the visiting order, which is not a topological order in general: with edges `0 -> 2`, `0 -> 1` and `1 -> 2`, visiting from 0 gives 0, 2, 1, although 1 must come before 2."
+  },
+  {
+   "t": "h",
+   "x": "Kahn's algorithm: in-degrees"
+  },
+  {
+   "t": "p",
+   "x": "**Kahn's algorithm** works from the front. The **in-degree** of a node is the number of edges coming into it, which here means the number of things it is still waiting for."
+  },
+  {
+   "t": "ul",
+   "x": [
+    "Count the in-degree of every node.",
+    "Put every node with in-degree 0 in a queue: these wait for nothing.",
+    "Take a node from the queue and write it down. For each node it points to, lower the in-degree by 1, because one of the things it waited for is done. If that makes it 0, add it to the queue.",
+    "Repeat until the queue is empty."
+   ],
+   "ord": true
+  },
+  {
+   "t": "table",
+   "head": [
+    "Take",
+    "In-degrees that drop",
+    "Queue afterwards",
+    "Order so far"
+   ],
+   "rows": [
+    [
+     "start",
+     "",
+     "0, 1",
+     ""
+    ],
+    [
+     "0",
+     "2: 2 to 1",
+     "1",
+     "0"
+    ],
+    [
+     "1",
+     "2: 1 to 0, 3: 1 to 0",
+     "2, 3",
+     "0 1"
+    ],
+    [
+     "2",
+     "4: 2 to 1",
+     "3",
+     "0 1 2"
+    ],
+    [
+     "3",
+     "4: 1 to 0",
+     "4",
+     "0 1 2 3"
+    ],
+    [
+     "4",
+     "5: 1 to 0",
+     "5",
+     "0 1 2 3 4"
+    ],
+    [
+     "5",
+     "none",
+     "empty",
+     "0 1 2 3 4 5"
+    ]
+   ]
+  },
+  {
+   "t": "code",
+   "x": "from collections import deque\n\ndef kahn(V, edges):\n    adj = [[] for _ in range(V)]\n    waits = [0] * V                    # in-degrees\n    for u, v in edges:\n        adj[u].append(v)\n        waits[v] += 1\n    queue = deque(v for v in range(V) if waits[v] == 0)\n    order = []\n    while queue:\n        node = queue.popleft()\n        order.append(node)\n        for nb in adj[node]:\n            waits[nb] -= 1\n            if waits[nb] == 0:\n                queue.append(nb)\n    return order\n\nprint(kahn(6, [(0, 2), (1, 2), (1, 3), (2, 4), (3, 4), (4, 5)]))\nprint(kahn(4, [(0, 1), (1, 2), (2, 1), (2, 3)]))",
+   "out": "[0, 1, 2, 3, 4, 5]\n[0]",
+   "cap": "The second graph has the cycle 1 -> 2 -> 1, so the order comes out too short."
+  },
+  {
+   "t": "p",
+   "x": "**Cost.** Each node enters the queue once and each edge is used once to lower an in-degree, so it takes `O(V + E)` time. The adjacency list, the in-degrees and the queue take `O(V + E)` space. There is no recursion, so no depth limit."
+  },
+  {
+   "t": "p",
+   "x": "**When there is a cycle**, the nodes on it wait for each other for ever: their in-degrees never reach 0 and they never enter the queue. Neither does anything that depends on them. So if the order is shorter than `V`, the graph has a cycle. In the example, 1 and 2 wait for each other, and 3 waits for 2."
+  },
+  {
+   "t": "p",
+   "x": "**One particular order.** A problem may ask for the order that takes the smallest available label each time. Use a heap instead of a queue: it always hands back the smallest node that is ready. Each node is pushed and popped once at `O(log V)`, so the time becomes `O(V log V + E)`."
+  },
+  {
+   "t": "h",
+   "x": "Cycles in a directed graph: three colours or Kahn's count"
+  },
+  {
+   "t": "p",
+   "x": "The undirected test (a visited neighbour that is not the parent) is wrong for directed graphs. In this graph, node 3 is reached twice, but you can never get back to where you started:"
+  },
+  {
+   "t": "code",
+   "x": "    1\n   ^ \\\n  /   v\n 0     3       0->1  0->2  1->3  2->3\n  \\   ^\n   v /\n    2"
+  },
+  {
+   "t": "p",
+   "x": "What matters is whether the visited node is still **on the route you are walking now**. Reaching such a node means you can go round in a circle. Reaching a node that was finished earlier means nothing: everything behind it has been explored already without leading back. So DFS needs three states, often called **colours**:"
+  },
+  {
+   "t": "table",
+   "head": [
+    "State",
+    "Colour",
+    "Meaning",
+    "If you reach it"
+   ],
+   "rows": [
+    [
+     "0",
+     "white",
+     "not visited yet",
+     "go into it"
+    ],
+    [
+     "1",
+     "grey",
+     "started, still on the current route",
+     "**cycle found**"
+    ],
+    [
+     "2",
+     "black",
+     "finished, no cycle behind it",
+     "ignore it"
+    ]
+   ]
+  },
+  {
+   "t": "code",
+   "x": "def has_cycle(adj):\n    state = [0] * len(adj)\n\n    def visit(node):\n        state[node] = 1                # on the route\n        for nb in adj[node]:\n            if state[nb] == 1:\n                return True            # back onto the route\n            if state[nb] == 0 and visit(nb):\n                return True\n        state[node] = 2                # leaves the route\n        return False\n\n    return any(state[v] == 0 and visit(v)\n               for v in range(len(adj)))\n\nprint(has_cycle([[1, 2], [3], [3], []]))\nprint(has_cycle([[1], [2], [0], [0]]))",
+   "out": "False\nTrue",
+   "cap": "The diamond has no cycle. In the second graph, 0 -> 1 -> 2 -> 0 is one."
+  },
+  {
+   "t": "p",
+   "x": "The second way is Kahn's count from the topic above: run it, and there is a cycle exactly when fewer than `V` nodes come out. Both cost `O(V + E)`. Kahn avoids recursion; the colours use less memory and can tell you which nodes are on the cycle. To use the colours without recursion, keep a stack of `(node, iterator)` pairs, as in the iterative DFS of the previous section, and set the state to 2 when the iterator runs out."
+  },
+  {
+   "t": "guess",
+   "code": "def visit(adj, node, seen):\n    if node in seen:\n        return True\n    seen.add(node)\n    return any(visit(adj, nb, seen) for nb in adj[node])\n\ndiamond = [[1, 2], [3], [3], []]\nprint(visit(diamond, 0, set()))",
+   "out": "True",
+   "why": "The diamond has no cycle, but this test uses two states only: visited or not. Node 3 is visited through 1, finishes, and is then reached again through 2. That second visit is reported as a cycle. Leaving the route has to be recorded too, which is what state 2 does."
+  },
+  {
+   "t": "h",
+   "x": "Safe nodes: never ending up in a cycle"
+  },
+  {
+   "t": "p",
+   "x": "Imagine walking through a directed graph and choosing any outgoing edge at each step. A **terminal** node has no outgoing edges, so the walk stops there. A node is **safe** if every possible walk from it ends at a terminal node sooner or later. It is unsafe if some walk from it can get into a cycle and go round for ever."
+  },
+  {
+   "t": "p",
+   "x": "A node is safe exactly when **all** the nodes it points to are safe. Terminal nodes are safe because they point to nothing. That rule can be used in two ways."
+  },
+  {
+   "t": "ul",
+   "x": [
+    "**With colours.** Run the three-colour DFS. A node that finishes (state 2) is safe. If the walk meets a node in state 1, every node on the current route can reach a cycle, so leave all of them in state 1 for good. Meeting one of them later means unsafe as well.",
+    "**With Kahn, backwards.** Turn every edge round, so that a node can tell the nodes that point to it. Start from the terminal nodes and count **outgoing** edges instead of incoming ones. Whenever a node becomes safe, lower the count of each node that points to it. A count of 0 means all its targets are safe, so it is safe too."
+   ]
+  },
+  {
+   "t": "code",
+   "x": "from collections import deque\n\nadj = [[1, 2], [2, 3], [5], [0], [5], []]   # 5 is terminal\n\nback = [[] for _ in adj]                # edges turned round\nleft = [len(a) for a in adj]            # targets not yet safe\nfor u, targets in enumerate(adj):\n    for v in targets:\n        back[v].append(u)\n\nqueue = deque(u for u in range(len(adj)) if left[u] == 0)\nsafe = []\nwhile queue:\n    v = queue.popleft()\n    safe.append(v)\n    for u in back[v]:\n        left[u] -= 1\n        if left[u] == 0:\n            queue.append(u)\nprint(sorted(safe))\nprint(left)",
+   "out": "[2, 4, 5]\n[1, 1, 0, 1, 0, 0]",
+   "cap": "Nodes 0, 1 and 3 form the cycle 0 -> 1 -> 3 -> 0, so each of them keeps at least one target that never becomes safe."
+  },
+  {
+   "t": "h",
+   "x": "Letters as nodes: an order hidden in sorted words"
+  },
+  {
+   "t": "p",
+   "x": "Sometimes the graph is not given and you have to find the edges. Suppose a list of words is sorted by an alphabet you do not know. What does it tell you about the letters?"
+  },
+  {
+   "t": "p",
+   "x": "Compare two neighbouring words and find the **first** position where they differ. There the earlier word has the smaller letter, so that gives one edge. The letters after that position say nothing, just as `ab` and `ba` are decided by their first letters alone. From `wrt` and `wrf` you learn `t -> f`. From `wrf` and `er` you learn `w -> e`."
+  },
+  {
+   "t": "code",
+   "x": "def letter_edges(words):\n    edges = []\n    for a, b in zip(words, words[1:]):\n        for x, y in zip(a, b):\n            if x != y:\n                edges.append(x + \" -> \" + y)\n                break                  # later letters: no news\n        else:\n            if len(a) > len(b):\n                return \"impossible\"\n    return edges\n\nprint(letter_edges([\"wrt\", \"wrf\", \"er\", \"ett\", \"rftt\"]))\nprint(letter_edges([\"abc\", \"ab\"]))",
+   "out": "['t -> f', 'w -> e', 'r -> t', 'e -> r']\nimpossible",
+   "cap": "The edges chain together as w, e, r, t, f. The second list breaks the rule that a shorter word comes before its own extension."
+  },
+  {
+   "t": "p",
+   "x": "Neighbouring words are enough. If the list is sorted, each word is in the right order with the next one, and that fixes the order of all pairs, so comparing distant words adds nothing new. Once you have the edges, the alphabet is a topological order of the letters. A cycle means the list contradicts itself."
+  },
+  {
+   "t": "h",
+   "x": "Shortest paths in a DAG"
+  },
+  {
+   "t": "p",
+   "x": "In a **weighted** graph each edge has a weight, and the length of a path is the **sum** of its weights. The shortest path may have more edges than another one, so plain BFS does not work. In a DAG there is a very simple method."
+  },
+  {
+   "t": "p",
+   "x": "Keep `dist[v]`, the shortest distance to `v` found so far: 0 for the source, infinity for the rest. To **relax** an edge `u -> v` of weight `w` means to ask whether going through `u` is better: if `dist[u] + w < dist[v]`, lower `dist[v]` to it. Now take the nodes in topological order and relax all the outgoing edges of each."
+  },
+  {
+   "t": "p",
+   "x": "**Why one pass is enough.** When you come to `u`, every edge into `u` starts at an earlier node, and all of those have been relaxed already. So `dist[u]` is final before it is used. No node ever has to be looked at again, and weights may even be negative."
+  },
+  {
+   "t": "code",
+   "x": "0 --2--> 1 --1--> 3        source 0\n|        ^        ^\n6        3        |        relaxing in the order 0, 2, 1, 3\nv        |        |\n2 -------+---7----+        (2->1 has weight 3, 2->3 weight 7)"
+  },
+  {
+   "t": "table",
+   "head": [
+    "Node taken",
+    "Relax",
+    "dist of 0, 1, 2, 3"
+   ],
+   "rows": [
+    [
+     "start",
+     "",
+     "0, inf, inf, inf"
+    ],
+    [
+     "0",
+     "1 gets 2, 2 gets 6",
+     "0, 2, 6, inf"
+    ],
+    [
+     "2",
+     "6 + 3 is not below 2; 3 gets 13",
+     "0, 2, 6, 13"
+    ],
+    [
+     "1",
+     "3 gets 2 + 1 = 3",
+     "0, 2, 6, 3"
+    ],
+    [
+     "3",
+     "nothing",
+     "0, 2, 6, 3"
+    ]
+   ]
+  },
+  {
+   "t": "code",
+   "x": "INF = float(\"inf\")\nadj = [[(1, 2), (2, 6)], [(3, 1)], [(1, 3), (3, 7)], []]\norder = [0, 2, 1, 3]                   # topological\n\ndist = [INF] * 4\ndist[0] = 0\nfor u in order:\n    if dist[u] == INF:\n        continue                       # source can't reach u\n    for v, w in adj[u]:\n        dist[v] = min(dist[v], dist[u] + w)\nprint(dist)",
+   "out": "[0, 2, 6, 3]"
+  },
+  {
+   "t": "p",
+   "x": "Finding the order costs `O(V + E)` and each edge is relaxed once, so the whole method is `O(V + E)`. For graphs with cycles no such order exists, and you need other algorithms, which come later in this book's graph topics."
+  },
+  {
+   "t": "h",
+   "x": "Unit weights: BFS, and rebuilding the path"
+  },
+  {
+   "t": "p",
+   "x": "If every edge has the same weight, say 1, the length of a path is its number of edges. Then BFS is all you need: it reaches nodes in order of distance, so the first time it reaches a node is by a shortest path. This works with cycles, and for directed and undirected graphs."
+  },
+  {
+   "t": "p",
+   "x": "To know the **route** and not just its length, store for each node its **parent**: the node from which it was first reached. From the target, follow the parents back to the start, then turn the list round."
+  },
+  {
+   "t": "code",
+   "x": "from collections import deque\n\nadj = [[1, 2], [0, 3], [0, 3, 4], [1, 2, 5], [2, 5], [3, 4]]\n\ndef shortest_route(adj, start, target):\n    parent = {start: None}             # also the visited set\n    queue = deque([start])\n    while queue:\n        node = queue.popleft()\n        if node == target:\n            break\n        for nb in adj[node]:\n            if nb not in parent:\n                parent[nb] = node\n                queue.append(nb)\n    if target not in parent:\n        return []\n    route = []\n    node = target\n    while node is not None:            # walk back\n        route.append(node)\n        node = parent[node]\n    return route[::-1]\n\nprint(shortest_route(adj, 0, 5))",
+   "out": "[0, 1, 3, 5]",
+   "cap": "There are three routes with 3 edges from 0 to 5. BFS finds one of them."
+  },
+  {
+   "t": "p",
+   "x": "One parent per node is `O(V)` memory for **all** the routes together. Storing a whole route for every node in the queue would cost up to `O(V)` each, in time as well as memory."
+  },
+  {
+   "t": "p",
+   "x": "**All the shortest routes.** Sometimes you need every one. Then keep a **list** of parents. When BFS looks at a neighbour that was already reached, compare distances: if the neighbour is exactly one further away than the current node, this is another shortest way in, so add the node to its parents. Then walk back from the target along every choice of parent."
+  },
+  {
+   "t": "code",
+   "x": "from collections import deque\n\nadj = [[1, 2], [0, 3], [0, 3, 4], [1, 2, 5], [2, 5], [3, 4]]\ndist, parents = {0: 0}, {0: []}\nqueue = deque([0])\nwhile queue:\n    node = queue.popleft()\n    for nb in adj[node]:\n        if nb not in dist:             # first way in\n            dist[nb] = dist[node] + 1\n            parents[nb] = [node]\n            queue.append(nb)\n        elif dist[nb] == dist[node] + 1:\n            parents[nb].append(node)   # equally short\nprint(parents)\n\nroutes = [[5]]\nwhile routes[0][0] != 0:               # one layer back\n    routes = [[q] + r for r in routes for q in parents[r[0]]]\nfor r in routes:\n    print(r)",
+   "out": "{0: [], 1: [0], 2: [0], 3: [1, 2], 4: [2], 5: [3, 4]}\n[0, 1, 3, 5]\n[0, 2, 3, 5]\n[0, 2, 4, 5]",
+   "cap": "Node 3 has two parents and so does node 5, which gives three routes."
+  },
+  {
+   "t": "h",
+   "x": "Words as nodes: implicit graphs and pattern buckets"
+  },
+  {
+   "t": "p",
+   "x": "Take a list of words of the same length. Make each word a node and join two words if they differ in exactly one position, like `cat` and `cot`. Changing one word into another one letter at a time, always through words in the list, is then a walk in this graph, and the fewest changes is a BFS. Nobody gives you the edges: the graph is **implicit**, and the real question is how to find the neighbours of a word quickly. With `n` words of `m` letters there are three ways."
+  },
+  {
+   "t": "table",
+   "head": [
+    "Find the neighbours of a word by",
+    "Cost per word",
+    "Good when"
+   ],
+   "rows": [
+    [
+     "comparing it with every other word",
+     "`O(n·m)`",
+     "the list is tiny"
+    ],
+    [
+     "changing each position to each of 26 letters and looking in a set",
+     "`O(26·m²)`",
+     "memory is tight"
+    ],
+    [
+     "looking in **pattern buckets**",
+     "`O(m²)` plus the neighbours found",
+     "the list is long"
+    ]
+   ]
+  },
+  {
+   "t": "p",
+   "x": "Why `m²`? There are `m` positions, and for each one a new string of `m` letters has to be built and hashed."
+  },
+  {
+   "t": "p",
+   "x": "A **pattern** is a word with one letter replaced by a star. `cot` has the patterns `*ot`, `c*t` and `co*`. Two different words share a pattern exactly when they differ in that one position only. So put every word into a bucket for each of its patterns, in a dictionary. All the words in one bucket are neighbours of each other."
+  },
+  {
+   "t": "code",
+   "x": "from collections import defaultdict\n\nwords = [\"cat\", \"cot\", \"dot\", \"dog\", \"cog\", \"car\"]\n\ndef patterns(word):\n    return [word[:i] + \"*\" + word[i + 1:]\n            for i in range(len(word))]\n\nbuckets = defaultdict(list)\nfor w in words:\n    for key in patterns(w):\n        buckets[key].append(w)\n\nprint(patterns(\"cot\"))\nfor key in patterns(\"cot\"):\n    print(key, buckets[key])",
+   "out": "['*ot', 'c*t', 'co*']\n*ot ['cot', 'dot']\nc*t ['cat', 'cot']\nco* ['cot', 'cog']",
+   "cap": "The neighbours of cot are the other words in its three buckets: dot, cat and cog."
+  },
+  {
+   "t": "note",
+   "k": "perf",
+   "x": "Building the buckets costs `O(n·m²)` time and memory: `n·m` patterns of `m` letters each. In a search that only needs each word once, empty a bucket after reading it. Every word in it has just been marked as visited, so reading it again can never find anything new."
+  },
+  {
+   "t": "note",
+   "k": "ask",
+   "x": "Two questions to ask about a word puzzle of this kind. Does the start word have to be in the list? (Usually not.) Does the target word? (Usually yes; if it is missing, the answer is that there is no way.) Also ask whether the length counts the words or the changes: they differ by one."
+  },
+  {
+   "t": "p",
+   "x": "Now practise. For each problem decide three things first: what the nodes and edges are, whether the edges have a direction, and what the walk has to remember besides the visited mark (a parent, a colour, a state, an in-degree or a distance). For dependency problems, write down clearly which way each edge points before you write any code: most wrong answers there come from a reversed edge."
+  },
+  {
+   "t": "drill",
+   "lvl": "medium",
+   "title": "Detect a cycle in an undirected graph",
+   "tag": "parent check",
+   "stmt": "An undirected graph has `V` nodes numbered `0` to `V - 1` and a list `edges` of pairs `[u, v]`. Write `has_cycle(V, edges)` that returns `True` if the graph contains a cycle and `False` if not. The graph may be in several pieces. There are no self-loops and no repeated edges, so a cycle has at least 3 nodes. `V` is at least 1.",
+   "ex": "V = 4, edges = [[0, 1], [1, 2], [2, 0], [2, 3]]  ->  True\nV = 4, edges = [[0, 1], [1, 2], [2, 3]]  ->  False\nV = 5, edges = [[0, 1], [2, 3], [3, 4], [4, 2]]  ->  True",
+   "hint": "When the walk meets a node that is already visited, it may only be the one you came from. How can you tell the difference?",
+   "approaches": [
+    {
+     "name": "Leave out one edge at a time",
+     "idea": "An edge is part of a cycle exactly when its two ends are still connected without it. So for each edge, search from one end to the other while refusing to use that edge.",
+     "code": "def has_cycle(V, edges):\n    adj = [[] for _ in range(V)]\n    for u, v in edges:\n        adj[u].append(v)\n        adj[v].append(u)\n\n    def other_way(a, b):\n        seen = [False] * V\n        seen[a] = True\n        stack = [a]\n        while stack:\n            node = stack.pop()\n            for nb in adj[node]:\n                if node == a and nb == b:\n                    continue          # the edge left out\n                if nb == b:\n                    return True\n                if not seen[nb]:\n                    seen[nb] = True\n                    stack.append(nb)\n        return False\n\n    return any(other_way(u, v) for u, v in edges)",
+     "time": "O(V·(V + E))",
+     "space": "O(V + E)",
+     "why": "One walk costs up to `O(V + E)`. The loop stops at the first edge whose ends are still connected, so every edge tested before that lies on no cycle. A graph has at most `V - 1` such edges, so there are at most `V` walks, not `E`. The adjacency list takes `O(V + E)` space, each walk another `O(V)`.",
+     "test": "import random\n\ndef _rand_edges(rng, V, E):\n    pairs = [[u, v] for u in range(V) for v in range(u + 1, V)]\n    out = rng.sample(pairs, min(E, len(pairs)))\n    return [e if rng.random() < 0.5 else e[::-1] for e in out]\n\nassert has_cycle(4, [[0, 1], [1, 2], [2, 0], [2, 3]]) == True\nassert has_cycle(4, [[0, 1], [1, 2], [2, 3]]) == False\nassert has_cycle(5, [[0, 1], [2, 3], [3, 4], [4, 2]]) == True\nassert has_cycle(1, []) == False\nassert has_cycle(2, [[0, 1]]) == False\nassert has_cycle(3, []) == False\nassert has_cycle(5, [[0, 1], [0, 2], [0, 3], [0, 4]]) == False\nassert has_cycle(4, [[0, 1], [1, 2], [2, 3], [3, 0]]) == True\n\ndef _slow(V, edges):\n    # peel off nodes of degree 0 or 1; a cycle can't be peeled\n    left = set(range(V))\n    while True:\n        out = {v for v in left\n               if sum(v in e and set(e) <= left for e in edges) <= 1}\n        if not out:\n            return bool(left)\n        left -= out\n\n_rng = random.Random(1)\nfor _ in range(200):\n    V = _rng.randint(1, 10)\n    edges = _rand_edges(_rng, V, _rng.randint(0, V))\n    assert has_cycle(V, edges) == _slow(V, edges), (V, edges)\ntree = [[_rng.randrange(v), v] for v in range(1, 120)]\nassert has_cycle(120, tree) == False\nassert has_cycle(121, tree + [[118, 120], [119, 120]]) == True"
+    },
+    {
+     "name": "Recursive DFS with a parent",
+     "idea": "One walk is enough. Pass each call the node it came from. A visited neighbour that is not the parent closes a cycle.",
+     "code": "def has_cycle(V, edges):\n    adj = [[] for _ in range(V)]\n    for u, v in edges:\n        adj[u].append(v)\n        adj[v].append(u)\n    seen = [False] * V\n\n    def visit(node, parent):\n        seen[node] = True\n        for nb in adj[node]:\n            if not seen[nb]:\n                if visit(nb, node):\n                    return True\n            elif nb != parent:\n                return True           # a second route\n        return False\n\n    return any(not seen[v] and visit(v, -1)\n               for v in range(V))",
+     "time": "O(V + E)",
+     "space": "O(V + E)",
+     "why": "Building the list costs `O(V + E)`, and the walk visits each node once and reads each neighbour list at most once. One walk answers for all edges together, which removes the factor `V`. The adjacency list takes `O(V + E)`; the visited list and the call stack add `O(V)`. On a long line of nodes the recursion is `V` deep and passes Python's default limit of about 1000.",
+     "test": "import random\n\ndef _rand_edges(rng, V, E):\n    pairs = [[u, v] for u in range(V) for v in range(u + 1, V)]\n    out = rng.sample(pairs, min(E, len(pairs)))\n    return [e if rng.random() < 0.5 else e[::-1] for e in out]\n\nassert has_cycle(4, [[0, 1], [1, 2], [2, 0], [2, 3]]) == True\nassert has_cycle(4, [[0, 1], [1, 2], [2, 3]]) == False\nassert has_cycle(5, [[0, 1], [2, 3], [3, 4], [4, 2]]) == True\nassert has_cycle(1, []) == False\nassert has_cycle(2, [[0, 1]]) == False\nassert has_cycle(3, []) == False\nassert has_cycle(5, [[0, 1], [0, 2], [0, 3], [0, 4]]) == False\nassert has_cycle(4, [[0, 1], [1, 2], [2, 3], [3, 0]]) == True\n\ndef _slow(V, edges):\n    # peel off nodes of degree 0 or 1; a cycle can't be peeled\n    left = set(range(V))\n    while True:\n        out = {v for v in left\n               if sum(v in e and set(e) <= left for e in edges) <= 1}\n        if not out:\n            return bool(left)\n        left -= out\n\n_rng = random.Random(1)\nfor _ in range(200):\n    V = _rng.randint(1, 10)\n    edges = _rand_edges(_rng, V, _rng.randint(0, V))\n    assert has_cycle(V, edges) == _slow(V, edges), (V, edges)\ntree = [[_rng.randrange(v), v] for v in range(1, 120)]\nassert has_cycle(120, tree) == False\nassert has_cycle(121, tree + [[118, 120], [119, 120]]) == True"
+    },
+    {
+     "name": "BFS with a parent",
+     "idea": "Keep the same test and put pairs `(node, parent)` in a queue, so that no recursion is needed.",
+     "code": "from collections import deque\n\ndef has_cycle(V, edges):\n    adj = [[] for _ in range(V)]\n    for u, v in edges:\n        adj[u].append(v)\n        adj[v].append(u)\n    seen = [False] * V\n    for start in range(V):\n        if seen[start]:\n            continue\n        seen[start] = True\n        queue = deque([(start, -1)])\n        while queue:\n            node, parent = queue.popleft()\n            for nb in adj[node]:\n                if not seen[nb]:\n                    seen[nb] = True\n                    queue.append((nb, node))\n                elif nb != parent:\n                    return True       # a second route\n    return False",
+     "time": "O(V + E)",
+     "space": "O(V + E)",
+     "why": "Building the list reads every edge, `O(V + E)`, and the walk visits each node once. The adjacency list takes `O(V + E)`, the visited list and the queue `O(V)`. The growth is the same as for the recursion, but a long chain of nodes cannot break it.",
+     "test": "import random\n\ndef _rand_edges(rng, V, E):\n    pairs = [[u, v] for u in range(V) for v in range(u + 1, V)]\n    out = rng.sample(pairs, min(E, len(pairs)))\n    return [e if rng.random() < 0.5 else e[::-1] for e in out]\n\nassert has_cycle(4, [[0, 1], [1, 2], [2, 0], [2, 3]]) == True\nassert has_cycle(4, [[0, 1], [1, 2], [2, 3]]) == False\nassert has_cycle(5, [[0, 1], [2, 3], [3, 4], [4, 2]]) == True\nassert has_cycle(1, []) == False\nassert has_cycle(2, [[0, 1]]) == False\nassert has_cycle(3, []) == False\nassert has_cycle(5, [[0, 1], [0, 2], [0, 3], [0, 4]]) == False\nassert has_cycle(4, [[0, 1], [1, 2], [2, 3], [3, 0]]) == True\n\ndef _slow(V, edges):\n    # peel off nodes of degree 0 or 1; a cycle can't be peeled\n    left = set(range(V))\n    while True:\n        out = {v for v in left\n               if sum(v in e and set(e) <= left for e in edges) <= 1}\n        if not out:\n            return bool(left)\n        left -= out\n\n_rng = random.Random(1)\nfor _ in range(200):\n    V = _rng.randint(1, 10)\n    edges = _rand_edges(_rng, V, _rng.randint(0, V))\n    assert has_cycle(V, edges) == _slow(V, edges), (V, edges)\ntree = [[_rng.randrange(v), v] for v in range(1, 120)]\nassert has_cycle(120, tree) == False\nassert has_cycle(121, tree + [[118, 120], [119, 120]]) == True"
+    }
+   ],
+   "takeaway": "In an undirected graph, a visited neighbour that is not your parent is a second route, and so a cycle.",
+   "bench": "def bench(V, E):\n    \"\"\"V: number of nodes, E: number of edges (in one piece)\"\"\"\n    if E < V - 1 or E > V * (V - 1) // 2:\n        return None\n    # a long path first, each edge pointing away from the extra\n    # edges, which are packed among the last k nodes\n    extra, k = E - (V - 1), 2\n    while (k - 1) * (k - 2) // 2 < extra:\n        k += 1\n    edges = [[i + 1, i] for i in range(V - 1)]\n    edges += [[i, j] for i in range(V - k, V)\n              for j in range(i + 2, V)][:extra]\n    return lambda: has_cycle(V, edges)"
+  },
+  {
+   "t": "drill",
+   "lvl": "medium",
+   "title": "Bipartite graph",
+   "tag": "two colours",
+   "stmt": "An undirected graph with `V` nodes numbered `0` to `V - 1` is given as an adjacency list `adj`. Write `is_bipartite(adj)` that returns `True` if the nodes can be split into two groups so that every edge joins a node of one group to a node of the other, and `False` if not. A group may be empty, and the graph may be in several pieces. There are no self-loops.",
+   "ex": "adj = [[1, 3], [0, 2], [1, 3], [0, 2]]  ->  True\nadj = [[1, 2], [0, 2], [0, 1]]  ->  False\nadj = [[], []]  ->  True",
+   "hint": "Once one node has a colour, how much choice is left for its neighbours?",
+   "approaches": [
+    {
+     "name": "Try every colouring",
+     "idea": "There are two choices per node. Go through every combination of colours and check whether all the edges join different colours.",
+     "code": "from itertools import product\n\ndef is_bipartite(adj):\n    V = len(adj)\n    for colour in product((0, 1), repeat=V):\n        if all(colour[u] != colour[v]\n               for u in range(V) for v in adj[u]):\n            return True\n    return False",
+     "time": "O(2^V·V)",
+     "space": "O(V)",
+     "why": "With `V` nodes there are `2^V` colourings, and if the graph is not bipartite every one is tried. Making one takes `O(V)`. Checking it stops at the first edge with equal ends, which for most colourings comes after only a few edges, so on average the check costs no more than `O(V)` either. Only the current colouring is stored.",
+     "test": "import random\n\ndef _rand_edges(rng, V, E):\n    pairs = [[u, v] for u in range(V) for v in range(u + 1, V)]\n    out = rng.sample(pairs, min(E, len(pairs)))\n    return [e if rng.random() < 0.5 else e[::-1] for e in out]\n\nassert is_bipartite([[1, 3], [0, 2], [1, 3], [0, 2]]) == True\nassert is_bipartite([[1, 2], [0, 2], [0, 1]]) == False\nassert is_bipartite([[], []]) == True\nassert is_bipartite([[]]) == True\nassert is_bipartite([[1], [0], [3, 4], [2, 4], [2, 3]]) == False\nassert is_bipartite([[1, 4], [0, 2], [1, 3], [2, 4], [3, 0]]) == False\nassert is_bipartite([[1, 2, 3], [0], [0], [0]]) == True\n\ndef _adj(V, edges):\n    adj = [[] for _ in range(V)]\n    for u, v in edges:\n        adj[u].append(v)\n        adj[v].append(u)\n    return adj\n\ndef _slow(V, edges):\n    return any(all((mask >> u & 1) != (mask >> v & 1) for u, v in edges)\n               for mask in range(2 ** V))\n\n_rng = random.Random(1)\nfor _ in range(120):\n    V = _rng.randint(1, 7)\n    edges = _rand_edges(_rng, V, _rng.randint(0, V + 1))\n    adj = _adj(V, edges)\n    assert is_bipartite(adj) == _slow(V, edges), adj"
+    },
+    {
+     "name": "DFS colouring",
+     "idea": "Colour the first node of each piece 0 and let a recursive walk give each new neighbour the opposite colour. If a neighbour already has the same colour as the node, the split is impossible.",
+     "code": "def is_bipartite(adj):\n    colour = [-1] * len(adj)          # -1: not visited\n\n    def paint(node, c):\n        colour[node] = c\n        for nb in adj[node]:\n            if colour[nb] == c:\n                return False          # same colour meets\n            if colour[nb] == -1 and not paint(nb, 1 - c):\n                return False\n        return True\n\n    return all(colour[v] != -1 or paint(v, 0)\n               for v in range(len(adj)))",
+     "time": "O(V + E)",
+     "space": "O(V)",
+     "why": "Each node is coloured once and its neighbours are read once, so the cost is one walk. All the other colourings can be skipped because, after the first node of a piece, every colour is forced. The colours take `O(V)`, and so does the call stack, which can be `V` deep on a long line and then raise `RecursionError`.",
+     "test": "import random\n\ndef _rand_edges(rng, V, E):\n    pairs = [[u, v] for u in range(V) for v in range(u + 1, V)]\n    out = rng.sample(pairs, min(E, len(pairs)))\n    return [e if rng.random() < 0.5 else e[::-1] for e in out]\n\nassert is_bipartite([[1, 3], [0, 2], [1, 3], [0, 2]]) == True\nassert is_bipartite([[1, 2], [0, 2], [0, 1]]) == False\nassert is_bipartite([[], []]) == True\nassert is_bipartite([[]]) == True\nassert is_bipartite([[1], [0], [3, 4], [2, 4], [2, 3]]) == False\nassert is_bipartite([[1, 4], [0, 2], [1, 3], [2, 4], [3, 0]]) == False\nassert is_bipartite([[1, 2, 3], [0], [0], [0]]) == True\n\ndef _adj(V, edges):\n    adj = [[] for _ in range(V)]\n    for u, v in edges:\n        adj[u].append(v)\n        adj[v].append(u)\n    return adj\n\ndef _slow(V, edges):\n    return any(all((mask >> u & 1) != (mask >> v & 1) for u, v in edges)\n               for mask in range(2 ** V))\n\n_rng = random.Random(1)\nfor _ in range(120):\n    V = _rng.randint(1, 7)\n    edges = _rand_edges(_rng, V, _rng.randint(0, V + 1))\n    adj = _adj(V, edges)\n    assert is_bipartite(adj) == _slow(V, edges), adj"
+    },
+    {
+     "name": "BFS colouring",
+     "idea": "The same forced colouring with a queue instead of recursion.",
+     "code": "from collections import deque\n\ndef is_bipartite(adj):\n    colour = [-1] * len(adj)\n    for start in range(len(adj)):\n        if colour[start] != -1:\n            continue\n        colour[start] = 0             # free choice\n        queue = deque([start])\n        while queue:\n            node = queue.popleft()\n            for nb in adj[node]:\n                if colour[nb] == -1:\n                    colour[nb] = 1 - colour[node]\n                    queue.append(nb)\n                elif colour[nb] == colour[node]:\n                    return False\n    return True",
+     "time": "O(V + E)",
+     "space": "O(V)",
+     "why": "Each node is queued once and each neighbour list is read once: `O(V + E)`. The colour list and the queue hold at most `V` items each. Nothing depends on the recursion limit.",
+     "test": "import random\n\ndef _rand_edges(rng, V, E):\n    pairs = [[u, v] for u in range(V) for v in range(u + 1, V)]\n    out = rng.sample(pairs, min(E, len(pairs)))\n    return [e if rng.random() < 0.5 else e[::-1] for e in out]\n\nassert is_bipartite([[1, 3], [0, 2], [1, 3], [0, 2]]) == True\nassert is_bipartite([[1, 2], [0, 2], [0, 1]]) == False\nassert is_bipartite([[], []]) == True\nassert is_bipartite([[]]) == True\nassert is_bipartite([[1], [0], [3, 4], [2, 4], [2, 3]]) == False\nassert is_bipartite([[1, 4], [0, 2], [1, 3], [2, 4], [3, 0]]) == False\nassert is_bipartite([[1, 2, 3], [0], [0], [0]]) == True\n\ndef _adj(V, edges):\n    adj = [[] for _ in range(V)]\n    for u, v in edges:\n        adj[u].append(v)\n        adj[v].append(u)\n    return adj\n\ndef _slow(V, edges):\n    return any(all((mask >> u & 1) != (mask >> v & 1) for u, v in edges)\n               for mask in range(2 ** V))\n\n_rng = random.Random(1)\nfor _ in range(120):\n    V = _rng.randint(1, 7)\n    edges = _rand_edges(_rng, V, _rng.randint(0, V + 1))\n    adj = _adj(V, edges)\n    assert is_bipartite(adj) == _slow(V, edges), adj"
+    }
+   ],
+   "takeaway": "When each choice forces the next, make the forced choices in one walk and look for a contradiction.",
+   "bench": "def bench(V, E):\n    \"\"\"V: number of nodes, E: number of edges\"\"\"\n    if E > V * V // 4:\n        return None\n\n    def case(V, edges):\n        adj = [[] for _ in range(V)]\n        for u, v in edges:\n            adj[u].append(v)\n            adj[v].append(u)\n        return lambda: is_bipartite(adj)\n\n    def cluster(V, E):          # all edges among the last k nodes\n        k = 2\n        while k * k // 4 < E:\n            k += 1\n        return [[i, i + gap] for gap in range(1, k, 2)\n                for i in range(V - k, V - gap)][:E]\n\n    # half the size: a long path listed from its far end, then the\n    # edges that are left over, packed among its last nodes\n    half = V // 2\n    e = min(E // 2, half * half // 4)\n    line = [[i, i + 1] for i in range(min(e, half - 1))][::-1]\n    if e > len(line):\n        have = set(map(tuple, line))\n        k = 2\n        while k * k // 4 - (k - 1) < e - len(line):\n            k += 1\n        line += [p for p in cluster(half, k * k // 4)\n                 if tuple(p) not in have][:e - len(line)]\n    return [case(V, cluster(V, E)), case(half, line)]"
+  },
+  {
+   "t": "drill",
+   "lvl": "medium",
+   "title": "Topological sort and Kahn's algorithm",
+   "tag": "topological order",
+   "stmt": "A directed graph has `V` nodes numbered `0` to `V - 1` and a list `edges` of pairs `[u, v]`, each meaning `u -> v`: `u` must come before `v`. The graph has no cycle. Write `topo_order(V, edges)` that returns all the nodes in a topological order: every edge goes from an earlier node in the list to a later one. If several orders are valid, return any of them. `V` is at least 1.",
+   "ex": "V = 4, edges = [[0, 1], [1, 2], [2, 3]]  ->  [0, 1, 2, 3]\nV = 3, edges = [[2, 0], [0, 1], [2, 1]]  ->  [2, 0, 1]\nV = 3, edges = [[0, 1], [0, 2]]  ->  [0, 1, 2] or [0, 2, 1]",
+   "hint": "Which nodes could come first? Once you have placed one of them, which nodes become free?",
+   "approaches": [
+    {
+     "name": "Round after round",
+     "idea": "In each round, go through all the edges and mark every node that still has an unplaced node before it. Every node that is not marked and not placed is free, so place it. Repeat until all the nodes are placed.",
+     "code": "def topo_order(V, edges):\n    placed = [False] * V\n    order = []\n    while len(order) < V:\n        blocked = [False] * V\n        for u, v in edges:\n            if not placed[u]:\n                blocked[v] = True     # still waits for u\n        for v in range(V):\n            if not placed[v] and not blocked[v]:\n                placed[v] = True\n                order.append(v)\n    return order",
+     "time": "O(V·(V + E))",
+     "space": "O(V)",
+     "why": "One round reads all the edges and all the nodes. Each round places at least one node, but on a chain `0 -> 1 -> 2 -> ...` it places exactly one, so there can be `V` rounds. Only two lists of flags and the order are stored.",
+     "test": "import random\n\ndef _rand_dag(rng, V, E):\n    names = list(range(V))\n    rng.shuffle(names)\n    pairs = [[names[i], names[j]] for i in range(V) for j in range(i + 1, V)]\n    return rng.sample(pairs, min(E, len(pairs)))\n\ndef _rand_digraph(rng, V, E):\n    pairs = [[u, v] for u in range(V) for v in range(V) if u != v]\n    return rng.sample(pairs, min(E, len(pairs)))\n\ndef _cyclic(V, edges):\n    # remove nodes nothing points to; a cycle always stays\n    left = set(range(V))\n    while True:\n        free = left - {v for u, v in edges if u in left}\n        if not free:\n            return bool(left)\n        left -= free\n\nassert topo_order(4, [[0, 1], [1, 2], [2, 3]]) == [0, 1, 2, 3]\nassert topo_order(3, [[2, 0], [0, 1], [2, 1]]) == [2, 0, 1]\nassert topo_order(1, []) == [0]\n\ndef _check(V, edges):\n    order = topo_order(V, edges)\n    assert sorted(order) == list(range(V)), (V, edges, order)\n    place = {node: i for i, node in enumerate(order)}\n    assert all(place[u] < place[v] for u, v in edges), (V, edges, order)\n    return True\n\nassert _check(3, [[0, 1], [0, 2]])\nassert _check(5, [])\nassert _check(6, [[0, 2], [1, 2], [1, 3], [2, 4], [3, 4], [4, 5]])\nassert _check(6, [[5, 2], [5, 0], [4, 0], [4, 1], [2, 3], [3, 1]])\n_rng = random.Random(1)\nfor _ in range(200):\n    V = _rng.randint(1, 12)\n    assert _check(V, _rand_dag(_rng, V, _rng.randint(0, 2 * V)))\nassert _check(150, _rand_dag(_rng, 150, 600))\nassert topo_order(200, [[i + 1, i] for i in range(199)]) == list(range(199, -1, -1))"
+    },
+    {
+     "name": "DFS finish order",
+     "idea": "Walk through the graph and write a node down when everything it leads to has been written down. That is a valid order backwards, so turn it round.",
+     "code": "def topo_order(V, edges):\n    adj = [[] for _ in range(V)]\n    for u, v in edges:\n        adj[u].append(v)\n    seen = [False] * V\n    finished = []\n\n    def visit(node):\n        seen[node] = True\n        for nb in adj[node]:\n            if not seen[nb]:\n                visit(nb)\n        finished.append(node)         # after its targets\n\n    for v in range(V):\n        if not seen[v]:\n            visit(v)\n    return finished[::-1]",
+     "time": "O(V + E)",
+     "space": "O(V + E)",
+     "why": "Building the list, one walk and one reversal each cost at most `O(V + E)`. Nothing is read twice, unlike in the rounds. The adjacency list takes `O(V + E)`; the lists of nodes and the call stack add `O(V)`. A chain of more than about 1000 nodes passes the default recursion limit.",
+     "test": "import random\n\ndef _rand_dag(rng, V, E):\n    names = list(range(V))\n    rng.shuffle(names)\n    pairs = [[names[i], names[j]] for i in range(V) for j in range(i + 1, V)]\n    return rng.sample(pairs, min(E, len(pairs)))\n\ndef _rand_digraph(rng, V, E):\n    pairs = [[u, v] for u in range(V) for v in range(V) if u != v]\n    return rng.sample(pairs, min(E, len(pairs)))\n\ndef _cyclic(V, edges):\n    # remove nodes nothing points to; a cycle always stays\n    left = set(range(V))\n    while True:\n        free = left - {v for u, v in edges if u in left}\n        if not free:\n            return bool(left)\n        left -= free\n\nassert topo_order(4, [[0, 1], [1, 2], [2, 3]]) == [0, 1, 2, 3]\nassert topo_order(3, [[2, 0], [0, 1], [2, 1]]) == [2, 0, 1]\nassert topo_order(1, []) == [0]\n\ndef _check(V, edges):\n    order = topo_order(V, edges)\n    assert sorted(order) == list(range(V)), (V, edges, order)\n    place = {node: i for i, node in enumerate(order)}\n    assert all(place[u] < place[v] for u, v in edges), (V, edges, order)\n    return True\n\nassert _check(3, [[0, 1], [0, 2]])\nassert _check(5, [])\nassert _check(6, [[0, 2], [1, 2], [1, 3], [2, 4], [3, 4], [4, 5]])\nassert _check(6, [[5, 2], [5, 0], [4, 0], [4, 1], [2, 3], [3, 1]])\n_rng = random.Random(1)\nfor _ in range(200):\n    V = _rng.randint(1, 12)\n    assert _check(V, _rand_dag(_rng, V, _rng.randint(0, 2 * V)))\nassert _check(150, _rand_dag(_rng, 150, 600))\nassert topo_order(200, [[i + 1, i] for i in range(199)]) == list(range(199, -1, -1))"
+    },
+    {
+     "name": "Kahn's algorithm",
+     "idea": "Keep a count for each node of the edges still coming in. Nodes with count 0 go in a queue. Taking a node out lowers the count of each node it points to, and any count that reaches 0 puts that node in the queue.",
+     "code": "from collections import deque\n\ndef topo_order(V, edges):\n    adj = [[] for _ in range(V)]\n    waits = [0] * V                   # in-degrees\n    for u, v in edges:\n        adj[u].append(v)\n        waits[v] += 1\n    queue = deque(v for v in range(V) if waits[v] == 0)\n    order = []\n    while queue:\n        node = queue.popleft()\n        order.append(node)\n        for nb in adj[node]:\n            waits[nb] -= 1\n            if waits[nb] == 0:        # last one it needed\n                queue.append(nb)\n    return order",
+     "time": "O(V + E)",
+     "space": "O(V + E)",
+     "why": "Each node enters and leaves the queue once, and each edge lowers one count once. So instead of searching for free nodes in every round, you find out about each one at the moment it becomes free. The adjacency list takes `O(V + E)`, the counts and the queue `O(V)`. There is no recursion, and a cycle would show up as an order that is too short.",
+     "test": "import random\n\ndef _rand_dag(rng, V, E):\n    names = list(range(V))\n    rng.shuffle(names)\n    pairs = [[names[i], names[j]] for i in range(V) for j in range(i + 1, V)]\n    return rng.sample(pairs, min(E, len(pairs)))\n\ndef _rand_digraph(rng, V, E):\n    pairs = [[u, v] for u in range(V) for v in range(V) if u != v]\n    return rng.sample(pairs, min(E, len(pairs)))\n\ndef _cyclic(V, edges):\n    # remove nodes nothing points to; a cycle always stays\n    left = set(range(V))\n    while True:\n        free = left - {v for u, v in edges if u in left}\n        if not free:\n            return bool(left)\n        left -= free\n\nassert topo_order(4, [[0, 1], [1, 2], [2, 3]]) == [0, 1, 2, 3]\nassert topo_order(3, [[2, 0], [0, 1], [2, 1]]) == [2, 0, 1]\nassert topo_order(1, []) == [0]\n\ndef _check(V, edges):\n    order = topo_order(V, edges)\n    assert sorted(order) == list(range(V)), (V, edges, order)\n    place = {node: i for i, node in enumerate(order)}\n    assert all(place[u] < place[v] for u, v in edges), (V, edges, order)\n    return True\n\nassert _check(3, [[0, 1], [0, 2]])\nassert _check(5, [])\nassert _check(6, [[0, 2], [1, 2], [1, 3], [2, 4], [3, 4], [4, 5]])\nassert _check(6, [[5, 2], [5, 0], [4, 0], [4, 1], [2, 3], [3, 1]])\n_rng = random.Random(1)\nfor _ in range(200):\n    V = _rng.randint(1, 12)\n    assert _check(V, _rand_dag(_rng, V, _rng.randint(0, 2 * V)))\nassert _check(150, _rand_dag(_rng, 150, 600))\nassert topo_order(200, [[i + 1, i] for i in range(199)]) == list(range(199, -1, -1))"
+    }
+   ],
+   "takeaway": "Count what each node is still waiting for; a node that waits for nothing can go next, and finishing it frees others.",
+   "bench": "def bench(V, E):\n    \"\"\"V: number of nodes, E: number of edges\"\"\"\n    if E > V * (V - 1) // 2:\n        return None\n\n    def case(V, edges):\n        return lambda: topo_order(V, edges)\n\n    def cluster(V, E):          # all edges among the last k nodes\n        k = 2\n        while k * (k - 1) // 2 < E:\n            k += 1\n        return [[i, i + gap] for gap in range(1, k)\n                for i in range(V - k, V - gap)][:E]\n\n    # half the size: a long path listed from its far end, then the\n    # edges that are left over, packed among its last nodes\n    half = V // 2\n    e = min(E // 2, half * (half - 1) // 2)\n    line = [[i, i + 1] for i in range(min(e, half - 1))][::-1]\n    if e > len(line):\n        have = set(map(tuple, line))\n        k = 2\n        while k * (k - 1) // 2 - (k - 1) < e - len(line):\n            k += 1\n        line += [p for p in cluster(half, k * (k - 1) // 2)\n                 if tuple(p) not in have][:e - len(line)]\n    return [case(V, cluster(V, E)), case(half, line)]"
+  },
+  {
+   "t": "drill",
+   "lvl": "medium",
+   "title": "Detect a cycle in a directed graph",
+   "tag": "three colours",
+   "stmt": "A directed graph has `V` nodes numbered `0` to `V - 1` and a list `edges` of pairs `[u, v]`, each meaning `u -> v`. Write `has_directed_cycle(V, edges)` that returns `True` if you can start at some node, follow one or more edges in their direction and arrive back at it. Otherwise return `False`. An edge from a node to itself counts as a cycle, and so do two edges `u -> v` and `v -> u`. `V` is at least 1.",
+   "ex": "V = 4, edges = [[0, 1], [1, 2], [2, 0], [2, 3]]  ->  True\nV = 4, edges = [[0, 1], [0, 2], [1, 3], [2, 3]]  ->  False\nV = 2, edges = [[0, 1], [1, 0]]  ->  True",
+   "hint": "Meeting a visited node is not enough here. What has to be true about that node for the route to be a circle?",
+   "approaches": [
+    {
+     "name": "Search from every node",
+     "idea": "For each node, walk along the edges and see whether you can get back to it. If no node can reach itself, there is no cycle.",
+     "code": "def has_directed_cycle(V, edges):\n    adj = [[] for _ in range(V)]\n    for u, v in edges:\n        adj[u].append(v)\n\n    def returns(start):\n        seen = [False] * V\n        stack = [start]\n        while stack:\n            node = stack.pop()\n            for nb in adj[node]:\n                if nb == start:\n                    return True\n                if not seen[nb]:\n                    seen[nb] = True\n                    stack.append(nb)\n        return False\n\n    return any(returns(v) for v in range(V))",
+     "time": "O(V·(V + E))",
+     "space": "O(V + E)",
+     "why": "Each of the `V` searches can walk the whole graph, `O(V + E)`, and without a cycle none of them stops early. The adjacency list takes `O(V + E)`, and each search uses `O(V)` for its visited list and stack.",
+     "test": "import random\n\ndef _rand_dag(rng, V, E):\n    names = list(range(V))\n    rng.shuffle(names)\n    pairs = [[names[i], names[j]] for i in range(V) for j in range(i + 1, V)]\n    return rng.sample(pairs, min(E, len(pairs)))\n\ndef _rand_digraph(rng, V, E):\n    pairs = [[u, v] for u in range(V) for v in range(V) if u != v]\n    return rng.sample(pairs, min(E, len(pairs)))\n\ndef _cyclic(V, edges):\n    # remove nodes nothing points to; a cycle always stays\n    left = set(range(V))\n    while True:\n        free = left - {v for u, v in edges if u in left}\n        if not free:\n            return bool(left)\n        left -= free\n\nassert has_directed_cycle(4, [[0, 1], [1, 2], [2, 0], [2, 3]]) == True\nassert has_directed_cycle(4, [[0, 1], [0, 2], [1, 3], [2, 3]]) == False\nassert has_directed_cycle(2, [[0, 1], [1, 0]]) == True\nassert has_directed_cycle(1, []) == False\nassert has_directed_cycle(1, [[0, 0]]) == True\nassert has_directed_cycle(2, [[0, 1]]) == False\nassert has_directed_cycle(5, [[0, 1], [3, 4], [4, 2], [2, 3]]) == True\nassert has_directed_cycle(5, [[4, 3], [3, 2], [2, 1], [1, 0], [4, 0]]) == False\n\n_rng = random.Random(1)\nfor _ in range(250):\n    V = _rng.randint(1, 9)\n    edges = _rand_digraph(_rng, V, _rng.randint(0, V + 2))\n    assert has_directed_cycle(V, edges) == _cyclic(V, edges), (V, edges)\ndag = _rand_dag(_rng, 100, 300)\nassert has_directed_cycle(100, dag) == False\nring = [[i, (i + 1) % 100] for i in range(100)]\nassert has_directed_cycle(100, ring) == True"
+    },
+    {
+     "name": "Three colours",
+     "idea": "One DFS with three states per node: 0 not visited, 1 on the current route, 2 finished. An edge to a node in state 1 goes back onto the route, so it closes a cycle. An edge to a node in state 2 is harmless.",
+     "code": "def has_directed_cycle(V, edges):\n    adj = [[] for _ in range(V)]\n    for u, v in edges:\n        adj[u].append(v)\n    state = [0] * V\n\n    def visit(node):\n        state[node] = 1               # on the route\n        for nb in adj[node]:\n            if state[nb] == 1:\n                return True\n            if state[nb] == 0 and visit(nb):\n                return True\n        state[node] = 2               # finished, no cycle\n        return False\n\n    return any(state[v] == 0 and visit(v)\n               for v in range(V))",
+     "time": "O(V + E)",
+     "space": "O(V + E)",
+     "why": "Each node is entered once and its edges are read once. State 2 is what saves the repeated work: a finished node is never explored again, because nothing behind it leads to a cycle. The adjacency list takes `O(V + E)`, the states and the call stack `O(V)`. The recursion can be `V` deep, so a long chain passes Python's default limit.",
+     "test": "import random\n\ndef _rand_dag(rng, V, E):\n    names = list(range(V))\n    rng.shuffle(names)\n    pairs = [[names[i], names[j]] for i in range(V) for j in range(i + 1, V)]\n    return rng.sample(pairs, min(E, len(pairs)))\n\ndef _rand_digraph(rng, V, E):\n    pairs = [[u, v] for u in range(V) for v in range(V) if u != v]\n    return rng.sample(pairs, min(E, len(pairs)))\n\ndef _cyclic(V, edges):\n    # remove nodes nothing points to; a cycle always stays\n    left = set(range(V))\n    while True:\n        free = left - {v for u, v in edges if u in left}\n        if not free:\n            return bool(left)\n        left -= free\n\nassert has_directed_cycle(4, [[0, 1], [1, 2], [2, 0], [2, 3]]) == True\nassert has_directed_cycle(4, [[0, 1], [0, 2], [1, 3], [2, 3]]) == False\nassert has_directed_cycle(2, [[0, 1], [1, 0]]) == True\nassert has_directed_cycle(1, []) == False\nassert has_directed_cycle(1, [[0, 0]]) == True\nassert has_directed_cycle(2, [[0, 1]]) == False\nassert has_directed_cycle(5, [[0, 1], [3, 4], [4, 2], [2, 3]]) == True\nassert has_directed_cycle(5, [[4, 3], [3, 2], [2, 1], [1, 0], [4, 0]]) == False\n\n_rng = random.Random(1)\nfor _ in range(250):\n    V = _rng.randint(1, 9)\n    edges = _rand_digraph(_rng, V, _rng.randint(0, V + 2))\n    assert has_directed_cycle(V, edges) == _cyclic(V, edges), (V, edges)\ndag = _rand_dag(_rng, 100, 300)\nassert has_directed_cycle(100, dag) == False\nring = [[i, (i + 1) % 100] for i in range(100)]\nassert has_directed_cycle(100, ring) == True"
+    },
+    {
+     "name": "Kahn's count",
+     "idea": "Run Kahn's algorithm and count the nodes that come out. Nodes on a cycle wait for each other for ever and never come out, so the graph has a cycle exactly when the count is below `V`.",
+     "code": "def has_directed_cycle(V, edges):\n    adj = [[] for _ in range(V)]\n    waits = [0] * V                   # in-degrees\n    for u, v in edges:\n        adj[u].append(v)\n        waits[v] += 1\n    ready = [v for v in range(V) if waits[v] == 0]\n    done = 0\n    while ready:\n        node = ready.pop()            # any order will do\n        done += 1\n        for nb in adj[node]:\n            waits[nb] -= 1\n            if waits[nb] == 0:\n                ready.append(nb)\n    return done < V",
+     "time": "O(V + E)",
+     "space": "O(V + E)",
+     "why": "Each node is taken out at most once and each edge lowers one count at most once. The adjacency list takes `O(V + E)`, the counts and the waiting nodes `O(V)`. The growth is the same as with colours, but without recursion. Because only the count matters here, a plain list works as well as a queue.",
+     "test": "import random\n\ndef _rand_dag(rng, V, E):\n    names = list(range(V))\n    rng.shuffle(names)\n    pairs = [[names[i], names[j]] for i in range(V) for j in range(i + 1, V)]\n    return rng.sample(pairs, min(E, len(pairs)))\n\ndef _rand_digraph(rng, V, E):\n    pairs = [[u, v] for u in range(V) for v in range(V) if u != v]\n    return rng.sample(pairs, min(E, len(pairs)))\n\ndef _cyclic(V, edges):\n    # remove nodes nothing points to; a cycle always stays\n    left = set(range(V))\n    while True:\n        free = left - {v for u, v in edges if u in left}\n        if not free:\n            return bool(left)\n        left -= free\n\nassert has_directed_cycle(4, [[0, 1], [1, 2], [2, 0], [2, 3]]) == True\nassert has_directed_cycle(4, [[0, 1], [0, 2], [1, 3], [2, 3]]) == False\nassert has_directed_cycle(2, [[0, 1], [1, 0]]) == True\nassert has_directed_cycle(1, []) == False\nassert has_directed_cycle(1, [[0, 0]]) == True\nassert has_directed_cycle(2, [[0, 1]]) == False\nassert has_directed_cycle(5, [[0, 1], [3, 4], [4, 2], [2, 3]]) == True\nassert has_directed_cycle(5, [[4, 3], [3, 2], [2, 1], [1, 0], [4, 0]]) == False\n\n_rng = random.Random(1)\nfor _ in range(250):\n    V = _rng.randint(1, 9)\n    edges = _rand_digraph(_rng, V, _rng.randint(0, V + 2))\n    assert has_directed_cycle(V, edges) == _cyclic(V, edges), (V, edges)\ndag = _rand_dag(_rng, 100, 300)\nassert has_directed_cycle(100, dag) == False\nring = [[i, (i + 1) % 100] for i in range(100)]\nassert has_directed_cycle(100, ring) == True"
+    }
+   ],
+   "takeaway": "A directed cycle is an edge back onto the current route, or, seen the other way, nodes that Kahn's algorithm can never free.",
+   "bench": "def bench(V, E):\n    \"\"\"V: number of nodes, E: number of edges\"\"\"\n    if E > V * (V - 1) // 2:\n        return None\n\n    def case(V, edges):\n        return lambda: has_directed_cycle(V, edges)\n\n    def cluster(V, E):          # all edges among the last k nodes\n        k = 2\n        while k * (k - 1) // 2 < E:\n            k += 1\n        return [[i, i + gap] for gap in range(1, k)\n                for i in range(V - k, V - gap)][:E]\n\n    # half the size: a long path listed from its far end, then the\n    # edges that are left over, packed among its last nodes\n    half = V // 2\n    e = min(E // 2, half * (half - 1) // 2)\n    line = [[i, i + 1] for i in range(min(e, half - 1))][::-1]\n    if e > len(line):\n        have = set(map(tuple, line))\n        k = 2\n        while k * (k - 1) // 2 - (k - 1) < e - len(line):\n            k += 1\n        line += [p for p in cluster(half, k * (k - 1) // 2)\n                 if tuple(p) not in have][:e - len(line)]\n    return [case(V, cluster(V, E)), case(half, line)]"
+  },
+  {
+   "t": "drill",
+   "lvl": "medium",
+   "title": "Find eventual safe states",
+   "tag": "safe nodes",
+   "stmt": "A directed graph with `V` nodes numbered `0` to `V - 1` is given as an adjacency list: `adj[u]` lists the nodes that `u` points to. A node is **safe** if every walk that starts there, whichever edges it takes, ends after a limited number of steps at a node with no outgoing edges. A node with no outgoing edges is safe itself. Write `safe_nodes(adj)` that returns all the safe nodes in increasing order. A node may point to itself, which makes it unsafe. `V` is at least 1.",
+   "ex": "adj = [[1, 2], [2, 3], [5], [0], [5], []]  ->  [2, 4, 5]\nadj = [[1], [0], [0], []]  ->  [3]\nadj = [[1], [2], []]  ->  [0, 1, 2]",
+   "hint": "A node is safe exactly when all the nodes it points to are safe. Which nodes do you know are safe from the start?",
+   "approaches": [
+    {
+     "name": "Repeat the rule",
+     "idea": "Start with no node marked as safe. Go through the nodes and mark each one whose targets are all marked (a node with no targets is marked at once). Keep going round until a full round marks nothing new. A node on a cycle, or leading to one, always has a target that is not marked.",
+     "code": "def safe_nodes(adj):\n    V = len(adj)\n    safe = [False] * V\n    changed = True\n    while changed:\n        changed = False\n        for u in range(V):\n            if not safe[u] and all(safe[v] for v in adj[u]):\n                safe[u] = changed = True\n    return [u for u in range(V) if safe[u]]",
+     "time": "O(V·(V + E))",
+     "space": "O(V)",
+     "why": "A round checks every node and, at worst, every edge. On a chain `0 -> 1 -> 2 -> ...` only the last node is marked in the first round, then the one before it, and so on, so there can be about `V` rounds. Only the marks are stored.",
+     "test": "import random\n\ndef _rand_dag(rng, V, E):\n    names = list(range(V))\n    rng.shuffle(names)\n    pairs = [[names[i], names[j]] for i in range(V) for j in range(i + 1, V)]\n    return rng.sample(pairs, min(E, len(pairs)))\n\ndef _rand_digraph(rng, V, E):\n    pairs = [[u, v] for u in range(V) for v in range(V) if u != v]\n    return rng.sample(pairs, min(E, len(pairs)))\n\ndef _cyclic(V, edges):\n    # remove nodes nothing points to; a cycle always stays\n    left = set(range(V))\n    while True:\n        free = left - {v for u, v in edges if u in left}\n        if not free:\n            return bool(left)\n        left -= free\n\nassert safe_nodes([[1, 2], [2, 3], [5], [0], [5], []]) == [2, 4, 5]\nassert safe_nodes([[1], [0], [0], []]) == [3]\nassert safe_nodes([[1], [2], []]) == [0, 1, 2]\nassert safe_nodes([[]]) == [0]\nassert safe_nodes([[0]]) == []\nassert safe_nodes([[0], [0], []]) == [2]\nassert safe_nodes([[1, 2, 3, 4], [1, 2], [3, 4], [0, 4], []]) == [4]\nassert safe_nodes([[], [0, 2], [1], [0]]) == [0, 3]\n\ndef _slow(adj):\n    V = len(adj)\n    reach = [set(a) for a in adj]\n    for k in range(V):\n        for u in range(V):\n            if k in reach[u]:\n                reach[u] |= reach[k]\n    loops = {v for v in range(V) if v in reach[v]}\n    return [v for v in range(V) if v not in loops and not reach[v] & loops]\n\n_rng = random.Random(1)\nfor _ in range(250):\n    V = _rng.randint(1, 9)\n    adj = [[] for _ in range(V)]\n    for u, v in _rand_digraph(_rng, V, _rng.randint(0, V + 3)):\n        adj[u].append(v)\n    copy = [a[:] for a in adj]\n    assert safe_nodes(adj) == _slow(adj), adj\n    assert adj == copy\nassert safe_nodes([[i + 1] for i in range(199)] + [[]]) == list(range(200))\nassert safe_nodes([[i + 1] for i in range(199)] + [[0]]) == []"
+    },
+    {
+     "name": "Kahn on the reversed graph",
+     "idea": "Let each safe node tell the nodes that point to it. Build the reversed edges, and for each node count its targets that are not yet known to be safe. Terminal nodes start with count 0. When a node becomes safe, lower the count of every node pointing to it.",
+     "code": "def safe_nodes(adj):\n    V = len(adj)\n    back = [[] for _ in range(V)]     # who points to v\n    left = [len(a) for a in adj]      # targets not safe yet\n    for u in range(V):\n        for v in adj[u]:\n            back[v].append(u)\n    ready = [u for u in range(V) if left[u] == 0]\n    while ready:\n        v = ready.pop()\n        for u in back[v]:\n            left[u] -= 1\n            if left[u] == 0:          # all targets are safe\n                ready.append(u)\n    return [u for u in range(V) if left[u] == 0]",
+     "time": "O(V + E)",
+     "space": "O(V + E)",
+     "why": "Building the reversed lists costs `O(V + E)`. Each node becomes ready at most once and each reversed edge is used at most once. Nodes are no longer checked again and again: each is told when something changes. The reversed graph is a full second copy of the edges, so the extra space is `O(V + E)`.",
+     "test": "import random\n\ndef _rand_dag(rng, V, E):\n    names = list(range(V))\n    rng.shuffle(names)\n    pairs = [[names[i], names[j]] for i in range(V) for j in range(i + 1, V)]\n    return rng.sample(pairs, min(E, len(pairs)))\n\ndef _rand_digraph(rng, V, E):\n    pairs = [[u, v] for u in range(V) for v in range(V) if u != v]\n    return rng.sample(pairs, min(E, len(pairs)))\n\ndef _cyclic(V, edges):\n    # remove nodes nothing points to; a cycle always stays\n    left = set(range(V))\n    while True:\n        free = left - {v for u, v in edges if u in left}\n        if not free:\n            return bool(left)\n        left -= free\n\nassert safe_nodes([[1, 2], [2, 3], [5], [0], [5], []]) == [2, 4, 5]\nassert safe_nodes([[1], [0], [0], []]) == [3]\nassert safe_nodes([[1], [2], []]) == [0, 1, 2]\nassert safe_nodes([[]]) == [0]\nassert safe_nodes([[0]]) == []\nassert safe_nodes([[0], [0], []]) == [2]\nassert safe_nodes([[1, 2, 3, 4], [1, 2], [3, 4], [0, 4], []]) == [4]\nassert safe_nodes([[], [0, 2], [1], [0]]) == [0, 3]\n\ndef _slow(adj):\n    V = len(adj)\n    reach = [set(a) for a in adj]\n    for k in range(V):\n        for u in range(V):\n            if k in reach[u]:\n                reach[u] |= reach[k]\n    loops = {v for v in range(V) if v in reach[v]}\n    return [v for v in range(V) if v not in loops and not reach[v] & loops]\n\n_rng = random.Random(1)\nfor _ in range(250):\n    V = _rng.randint(1, 9)\n    adj = [[] for _ in range(V)]\n    for u, v in _rand_digraph(_rng, V, _rng.randint(0, V + 3)):\n        adj[u].append(v)\n    copy = [a[:] for a in adj]\n    assert safe_nodes(adj) == _slow(adj), adj\n    assert adj == copy\nassert safe_nodes([[i + 1] for i in range(199)] + [[]]) == list(range(200))\nassert safe_nodes([[i + 1] for i in range(199)] + [[0]]) == []"
+    },
+    {
+     "name": "Three states with your own stack",
+     "idea": "Avoid the second graph with a three-state DFS on the original one. A node whose neighbour list runs out gets state 2: safe. If the walk meets a node in state 1, that node is on the current route or was left there by an earlier failure, so everything on the route is unsafe. Drop the whole route and leave its nodes in state 1 for good.",
+     "code": "def safe_nodes(adj):\n    V = len(adj)\n    state = [0] * V     # 0 new, 1 on route/unsafe, 2 safe\n    for start in range(V):\n        if state[start]:\n            continue\n        state[start] = 1\n        stack = [(start, iter(adj[start]))]\n        while stack:\n            node, targets = stack[-1]\n            for nb in targets:\n                if state[nb] == 0:\n                    state[nb] = 1\n                    stack.append((nb, iter(adj[nb])))\n                    break             # go deeper\n                if state[nb] == 1:\n                    stack.clear()     # the route is unsafe\n                    break\n            else:\n                state[node] = 2       # all targets are safe\n                stack.pop()\n    return [u for u in range(V) if state[u] == 2]",
+     "time": "O(V + E)",
+     "space": "O(V)",
+     "why": "Each node is pushed once, and its iterator moves forward once through its list, so the time is one walk: `O(V + E)`. Only a state per node and the current route are kept, at most `V` entries each, which beats the reversed graph when there are many edges. Having its own stack, it also handles a route of any length.",
+     "test": "import random\n\ndef _rand_dag(rng, V, E):\n    names = list(range(V))\n    rng.shuffle(names)\n    pairs = [[names[i], names[j]] for i in range(V) for j in range(i + 1, V)]\n    return rng.sample(pairs, min(E, len(pairs)))\n\ndef _rand_digraph(rng, V, E):\n    pairs = [[u, v] for u in range(V) for v in range(V) if u != v]\n    return rng.sample(pairs, min(E, len(pairs)))\n\ndef _cyclic(V, edges):\n    # remove nodes nothing points to; a cycle always stays\n    left = set(range(V))\n    while True:\n        free = left - {v for u, v in edges if u in left}\n        if not free:\n            return bool(left)\n        left -= free\n\nassert safe_nodes([[1, 2], [2, 3], [5], [0], [5], []]) == [2, 4, 5]\nassert safe_nodes([[1], [0], [0], []]) == [3]\nassert safe_nodes([[1], [2], []]) == [0, 1, 2]\nassert safe_nodes([[]]) == [0]\nassert safe_nodes([[0]]) == []\nassert safe_nodes([[0], [0], []]) == [2]\nassert safe_nodes([[1, 2, 3, 4], [1, 2], [3, 4], [0, 4], []]) == [4]\nassert safe_nodes([[], [0, 2], [1], [0]]) == [0, 3]\n\ndef _slow(adj):\n    V = len(adj)\n    reach = [set(a) for a in adj]\n    for k in range(V):\n        for u in range(V):\n            if k in reach[u]:\n                reach[u] |= reach[k]\n    loops = {v for v in range(V) if v in reach[v]}\n    return [v for v in range(V) if v not in loops and not reach[v] & loops]\n\n_rng = random.Random(1)\nfor _ in range(250):\n    V = _rng.randint(1, 9)\n    adj = [[] for _ in range(V)]\n    for u, v in _rand_digraph(_rng, V, _rng.randint(0, V + 3)):\n        adj[u].append(v)\n    copy = [a[:] for a in adj]\n    assert safe_nodes(adj) == _slow(adj), adj\n    assert adj == copy\nassert safe_nodes([[i + 1] for i in range(199)] + [[]]) == list(range(200))\nassert safe_nodes([[i + 1] for i in range(199)] + [[0]]) == []"
+    }
+   ],
+   "takeaway": "Safe means cannot reach a cycle: either work backwards from the terminal nodes, or run a three-state DFS in which only finished nodes are safe.",
+   "bench": "def bench(V, E):\n    \"\"\"V: number of nodes, E: number of edges\"\"\"\n    if E > V * (V - 1) // 2:\n        return None\n\n    def case(V, edges):\n        adj = [[] for _ in range(V)]\n        for u, v in edges:\n            adj[u].append(v)\n        return lambda: safe_nodes(adj)\n\n    def cluster(V, E):          # all edges among the last k nodes\n        k = 2\n        while k * (k - 1) // 2 < E:\n            k += 1\n        return [[i, i + gap] for gap in range(1, k)\n                for i in range(V - k, V - gap)][:E]\n\n    # half the size: a long path listed from its far end, then the\n    # edges that are left over, packed among its last nodes\n    half = V // 2\n    e = min(E // 2, half * (half - 1) // 2)\n    line = [[i, i + 1] for i in range(min(e, half - 1))][::-1]\n    if e > len(line):\n        have = set(map(tuple, line))\n        k = 2\n        while k * (k - 1) // 2 - (k - 1) < e - len(line):\n            k += 1\n        line += [p for p in cluster(half, k * (k - 1) // 2)\n                 if tuple(p) not in have][:e - len(line)]\n    # a chain, then wide nodes that point at end nodes first and at\n    # the start of the chain last\n    q = V // 8\n    chain = 2 * q + 1\n    left = min(E // 2, q * q)\n    wide = [[i + 1] for i in range(chain - 1)] + [[]]\n    for _ in range(q):\n        wide.append([chain + q + t for t in range(min(left, q))] + [0])\n        left -= min(left, q)\n    wide += [[] for _ in range(q)]\n    if E < V:\n        wide = [[]]\n    return [case(V, cluster(V, E)), case(half, line), lambda: safe_nodes(wide)]"
+  },
+  {
+   "t": "drill",
+   "lvl": "medium",
+   "title": "Course schedule I",
+   "tag": "dependencies",
+   "stmt": "There are `V` courses numbered `0` to `V - 1`. `pairs` is a list of `E` pairs `[a, b]`, each meaning that course `b` must be finished **before** course `a` can be taken. Write `can_finish(V, pairs)` that returns `True` if it is possible to take all the courses in some order, and `False` if not. No pair is repeated, and no course depends directly on itself. `V` is at least 1.",
+   "ex": "V = 2, pairs = [[1, 0]]  ->  True\nV = 2, pairs = [[1, 0], [0, 1]]  ->  False\nV = 4, pairs = [[1, 0], [2, 0], [3, 1], [3, 2]]  ->  True",
+   "hint": "Draw an arrow from each course to the ones that need it. What must the picture not contain?",
+   "approaches": [
+    {
+     "name": "Term by term",
+     "idea": "Act it out. Each term, look through all the pairs to see which courses are still blocked, and take every course that is not. If a term passes in which nothing can be taken, the rest is stuck.",
+     "code": "def can_finish(V, pairs):\n    taken = [False] * V\n    count = 0\n    while count < V:\n        blocked = [False] * V\n        for a, b in pairs:\n            if not taken[b]:\n                blocked[a] = True\n        before = count\n        for c in range(V):\n            if not taken[c] and not blocked[c]:\n                taken[c] = True\n                count += 1\n        if count == before:\n            return False              # nothing possible\n    return True",
+     "time": "O(V·(V + E))",
+     "space": "O(V)",
+     "why": "A term reads all the pairs and all the courses. At least one course is taken per term, but in a chain of courses it is exactly one, so there can be `V` terms. Two lists of flags are kept.",
+     "test": "import random\n\ndef _rand_dag(rng, V, E):\n    names = list(range(V))\n    rng.shuffle(names)\n    pairs = [[names[i], names[j]] for i in range(V) for j in range(i + 1, V)]\n    return rng.sample(pairs, min(E, len(pairs)))\n\ndef _rand_digraph(rng, V, E):\n    pairs = [[u, v] for u in range(V) for v in range(V) if u != v]\n    return rng.sample(pairs, min(E, len(pairs)))\n\ndef _cyclic(V, edges):\n    # remove nodes nothing points to; a cycle always stays\n    left = set(range(V))\n    while True:\n        free = left - {v for u, v in edges if u in left}\n        if not free:\n            return bool(left)\n        left -= free\n\nassert can_finish(2, [[1, 0]]) == True\nassert can_finish(2, [[1, 0], [0, 1]]) == False\nassert can_finish(4, [[1, 0], [2, 0], [3, 1], [3, 2]]) == True\nassert can_finish(1, []) == True\nassert can_finish(5, []) == True\nassert can_finish(3, [[0, 1], [1, 2], [2, 0]]) == False\nassert can_finish(5, [[1, 0], [2, 3], [3, 4], [4, 2]]) == False\nassert can_finish(3, [[0, 2], [1, 2], [0, 1]]) == True\n\n_rng = random.Random(1)\nfor _ in range(250):\n    V = _rng.randint(1, 9)\n    pairs = _rand_digraph(_rng, V, _rng.randint(0, V + 2))\n    assert can_finish(V, pairs) == (not _cyclic(V, pairs)), (V, pairs)\nassert can_finish(100, _rand_dag(_rng, 100, 300)) == True\nassert can_finish(200, [[i, i + 1] for i in range(199)]) == True\nassert can_finish(200, [[i, (i + 1) % 200] for i in range(200)]) == False"
+    },
+    {
+     "name": "Three colours",
+     "idea": "All the courses can be taken exactly when the graph has no cycle. Run a DFS that marks courses on the current route with 1 and finished ones with 2; meeting a 1 is a cycle. The direction of the arrows does not matter for this test, so store for each course what it needs.",
+     "code": "def can_finish(V, pairs):\n    needs = [[] for _ in range(V)]\n    for a, b in pairs:\n        needs[a].append(b)\n    state = [0] * V\n\n    def possible(course):\n        state[course] = 1             # on the route\n        for c in needs[course]:\n            if state[c] == 1:\n                return False          # a circle of needs\n            if state[c] == 0 and not possible(c):\n                return False\n        state[course] = 2\n        return True\n\n    return all(state[c] != 0 or possible(c)\n               for c in range(V))",
+     "time": "O(V + E)",
+     "space": "O(V + E)",
+     "why": "Each course is explored once and each pair read once, instead of once per term. The lists of needs take `O(V + E)`, the states and the call stack `O(V)`. A chain of more than about 1000 courses passes the default recursion limit.",
+     "test": "import random\n\ndef _rand_dag(rng, V, E):\n    names = list(range(V))\n    rng.shuffle(names)\n    pairs = [[names[i], names[j]] for i in range(V) for j in range(i + 1, V)]\n    return rng.sample(pairs, min(E, len(pairs)))\n\ndef _rand_digraph(rng, V, E):\n    pairs = [[u, v] for u in range(V) for v in range(V) if u != v]\n    return rng.sample(pairs, min(E, len(pairs)))\n\ndef _cyclic(V, edges):\n    # remove nodes nothing points to; a cycle always stays\n    left = set(range(V))\n    while True:\n        free = left - {v for u, v in edges if u in left}\n        if not free:\n            return bool(left)\n        left -= free\n\nassert can_finish(2, [[1, 0]]) == True\nassert can_finish(2, [[1, 0], [0, 1]]) == False\nassert can_finish(4, [[1, 0], [2, 0], [3, 1], [3, 2]]) == True\nassert can_finish(1, []) == True\nassert can_finish(5, []) == True\nassert can_finish(3, [[0, 1], [1, 2], [2, 0]]) == False\nassert can_finish(5, [[1, 0], [2, 3], [3, 4], [4, 2]]) == False\nassert can_finish(3, [[0, 2], [1, 2], [0, 1]]) == True\n\n_rng = random.Random(1)\nfor _ in range(250):\n    V = _rng.randint(1, 9)\n    pairs = _rand_digraph(_rng, V, _rng.randint(0, V + 2))\n    assert can_finish(V, pairs) == (not _cyclic(V, pairs)), (V, pairs)\nassert can_finish(100, _rand_dag(_rng, 100, 300)) == True\nassert can_finish(200, [[i, i + 1] for i in range(199)]) == True\nassert can_finish(200, [[i, (i + 1) % 200] for i in range(200)]) == False"
+    },
+    {
+     "name": "Kahn's count",
+     "idea": "Count for each course how many it still needs. Courses that need nothing can be taken; taking one lowers the count of the courses it opens up. If all `V` courses get taken, the answer is yes.",
+     "code": "def can_finish(V, pairs):\n    opens = [[] for _ in range(V)]\n    needs = [0] * V\n    for a, b in pairs:\n        opens[b].append(a)            # b before a\n        needs[a] += 1\n    ready = [c for c in range(V) if needs[c] == 0]\n    taken = 0\n    while ready:\n        course = ready.pop()\n        taken += 1\n        for c in opens[course]:\n            needs[c] -= 1\n            if needs[c] == 0:\n                ready.append(c)\n    return taken == V",
+     "time": "O(V + E)",
+     "space": "O(V + E)",
+     "why": "Each course is taken at most once and each pair lowers one count at most once. The lists take `O(V + E)`, the counts and the ready courses `O(V)`. It does the same as acting out the terms, but finds each newly opened course directly instead of rereading all the pairs, and it needs no recursion.",
+     "test": "import random\n\ndef _rand_dag(rng, V, E):\n    names = list(range(V))\n    rng.shuffle(names)\n    pairs = [[names[i], names[j]] for i in range(V) for j in range(i + 1, V)]\n    return rng.sample(pairs, min(E, len(pairs)))\n\ndef _rand_digraph(rng, V, E):\n    pairs = [[u, v] for u in range(V) for v in range(V) if u != v]\n    return rng.sample(pairs, min(E, len(pairs)))\n\ndef _cyclic(V, edges):\n    # remove nodes nothing points to; a cycle always stays\n    left = set(range(V))\n    while True:\n        free = left - {v for u, v in edges if u in left}\n        if not free:\n            return bool(left)\n        left -= free\n\nassert can_finish(2, [[1, 0]]) == True\nassert can_finish(2, [[1, 0], [0, 1]]) == False\nassert can_finish(4, [[1, 0], [2, 0], [3, 1], [3, 2]]) == True\nassert can_finish(1, []) == True\nassert can_finish(5, []) == True\nassert can_finish(3, [[0, 1], [1, 2], [2, 0]]) == False\nassert can_finish(5, [[1, 0], [2, 3], [3, 4], [4, 2]]) == False\nassert can_finish(3, [[0, 2], [1, 2], [0, 1]]) == True\n\n_rng = random.Random(1)\nfor _ in range(250):\n    V = _rng.randint(1, 9)\n    pairs = _rand_digraph(_rng, V, _rng.randint(0, V + 2))\n    assert can_finish(V, pairs) == (not _cyclic(V, pairs)), (V, pairs)\nassert can_finish(100, _rand_dag(_rng, 100, 300)) == True\nassert can_finish(200, [[i, i + 1] for i in range(199)]) == True\nassert can_finish(200, [[i, (i + 1) % 200] for i in range(200)]) == False"
+    }
+   ],
+   "takeaway": "Asking whether everything can be done is the same as asking whether the dependency graph has no cycle.",
+   "bench": "def bench(V, E):\n    \"\"\"V: number of courses, E: number of pairs\"\"\"\n    if E > V * (V - 1) // 2:\n        return None\n\n    def case(V, edges):\n        pairs = [[b, a] for a, b in edges]\n        return lambda: can_finish(V, pairs)\n\n    def cluster(V, E):          # all edges among the last k nodes\n        k = 2\n        while k * (k - 1) // 2 < E:\n            k += 1\n        return [[i, i + gap] for gap in range(1, k)\n                for i in range(V - k, V - gap)][:E]\n\n    # half the size: a long path listed from its far end, then the\n    # edges that are left over, packed among its last nodes\n    half = V // 2\n    e = min(E // 2, half * (half - 1) // 2)\n    line = [[i, i + 1] for i in range(min(e, half - 1))][::-1]\n    if e > len(line):\n        have = set(map(tuple, line))\n        k = 2\n        while k * (k - 1) // 2 - (k - 1) < e - len(line):\n            k += 1\n        line += [p for p in cluster(half, k * (k - 1) // 2)\n                 if tuple(p) not in have][:e - len(line)]\n    return [case(V, cluster(V, E)), case(half, line)]"
+  },
+  {
+   "t": "drill",
+   "lvl": "medium",
+   "title": "Course schedule II",
+   "tag": "heap ordering",
+   "stmt": "There are `V` courses numbered `0` to `V - 1`, and `pairs` is a list of `E` pairs `[a, b]`, each meaning that course `b` must be taken before course `a`. Write `course_order(V, pairs)` that returns an order in which all the courses can be taken. Several orders may be possible, so build this one: at every step take the **smallest-numbered** course whose requirements are all done. If it is impossible to take all the courses, return `[]`. No pair is repeated, and no course depends directly on itself. `V` is at least 1.",
+   "ex": "V = 4, pairs = [[1, 0], [2, 0], [3, 1], [3, 2]]  ->  [0, 1, 2, 3]\nV = 3, pairs = [[0, 2]]  ->  [1, 2, 0]\nV = 2, pairs = [[0, 1], [1, 0]]  ->  []",
+   "hint": "Kahn's algorithm already knows which courses are ready. Which structure gives you the smallest of them each time?",
+   "approaches": [
+    {
+     "name": "Look for the next course from scratch",
+     "idea": "At each step, read all the pairs to find out which courses are blocked by something not yet taken. Then take the smallest course that is neither taken nor blocked. If there is none before the end, it is impossible.",
+     "code": "def course_order(V, pairs):\n    taken = [False] * V\n    order = []\n    for _ in range(V):\n        blocked = [False] * V\n        for a, b in pairs:\n            if not taken[b]:\n                blocked[a] = True\n        for c in range(V):\n            if not taken[c] and not blocked[c]:\n                break                 # smallest free one\n        else:\n            return []                 # all stuck\n        taken[c] = True\n        order.append(c)\n    return order",
+     "time": "O(V·(V + E))",
+     "space": "O(V)",
+     "why": "There are `V` steps, and each reads all `E` pairs and up to `V` courses. The flags and the order take `O(V)`.",
+     "test": "import random\nfrom itertools import permutations\n\ndef _rand_dag(rng, V, E):\n    names = list(range(V))\n    rng.shuffle(names)\n    pairs = [[names[i], names[j]] for i in range(V) for j in range(i + 1, V)]\n    return rng.sample(pairs, min(E, len(pairs)))\n\ndef _rand_digraph(rng, V, E):\n    pairs = [[u, v] for u in range(V) for v in range(V) if u != v]\n    return rng.sample(pairs, min(E, len(pairs)))\n\ndef _cyclic(V, edges):\n    # remove nodes nothing points to; a cycle always stays\n    left = set(range(V))\n    while True:\n        free = left - {v for u, v in edges if u in left}\n        if not free:\n            return bool(left)\n        left -= free\n\nassert course_order(4, [[1, 0], [2, 0], [3, 1], [3, 2]]) == [0, 1, 2, 3]\nassert course_order(3, [[0, 2]]) == [1, 2, 0]\nassert course_order(2, [[0, 1], [1, 0]]) == []\nassert course_order(1, []) == [0]\nassert course_order(4, []) == [0, 1, 2, 3]\nassert course_order(4, [[0, 3], [1, 3], [2, 0]]) == [3, 0, 1, 2]\nassert course_order(5, [[1, 0], [3, 4], [2, 3], [4, 2]]) == []\n\ndef _slow(V, pairs):\n    # the first permutation that fits is the smallest\n    for order in permutations(range(V)):\n        place = {c: i for i, c in enumerate(order)}\n        if all(place[b] < place[a] for a, b in pairs):\n            return list(order)\n    return []\n\n_rng = random.Random(1)\nfor _ in range(150):\n    V = _rng.randint(1, 5)\n    pairs = _rand_digraph(_rng, V, _rng.randint(0, V + 1))\n    assert course_order(V, pairs) == _slow(V, pairs), (V, pairs)\nfor _ in range(20):\n    V = _rng.randint(20, 60)\n    pairs = [[b, a] for a, b in _rand_dag(_rng, V, 2 * V)]\n    order = course_order(V, pairs)\n    assert sorted(order) == list(range(V))\n    place = {c: i for i, c in enumerate(order)}\n    assert all(place[b] < place[a] for a, b in pairs)\nassert course_order(200, [[i, i + 1] for i in range(199)]) == list(range(199, -1, -1))"
+    },
+    {
+     "name": "Counts, then scan for the smallest",
+     "idea": "Keep the number of open requirements per course, as Kahn's algorithm does, so the pairs need not be read again. The next course is the smallest one with count 0 that has not been taken; find it by scanning the counts.",
+     "code": "def course_order(V, pairs):\n    opens = [[] for _ in range(V)]\n    needs = [0] * V\n    for a, b in pairs:\n        opens[b].append(a)\n        needs[a] += 1\n    order = []\n    for _ in range(V):\n        for c in range(V):\n            if needs[c] == 0:\n                break                 # smallest free one\n        else:\n            return []\n        needs[c] = -1                 # taken\n        order.append(c)\n        for nxt in opens[c]:\n            needs[nxt] -= 1\n    return order",
+     "time": "O(V² + E)",
+     "space": "O(V + E)",
+     "why": "Each pair is now used only twice, once to build the lists and once to lower a count: `O(E)`. But each of the `V` steps still scans up to `V` counts to find the smallest free course: `O(V²)`. The lists take `O(V + E)`.",
+     "test": "import random\nfrom itertools import permutations\n\ndef _rand_dag(rng, V, E):\n    names = list(range(V))\n    rng.shuffle(names)\n    pairs = [[names[i], names[j]] for i in range(V) for j in range(i + 1, V)]\n    return rng.sample(pairs, min(E, len(pairs)))\n\ndef _rand_digraph(rng, V, E):\n    pairs = [[u, v] for u in range(V) for v in range(V) if u != v]\n    return rng.sample(pairs, min(E, len(pairs)))\n\ndef _cyclic(V, edges):\n    # remove nodes nothing points to; a cycle always stays\n    left = set(range(V))\n    while True:\n        free = left - {v for u, v in edges if u in left}\n        if not free:\n            return bool(left)\n        left -= free\n\nassert course_order(4, [[1, 0], [2, 0], [3, 1], [3, 2]]) == [0, 1, 2, 3]\nassert course_order(3, [[0, 2]]) == [1, 2, 0]\nassert course_order(2, [[0, 1], [1, 0]]) == []\nassert course_order(1, []) == [0]\nassert course_order(4, []) == [0, 1, 2, 3]\nassert course_order(4, [[0, 3], [1, 3], [2, 0]]) == [3, 0, 1, 2]\nassert course_order(5, [[1, 0], [3, 4], [2, 3], [4, 2]]) == []\n\ndef _slow(V, pairs):\n    # the first permutation that fits is the smallest\n    for order in permutations(range(V)):\n        place = {c: i for i, c in enumerate(order)}\n        if all(place[b] < place[a] for a, b in pairs):\n            return list(order)\n    return []\n\n_rng = random.Random(1)\nfor _ in range(150):\n    V = _rng.randint(1, 5)\n    pairs = _rand_digraph(_rng, V, _rng.randint(0, V + 1))\n    assert course_order(V, pairs) == _slow(V, pairs), (V, pairs)\nfor _ in range(20):\n    V = _rng.randint(20, 60)\n    pairs = [[b, a] for a, b in _rand_dag(_rng, V, 2 * V)]\n    order = course_order(V, pairs)\n    assert sorted(order) == list(range(V))\n    place = {c: i for i, c in enumerate(order)}\n    assert all(place[b] < place[a] for a, b in pairs)\nassert course_order(200, [[i, i + 1] for i in range(199)]) == list(range(199, -1, -1))"
+    },
+    {
+     "name": "Kahn with a heap",
+     "idea": "The scan looks for the smallest of the ready courses, and that is what a heap is for. Push a course when its count reaches 0 and pop the smallest each time.",
+     "code": "import heapq\n\ndef course_order(V, pairs):\n    opens = [[] for _ in range(V)]\n    needs = [0] * V\n    for a, b in pairs:\n        opens[b].append(a)            # b before a\n        needs[a] += 1\n    ready = [c for c in range(V) if needs[c] == 0]\n    heapq.heapify(ready)\n    order = []\n    while ready:\n        course = heapq.heappop(ready)\n        order.append(course)\n        for c in opens[course]:\n            needs[c] -= 1\n            if needs[c] == 0:\n                heapq.heappush(ready, c)\n    return order if len(order) == V else []",
+     "time": "O(V log V + E)",
+     "space": "O(V + E)",
+     "why": "Each course is pushed and popped once, and a heap of up to `V` items costs `O(log V)` per operation, so `O(V log V)`. Lowering counts is constant time per pair: `O(E)`. The lists take `O(V + E)` and the heap `O(V)`. If any order were allowed, a plain queue would do and the logarithm would go.",
+     "test": "import random\nfrom itertools import permutations\n\ndef _rand_dag(rng, V, E):\n    names = list(range(V))\n    rng.shuffle(names)\n    pairs = [[names[i], names[j]] for i in range(V) for j in range(i + 1, V)]\n    return rng.sample(pairs, min(E, len(pairs)))\n\ndef _rand_digraph(rng, V, E):\n    pairs = [[u, v] for u in range(V) for v in range(V) if u != v]\n    return rng.sample(pairs, min(E, len(pairs)))\n\ndef _cyclic(V, edges):\n    # remove nodes nothing points to; a cycle always stays\n    left = set(range(V))\n    while True:\n        free = left - {v for u, v in edges if u in left}\n        if not free:\n            return bool(left)\n        left -= free\n\nassert course_order(4, [[1, 0], [2, 0], [3, 1], [3, 2]]) == [0, 1, 2, 3]\nassert course_order(3, [[0, 2]]) == [1, 2, 0]\nassert course_order(2, [[0, 1], [1, 0]]) == []\nassert course_order(1, []) == [0]\nassert course_order(4, []) == [0, 1, 2, 3]\nassert course_order(4, [[0, 3], [1, 3], [2, 0]]) == [3, 0, 1, 2]\nassert course_order(5, [[1, 0], [3, 4], [2, 3], [4, 2]]) == []\n\ndef _slow(V, pairs):\n    # the first permutation that fits is the smallest\n    for order in permutations(range(V)):\n        place = {c: i for i, c in enumerate(order)}\n        if all(place[b] < place[a] for a, b in pairs):\n            return list(order)\n    return []\n\n_rng = random.Random(1)\nfor _ in range(150):\n    V = _rng.randint(1, 5)\n    pairs = _rand_digraph(_rng, V, _rng.randint(0, V + 1))\n    assert course_order(V, pairs) == _slow(V, pairs), (V, pairs)\nfor _ in range(20):\n    V = _rng.randint(20, 60)\n    pairs = [[b, a] for a, b in _rand_dag(_rng, V, 2 * V)]\n    order = course_order(V, pairs)\n    assert sorted(order) == list(range(V))\n    place = {c: i for i, c in enumerate(order)}\n    assert all(place[b] < place[a] for a, b in pairs)\nassert course_order(200, [[i, i + 1] for i in range(199)]) == list(range(199, -1, -1))"
+    }
+   ],
+   "takeaway": "Swap Kahn's queue for a heap and you get the topological order that is smallest at every step.",
+   "bench": "def bench(V):\n    \"\"\"V: number of courses, with about 4V pairs\"\"\"\n    if V < 10:\n        pairs = [[a, b] for b in range(V) for a in range(b + 1, V)]\n        return lambda: course_order(V, pairs)\n    # course 0 opens half of the others at once, in mixed order\n    half = V // 2\n    pairs = {(a, 0) for a in range(1, half)}\n    while len(pairs) < 4 * V:\n        b = random.randrange(1, V - 1)\n        pairs.add((random.randrange(max(half, b + 1), V), b))\n    pairs = [list(p) for p in pairs]\n    chain = [[i, i + 1] for i in range(V - 1)]\n    return [lambda: course_order(V, pairs),\n            lambda: course_order(V, chain)]"
+  },
+  {
+   "t": "drill",
+   "lvl": "hard",
+   "title": "Alien dictionary",
+   "tag": "order from words",
+   "stmt": "A list `words` of one or more words, each with at least one lowercase letter, is sorted by an unknown alphabet that uses the same letters in a different order. As in any dictionary, two words are ordered by the first position where they differ, and a word comes before any longer word that starts with it. Words may repeat. Write `alien_order(words)` that returns a string with every letter that occurs in `words` exactly once, in an order that fits the list. If several orders fit, build the one that takes the **alphabetically smallest** available letter (in the normal a to z sense) at every step. If no order fits, return `\"\"`. `S` is the total number of letters in all the words together.",
+   "ex": "words = [\"wrt\", \"wrf\", \"er\", \"ett\", \"rftt\"]  ->  \"wertf\"\nwords = [\"z\", \"x\", \"z\"]  ->  \"\"\nwords = [\"abc\", \"ab\"]  ->  \"\"\nwords = [\"ba\", \"bc\"]  ->  \"abc\"",
+   "hint": "Only the first difference between two neighbouring words tells you something. What kind of object do all those facts together form?",
+   "approaches": [
+    {
+     "name": "Try every alphabet",
+     "idea": "List the letters that occur and try every order of them, starting with the alphabetically smallest. An order fits if every word is not bigger than the next when you compare the positions of their letters. The first order that fits is the one asked for.",
+     "code": "from itertools import permutations\n\ndef alien_order(words):\n    letters = sorted(set(\"\".join(words)))\n    for order in permutations(letters):\n        place = {ch: i for i, ch in enumerate(order)}\n        keys = [[place[ch] for ch in w] for w in words]\n        if all(keys[i] <= keys[i + 1]\n               for i in range(len(keys) - 1)):\n            return \"\".join(order)\n    return \"\"",
+     "time": "O(K!·S)",
+     "space": "O(S)",
+     "why": "`K` is the number of different letters. There are `K!` orders, and testing one rewrites and compares all `S` letters. With 10 letters that is already over 3 million orders, so it is only useful for tiny inputs. The rewritten words take `O(S)`.",
+     "test": "import random\nfrom itertools import permutations\n\nassert alien_order([\"wrt\", \"wrf\", \"er\", \"ett\", \"rftt\"]) == \"wertf\"\nassert alien_order([\"z\", \"x\", \"z\"]) == \"\"\nassert alien_order([\"abc\", \"ab\"]) == \"\"\nassert alien_order([\"ba\", \"bc\"]) == \"abc\"\nassert alien_order([\"a\"]) == \"a\"\nassert alien_order([\"cab\"]) == \"abc\"\nassert alien_order([\"z\", \"z\"]) == \"z\"\nassert alien_order([\"ab\", \"abc\"]) == \"abc\"\nassert alien_order([\"z\", \"x\"]) == \"zx\"\nassert alien_order([\"ac\", \"ab\", \"zc\", \"zb\"]) == \"acbz\"\nassert alien_order([\"aa\", \"ab\", \"ba\", \"aa\"]) == \"\"\n\ndef _slow(words):\n    for order in permutations(sorted(set(\"\".join(words)))):\n        place = {ch: i for i, ch in enumerate(order)}\n        if sorted(words, key=lambda w: [place[ch] for ch in w]) == words:\n            return \"\".join(order)\n    return \"\"\n\n_rng = random.Random(1)\nfor trial in range(200):\n    letters = _rng.sample(\"abcdefg\", _rng.randint(1, 4))\n    place = {ch: i for i, ch in enumerate(letters)}\n    words = [\"\".join(_rng.choice(letters) for _ in range(_rng.randint(1, 4)))\n             for _ in range(_rng.randint(1, 6))]\n    if trial % 4:\n        words.sort(key=lambda w: [place[ch] for ch in w])\n    assert alien_order(words) == _slow(words), words"
+    },
+    {
+     "name": "Edges from neighbours, then Kahn with a heap",
+     "idea": "Compare each word with the next one. The first position where they differ gives an edge from the earlier letter to the later one. If there is no difference and the first word is longer, the list is wrong. Then run Kahn's algorithm on the letters, with a heap so that the smallest free letter comes next. Too few letters at the end means a cycle.",
+     "code": "import heapq\n\ndef alien_order(words):\n    after = {}                        # letter: later letters\n    for w in words:\n        for ch in w:\n            if ch not in after:\n                after[ch] = set()\n    waits = dict.fromkeys(after, 0)\n    for i in range(len(words) - 1):\n        a, b = words[i], words[i + 1]\n        for x, y in zip(a, b):\n            if x != y:\n                if y not in after[x]:    # count it once\n                    after[x].add(y)\n                    waits[y] += 1\n                break\n        else:\n            if len(a) > len(b):\n                return \"\"             # like \"abc\", \"ab\"\n    ready = [ch for ch in after if waits[ch] == 0]\n    heapq.heapify(ready)\n    order = []\n    while ready:\n        ch = heapq.heappop(ready)\n        order.append(ch)\n        for nxt in after[ch]:\n            waits[nxt] -= 1\n            if waits[nxt] == 0:\n                heapq.heappush(ready, nxt)\n    return \"\".join(order) if len(order) == len(after) else \"\"",
+     "time": "O(S)",
+     "space": "O(1)",
+     "why": "Collecting the letters reads each of the `S` letters once. Comparing neighbours reads each word at most twice, once with the word before it and once with the word after it: `O(S)`. The graph has at most 26 nodes and `26·25` edges, so sorting it takes a limited amount of work however long the list is. For the same reason the extra memory is `O(1)`. With an alphabet of `K` letters and `D` different edges, the graph part would cost `O(K log K + D)` time and `O(K + D)` space.",
+     "test": "import random\nfrom itertools import permutations\n\nassert alien_order([\"wrt\", \"wrf\", \"er\", \"ett\", \"rftt\"]) == \"wertf\"\nassert alien_order([\"z\", \"x\", \"z\"]) == \"\"\nassert alien_order([\"abc\", \"ab\"]) == \"\"\nassert alien_order([\"ba\", \"bc\"]) == \"abc\"\nassert alien_order([\"a\"]) == \"a\"\nassert alien_order([\"cab\"]) == \"abc\"\nassert alien_order([\"z\", \"z\"]) == \"z\"\nassert alien_order([\"ab\", \"abc\"]) == \"abc\"\nassert alien_order([\"z\", \"x\"]) == \"zx\"\nassert alien_order([\"ac\", \"ab\", \"zc\", \"zb\"]) == \"acbz\"\nassert alien_order([\"aa\", \"ab\", \"ba\", \"aa\"]) == \"\"\n\ndef _slow(words):\n    for order in permutations(sorted(set(\"\".join(words)))):\n        place = {ch: i for i, ch in enumerate(order)}\n        if sorted(words, key=lambda w: [place[ch] for ch in w]) == words:\n            return \"\".join(order)\n    return \"\"\n\n_rng = random.Random(1)\nfor trial in range(200):\n    letters = _rng.sample(\"abcdefg\", _rng.randint(1, 4))\n    place = {ch: i for i, ch in enumerate(letters)}\n    words = [\"\".join(_rng.choice(letters) for _ in range(_rng.randint(1, 4)))\n             for _ in range(_rng.randint(1, 6))]\n    if trial % 4:\n        words.sort(key=lambda w: [place[ch] for ch in w])\n    assert alien_order(words) == _slow(words), words"
+    }
+   ],
+   "takeaway": "Turn each piece of evidence into an edge, and finding an order that fits becomes a topological sort.",
+   "bench": "def bench(S):\n    \"\"\"S: total number of letters in all the words\"\"\"\n    az = \"abcdefghijklmnopqrstuvwxyz\"\n    # many one-letter words, and two long words that differ at the end\n    short = sorted(az[i % 26] for i in range(S))\n    k = S // 2 - 1\n    long = [\"a\" * k + \"a\", \"a\" * k + \"b\"]\n    return [lambda: alien_order(short), lambda: alien_order(long)]"
+  },
+  {
+   "t": "drill",
+   "lvl": "medium",
+   "title": "Shortest path in a DAG",
+   "tag": "relax in order",
+   "stmt": "A directed graph without cycles has `V` nodes numbered `0` to `V - 1` and a list `edges` of triples `[u, v, w]`, each an edge `u -> v` of weight `w`, where `w` is an integer and at least 0. Write `dag_distances(V, edges, src)` that returns a list in which item `v` is the length of the shortest path from `src` to `v`, where the length is the sum of the weights. Use `-1` for nodes that cannot be reached from `src`; the distance to `src` itself is 0. No edge is repeated. `V` is at least 1.",
+   "ex": "V = 4, edges = [[0, 1, 2], [0, 2, 6], [2, 1, 3], [1, 3, 1], [2, 3, 7]], src = 0  ->  [0, 2, 6, 3]\nV = 3, edges = [[0, 1, 5]], src = 1  ->  [-1, 0, -1]\nV = 3, edges = [[0, 1, 4], [1, 2, 1], [0, 2, 9]], src = 0  ->  [0, 4, 5]",
+   "hint": "If you could be sure that a node's distance is final before you use it, each edge would need only one look. In which order must the nodes be taken?",
+   "approaches": [
+    {
+     "name": "Relax everything until it settles",
+     "idea": "Start with distance 0 at the source and infinity elsewhere. Go through all the edges and lower the distance of `v` whenever going through `u` is better. Repeat the pass until nothing changes.",
+     "code": "def dag_distances(V, edges, src):\n    INF = float(\"inf\")\n    dist = [INF] * V\n    dist[src] = 0\n    changed = True\n    while changed:\n        changed = False\n        for u, v, w in edges:\n            if dist[u] + w < dist[v]:\n                dist[v] = dist[u] + w\n                changed = True\n    return [-1 if d == INF else d for d in dist]",
+     "time": "O(V·E)",
+     "space": "O(V)",
+     "why": "After `k` passes all the shortest paths with at most `k` edges are right, and a path has at most `V - 1` edges, so there are at most `V` passes over `E` edges. If the edges are listed from the far end of a chain, that many are really needed. Setting up the distances takes another `O(V)` steps, and they are all that is stored: `O(V)` space.",
+     "test": "import random\n\ndef _rand_dag(rng, V, E):\n    names = list(range(V))\n    rng.shuffle(names)\n    pairs = [[names[i], names[j]] for i in range(V) for j in range(i + 1, V)]\n    return rng.sample(pairs, min(E, len(pairs)))\n\ndef _rand_digraph(rng, V, E):\n    pairs = [[u, v] for u in range(V) for v in range(V) if u != v]\n    return rng.sample(pairs, min(E, len(pairs)))\n\ndef _cyclic(V, edges):\n    # remove nodes nothing points to; a cycle always stays\n    left = set(range(V))\n    while True:\n        free = left - {v for u, v in edges if u in left}\n        if not free:\n            return bool(left)\n        left -= free\n\nassert dag_distances(4, [[0, 1, 2], [0, 2, 6], [2, 1, 3], [1, 3, 1], [2, 3, 7]], 0) == [0, 2, 6, 3]\nassert dag_distances(3, [[0, 1, 5]], 1) == [-1, 0, -1]\nassert dag_distances(3, [[0, 1, 4], [1, 2, 1], [0, 2, 9]], 0) == [0, 4, 5]\nassert dag_distances(1, [], 0) == [0]\nassert dag_distances(2, [], 1) == [-1, 0]\nassert dag_distances(3, [[2, 1, 0], [1, 0, 0]], 2) == [0, 0, 0]\nassert dag_distances(4, [[3, 0, 1], [0, 1, 1], [1, 2, 1], [3, 2, 2]], 3) == [1, 2, 2, 0]\nassert dag_distances(4, [[0, 2, 1], [1, 2, 1], [2, 3, 1]], 0) == [0, -1, 1, 2]\n\ndef _slow(V, edges, src):\n    # every path, one by one\n    best = [-1] * V\n    def go(u, d):\n        if best[u] == -1 or d < best[u]:\n            best[u] = d\n        for a, b, w in edges:\n            if a == u:\n                go(b, d + w)\n    go(src, 0)\n    return best\n\n_rng = random.Random(1)\nfor _ in range(200):\n    V = _rng.randint(1, 7)\n    edges = [[u, v, _rng.randint(0, 9)]\n             for u, v in _rand_dag(_rng, V, _rng.randint(0, 2 * V))]\n    src = _rng.randrange(V)\n    assert dag_distances(V, edges, src) == _slow(V, edges, src), (V, edges, src)\nline = [[i, i + 1, 2] for i in range(149)][::-1]\nassert dag_distances(150, line, 0) == list(range(0, 300, 2))"
+    },
+    {
+     "name": "Relax in topological order",
+     "idea": "Get a topological order with Kahn's algorithm and relax the outgoing edges of each node when it comes out. Every edge into that node has been relaxed by then, so its distance is final. All the nodes take part in the ordering, also the ones the source cannot reach, because other nodes may be waiting for them.",
+     "code": "def dag_distances(V, edges, src):\n    INF = float(\"inf\")\n    adj = [[] for _ in range(V)]\n    waits = [0] * V                   # in-degrees\n    for u, v, w in edges:\n        adj[u].append((v, w))\n        waits[v] += 1\n    dist = [INF] * V\n    dist[src] = 0\n    ready = [v for v in range(V) if waits[v] == 0]\n    while ready:\n        u = ready.pop()               # dist[u] is final\n        for v, w in adj[u]:\n            if dist[u] + w < dist[v]:\n                dist[v] = dist[u] + w\n            waits[v] -= 1\n            if waits[v] == 0:\n                ready.append(v)\n    return [-1 if d == INF else d for d in dist]",
+     "time": "O(V + E)",
+     "space": "O(V + E)",
+     "why": "Building the lists is `O(V + E)`. Each node comes out once, and each edge is relaxed once and lowers one count. The right order replaces the repeated passes: no distance is ever used before it is final. The adjacency list takes `O(V + E)`, the distances, counts and ready nodes `O(V)`. Infinity plus a weight is still infinity, so nodes that the source cannot reach change nothing.",
+     "test": "import random\n\ndef _rand_dag(rng, V, E):\n    names = list(range(V))\n    rng.shuffle(names)\n    pairs = [[names[i], names[j]] for i in range(V) for j in range(i + 1, V)]\n    return rng.sample(pairs, min(E, len(pairs)))\n\ndef _rand_digraph(rng, V, E):\n    pairs = [[u, v] for u in range(V) for v in range(V) if u != v]\n    return rng.sample(pairs, min(E, len(pairs)))\n\ndef _cyclic(V, edges):\n    # remove nodes nothing points to; a cycle always stays\n    left = set(range(V))\n    while True:\n        free = left - {v for u, v in edges if u in left}\n        if not free:\n            return bool(left)\n        left -= free\n\nassert dag_distances(4, [[0, 1, 2], [0, 2, 6], [2, 1, 3], [1, 3, 1], [2, 3, 7]], 0) == [0, 2, 6, 3]\nassert dag_distances(3, [[0, 1, 5]], 1) == [-1, 0, -1]\nassert dag_distances(3, [[0, 1, 4], [1, 2, 1], [0, 2, 9]], 0) == [0, 4, 5]\nassert dag_distances(1, [], 0) == [0]\nassert dag_distances(2, [], 1) == [-1, 0]\nassert dag_distances(3, [[2, 1, 0], [1, 0, 0]], 2) == [0, 0, 0]\nassert dag_distances(4, [[3, 0, 1], [0, 1, 1], [1, 2, 1], [3, 2, 2]], 3) == [1, 2, 2, 0]\nassert dag_distances(4, [[0, 2, 1], [1, 2, 1], [2, 3, 1]], 0) == [0, -1, 1, 2]\n\ndef _slow(V, edges, src):\n    # every path, one by one\n    best = [-1] * V\n    def go(u, d):\n        if best[u] == -1 or d < best[u]:\n            best[u] = d\n        for a, b, w in edges:\n            if a == u:\n                go(b, d + w)\n    go(src, 0)\n    return best\n\n_rng = random.Random(1)\nfor _ in range(200):\n    V = _rng.randint(1, 7)\n    edges = [[u, v, _rng.randint(0, 9)]\n             for u, v in _rand_dag(_rng, V, _rng.randint(0, 2 * V))]\n    src = _rng.randrange(V)\n    assert dag_distances(V, edges, src) == _slow(V, edges, src), (V, edges, src)\nline = [[i, i + 1, 2] for i in range(149)][::-1]\nassert dag_distances(150, line, 0) == list(range(0, 300, 2))"
+    }
+   ],
+   "takeaway": "In a DAG, relax the edges in topological order and every distance is final by the time it is used.",
+   "bench": "def bench(V, E):\n    \"\"\"V: number of nodes, E: number of edges\"\"\"\n    if E > V * (V - 1) // 2:\n        return None\n\n    def case(V, edges):\n        src = min((u for u, v in edges), default=0)\n        edges = [[u, v, 1] for u, v in edges]\n        return lambda: dag_distances(V, edges, src)\n\n    def cluster(V, E):          # all edges among the last k nodes\n        k = 2\n        while k * (k - 1) // 2 < E:\n            k += 1\n        return [[i, i + gap] for gap in range(1, k)\n                for i in range(V - k, V - gap)][:E]\n\n    # half the size: a long path listed from its far end, then the\n    # edges that are left over, packed among its last nodes\n    half = V // 2\n    e = min(E // 2, half * (half - 1) // 2)\n    line = [[i, i + 1] for i in range(min(e, half - 1))][::-1]\n    if e > len(line):\n        have = set(map(tuple, line))\n        k = 2\n        while k * (k - 1) // 2 - (k - 1) < e - len(line):\n            k += 1\n        line += [p for p in cluster(half, k * (k - 1) // 2)\n                 if tuple(p) not in have][:e - len(line)]\n    return [case(V, cluster(V, E)), case(half, line)]"
+  },
+  {
+   "t": "drill",
+   "lvl": "medium",
+   "title": "Shortest path in an undirected graph with unit weights",
+   "tag": "bfs with parents",
+   "stmt": "An undirected graph has `V` nodes numbered `0` to `V - 1` and a list `edges` of pairs `[u, v]`. Every edge has length 1. Write `shortest_path(V, edges, start, target)` that returns a shortest path from `start` to `target` as a list of nodes, with both ends included. If `start` equals `target`, return `[start]`. If there is no path, return `[]`. If several paths are equally short, return any one of them. There are no self-loops and no repeated edges.",
+   "ex": "V = 4, edges = [[0, 1], [1, 2], [2, 3], [0, 2]], start = 0, target = 3  ->  [0, 2, 3]\nV = 3, edges = [[0, 1]], start = 0, target = 2  ->  []\nV = 2, edges = [[0, 1]], start = 1, target = 1  ->  [1]",
+   "hint": "BFS reaches every node by a shortest route. What is the least you must remember at each node to be able to walk that route backwards?",
+   "approaches": [
+    {
+     "name": "Relax every edge until it settles",
+     "idea": "Keep the best known distance of every node. Go through the edges again and again; whenever one end can be reached more quickly through the other, update it and remember the other end as its parent. When nothing changes, follow the parents back from the target.",
+     "code": "def shortest_path(V, edges, start, target):\n    dist = [V + 1] * V                # V + 1: not reached\n    parent = [-1] * V\n    dist[start] = 0\n    changed = True\n    while changed:\n        changed = False\n        for a, b in edges:\n            for u, v in ((a, b), (b, a)):\n                if dist[u] + 1 < dist[v]:\n                    dist[v] = dist[u] + 1\n                    parent[v] = u\n                    changed = dist[v] <= V or changed\n    if dist[target] > V:\n        return []\n    path = []\n    node = target\n    while node != -1:\n        path.append(node)\n        node = parent[node]\n    return path[::-1]",
+     "time": "O(V·E)",
+     "space": "O(V)",
+     "why": "Each pass reads all the edges and may settle only one more node of the path, so there can be about `V` passes (plus `O(V)` to set up the lists). No adjacency list is built, so the extra space is `O(V)`.",
+     "test": "import random\n\ndef _rand_edges(rng, V, E):\n    pairs = [[u, v] for u in range(V) for v in range(u + 1, V)]\n    out = rng.sample(pairs, min(E, len(pairs)))\n    return [e if rng.random() < 0.5 else e[::-1] for e in out]\n\nassert shortest_path(4, [[0, 1], [1, 2], [2, 3], [0, 2]], 0, 3) == [0, 2, 3]\nassert shortest_path(3, [[0, 1]], 0, 2) == []\nassert shortest_path(2, [[0, 1]], 1, 1) == [1]\nassert shortest_path(1, [], 0, 0) == [0]\nassert shortest_path(3, [[2, 1], [1, 0]], 2, 0) == [2, 1, 0]\n\ndef _steps(V, edges, start):\n    far = V + 1\n    d = [far] * V\n    d[start] = 0\n    for _ in range(V):\n        for u, v in edges:\n            d[u] = min(d[u], d[v] + 1)\n            d[v] = min(d[v], d[u] + 1)\n    return d\n\ndef _check(V, edges, start, target):\n    path = shortest_path(V, edges, start, target)\n    d = _steps(V, edges, start)[target]\n    if d > V:\n        assert path == []\n        return True\n    joined = {(u, v) for u, v in edges} | {(v, u) for u, v in edges}\n    assert path[0] == start and path[-1] == target, path\n    assert len(path) == d + 1, (edges, start, target, path)\n    assert all(step in joined for step in zip(path, path[1:])), path\n    return True\n\nassert _check(4, [[0, 1], [0, 2], [1, 3], [2, 3]], 0, 3)\nassert _check(6, [[0, 1], [0, 2], [1, 3], [2, 3], [2, 4], [3, 5], [4, 5]], 0, 5)\n_rng = random.Random(1)\nfor _ in range(250):\n    V = _rng.randint(1, 10)\n    edges = _rand_edges(_rng, V, _rng.randint(0, 2 * V))\n    assert _check(V, edges, _rng.randrange(V), _rng.randrange(V))\nline = [[i, i + 1] for i in range(199)][::-1]\nassert shortest_path(200, line, 0, 199) == list(range(200))"
+    },
+    {
+     "name": "BFS with whole paths in the queue",
+     "idea": "BFS visits each node once, at its shortest distance. The simplest way to know the route is to carry it: put whole paths in the queue, and extend a copy of the path for each new neighbour.",
+     "code": "from collections import deque\n\ndef shortest_path(V, edges, start, target):\n    adj = [[] for _ in range(V)]\n    for u, v in edges:\n        adj[u].append(v)\n        adj[v].append(u)\n    seen = [False] * V\n    seen[start] = True\n    queue = deque([[start]])\n    while queue:\n        path = queue.popleft()\n        if path[-1] == target:\n            return path\n        for nb in adj[path[-1]]:\n            if not seen[nb]:\n                seen[nb] = True\n                queue.append(path + [nb])   # a full copy\n    return []",
+     "time": "O(V² + E)",
+     "space": "O(V² + E)",
+     "why": "The walk itself is `O(V + E)`, but each of the up to `V` nodes gets its own copy of a path of up to `V` nodes. With a long line that splits into many ends half way, about `V/2` paths of length `V/2` are copied and wait in the queue together, which is `O(V²)` time and space. The adjacency list adds `O(V + E)`.",
+     "test": "import random\n\ndef _rand_edges(rng, V, E):\n    pairs = [[u, v] for u in range(V) for v in range(u + 1, V)]\n    out = rng.sample(pairs, min(E, len(pairs)))\n    return [e if rng.random() < 0.5 else e[::-1] for e in out]\n\nassert shortest_path(4, [[0, 1], [1, 2], [2, 3], [0, 2]], 0, 3) == [0, 2, 3]\nassert shortest_path(3, [[0, 1]], 0, 2) == []\nassert shortest_path(2, [[0, 1]], 1, 1) == [1]\nassert shortest_path(1, [], 0, 0) == [0]\nassert shortest_path(3, [[2, 1], [1, 0]], 2, 0) == [2, 1, 0]\n\ndef _steps(V, edges, start):\n    far = V + 1\n    d = [far] * V\n    d[start] = 0\n    for _ in range(V):\n        for u, v in edges:\n            d[u] = min(d[u], d[v] + 1)\n            d[v] = min(d[v], d[u] + 1)\n    return d\n\ndef _check(V, edges, start, target):\n    path = shortest_path(V, edges, start, target)\n    d = _steps(V, edges, start)[target]\n    if d > V:\n        assert path == []\n        return True\n    joined = {(u, v) for u, v in edges} | {(v, u) for u, v in edges}\n    assert path[0] == start and path[-1] == target, path\n    assert len(path) == d + 1, (edges, start, target, path)\n    assert all(step in joined for step in zip(path, path[1:])), path\n    return True\n\nassert _check(4, [[0, 1], [0, 2], [1, 3], [2, 3]], 0, 3)\nassert _check(6, [[0, 1], [0, 2], [1, 3], [2, 3], [2, 4], [3, 5], [4, 5]], 0, 5)\n_rng = random.Random(1)\nfor _ in range(250):\n    V = _rng.randint(1, 10)\n    edges = _rand_edges(_rng, V, _rng.randint(0, 2 * V))\n    assert _check(V, edges, _rng.randrange(V), _rng.randrange(V))\nline = [[i, i + 1] for i in range(199)][::-1]\nassert shortest_path(200, line, 0, 199) == list(range(200))"
+    },
+    {
+     "name": "BFS with one parent per node",
+     "idea": "All those paths share their beginnings. Store only the last step: for each node, the node it was reached from. At the target, walk back through the parents and turn the list round.",
+     "code": "from collections import deque\n\ndef shortest_path(V, edges, start, target):\n    adj = [[] for _ in range(V)]\n    for u, v in edges:\n        adj[u].append(v)\n        adj[v].append(u)\n    parent = [-1] * V                 # -1: not reached\n    parent[start] = start\n    queue = deque([start])\n    while queue:\n        node = queue.popleft()\n        if node == target:\n            break\n        for nb in adj[node]:\n            if parent[nb] == -1:\n                parent[nb] = node\n                queue.append(nb)\n    if parent[target] == -1:\n        return []\n    path = [target]\n    while path[-1] != start:\n        path.append(parent[path[-1]])\n    return path[::-1]",
+     "time": "O(V + E)",
+     "space": "O(V + E)",
+     "why": "Each node is queued once and each neighbour list read once. Walking back takes at most `V` steps, once, at the end. One number per node replaces one path per node, which removes the `V²`. The adjacency list takes `O(V + E)`; the parents, the queue and the path take `O(V)`.",
+     "test": "import random\n\ndef _rand_edges(rng, V, E):\n    pairs = [[u, v] for u in range(V) for v in range(u + 1, V)]\n    out = rng.sample(pairs, min(E, len(pairs)))\n    return [e if rng.random() < 0.5 else e[::-1] for e in out]\n\nassert shortest_path(4, [[0, 1], [1, 2], [2, 3], [0, 2]], 0, 3) == [0, 2, 3]\nassert shortest_path(3, [[0, 1]], 0, 2) == []\nassert shortest_path(2, [[0, 1]], 1, 1) == [1]\nassert shortest_path(1, [], 0, 0) == [0]\nassert shortest_path(3, [[2, 1], [1, 0]], 2, 0) == [2, 1, 0]\n\ndef _steps(V, edges, start):\n    far = V + 1\n    d = [far] * V\n    d[start] = 0\n    for _ in range(V):\n        for u, v in edges:\n            d[u] = min(d[u], d[v] + 1)\n            d[v] = min(d[v], d[u] + 1)\n    return d\n\ndef _check(V, edges, start, target):\n    path = shortest_path(V, edges, start, target)\n    d = _steps(V, edges, start)[target]\n    if d > V:\n        assert path == []\n        return True\n    joined = {(u, v) for u, v in edges} | {(v, u) for u, v in edges}\n    assert path[0] == start and path[-1] == target, path\n    assert len(path) == d + 1, (edges, start, target, path)\n    assert all(step in joined for step in zip(path, path[1:])), path\n    return True\n\nassert _check(4, [[0, 1], [0, 2], [1, 3], [2, 3]], 0, 3)\nassert _check(6, [[0, 1], [0, 2], [1, 3], [2, 3], [2, 4], [3, 5], [4, 5]], 0, 5)\n_rng = random.Random(1)\nfor _ in range(250):\n    V = _rng.randint(1, 10)\n    edges = _rand_edges(_rng, V, _rng.randint(0, 2 * V))\n    assert _check(V, edges, _rng.randrange(V), _rng.randrange(V))\nline = [[i, i + 1] for i in range(199)][::-1]\nassert shortest_path(200, line, 0, 199) == list(range(200))"
+    }
+   ],
+   "takeaway": "BFS finds the distance, and one parent per node is enough to rebuild the whole path.",
+   "bench": "def bench(V, E):\n    \"\"\"V: number of nodes, E: number of edges\"\"\"\n    if E > V * (V - 1) // 2:\n        return None\n\n    def case(V, edges):\n        start = min((u for u, v in edges), default=0)\n        target = V - 1 if start == 0 else 0\n        return lambda: shortest_path(V, edges, start, target)\n\n    def cluster(V, E):          # all edges among the last k nodes\n        k = 2\n        while k * (k - 1) // 2 < E:\n            k += 1\n        return [[i, i + gap] for gap in range(1, k)\n                for i in range(V - k, V - gap)][:E]\n\n    # half the size: a long path listed from its far end, then the\n    # edges that are left over, packed among its last nodes\n    half = V // 2\n    e = min(E // 2, half * (half - 1) // 2)\n    line = [[i, i + 1] for i in range(min(e, half - 1))][::-1]\n    if e > len(line):\n        have = set(map(tuple, line))\n        k = 2\n        while k * (k - 1) // 2 - (k - 1) < e - len(line):\n            k += 1\n        line += [p for p in cluster(half, k * (k - 1) // 2)\n                 if tuple(p) not in have][:e - len(line)]\n    # a broom: a path, then many nodes on its last one\n    h = half // 2\n    broom = [[i, i + 1] for i in range(h)]\n    broom += [[h, v] for v in range(h + 1, half)]\n    if len(broom) > e:\n        broom = line\n    return [case(V, cluster(V, E)), case(half, line), case(half, broom)]"
+  },
+  {
+   "t": "drill",
+   "lvl": "hard",
+   "title": "Word ladder I",
+   "tag": "words as nodes",
+   "stmt": "`words` is a list of `n` different words, and `begin` and `end` are two different words; all of them have the same length `m` and use lowercase letters. A **ladder** goes from `begin` to `end` by changing exactly one letter at a time, and every word after `begin` must be in `words`. Write `ladder_length(begin, end, words)` that returns the number of **words** in the shortest ladder, counting both `begin` and `end`. If there is no ladder, or `end` is not in `words`, return 0. `begin` may or may not be in `words`.",
+   "ex": "begin = \"cat\", end = \"dog\", words = [\"cot\", \"dot\", \"dog\", \"cog\"]  ->  4\nbegin = \"cat\", end = \"dog\", words = [\"cot\", \"dot\", \"cog\"]  ->  0\nbegin = \"a\", end = \"c\", words = [\"a\", \"b\", \"c\"]  ->  2",
+   "hint": "What are the nodes and the edges? Once you see the graph, the search is familiar. The hard part is finding a word's neighbours without comparing it with every other word.",
+   "approaches": [
+    {
+     "name": "Compare with every word",
+     "idea": "Run a BFS from `begin`. To find the neighbours of a word, compare it with every word not used yet and keep those that differ in exactly one position.",
+     "code": "from collections import deque\n\ndef ladder_length(begin, end, words):\n    left = set(words)\n    left.discard(begin)\n\n    def one_apart(a, b):\n        return sum(x != y for x, y in zip(a, b)) == 1\n\n    queue = deque([(begin, 1)])\n    while queue:\n        word, size = queue.popleft()\n        if word == end:\n            return size\n        near = [w for w in left if one_apart(word, w)]\n        for w in near:\n            left.remove(w)            # mark when adding\n            queue.append((w, size + 1))\n    return 0",
+     "time": "O(n²·m)",
+     "space": "O(n)",
+     "why": "Up to `n` words come out of the queue, each is compared with up to `n` others, and one comparison reads `m` letters. The set and the queue hold references to at most `n` words.",
+     "test": "import random\n\nassert ladder_length(\"cat\", \"dog\", [\"cot\", \"dot\", \"dog\", \"cog\"]) == 4\nassert ladder_length(\"cat\", \"dog\", [\"cot\", \"dot\", \"cog\"]) == 0\nassert ladder_length(\"a\", \"c\", [\"a\", \"b\", \"c\"]) == 2\nassert ladder_length(\"ab\", \"cd\", [\"cd\"]) == 0\nassert ladder_length(\"ab\", \"cb\", [\"cb\"]) == 2\nassert ladder_length(\"ab\", \"cd\", [\"ad\", \"cd\", \"ab\"]) == 3\nassert ladder_length(\"hot\", \"dog\", [\"hot\", \"dog\"]) == 0\nassert ladder_length(\"aaa\", \"bbb\", [\"aab\", \"abb\", \"bbb\", \"aba\", \"baa\"]) == 4\nassert ladder_length(\"aaaa\", \"bbbb\", [\"aaab\", \"aabb\", \"abbb\", \"bbbb\"]) == 5\n\ndef _slow(begin, end, words):\n    # grow the set of reachable words layer by layer\n    layer, left, size = {begin}, set(words) - {begin}, 1\n    while layer:\n        if end in layer:\n            return size\n        layer = {w for w in left\n                 if any(sum(a != b for a, b in zip(w, v)) == 1 for v in layer)}\n        left -= layer\n        size += 1\n    return 0\n\n_rng = random.Random(1)\nfor _ in range(200):\n    m = _rng.randint(1, 4)\n    pool = sorted({\"\".join(_rng.choice(\"abc\") for _ in range(m)) for _ in range(14)})\n    if len(pool) < 2:\n        continue\n    begin, end = _rng.sample(pool, 2)\n    words = [w for w in pool if _rng.random() < 0.8]\n    _rng.shuffle(words)\n    assert ladder_length(begin, end, words) == _slow(begin, end, words), (begin, end, words)"
+    },
+    {
+     "name": "Try all 26 letters",
+     "idea": "A neighbour differs in one position, so make them all: for each position and each letter of the alphabet, build the changed word and look it up in a set of unused words.",
+     "code": "from collections import deque\n\ndef ladder_length(begin, end, words):\n    left = set(words)\n    left.discard(begin)\n    letters = \"abcdefghijklmnopqrstuvwxyz\"\n    queue = deque([(begin, 1)])\n    while queue:\n        word, size = queue.popleft()\n        if word == end:\n            return size\n        for i in range(len(word)):\n            for ch in letters:\n                w = word[:i] + ch + word[i + 1:]\n                if w in left:\n                    left.remove(w)\n                    queue.append((w, size + 1))\n    return 0",
+     "time": "O(26·n·m²)",
+     "space": "O(n + m)",
+     "why": "For each of up to `n` words there are `26·m` candidates, and building and hashing one costs `O(m)`. The number of words now counts once instead of twice, which is far better for a long list. Besides the set and the queue, only one candidate of `m` letters exists at a time.",
+     "test": "import random\n\nassert ladder_length(\"cat\", \"dog\", [\"cot\", \"dot\", \"dog\", \"cog\"]) == 4\nassert ladder_length(\"cat\", \"dog\", [\"cot\", \"dot\", \"cog\"]) == 0\nassert ladder_length(\"a\", \"c\", [\"a\", \"b\", \"c\"]) == 2\nassert ladder_length(\"ab\", \"cd\", [\"cd\"]) == 0\nassert ladder_length(\"ab\", \"cb\", [\"cb\"]) == 2\nassert ladder_length(\"ab\", \"cd\", [\"ad\", \"cd\", \"ab\"]) == 3\nassert ladder_length(\"hot\", \"dog\", [\"hot\", \"dog\"]) == 0\nassert ladder_length(\"aaa\", \"bbb\", [\"aab\", \"abb\", \"bbb\", \"aba\", \"baa\"]) == 4\nassert ladder_length(\"aaaa\", \"bbbb\", [\"aaab\", \"aabb\", \"abbb\", \"bbbb\"]) == 5\n\ndef _slow(begin, end, words):\n    # grow the set of reachable words layer by layer\n    layer, left, size = {begin}, set(words) - {begin}, 1\n    while layer:\n        if end in layer:\n            return size\n        layer = {w for w in left\n                 if any(sum(a != b for a, b in zip(w, v)) == 1 for v in layer)}\n        left -= layer\n        size += 1\n    return 0\n\n_rng = random.Random(1)\nfor _ in range(200):\n    m = _rng.randint(1, 4)\n    pool = sorted({\"\".join(_rng.choice(\"abc\") for _ in range(m)) for _ in range(14)})\n    if len(pool) < 2:\n        continue\n    begin, end = _rng.sample(pool, 2)\n    words = [w for w in pool if _rng.random() < 0.8]\n    _rng.shuffle(words)\n    assert ladder_length(begin, end, words) == _slow(begin, end, words), (begin, end, words)"
+    },
+    {
+     "name": "Pattern buckets",
+     "idea": "Most of those 26 candidates are not words. Instead, group the words in advance: replace one position by a star and put the word in the bucket of that pattern. Words in the same bucket are neighbours. During the BFS, read each bucket once and throw it away, because after that all its words are marked.",
+     "code": "from collections import defaultdict, deque\n\ndef ladder_length(begin, end, words):\n    buckets = defaultdict(list)\n    for w in words:\n        for i in range(len(w)):\n            buckets[w[:i] + \"*\" + w[i + 1:]].append(w)\n    seen = {begin}\n    queue = deque([(begin, 1)])\n    while queue:\n        word, size = queue.popleft()\n        if word == end:\n            return size\n        for i in range(len(word)):\n            key = word[:i] + \"*\" + word[i + 1:]\n            for w in buckets.pop(key, ()):   # read once\n                if w not in seen:\n                    seen.add(w)\n                    queue.append((w, size + 1))\n    return 0",
+     "time": "O(n·m²)",
+     "space": "O(n·m²)",
+     "why": "There are `n·m` patterns, and building and hashing one costs `O(m)`, both when the buckets are filled and when they are looked up: `O(n·m²)`. Every bucket is read at most once, so all the neighbours together are `n·m` steps. The factor 26 is gone, but you pay in memory: up to `n·m` keys of `m` letters each. If memory is tight, the version with 26 letters is the better choice.",
+     "test": "import random\n\nassert ladder_length(\"cat\", \"dog\", [\"cot\", \"dot\", \"dog\", \"cog\"]) == 4\nassert ladder_length(\"cat\", \"dog\", [\"cot\", \"dot\", \"cog\"]) == 0\nassert ladder_length(\"a\", \"c\", [\"a\", \"b\", \"c\"]) == 2\nassert ladder_length(\"ab\", \"cd\", [\"cd\"]) == 0\nassert ladder_length(\"ab\", \"cb\", [\"cb\"]) == 2\nassert ladder_length(\"ab\", \"cd\", [\"ad\", \"cd\", \"ab\"]) == 3\nassert ladder_length(\"hot\", \"dog\", [\"hot\", \"dog\"]) == 0\nassert ladder_length(\"aaa\", \"bbb\", [\"aab\", \"abb\", \"bbb\", \"aba\", \"baa\"]) == 4\nassert ladder_length(\"aaaa\", \"bbbb\", [\"aaab\", \"aabb\", \"abbb\", \"bbbb\"]) == 5\n\ndef _slow(begin, end, words):\n    # grow the set of reachable words layer by layer\n    layer, left, size = {begin}, set(words) - {begin}, 1\n    while layer:\n        if end in layer:\n            return size\n        layer = {w for w in left\n                 if any(sum(a != b for a, b in zip(w, v)) == 1 for v in layer)}\n        left -= layer\n        size += 1\n    return 0\n\n_rng = random.Random(1)\nfor _ in range(200):\n    m = _rng.randint(1, 4)\n    pool = sorted({\"\".join(_rng.choice(\"abc\") for _ in range(m)) for _ in range(14)})\n    if len(pool) < 2:\n        continue\n    begin, end = _rng.sample(pool, 2)\n    words = [w for w in pool if _rng.random() < 0.8]\n    _rng.shuffle(words)\n    assert ladder_length(begin, end, words) == _slow(begin, end, words), (begin, end, words)"
+    }
+   ],
+   "takeaway": "When the graph is implicit, the cost lies in finding neighbours, and grouping nodes by a shared key finds them without comparing pairs.",
+   "bench": "def bench(n, m):\n    \"\"\"n: number of words, m: letters per word\"\"\"\n    if n - 1 > 25 ** min(m, 4):\n        return None\n    words = []                  # count upwards with the letters a to y\n    for i in range(n - 1):\n        tail = \"\"\n        for _ in range(min(m, 4)):\n            tail = chr(97 + i % 25) + tail\n            i //= 25\n        words.append(\"a\" * (m - len(tail)) + tail)\n    words.append(\"z\" * m)       # the target, out of reach if m > 1\n    return lambda: ladder_length(\"a\" * m, \"z\" * m, words)"
+  },
+  {
+   "t": "drill",
+   "lvl": "hard",
+   "title": "Word ladder II",
+   "tag": "all shortest paths",
+   "stmt": "The setting is the same as in the previous problem: `words` is a list of `n` different lowercase words, `begin` and `end` are different, and all have the same length `m`. A ladder changes exactly one letter at a time, and every word after `begin` must be in `words`. Write `all_ladders(begin, end, words)` that returns **all** the shortest ladders from `begin` to `end`, each as a list of words including both ends. The ladders may be in any order: the tests sort your result. If there is none, return `[]`.",
+   "ex": "begin = \"cat\", end = \"dog\", words = [\"cot\", \"dot\", \"dog\", \"cog\"]  ->  [[\"cat\", \"cot\", \"cog\", \"dog\"], [\"cat\", \"cot\", \"dot\", \"dog\"]]\nbegin = \"cat\", end = \"dog\", words = [\"cot\", \"dot\", \"cog\"]  ->  []\nbegin = \"ab\", end = \"cd\", words = [\"ad\", \"cb\", \"cd\"]  ->  [[\"ab\", \"ad\", \"cd\"], [\"ab\", \"cb\", \"cd\"]]",
+   "hint": "A word may be reached from several words of the layer before it, and all of them matter. What should you store at each word instead of one parent?",
+   "approaches": [
+    {
+     "name": "BFS over whole ladders",
+     "idea": "Let each item of the search be a complete ladder so far. Work layer by layer: extend every ladder by every unused neighbour of its last word. Remove the words used in a layer only after the **whole** layer is done, because several ladders may go through the same word. Stop at the first layer in which some ladder reaches `end`.",
+     "code": "from collections import defaultdict\n\ndef all_ladders(begin, end, words):\n    buckets = defaultdict(list)\n    for w in words:\n        for i in range(len(w)):\n            buckets[w[:i] + \"*\" + w[i + 1:]].append(w)\n    left = set(words)\n    left.discard(begin)\n    ladders = [[begin]]\n    while ladders:\n        found = [lad for lad in ladders if lad[-1] == end]\n        if found:\n            return found\n        longer, used = [], set()\n        for lad in ladders:\n            word = lad[-1]\n            for i in range(len(word)):\n                key = word[:i] + \"*\" + word[i + 1:]\n                for w in buckets.get(key, ()):\n                    if w in left:\n                        used.add(w)\n                        longer.append(lad + [w])\n        left -= used                  # after the layer\n        ladders = longer\n    return []",
+     "time": "O(n·m² + Q·(m² + L))",
+     "space": "O(n·m² + Q·L)",
+     "why": "`L` is the number of words in a shortest ladder, and `Q` is the number of ladders the search ever builds: all the shortest routes from `begin` to **any** word it reaches. Filling the buckets costs `O(n·m²)`. Each ladder is copied once, `O(L)`, and the neighbours of its last word are looked up again, `O(m²)` (a bucket has at most 26 words, a constant). `Q` can be far bigger than the number of answers, because most of these ladders never reach `end`. The ladders of a layer are all in memory together.",
+     "test": "import random\n\nassert sorted(all_ladders(\"cat\", \"dog\", [\"cot\", \"dot\", \"dog\", \"cog\"])) == [[\"cat\", \"cot\", \"cog\", \"dog\"], [\"cat\", \"cot\", \"dot\", \"dog\"]]\nassert sorted(all_ladders(\"cat\", \"dog\", [\"cot\", \"dot\", \"cog\"])) == []\nassert sorted(all_ladders(\"ab\", \"cd\", [\"ad\", \"cb\", \"cd\"])) == [[\"ab\", \"ad\", \"cd\"], [\"ab\", \"cb\", \"cd\"]]\nassert sorted(all_ladders(\"a\", \"c\", [\"a\", \"b\", \"c\"])) == [[\"a\", \"c\"]]\nassert sorted(all_ladders(\"hot\", \"dog\", [\"hot\", \"dog\"])) == []\nassert sorted(all_ladders(\"ab\", \"cb\", [\"cb\", \"ab\", \"bb\"])) == [[\"ab\", \"cb\"]]\nassert len(all_ladders(\"aaa\", \"bbb\", [\"aab\", \"aba\", \"baa\", \"abb\", \"bab\", \"bba\", \"bbb\"])) == 6\n\ndef _slow(begin, end, words):\n    # one_apart graph, then every route that keeps getting nearer to end\n    def near(a, b):\n        return sum(x != y for x, y in zip(a, b)) == 1\n    if end not in words:\n        return []\n    nodes = set(words) | {begin}\n    dist, layer, d = {}, {end}, 0\n    while layer:\n        for w in layer:\n            dist[w] = d\n        d += 1\n        layer = {w for w in nodes if w not in dist and any(near(w, v) for v in layer)}\n    if begin not in dist:\n        return []\n    out = []\n    def go(path):\n        if path[-1] == end:\n            out.append(path)\n            return\n        for w in nodes:\n            if dist.get(w, -1) == dist[path[-1]] - 1 and near(w, path[-1]):\n                go(path + [w])\n    go([begin])\n    return sorted(out)\n\n_rng = random.Random(1)\nfor _ in range(150):\n    m = _rng.randint(1, 4)\n    pool = sorted({\"\".join(_rng.choice(\"abc\") for _ in range(m)) for _ in range(20)})\n    if len(pool) < 2:\n        continue\n    begin, end = _rng.sample(pool, 2)\n    words = [w for w in pool if _rng.random() < 0.85]\n    _rng.shuffle(words)\n    assert sorted(all_ladders(begin, end, words)) == _slow(begin, end, words), (begin, end, words)"
+    },
+    {
+     "name": "BFS with all parents, then walk back",
+     "idea": "First find only the structure. Run BFS over words, visit each word once, and store its distance and **all** its parents: every word exactly one step nearer to `begin` that leads to it. Then build the ladders backwards from `end`. Every step back along a parent leads to `begin`, so no work is wasted on dead ends. Each partial ladder is a pair `(word, rest)`, where `rest` is the part already built, so nothing is copied.",
+     "code": "from collections import defaultdict, deque\n\ndef all_ladders(begin, end, words):\n    buckets = defaultdict(list)\n    for w in words:\n        for i in range(len(w)):\n            buckets[w[:i] + \"*\" + w[i + 1:]].append(w)\n    dist, parents = {begin: 0}, {begin: []}\n    queue = deque([begin])\n    while queue:\n        word = queue.popleft()\n        if word == end:\n            break                     # its parents are complete\n        for i in range(len(word)):\n            key = word[:i] + \"*\" + word[i + 1:]\n            for w in buckets.get(key, ()):\n                if w not in dist:\n                    dist[w] = dist[word] + 1\n                    parents[w] = [word]\n                    queue.append(w)\n                elif dist[w] == dist[word] + 1:\n                    parents[w].append(word)\n    if end not in dist:\n        return []\n    chains = [(end, None)]            # (word, rest)\n    for _ in range(dist[end]):        # one layer back\n        chains = [(q, c) for c in chains\n                  for q in parents[c[0]]]\n    ladders = []\n    for chain in chains:\n        ladder = []\n        while chain:\n            word, chain = chain\n            ladder.append(word)\n        ladders.append(ladder)\n    return ladders",
+     "time": "O(n·m² + P·L)",
+     "space": "O(n·m² + P·L)",
+     "why": "`P` is the number of shortest ladders and `L` the number of words in each. The buckets and the BFS cost `O(n·m²)`: each word is taken out once, makes `m` keys of `m` letters, and each bucket has at most 26 words, a constant. Walking back, every chain ends up in at least one answer, so all the layers together make at most `P·L` pairs, and writing the ladders out is `P·L` as well. Nothing can beat that part, since the answer itself has `P·L` words. `P` can grow exponentially with `L`, so on some inputs the output dominates everything. The memory is the buckets, the parents and the ladders.",
+     "test": "import random\n\nassert sorted(all_ladders(\"cat\", \"dog\", [\"cot\", \"dot\", \"dog\", \"cog\"])) == [[\"cat\", \"cot\", \"cog\", \"dog\"], [\"cat\", \"cot\", \"dot\", \"dog\"]]\nassert sorted(all_ladders(\"cat\", \"dog\", [\"cot\", \"dot\", \"cog\"])) == []\nassert sorted(all_ladders(\"ab\", \"cd\", [\"ad\", \"cb\", \"cd\"])) == [[\"ab\", \"ad\", \"cd\"], [\"ab\", \"cb\", \"cd\"]]\nassert sorted(all_ladders(\"a\", \"c\", [\"a\", \"b\", \"c\"])) == [[\"a\", \"c\"]]\nassert sorted(all_ladders(\"hot\", \"dog\", [\"hot\", \"dog\"])) == []\nassert sorted(all_ladders(\"ab\", \"cb\", [\"cb\", \"ab\", \"bb\"])) == [[\"ab\", \"cb\"]]\nassert len(all_ladders(\"aaa\", \"bbb\", [\"aab\", \"aba\", \"baa\", \"abb\", \"bab\", \"bba\", \"bbb\"])) == 6\n\ndef _slow(begin, end, words):\n    # one_apart graph, then every route that keeps getting nearer to end\n    def near(a, b):\n        return sum(x != y for x, y in zip(a, b)) == 1\n    if end not in words:\n        return []\n    nodes = set(words) | {begin}\n    dist, layer, d = {}, {end}, 0\n    while layer:\n        for w in layer:\n            dist[w] = d\n        d += 1\n        layer = {w for w in nodes if w not in dist and any(near(w, v) for v in layer)}\n    if begin not in dist:\n        return []\n    out = []\n    def go(path):\n        if path[-1] == end:\n            out.append(path)\n            return\n        for w in nodes:\n            if dist.get(w, -1) == dist[path[-1]] - 1 and near(w, path[-1]):\n                go(path + [w])\n    go([begin])\n    return sorted(out)\n\n_rng = random.Random(1)\nfor _ in range(150):\n    m = _rng.randint(1, 4)\n    pool = sorted({\"\".join(_rng.choice(\"abc\") for _ in range(m)) for _ in range(20)})\n    if len(pool) < 2:\n        continue\n    begin, end = _rng.sample(pool, 2)\n    words = [w for w in pool if _rng.random() < 0.85]\n    _rng.shuffle(words)\n    assert sorted(all_ladders(begin, end, words)) == _slow(begin, end, words), (begin, end, words)"
+    }
+   ],
+   "takeaway": "For all shortest paths, let BFS record every parent that is exactly one step nearer, then walk back from the target.",
+   "bench": "def bench(n, m):\n    \"\"\"n: number of words, m: letters per word (almost no ladders here, so the P·L part stays small)\"\"\"\n    if n - 1 > 25 ** min(m, 4):\n        return None\n    words = []                  # count upwards with the letters a to y\n    for i in range(n - 1):\n        tail = \"\"\n        for _ in range(min(m, 4)):\n            tail = chr(97 + i % 25) + tail\n            i //= 25\n        words.append(\"a\" * (m - len(tail)) + tail)\n    words.append(\"z\" * m)       # the target, out of reach if m > 1\n    return lambda: all_ladders(\"a\" * m, \"z\" * m, words)"
+  }
+ ]
+}

@@ -282,7 +282,8 @@
           "test": "assert sum_to(5) == 15\nassert sum_to(1) == 1\nassert sum_to(0) == 0\nassert sum_to(-3) == 0\nassert sum_to(10**6) == 500000500000"
         }
       ],
-      "takeaway": "The same recursion can be written in functional or parameterised style; both shrink n by one each call."
+      "takeaway": "The same recursion can be written in functional or parameterised style; both shrink n by one each call.",
+      "bench": "def bench(n):\n    \"\"\"n: the last number added\"\"\"\n    return lambda: sum_to(n)"
     },
     {
       "t": "drill",
@@ -312,7 +313,8 @@
           "test": "assert factorial(5) == 120\nassert factorial(0) == 1\nassert factorial(1) == 1\nassert factorial(20) == 2432902008176640000"
         }
       ],
-      "takeaway": "Factorial is the textbook example of \"answer for n built from the answer for n - 1\"."
+      "takeaway": "Factorial is the textbook example of \"answer for n built from the answer for n - 1\".",
+      "bench": "def bench(n):\n    \"\"\"n: the number whose factorial is wanted\"\"\"\n    return lambda: factorial(n)"
     },
     {
       "t": "drill",
@@ -342,7 +344,8 @@
           "test": "assert array_sum([1, 2, 3]) == 6\nassert array_sum([5]) == 5\nassert array_sum([]) == 0\nassert array_sum([-1, -2, 4]) == 1\nassert array_sum([0, 0, 0]) == 0"
         }
       ],
-      "takeaway": "Pass an index instead of slicing so recursion does not copy the list each time."
+      "takeaway": "Pass an index instead of slicing so recursion does not copy the list each time.",
+      "bench": "def bench(n):\n    \"\"\"n: length of arr\"\"\"\n    arr = [random.randint(-99, 99) for _ in range(n)]\n    return lambda: array_sum(arr)"
     },
     {
       "t": "drill",
@@ -372,7 +375,8 @@
           "test": "assert rev(\"hello\") == \"olleh\"\nassert rev(\"a\") == \"a\"\nassert rev(\"\") == \"\"\nassert rev(\"ab\") == \"ba\"\nassert rev(\"abcd\") == \"dcba\""
         }
       ],
-      "takeaway": "Swapping the two ends and recursing on the middle is the recursive form of two pointers."
+      "takeaway": "Swapping the two ends and recursing on the middle is the recursive form of two pointers.",
+      "bench": "def bench(n):\n    \"\"\"n: length of s\"\"\"\n    s = \"\".join(random.choice(\"abcdef\") for _ in range(n))\n    return lambda: rev(s)"
     },
     {
       "t": "drill",
@@ -402,7 +406,8 @@
           "test": "assert is_pal(\"madam\")\nassert not is_pal(\"ab\")\nassert is_pal(\"\")\nassert is_pal(\"a\")\nassert is_pal(\"abba\")\nassert not is_pal(\"abca\")"
         }
       ],
-      "takeaway": "Shrink from both ends at once; indexes avoid the cost of slicing."
+      "takeaway": "Shrink from both ends at once; indexes avoid the cost of slicing.",
+      "bench": "def bench(n):\n    \"\"\"n: length of s, a palindrome\"\"\"\n    half = \"\".join(random.choice(\"abc\") for _ in range(n // 2))\n    s = half + \"x\" * (n % 2) + half[::-1]\n    return lambda: is_pal(s)"
     },
     {
       "t": "drill",
@@ -432,7 +437,8 @@
           "test": "assert is_prime(7)\nassert not is_prime(9)\nassert not is_prime(1)\nassert not is_prime(0)\nassert not is_prime(-7)\nassert is_prime(1000003)"
         }
       ],
-      "takeaway": "A loop variable becomes a parameter when you turn a loop into recursion."
+      "takeaway": "A loop variable becomes a parameter when you turn a loop into recursion.",
+      "bench": "def bench(n):\n    \"\"\"n: the number to check, taken down to the nearest prime\"\"\"\n    p = n\n    while any(p % d == 0 for d in range(2, int(p ** 0.5) + 1)):\n        p -= 1\n    return lambda: is_prime(p)"
     },
     {
       "t": "drill",
@@ -462,7 +468,8 @@
           "test": "assert reverse_list([1, 2, 3]) == [3, 2, 1]\nassert reverse_list([1, 2, 3, 4]) == [4, 3, 2, 1]\nassert reverse_list([]) == []\nassert reverse_list([7]) == [7]"
         }
       ],
-      "takeaway": "Recursion with two pointers reverses in place without building a second list."
+      "takeaway": "Recursion with two pointers reverses in place without building a second list.",
+      "bench": "def bench(n):\n    \"\"\"n: length of arr\"\"\"\n    arr = list(range(n))\n    return lambda: reverse_list(arr)"
     },
     {
       "t": "drill",
@@ -483,7 +490,8 @@
           "test": "assert is_sorted([1, 2, 2, 3])\nassert not is_sorted([3, 1])\nassert is_sorted([])\nassert is_sorted([5])\nassert not is_sorted([1, 3, 2])\nassert is_sorted([-5, -1, 0])"
         }
       ],
-      "takeaway": "Recursion can stop early: the first bad pair answers the whole question."
+      "takeaway": "Recursion can stop early: the first bad pair answers the whole question.",
+      "bench": "def bench(n):\n    \"\"\"n: length of arr, already sorted\"\"\"\n    arr = list(range(n))\n    return lambda: is_sorted(arr)"
     },
     {
       "t": "drill",
@@ -504,7 +512,8 @@
           "test": "assert digit_sum(1234) == 10\nassert digit_sum(7) == 7\nassert digit_sum(0) == 0\nassert digit_sum(-56) == 11\nassert digit_sum(1000) == 1"
         }
       ],
-      "takeaway": "Dropping the last digit with `// 10` is a natural way to make a number smaller."
+      "takeaway": "Dropping the last digit with `// 10` is a natural way to make a number smaller.",
+      "bench": "def bench(d):\n    \"\"\"d: number of digits\"\"\"\n    n = int(\"\".join(random.choice(\"123456789\") for _ in range(d)))\n    return lambda: digit_sum(n)"
     },
     {
       "t": "drill",
@@ -543,7 +552,8 @@
           "test": "assert fib(0) == 0\nassert fib(1) == 1\nassert fib(10) == 55\nassert fib(90) == 2880067194370816120"
         }
       ],
-      "takeaway": "When recursion repeats the same calls, remember the answers or build them bottom-up."
+      "takeaway": "When recursion repeats the same calls, remember the answers or build them bottom-up.",
+      "bench": "def bench(n):\n    \"\"\"n: which Fibonacci number is wanted\"\"\"\n    if hasattr(fib, \"cache_clear\"):\n        fib.cache_clear()     # start without saved answers\n    return lambda: fib(n)"
     }
   ]
 }

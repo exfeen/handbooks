@@ -6,6 +6,8 @@ For each problem it takes the last (best) approach and makes:
   tests    the hidden tests Submit runs
   prelude  helper code the tests define (TreeNode, build, ...), run before your cases
   sample   setup code plus 2 or 3 editable cases {call, exp} for Run
+  bench    builds inputs of growing size, for measuring time and space
+  best     the stated time and space of that approach
 
 Every reference solution must be Accepted, every starter must compile and
 every sample case must pass with the reference. Prints the JSON to stdout
@@ -148,7 +150,10 @@ def main():
                     break
                 good += 1
             sample["cases"] = sample["cases"][:good]
-            data[key] = {"starter": st, "tests": a["test"], "prelude": prelude, "sample": sample}
+            data[key] = {"starter": st, "tests": a["test"], "prelude": prelude, "sample": sample,
+                         "best": [a["time"], a["space"]]}
+            if b.get("bench"):
+                data[key]["bench"] = b["bench"]
             ok = judge(a["code"], a["test"])
             empty = judge(st, a["test"])
             if ok["verdict"] != "Accepted":

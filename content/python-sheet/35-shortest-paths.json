@@ -1,0 +1,994 @@
+{
+ "id": "sheet-shortest-paths",
+ "title": "Graphs: shortest path algorithms",
+ "blurb": "Relaxation, Dijkstra with a heap and its variations, Bellman-Ford, Floyd-Warshall, and how to choose between them.",
+ "blocks": [
+  {
+   "t": "p",
+   "x": "The earlier graph sections found the fewest **edges** between two nodes with breadth-first search. Real maps are not like that: one road may take 2 minutes and the next one 40. This section puts a number on every edge and asks for the cheapest route instead of the one with fewest steps. You will build Dijkstra's algorithm from one small operation called relaxation, see exactly when it is allowed, bend it to fit new questions, and then meet Bellman-Ford and Floyd-Warshall for the cases Dijkstra cannot handle. You should already know adjacency lists, BFS with a `deque`, and how `heapq` gives you the smallest item first."
+  },
+  {
+   "t": "p",
+   "x": "Throughout, `V` is the number of nodes and `E` is the number of edges."
+  },
+  {
+   "t": "h",
+   "x": "Weighted edges, distance and relaxation"
+  },
+  {
+   "t": "p",
+   "x": "A **weighted graph** stores a number, the **weight**, on each edge. It may mean length, time, money or effort. The **length** (or cost) of a path is the sum of the weights along it, and the **distance** from a start node to another node is the length of the cheapest path between them. The start node is called the **source**. This undirected graph is used in the next few topics:"
+  },
+  {
+   "t": "code",
+   "x": "         4         5         3\n    0 ------- 1 ------- 3 ------- 4\n     \\        |        /\n    1 \\     2 |       / 8\n       \\      |      /\n        +---- 2 ----+",
+   "cap": "Edges: 0-1 (4), 0-2 (1), 1-2 (2), 1-3 (5), 2-3 (8), 3-4 (3)."
+  },
+  {
+   "t": "p",
+   "x": "From 0 to 1 there is a direct edge of weight 4. The detour through 2 uses two edges but costs only 1 + 2 = 3. BFS would stop at the direct edge, because it counts edges and knows nothing about weights. So the distance from 0 to 1 is 3, not 4."
+  },
+  {
+   "t": "p",
+   "x": "In code, each adjacency list entry now holds a pair: the neighbour and the weight of the edge leading to it."
+  },
+  {
+   "t": "code",
+   "x": "edges = [(0, 1, 4), (0, 2, 1), (1, 2, 2),\n         (1, 3, 5), (2, 3, 8), (3, 4, 3)]\n\ndef build(V, edges):\n    adj = [[] for _ in range(V)]\n    for u, v, w in edges:\n        adj[u].append((v, w))\n        adj[v].append((u, w))   # leave out if directed\n    return adj\n\nadj = build(5, edges)\nfor u in range(5):\n    print(u, adj[u])",
+   "out": "0 [(1, 4), (2, 1)]\n1 [(0, 4), (2, 2), (3, 5)]\n2 [(0, 1), (1, 2), (3, 8)]\n3 [(1, 5), (2, 8), (4, 3)]\n4 [(3, 3)]"
+  },
+  {
+   "t": "p",
+   "x": "Every algorithm in this section keeps a list `dist`, where `dist[v]` is the length of the best path to `v` **found so far**. At the start only the source is known: `dist[source] = 0` and everything else is infinity. Then one operation improves the list. To **relax** the edge from `u` to `v` with weight `w` is to ask: is going to `u` first and then taking this edge better than what we have for `v`?"
+  },
+  {
+   "t": "code",
+   "x": "inf = float(\"inf\")\ndist = [0, 4, 1, inf, inf]   # after looking at node 0\n\ndef relax(u, v, w):\n    if dist[u] + w < dist[v]:\n        dist[v] = dist[u] + w\n        return True\n    return False\n\nprint(relax(2, 1, 2), dist)   # 1 + 2 beats 4\nprint(relax(2, 3, 8), dist)   # 1 + 8 beats infinity\nprint(relax(0, 1, 4), dist)   # 0 + 4 does not beat 3",
+   "out": "True [0, 3, 1, inf, inf]\nTrue [0, 3, 1, 9, inf]\nFalse [0, 3, 1, 9, inf]",
+   "cap": "Three relaxations on the graph above."
+  },
+  {
+   "t": "p",
+   "x": "A relaxation never makes `dist` wrong: the new value is the length of a real path, so `dist[v]` is always at least the true distance. When no edge can be relaxed any more, every value is exactly right. The algorithms differ only in the **order** in which they relax edges, and that order decides how much work they do."
+  },
+  {
+   "t": "note",
+   "k": "tip",
+   "x": "Use `float(\"inf\")` for \"not reached yet\". Adding to infinity gives infinity, so `inf + w < inf` is false and an unreached node can never improve its neighbours by accident."
+  },
+  {
+   "t": "h",
+   "x": "Dijkstra's algorithm with a heap"
+  },
+  {
+   "t": "p",
+   "x": "**Dijkstra's algorithm** relaxes edges in the best possible order when no weight is negative. Repeat this: among the nodes not finished yet, take the one with the smallest `dist`, call it **settled** (its distance is final), and relax all edges leaving it. Each node's edges are then used only once, with the final distance of that node."
+  },
+  {
+   "t": "p",
+   "x": "To find the smallest `dist` quickly, keep pairs `(distance, node)` in a heap. There is one snag. When `dist[v]` improves, the heap still holds the older, larger pair for `v`, and `heapq` has no cheap way to change or remove an item in the middle. So we do not try: push the new pair as well, and throw the old one away when it finally comes out. This is called **lazy deletion**, and an out-of-date pair is called **stale**. A pair `(d, u)` is stale exactly when `d > dist[u]`."
+  },
+  {
+   "t": "code",
+   "x": "import heapq\n\nadj = [[(1, 4), (2, 1)],\n       [(0, 4), (2, 2), (3, 5)],\n       [(0, 1), (1, 2), (3, 8)],\n       [(1, 5), (2, 8), (4, 3)],\n       [(3, 3)]]\n\ndef dijkstra(adj, source):\n    dist = [float(\"inf\")] * len(adj)\n    dist[source] = 0\n    heap = [(0, source)]\n    while heap:\n        d, u = heapq.heappop(heap)\n        if d > dist[u]:\n            print(\"pop\", (d, u), \"stale, skip\")\n            continue\n        for v, w in adj[u]:\n            if d + w < dist[v]:\n                dist[v] = d + w\n                heapq.heappush(heap, (dist[v], v))\n        print(\"pop\", (d, u), dist)\n    return dist\n\nprint(dijkstra(adj, 0))",
+   "out": "pop (0, 0) [0, 4, 1, inf, inf]\npop (1, 2) [0, 3, 1, 9, inf]\npop (3, 1) [0, 3, 1, 8, inf]\npop (4, 1) stale, skip\npop (8, 3) [0, 3, 1, 8, 11]\npop (9, 3) stale, skip\npop (11, 4) [0, 3, 1, 8, 11]\n[0, 3, 1, 8, 11]",
+   "cap": "The template, with a print for each pop."
+  },
+  {
+   "t": "p",
+   "x": "The same run as a table. The last column shows the pairs waiting in the heap, in sorted order:"
+  },
+  {
+   "t": "table",
+   "head": [
+    "Popped",
+    "What changes",
+    "Heap afterwards"
+   ],
+   "rows": [
+    [
+     "(0, 0)",
+     "dist[1] = 4, dist[2] = 1",
+     "(1, 2), (4, 1)"
+    ],
+    [
+     "(1, 2)",
+     "dist[1] = 3, dist[3] = 9",
+     "(3, 1), (4, 1), (9, 3)"
+    ],
+    [
+     "(3, 1)",
+     "dist[3] = 8",
+     "(4, 1), (8, 3), (9, 3)"
+    ],
+    [
+     "(4, 1)",
+     "stale: dist[1] is already 3",
+     "(8, 3), (9, 3)"
+    ],
+    [
+     "(8, 3)",
+     "dist[4] = 11",
+     "(9, 3), (11, 4)"
+    ],
+    [
+     "(9, 3)",
+     "stale: dist[3] is already 8",
+     "(11, 4)"
+    ],
+    [
+     "(11, 4)",
+     "nothing",
+     "empty"
+    ]
+   ]
+  },
+  {
+   "t": "p",
+   "x": "**Why it is correct.** Suppose `u` comes out with distance `d`, the smallest in the heap. Could there be a cheaper path to `u` that we have not seen? Such a path starts at the source, which is settled, and must at some point step onto its first unsettled node, say `x`. The edge into `x` was relaxed when the settled node before it was processed, so `x` is in the heap with a distance no bigger than the length of the path up to `x`. But `u` was the smallest in the heap, so that part alone already costs at least `d`. The rest of the path adds zero or more. So no path to `u` is cheaper than `d`, and it is safe to settle `u`."
+  },
+  {
+   "t": "p",
+   "x": "Look at the words \"adds zero or more\". That is the only place where the argument needs the weights, and it is exactly what a negative weight breaks."
+  },
+  {
+   "t": "note",
+   "k": "gotcha",
+   "x": "Put the distance **first** in the pair: `(dist, node)`. Tuples are compared by their first item, so `(node, dist)` would pop the smallest node number instead of the nearest node, and the algorithm would lose its order."
+  },
+  {
+   "t": "note",
+   "k": "tip",
+   "x": "If you need the distance to only one target, you can stop as soon as the target is **popped**. Do not stop when it is first pushed: a cheaper path may still turn up, as node 1 showed (pushed with 4, settled with 3)."
+  },
+  {
+   "t": "h",
+   "x": "Why negative weights break Dijkstra"
+  },
+  {
+   "t": "p",
+   "x": "Dijkstra settles the nearest node because any other way round would have to be longer. With a negative edge, a path can get cheaper as it goes on, so a node that looked finished may still improve. Many versions of the code keep a set of finished nodes and never touch them again. On this graph that gives a wrong answer:"
+  },
+  {
+   "t": "code",
+   "x": "      2\n  0 -----> 1\n   \\       ^\n  3 \\      | -2\n     \\     |\n      +--> 2",
+   "cap": "The path 0, 2, 1 costs 3 - 2 = 1, cheaper than the direct edge."
+  },
+  {
+   "t": "guess",
+   "code": "import heapq\n\nadj = [[(1, 2), (2, 3)], [], [(1, -2)]]\ndist = [0, float(\"inf\"), float(\"inf\")]\ndone = set()\nheap = [(0, 0)]\nwhile heap:\n    d, u = heapq.heappop(heap)\n    if u in done:\n        continue\n    done.add(u)\n    for v, w in adj[u]:\n        if v not in done and d + w < dist[v]:\n            dist[v] = d + w\n            heapq.heappush(heap, (dist[v], v))\nprint(dist)",
+   "out": "[0, 2, 3]",
+   "why": "Node 1 is popped with distance 2 before node 2 is popped with 3, so it is marked as finished. When node 2 finally offers 3 - 2 = 1, node 1 is already in `done` and the better path is ignored. The true distance is 1."
+  },
+  {
+   "t": "p",
+   "x": "The template from the previous topic has no `done` set, so here it would push node 1 again with distance 1 and end with the right numbers. Do not rely on that. With negative edges the same node can be settled again and again, and on unlucky graphs the number of repeats grows exponentially. If the graph has a cycle whose weights add up to less than zero, the loop never ends at all. Negative weights need Bellman-Ford, which comes later in this section."
+  },
+  {
+   "t": "note",
+   "k": "ask",
+   "x": "Can you add a constant to every weight so that none is negative, and then run Dijkstra? No. A path with more edges gets the constant added more times, so the ranking of paths changes. In the graph above, adding 2 to each edge makes the direct path cost 4 and the two-edge path cost 5, and the wrong one wins."
+  },
+  {
+   "t": "h",
+   "x": "What Dijkstra costs"
+  },
+  {
+   "t": "p",
+   "x": "Count the heap work. Each node is settled once, so the edges leaving it are looked at once. A push happens only when an edge improves a distance, so there are at most `E` pushes plus the first one, and each pushed pair is popped at most once. The heap can therefore hold up to about `E` pairs, and one push or pop costs `O(log E)`."
+  },
+  {
+   "t": "p",
+   "x": "In a graph with at most one edge between two nodes, `E` is less than `V²`, so `log E` is less than `2 log V`. Constant factors do not matter, so `log E` and `log V` count as the same. Adding the work of making the lists gives the usual formula: `O((V + E) log V)` time. The space is `O(V + E)`: `O(V + E)` for the adjacency list, `O(V)` for `dist` and up to `O(E)` pairs in the heap."
+  },
+  {
+   "t": "p",
+   "x": "Can every edge really cause a push? Yes. In this graph the edge from `i` to `j` has weight `2(j - i) - 1`, so each later node offers a slightly better path:"
+  },
+  {
+   "t": "code",
+   "x": "import heapq\n\ndef count_pushes(V):\n    adj = [[(j, 2 * (j - i) - 1) for j in range(i + 1, V)]\n           for i in range(V)]\n    dist = [0] + [float(\"inf\")] * (V - 1)\n    heap, pushes, biggest = [(0, 0)], 1, 1\n    while heap:\n        d, u = heapq.heappop(heap)\n        if d > dist[u]:\n            continue\n        for v, w in adj[u]:\n            if d + w < dist[v]:\n                dist[v] = d + w\n                heapq.heappush(heap, (dist[v], v))\n                pushes += 1\n        biggest = max(biggest, len(heap))\n    return pushes, biggest\n\nfor V in [10, 100, 1000]:\n    print(V, V * (V - 1) // 2, *count_pushes(V))",
+   "out": "10 45 46 30\n100 4950 4951 3300\n1000 499500 499501 333000",
+   "cap": "Columns: V, E, pushes, and the largest heap size."
+  },
+  {
+   "t": "p",
+   "x": "The number of pushes is `E + 1` every time, counting the first one for the source, and most of those pairs are waiting in the heap at the busiest moment. Random graphs are much kinder than this, but the worst case is real."
+  },
+  {
+   "t": "p",
+   "x": "There is an older way to pick the nearest node: skip the heap and scan the whole `dist` list each time. Each of the `V` rounds scans `V` entries, so that costs `O(V² + E)`. Which one is better depends on how many edges there are. A graph with few edges per node is called **sparse**; one where most pairs are joined is called **dense**."
+  },
+  {
+   "t": "table",
+   "head": [
+    "Graph with V = 1,000",
+    "Heap: about (V + E) log2 V",
+    "Scan: about V²"
+   ],
+   "rows": [
+    [
+     "sparse, E = 2,000",
+     "30,000",
+     "1,000,000"
+    ],
+    [
+     "dense, E = 499,500",
+     "5,000,000",
+     "1,000,000"
+    ]
+   ]
+  },
+  {
+   "t": "note",
+   "k": "perf",
+   "x": "Almost every graph in practice and in interviews is sparse, so the heap version is the default. If you are told the graph is dense, or given a full matrix of weights, say that the `O(V²)` scan is better and why."
+  },
+  {
+   "t": "h",
+   "x": "Rebuilding the path"
+  },
+  {
+   "t": "p",
+   "x": "`dist` gives the length of the best path but not the path itself. To get it, remember for each node which neighbour gave it its best distance. Call that its **parent**. Whenever you relax an edge from `u` to `v` successfully, set `parent[v] = u`. At the end, start at the target and follow parents back to the source, then reverse the list."
+  },
+  {
+   "t": "code",
+   "x": "import heapq\n\nadj = [[(1, 4), (2, 1)],\n       [(0, 4), (2, 2), (3, 5)],\n       [(0, 1), (1, 2), (3, 8)],\n       [(1, 5), (2, 8), (4, 3)],\n       [(3, 3)]]\n\ndef path_to(adj, source, target):\n    dist = [float(\"inf\")] * len(adj)\n    parent = [-1] * len(adj)\n    dist[source] = 0\n    heap = [(0, source)]\n    while heap:\n        d, u = heapq.heappop(heap)\n        if d > dist[u]:\n            continue\n        for v, w in adj[u]:\n            if d + w < dist[v]:\n                dist[v] = d + w\n                parent[v] = u\n                heapq.heappush(heap, (dist[v], v))\n    print(\"parent\", parent)\n    if dist[target] == float(\"inf\"):\n        return []\n    path = []\n    while target != -1:\n        path.append(target)\n        target = parent[target]\n    return path[::-1]\n\nprint(path_to(adj, 0, 4))",
+   "out": "parent [-1, 2, 0, 1, 3]\n[0, 2, 1, 3, 4]"
+  },
+  {
+   "t": "p",
+   "x": "The parents were changed along the way: node 1 first had parent 0 and later 2, node 3 first had 2 and later 1. Only the last value counts, and it always belongs to the current `dist`. One number per node is enough for the paths to **all** nodes, because the best path to `v` is the best path to its parent plus one edge. Following the parents takes at most `V` steps, so it adds nothing to the overall cost."
+  },
+  {
+   "t": "note",
+   "k": "gotcha",
+   "x": "Do not store a whole path in every heap item. Copying a path costs up to `V` steps per push, which turns a fast algorithm into an `O(V·E)` one and fills the memory with copies."
+  },
+  {
+   "t": "h",
+   "x": "Dijkstra on grids"
+  },
+  {
+   "t": "p",
+   "x": "A grid is a graph you do not need to build. Each cell `(r, c)` is a node, and its neighbours are the cells above, below, left and right that are inside the grid. With `R` rows and `C` columns there are `R·C` nodes and at most four edges per node, so `V + E` is `O(R·C)` and Dijkstra costs `O(R·C·log(R·C))`. The heap items become `(distance, r, c)` and `dist` becomes a table."
+  },
+  {
+   "t": "p",
+   "x": "Here, stepping onto a cell costs the number written in it. The goal is the top right corner, and walking round the 9s is cheaper than crossing them:"
+  },
+  {
+   "t": "code",
+   "x": "import heapq\n\ncost = [[1, 9, 1],\n        [1, 9, 1],\n        [1, 1, 1]]\n\ndef cheapest(cost, start, goal):\n    R, C = len(cost), len(cost[0])\n    dist = [[float(\"inf\")] * C for _ in range(R)]\n    dist[start[0]][start[1]] = 0\n    heap = [(0, *start)]\n    while heap:\n        d, r, c = heapq.heappop(heap)\n        if (r, c) == goal:\n            return d\n        if d > dist[r][c]:\n            continue\n        for nr, nc in ((r + 1, c), (r - 1, c),\n                       (r, c + 1), (r, c - 1)):\n            if 0 <= nr < R and 0 <= nc < C:\n                nd = d + cost[nr][nc]\n                if nd < dist[nr][nc]:\n                    dist[nr][nc] = nd\n                    heapq.heappush(heap, (nd, nr, nc))\n    return -1\n\nprint(cheapest(cost, (0, 0), (0, 2)))",
+   "out": "6",
+   "cap": "Six cheap steps cost 6; straight across costs 9 + 1 = 10."
+  },
+  {
+   "t": "p",
+   "x": "**When every step costs the same, drop the heap.** If all weights are equal, the first time you reach a cell is also the cheapest, so a plain BFS queue hands out cells in order of distance by itself. BFS costs `O(R·C)`, with no log factor. Reach for Dijkstra only when the steps have different costs."
+  },
+  {
+   "t": "h",
+   "x": "Changing what distance means"
+  },
+  {
+   "t": "p",
+   "x": "Nothing in Dijkstra's loop insists on adding weights. The correctness argument needed just one fact: **extending a path never makes it better**. Any way of scoring a path that has this property works, and only the line that computes the new score changes."
+  },
+  {
+   "t": "p",
+   "x": "The most common variation scores a path by its **largest single step** and looks for the path where that largest step is as small as possible. This is called a **minimax** path: the minimum over all paths of the maximum along the path. Think of driving over hills and caring only about the steepest climb. The new score is `max(d, w)` instead of `d + w`. It never gets smaller as the path grows, so the argument still holds."
+  },
+  {
+   "t": "code",
+   "x": "import heapq\n\n# 0-1-3 has steps 6 and 1; 0-2-3 has steps 4 and 4\nadj = [[(1, 6), (2, 4)], [(0, 6), (3, 1)],\n       [(0, 4), (3, 4)], [(1, 1), (2, 4)]]\n\ndef best_score(adj, source, target, extend):\n    best = [float(\"inf\")] * len(adj)\n    best[source] = 0\n    heap = [(0, source)]\n    while heap:\n        d, u = heapq.heappop(heap)\n        if u == target:\n            return d\n        if d > best[u]:\n            continue\n        for v, w in adj[u]:\n            nd = extend(d, w)\n            if nd < best[v]:\n                best[v] = nd\n                heapq.heappush(heap, (nd, v))\n\nprint(\"smallest sum \", best_score(adj, 0, 3, lambda d, w: d + w))\nprint(\"smallest peak\", best_score(adj, 0, 3, max))",
+   "out": "smallest sum  7\nsmallest peak 4",
+   "cap": "Same loop, two meanings of distance, two different best paths."
+  },
+  {
+   "t": "table",
+   "head": [
+    "Score of a path",
+    "New score",
+    "Heap",
+    "Allowed when"
+   ],
+   "rows": [
+    [
+     "sum of weights",
+     "d + w",
+     "smallest first",
+     "weights are 0 or more"
+    ],
+    [
+     "largest step (minimax)",
+     "max(d, w)",
+     "smallest first",
+     "always"
+    ],
+    [
+     "smallest step, as large as possible",
+     "min(d, w)",
+     "largest first",
+     "always"
+    ],
+    [
+     "product of chances",
+     "d · p",
+     "largest first",
+     "every p is between 0 and 1"
+    ]
+   ]
+  },
+  {
+   "t": "p",
+   "x": "In the last two rows a bigger score is better, and extending a path can only lower it, so everything is mirrored. `heapq` is a min heap, so push the negative of the score."
+  },
+  {
+   "t": "note",
+   "k": "why",
+   "x": "Minimax questions have a second solution: **binary search on the answer**. Pick a limit, ignore all edges above it, and check with BFS whether the target can be reached. If it works for one limit it works for every bigger one, so binary search finds the smallest. It is a good one to mention as an alternative.",
+   "title": "Another way in"
+  },
+  {
+   "t": "h",
+   "x": "When the state needs more than the node"
+  },
+  {
+   "t": "p",
+   "x": "Sometimes the cheapest way to a node is not the one you want. Say you may take at most two flights, with these prices: 0 to 1 costs 1, 1 to 2 costs 1, 0 to 2 costs 5, and 2 to 3 costs 1. You want to get from 0 to 3."
+  },
+  {
+   "t": "code",
+   "x": "        1         1         1\n   0 ------> 1 ------> 2 ------> 3\n    \\                  ^\n     \\        5        |\n      +----------------+",
+   "cap": "With at most two flights, the only way to 3 is 0, 2, 3 for 6."
+  },
+  {
+   "t": "p",
+   "x": "Plain Dijkstra settles node 2 with cost 2, through node 1. That used both flights, so it cannot go on to 3, and the dearer way to node 2 was thrown away. The cost alone does not say everything about your situation. The fix is to make the limit part of the node: a **state** is now `(node, flights used)`, and the two ways of being at node 2 are different states."
+  },
+  {
+   "t": "p",
+   "x": "Because the heap pops states in order of cost, there is a neat way to skip useless ones. If a node comes out again later, it costs at least as much as before, so it can help only if it has used **fewer** flights than every earlier pop of that node:"
+  },
+  {
+   "t": "code",
+   "x": "import heapq\n\nadj = [[(1, 1), (2, 5)], [(2, 1)], [(3, 1)], []]\n\ndef cheapest(adj, source, target, max_flights):\n    fewest = [float(\"inf\")] * len(adj)\n    heap = [(0, 0, source)]      # cost, flights, node\n    while heap:\n        cost, used, u = heapq.heappop(heap)\n        print(\"pop cost\", cost, \"flights\", used, \"node\", u)\n        if u == target:\n            return cost\n        if used >= fewest[u] or used == max_flights:\n            continue\n        fewest[u] = used\n        for v, w in adj[u]:\n            heapq.heappush(heap, (cost + w, used + 1, v))\n    return -1\n\nprint(cheapest(adj, 0, 3, 2))\nprint(cheapest(adj, 0, 3, 3))",
+   "out": "pop cost 0 flights 0 node 0\npop cost 1 flights 1 node 1\npop cost 2 flights 2 node 2\npop cost 5 flights 1 node 2\npop cost 6 flights 2 node 3\n6\npop cost 0 flights 0 node 0\npop cost 1 flights 1 node 1\npop cost 2 flights 2 node 2\npop cost 3 flights 3 node 3\n3"
+  },
+  {
+   "t": "p",
+   "x": "With a limit of two flights, node 2 is popped twice: once for cost 2 with no flights left, and once for cost 5 with one flight left. The second one leads to the answer, 6. With three flights allowed, the cheap way through node 1 can go all the way, for 3. If the limit is `L`, each node is expanded at most `L` times, so the graph behaves as if it had `L` copies of every edge. That multiplies the cost by `L`: `O(L·E·log V)`, taking `L` to be no more than `V`."
+  },
+  {
+   "t": "note",
+   "k": "ask",
+   "x": "Ask yourself: if I stand at the same node twice with the same cost, could my future options differ? If yes, whatever makes them differ (stops left, fuel, keys held, coupons used) belongs in the state."
+  },
+  {
+   "t": "h",
+   "x": "Counting shortest paths"
+  },
+  {
+   "t": "p",
+   "x": "How many different paths have the smallest possible length? Keep a second list `ways`, where `ways[v]` is the number of paths of length `dist[v]` found so far. Start with `ways[source] = 1`. When you look at the edge from `u` to `v`, there are three cases:"
+  },
+  {
+   "t": "ul",
+   "x": [
+    "`dist[u] + w` is **smaller** than `dist[v]`: everything counted before was for longer paths, so forget it. Set `ways[v] = ways[u]`.",
+    "`dist[u] + w` is **equal** to `dist[v]`: these are extra paths of the same best length. Add: `ways[v] += ways[u]`. Do not push again, because the distance has not changed.",
+    "It is **larger**: ignore it."
+   ]
+  },
+  {
+   "t": "code",
+   "x": "import heapq\n\nedges = [(0, 1, 1), (0, 2, 1), (0, 3, 2),\n         (1, 3, 1), (2, 3, 1), (3, 4, 1)]\nadj = [[] for _ in range(5)]\nfor u, v, w in edges:\n    adj[u].append((v, w))\n    adj[v].append((u, w))\n\ndist = [0] + [float(\"inf\")] * 4\nways = [1] + [0] * 4\nheap = [(0, 0)]\nwhile heap:\n    d, u = heapq.heappop(heap)\n    if d > dist[u]:\n        continue\n    for v, w in adj[u]:\n        if d + w < dist[v]:\n            dist[v] = d + w\n            ways[v] = ways[u]\n            heapq.heappush(heap, (dist[v], v))\n        elif d + w == dist[v]:\n            ways[v] += ways[u]\n    print(\"after\", u, \"dist\", dist, \"ways\", ways)",
+   "out": "after 0 dist [0, 1, 1, 2, inf] ways [1, 1, 1, 1, 0]\nafter 1 dist [0, 1, 1, 2, inf] ways [1, 1, 1, 2, 0]\nafter 2 dist [0, 1, 1, 2, inf] ways [1, 1, 1, 3, 0]\nafter 3 dist [0, 1, 1, 2, 3] ways [1, 1, 1, 3, 3]\nafter 4 dist [0, 1, 1, 2, 3] ways [1, 1, 1, 3, 3]",
+   "cap": "Node 3 can be reached with length 2 directly, through 1, or through 2."
+  },
+  {
+   "t": "p",
+   "x": "**Why the count is complete when it is used.** Every shortest path to `u` arrives from a node that is strictly nearer, as long as all weights are positive. Those nearer nodes were all popped before `u`, so they have already added their share. By the time `u` passes `ways[u]` on, nothing more can be added to it. With weights of zero two nodes could be equally near, and this ordering would no longer be safe."
+  },
+  {
+   "t": "note",
+   "k": "tip",
+   "x": "The number of paths can be astronomically large, so problems ask for it modulo `10^9 + 7`. Apply `%` to the sum each time you add. Never apply it to the distances: they have to be compared."
+  },
+  {
+   "t": "h",
+   "x": "Shortest paths over numbers modulo M"
+  },
+  {
+   "t": "p",
+   "x": "Some shortest path problems never mention a graph. Here is one: start with a number, and in each step multiply it by one of a few allowed factors, keeping only the remainder after dividing by `M`. How many steps does it take to reach a given number?"
+  },
+  {
+   "t": "p",
+   "x": "The nodes are the possible remainders `0` to `M - 1`. Each factor `a` gives an edge from `x` to `x · a % M`. There are only `M` nodes, however many multiplications you do, because the remainder of a product depends only on the remainders of its parts. Every step costs 1, so BFS is enough."
+  },
+  {
+   "t": "code",
+   "x": "from collections import deque\n\ndef reach(start, factors, M):\n    steps = {start: 0}\n    queue = deque([start])\n    while queue:\n        x = queue.popleft()\n        for a in factors:\n            y = x * a % M\n            if y not in steps:\n                steps[y] = steps[x] + 1\n                queue.append(y)\n    return steps\n\nprint(reach(3, [2, 7], 10))",
+   "out": "{3: 0, 6: 1, 1: 1, 2: 2, 7: 2, 4: 3, 9: 3, 8: 4}",
+   "cap": "From 3 with factors 2 and 7, modulo 10: value, then steps needed."
+  },
+  {
+   "t": "p",
+   "x": "The values 0 and 5 never appear, so from 3 they cannot be reached. BFS visits each remainder at most once and tries `n` factors from it: `O(n·M)` time and `O(M)` space."
+  },
+  {
+   "t": "note",
+   "k": "tip",
+   "x": "The signs of a hidden graph: a current value, a fixed set of moves that change it, a limited range of values, and a question about the **fewest** moves. Name the states, name the moves, and it is a BFS (or Dijkstra, if the moves have different costs)."
+  },
+  {
+   "t": "h",
+   "x": "Bellman-Ford: negative weights"
+  },
+  {
+   "t": "p",
+   "x": "**Bellman-Ford** makes no attempt to be clever about the order. It relaxes **every** edge, and repeats that whole round `V - 1` times. It works on a plain list of edges, so no adjacency list is needed, and it allows negative weights."
+  },
+  {
+   "t": "code",
+   "x": "inf = float(\"inf\")\nedges = [(2, 3, 1), (1, 2, -2), (0, 1, 4), (0, 2, 3)]\nV = 4\ndist = [0, inf, inf, inf]\n\nfor i in range(1, V):\n    for u, v, w in edges:\n        if dist[u] + w < dist[v]:\n            dist[v] = dist[u] + w\n    print(\"round\", i, dist)",
+   "out": "round 1 [0, 4, 3, inf]\nround 2 [0, 4, 2, 4]\nround 3 [0, 4, 2, 3]",
+   "cap": "Directed edges, listed in an unlucky order, so all three rounds are needed."
+  },
+  {
+   "t": "p",
+   "x": "**Why V - 1 rounds are enough.** After round 1, every node whose best path has one edge is right. After round 2, every node whose best path has at most two edges is right, because the node before it was right after round 1 and its last edge has now been relaxed. In general, round `i` takes care of all best paths with up to `i` edges. A best path never needs to visit a node twice (with no negative cycle, cutting out the loop cannot make it longer), so it has at most `V` nodes and `V - 1` edges."
+  },
+  {
+   "t": "p",
+   "x": "If a whole round changes nothing, no later round will either, so you can stop early. The worst case is `V - 1` rounds of `E` relaxations: `O(V·E)` time, and only `O(V)` extra space for `dist`."
+  },
+  {
+   "t": "p",
+   "x": "**Negative cycles.** A **negative cycle** is a cycle whose weights add up to less than zero. Each trip round it makes the path cheaper, so for the nodes it can reach there is no cheapest path at all. Bellman-Ford detects this for free: after `V - 1` rounds everything should be final. Run **one more round**. If any distance still improves, the source can reach a negative cycle."
+  },
+  {
+   "t": "guess",
+   "code": "inf = float(\"inf\")\nedges = [(0, 1, 1), (1, 2, -3), (2, 1, 1)]\ndist = [0, inf, inf]\nfor i in range(3):\n    changed = False\n    for u, v, w in edges:\n        if dist[u] + w < dist[v]:\n            dist[v] = dist[u] + w\n            changed = True\n    print(dist, changed)",
+   "out": "[0, -1, -2] True\n[0, -3, -4] True\n[0, -5, -6] True",
+   "why": "Nodes 1 and 2 form a cycle of weight -3 + 1 = -2, so every round makes both of them 2 cheaper. There are 3 nodes, so two rounds should be enough, but the third round still reports a change. That is the proof of a negative cycle."
+  },
+  {
+   "t": "note",
+   "k": "gotcha",
+   "x": "Starting from one source, you only find negative cycles that the source can **reach**. To find one anywhere in the graph, start with `dist = [0] * V`, as if a new source had a free edge to every node."
+  },
+  {
+   "t": "p",
+   "x": "**Limiting the number of edges.** Since round `i` is about paths with up to `i` edges, stopping after `L` rounds should give the cheapest paths with at most `L` edges. There is a catch: within one round, `dist[v]` may be built from a `dist[u]` that was updated moments ago in the same round, which sneaks in an extra edge. To count edges exactly, read from a copy made at the start of the round and write to the new list:"
+  },
+  {
+   "t": "code",
+   "x": "inf = float(\"inf\")\nedges = [(0, 1, 1), (1, 2, 1), (2, 3, 1)]\n\ndef one_round(use_copy):\n    dist = [0, inf, inf, inf]\n    old = dist[:] if use_copy else dist\n    for u, v, w in edges:\n        if old[u] + w < dist[v]:\n            dist[v] = old[u] + w\n    return dist\n\nprint(\"in place \", one_round(False))\nprint(\"with copy\", one_round(True))",
+   "out": "in place  [0, 1, 2, 3]\nwith copy [0, 1, inf, inf]",
+   "cap": "One round should allow one edge. Updating in place runs through three."
+  },
+  {
+   "t": "p",
+   "x": "For ordinary Bellman-Ford the in-place version is fine, and even faster, because getting ahead of schedule does no harm. The copy matters only when the number of edges is limited."
+  },
+  {
+   "t": "h",
+   "x": "Floyd-Warshall: every pair at once"
+  },
+  {
+   "t": "p",
+   "x": "Sometimes you want the distance between **every** pair of nodes. **Floyd-Warshall** does it with a `V` by `V` table and three loops. `d[i][j]` starts as the weight of the edge from `i` to `j`, 0 when `i == j`, and infinity if there is no edge."
+  },
+  {
+   "t": "p",
+   "x": "The idea is to allow more and more nodes as stopovers. At first no stopovers are allowed, so `d` holds just the edges. Then allow node 0 in the middle of a path, then nodes 0 and 1, and so on. When node `k` becomes available, the best path from `i` to `j` either ignores `k`, and stays as it was, or goes through it, and is then the best path from `i` to `k` followed by the best path from `k` to `j`:"
+  },
+  {
+   "t": "code",
+   "x": "d[i][j] = min(d[i][j], d[i][k] + d[k][j])"
+  },
+  {
+   "t": "code",
+   "x": "inf = float(\"inf\")\nd = [[0, 4, 1, inf],\n     [inf, 0, inf, 5],\n     [inf, 2, 0, 8],\n     [inf, inf, inf, 0]]\nV = 4\nfor k in range(V):\n    for i in range(V):\n        for j in range(V):\n            if d[i][k] + d[k][j] < d[i][j]:\n                d[i][j] = d[i][k] + d[k][j]\n                print(\"via\", k, \":\", i, \"to\", j, \"=\", d[i][j])\nfor row in d:\n    print(row)",
+   "out": "via 1 : 0 to 3 = 9\nvia 1 : 2 to 3 = 7\nvia 2 : 0 to 1 = 3\nvia 2 : 0 to 3 = 8\n[0, 3, 1, 8]\n[inf, 0, inf, 5]\n[inf, 2, 0, 7]\n[inf, inf, inf, 0]",
+   "cap": "Directed edges 0-1 (4), 0-2 (1), 2-1 (2), 1-3 (5), 2-3 (8)."
+  },
+  {
+   "t": "p",
+   "x": "**Why k is the outer loop.** The rule for node `k` uses `d[i][k]` and `d[k][j]`, and it is right only if both already take all the earlier stopovers into account, for **all** pairs. So the whole table must be finished for one `k` before the next `k` starts. If `k` is the innermost loop, each pair gets one chance, possibly before the pieces it needs are ready:"
+  },
+  {
+   "t": "guess",
+   "code": "inf = float(\"inf\")\n\ndef run(k_first):\n    d = [[0 if i == j else inf for j in range(4)]\n         for i in range(4)]\n    d[0][3] = d[3][2] = d[2][1] = 1   # 0 -> 3 -> 2 -> 1\n    N = range(4)\n    for a in N:\n        for b in N:\n            for c in N:\n                i, j, k = (b, c, a) if k_first else (a, b, c)\n                d[i][j] = min(d[i][j], d[i][k] + d[k][j])\n    return d[0][1]\n\nprint(run(True), run(False))",
+   "out": "3 inf",
+   "why": "With `k` outside, the answer is 3. With `k` inside, the pair (0, 1) is worked out when nothing is known yet about 3 to 1 or 0 to 2, so no stopover helps, and the pair is never looked at again. It stays at infinity."
+  },
+  {
+   "t": "p",
+   "x": "**One table is enough.** You might expect to need a new table for every `k`. But during round `k`, row `k` and column `k` do not change: `d[i][k]` could only be replaced by `d[i][k] + d[k][k]`, and `d[k][k]` is 0. So it makes no difference whether you read old or new values."
+  },
+  {
+   "t": "p",
+   "x": "**Negative weights** are fine. A **negative cycle** shows up on the diagonal: if `d[i][i]` ends below 0, node `i` can get back to itself for less than nothing. The cost is three loops of `V`: `O(V³)` time, and `O(V²)` space for the table. That is fine for a few hundred nodes and hopeless for ten thousand."
+  },
+  {
+   "t": "h",
+   "x": "Choosing the algorithm"
+  },
+  {
+   "t": "p",
+   "x": "Decide by asking about the weights first, then whether you have one source or need all pairs:"
+  },
+  {
+   "t": "table",
+   "head": [
+    "Situation",
+    "Use",
+    "Time",
+    "Extra space"
+   ],
+   "rows": [
+    [
+     "All steps cost the same",
+     "BFS",
+     "O(V + E)",
+     "O(V)"
+    ],
+    [
+     "No negative weights, one source",
+     "Dijkstra with a heap",
+     "O((V + E) log V)",
+     "O(V + E)"
+    ],
+    [
+     "No negative weights, dense graph",
+     "Dijkstra with a scan",
+     "O(V² + E)",
+     "O(V)"
+    ],
+    [
+     "No cycles at all (a DAG), any weights",
+     "Relax in topological order",
+     "O(V + E)",
+     "O(V)"
+    ],
+    [
+     "Negative weights, or find a negative cycle",
+     "Bellman-Ford",
+     "O(V·E)",
+     "O(V)"
+    ],
+    [
+     "At most L edges on the path",
+     "L rounds with a copy",
+     "O(L·(V + E))",
+     "O(V)"
+    ],
+    [
+     "Every pair, small V",
+     "Floyd-Warshall",
+     "O(V³)",
+     "O(V²)"
+    ],
+    [
+     "Every pair, sparse, no negative weights",
+     "Dijkstra from each node",
+     "O(V·(V + E) log V)",
+     "O(V + E)"
+    ]
+   ]
+  },
+  {
+   "t": "p",
+   "x": "Extra space here is besides the graph itself. The DAG row combines two things you know: in topological order, every edge into a node comes before the edges out of it, so relaxing each node's edges once in that order is enough, even with negative weights."
+  },
+  {
+   "t": "note",
+   "k": "ask",
+   "x": "Before writing code, say these out loud: Are the edges directed? Can weights be negative, or zero? Are they all equal? One source or all pairs? What should I return for a node that cannot be reached? The answers pick the algorithm for you."
+  },
+  {
+   "t": "drill",
+   "lvl": "medium",
+   "title": "Dijkstra's algorithm",
+   "tag": "dijkstra",
+   "stmt": "Write `dijkstra(V, edges, src)`. An undirected graph has `V` nodes numbered `0` to `V - 1`, and `edges` is a list of `[u, v, w]`: an edge between `u` and `v` with weight `w >= 0`. At most one edge joins any two nodes. Return a list `dist` of length `V` where `dist[v]` is the length of the shortest path from `src` to `v`, or `-1` if `v` cannot be reached. `dist[src]` is 0.",
+   "ex": "V = 3, edges = [[0, 1, 7], [0, 2, 2], [2, 1, 3]], src = 0  ->  [0, 5, 2]\nV = 3, edges = [[0, 1, 4]], src = 1  ->  [4, 0, -1]\nV = 1, edges = [], src = 0  ->  [0]",
+   "hint": "Which of the nodes you have reached but not finished can no longer get a better distance?",
+   "approaches": [
+    {
+     "name": "Relax until nothing changes",
+     "idea": "Go over all the edges again and again, improving whatever can be improved. When a full round changes nothing, every distance is final. No order, no heap, just patience.",
+     "code": "def dijkstra(V, edges, src):\n    inf = float(\"inf\")\n    dist = [inf] * V\n    dist[src] = 0\n    changed = True\n    while changed:\n        changed = False\n        for u, v, w in edges:\n            if dist[u] + w < dist[v]:\n                dist[v] = dist[u] + w\n                changed = True\n            if dist[v] + w < dist[u]:     # both directions\n                dist[u] = dist[v] + w\n                changed = True\n    return [d if d < inf else -1 for d in dist]",
+     "time": "O(V·E)",
+     "space": "O(V)",
+     "why": "After round `i`, every shortest path with at most `i` edges is right, and no shortest path needs more than `V - 1` edges, so there are at most `V` rounds of `E` edges each. A line of nodes whose edges are listed in the worst order really needs them all. Only `dist` is stored.",
+     "test": "assert dijkstra(3, [[0, 1, 7], [0, 2, 2], [2, 1, 3]], 0) == [0, 5, 2]\nassert dijkstra(3, [[0, 1, 4]], 1) == [4, 0, -1]\nassert dijkstra(1, [], 0) == [0]\nassert dijkstra(2, [[0, 1, 0]], 1) == [0, 0]\nassert dijkstra(5, [[0, 1, 4], [0, 2, 1], [1, 2, 2], [1, 3, 5], [2, 3, 8], [3, 4, 3]], 0) == [0, 3, 1, 8, 11]\nassert dijkstra(4, [[0, 1, 1], [2, 3, 1]], 3) == [-1, -1, 1, 0]\n\nimport random\n_rng = random.Random(1)\n\ndef _rand_edges(V, E, lo, hi, directed=False):\n    pairs = [(a, b) for a in range(V) for b in range(V)\n             if a < b or (directed and a != b)]\n    picked = _rng.sample(pairs, min(E, len(pairs)))\n    return [[a, b, _rng.randint(lo, hi)] for a, b in picked]\n\ndef _all_pairs(V, edges, directed=False):\n    inf = float(\"inf\")\n    d = [[0 if i == j else inf for j in range(V)] for i in range(V)]\n    for a, b, w in edges:\n        d[a][b] = min(d[a][b], w)\n        if not directed:\n            d[b][a] = min(d[b][a], w)\n    for k in range(V):\n        for i in range(V):\n            for j in range(V):\n                d[i][j] = min(d[i][j], d[i][k] + d[k][j])\n    return d\n\nfor _ in range(150):\n    V = _rng.randint(1, 9)\n    edges = _rand_edges(V, _rng.randint(0, 16), 0, 9)\n    src = _rng.randrange(V)\n    want = [x if x < float(\"inf\") else -1 for x in _all_pairs(V, edges)[src]]\n    assert dijkstra(V, edges, src) == want\nline = [[i, i + 1, 2] for i in range(199)][::-1]\nassert dijkstra(200, line, 0) == [2 * i for i in range(200)]"
+    },
+    {
+     "name": "Pick the nearest by scanning",
+     "idea": "Most of those relaxations are wasted because they start from distances that are not final. Instead, find the nearest unfinished node by looking through `dist`, finish it, and relax only its own edges.",
+     "code": "def dijkstra(V, edges, src):\n    adj = [[] for _ in range(V)]\n    for u, v, w in edges:\n        adj[u].append((v, w))\n        adj[v].append((u, w))\n    inf = float(\"inf\")\n    dist = [inf] * V\n    dist[src] = 0\n    done = [False] * V\n    for _ in range(V):\n        u = -1\n        for v in range(V):          # nearest unfinished\n            if not done[v] and (u < 0 or dist[v] < dist[u]):\n                u = v\n        if dist[u] == inf:\n            break                   # the rest is unreachable\n        done[u] = True\n        for v, w in adj[u]:\n            if dist[u] + w < dist[v]:\n                dist[v] = dist[u] + w\n    return [d if d < inf else -1 for d in dist]",
+     "time": "O(V² + E)",
+     "space": "O(V + E)",
+     "why": "Each of up to `V` rounds scans `V` nodes to find the nearest, which is `V²`. Each edge is relaxed at most once from each end, which is `O(E)`, compared with once per round before. The adjacency list takes `O(V + E)` space.",
+     "test": "assert dijkstra(3, [[0, 1, 7], [0, 2, 2], [2, 1, 3]], 0) == [0, 5, 2]\nassert dijkstra(3, [[0, 1, 4]], 1) == [4, 0, -1]\nassert dijkstra(1, [], 0) == [0]\nassert dijkstra(2, [[0, 1, 0]], 1) == [0, 0]\nassert dijkstra(5, [[0, 1, 4], [0, 2, 1], [1, 2, 2], [1, 3, 5], [2, 3, 8], [3, 4, 3]], 0) == [0, 3, 1, 8, 11]\nassert dijkstra(4, [[0, 1, 1], [2, 3, 1]], 3) == [-1, -1, 1, 0]\n\nimport random\n_rng = random.Random(1)\n\ndef _rand_edges(V, E, lo, hi, directed=False):\n    pairs = [(a, b) for a in range(V) for b in range(V)\n             if a < b or (directed and a != b)]\n    picked = _rng.sample(pairs, min(E, len(pairs)))\n    return [[a, b, _rng.randint(lo, hi)] for a, b in picked]\n\ndef _all_pairs(V, edges, directed=False):\n    inf = float(\"inf\")\n    d = [[0 if i == j else inf for j in range(V)] for i in range(V)]\n    for a, b, w in edges:\n        d[a][b] = min(d[a][b], w)\n        if not directed:\n            d[b][a] = min(d[b][a], w)\n    for k in range(V):\n        for i in range(V):\n            for j in range(V):\n                d[i][j] = min(d[i][j], d[i][k] + d[k][j])\n    return d\n\nfor _ in range(150):\n    V = _rng.randint(1, 9)\n    edges = _rand_edges(V, _rng.randint(0, 16), 0, 9)\n    src = _rng.randrange(V)\n    want = [x if x < float(\"inf\") else -1 for x in _all_pairs(V, edges)[src]]\n    assert dijkstra(V, edges, src) == want\nline = [[i, i + 1, 2] for i in range(199)][::-1]\nassert dijkstra(200, line, 0) == [2 * i for i in range(200)]"
+    },
+    {
+     "name": "Min heap with lazy deletion",
+     "idea": "The scan for the nearest node is the slow part, and \"give me the smallest\" is what a heap is for. Push a new pair whenever a distance improves, and skip pairs that are out of date when they come out.",
+     "code": "import heapq\n\ndef dijkstra(V, edges, src):\n    adj = [[] for _ in range(V)]\n    for u, v, w in edges:\n        adj[u].append((v, w))\n        adj[v].append((u, w))\n    inf = float(\"inf\")\n    dist = [inf] * V\n    dist[src] = 0\n    heap = [(0, src)]\n    while heap:\n        d, u = heapq.heappop(heap)\n        if d > dist[u]:\n            continue                # stale pair\n        for v, w in adj[u]:\n            if d + w < dist[v]:\n                dist[v] = d + w\n                heapq.heappush(heap, (dist[v], v))\n    return [d if d < inf else -1 for d in dist]",
+     "time": "O((V + E) log V)",
+     "space": "O(V + E)",
+     "why": "Building the lists costs `O(V + E)`. Each edge causes at most one push, so there are at most `E + 1` pushes and pops, each `O(log E)`, and `log E` is at most `2 log V` because `E < V²`. The heap replaces the `V`-long scan with a `log V` step. The adjacency list and the heap together hold `O(V + E)` items. On a very dense graph, where `E` is close to `V²`, the scanning version is the faster of the two.",
+     "test": "assert dijkstra(3, [[0, 1, 7], [0, 2, 2], [2, 1, 3]], 0) == [0, 5, 2]\nassert dijkstra(3, [[0, 1, 4]], 1) == [4, 0, -1]\nassert dijkstra(1, [], 0) == [0]\nassert dijkstra(2, [[0, 1, 0]], 1) == [0, 0]\nassert dijkstra(5, [[0, 1, 4], [0, 2, 1], [1, 2, 2], [1, 3, 5], [2, 3, 8], [3, 4, 3]], 0) == [0, 3, 1, 8, 11]\nassert dijkstra(4, [[0, 1, 1], [2, 3, 1]], 3) == [-1, -1, 1, 0]\n\nimport random\n_rng = random.Random(1)\n\ndef _rand_edges(V, E, lo, hi, directed=False):\n    pairs = [(a, b) for a in range(V) for b in range(V)\n             if a < b or (directed and a != b)]\n    picked = _rng.sample(pairs, min(E, len(pairs)))\n    return [[a, b, _rng.randint(lo, hi)] for a, b in picked]\n\ndef _all_pairs(V, edges, directed=False):\n    inf = float(\"inf\")\n    d = [[0 if i == j else inf for j in range(V)] for i in range(V)]\n    for a, b, w in edges:\n        d[a][b] = min(d[a][b], w)\n        if not directed:\n            d[b][a] = min(d[b][a], w)\n    for k in range(V):\n        for i in range(V):\n            for j in range(V):\n                d[i][j] = min(d[i][j], d[i][k] + d[k][j])\n    return d\n\nfor _ in range(150):\n    V = _rng.randint(1, 9)\n    edges = _rand_edges(V, _rng.randint(0, 16), 0, 9)\n    src = _rng.randrange(V)\n    want = [x if x < float(\"inf\") else -1 for x in _all_pairs(V, edges)[src]]\n    assert dijkstra(V, edges, src) == want\nline = [[i, i + 1, 2] for i in range(199)][::-1]\nassert dijkstra(200, line, 0) == [2 * i for i in range(200)]"
+    }
+   ],
+   "takeaway": "Settle nodes in order of distance, and let stale heap entries be skipped when they come out.",
+   "bench": "def bench(V):\n    \"\"\"V: number of nodes, with about 4V edges\"\"\"\n    # A line 0-1-2-..., and six hubs in the middle joined to all later\n    # nodes. Each hub offers a slightly better path, so the heap fills up.\n    edges = [[i, i + 1, 1] for i in range(V - 1)]\n    for h in range(V // 2, min(V // 2 + 6, V)):\n        edges += [[h, j, 2 * (j - h) - 1] for j in range(h + 2, V)]\n    back = edges[::-1]\n    return [lambda: dijkstra(V, edges, 0),\n            lambda: dijkstra(V, back, 0)]"
+  },
+  {
+   "t": "drill",
+   "lvl": "medium",
+   "title": "Print the shortest path",
+   "tag": "parent links",
+   "stmt": "Write `shortest_path(V, edges, src, dst)`. The graph is undirected with nodes `0` to `V - 1`, at most one edge between two nodes, and edges `[u, v, w]` with `w >= 1`. Return the list of nodes on a shortest path from `src` to `dst`, including both ends. If there is no path, return `[]`. If `src == dst`, return `[src]`. If several paths share the smallest length, any one of them is accepted.",
+   "ex": "V = 4, edges = [[0, 1, 2], [1, 3, 2], [0, 2, 1], [2, 3, 5]], src = 0, dst = 3  ->  [0, 1, 3]\nV = 3, edges = [[0, 1, 1]], src = 0, dst = 2  ->  []\nV = 2, edges = [[0, 1, 5]], src = 1, dst = 1  ->  [1]",
+   "hint": "When a distance improves, you know which node caused it. Write that down.",
+   "approaches": [
+    {
+     "name": "Carry the path in the heap",
+     "idea": "Run Dijkstra, but let each heap item carry the full path that led to its node. When the target is popped, its path is the answer.",
+     "code": "import heapq\n\ndef shortest_path(V, edges, src, dst):\n    adj = [[] for _ in range(V)]\n    for u, v, w in edges:\n        adj[u].append((v, w))\n        adj[v].append((u, w))\n    dist = [float(\"inf\")] * V\n    dist[src] = 0\n    heap = [(0, src, [src])]\n    while heap:\n        d, u, path = heapq.heappop(heap)\n        if u == dst:\n            return path\n        if d > dist[u]:\n            continue\n        for v, w in adj[u]:\n            if d + w < dist[v]:\n                dist[v] = d + w\n                heapq.heappush(heap, (d + w, v, path + [v]))\n    return []",
+     "time": "O(V·E)",
+     "space": "O(V·E)",
+     "why": "There can be `E` pushes, and `path + [v]` copies up to `V` nodes each time, so copying costs `O(V·E)`, more than the heap work itself. All those copies sit in the heap together, so the space is `O(V·E)` as well. The heap never has to compare two paths, because a node is pushed only with a strictly smaller distance than before, so no two items share both distance and node.",
+     "test": "assert shortest_path(4, [[0, 1, 2], [1, 3, 2], [0, 2, 1], [2, 3, 5]], 0, 3) == [0, 1, 3]\nassert shortest_path(3, [[0, 1, 1]], 0, 2) == []\nassert shortest_path(2, [[0, 1, 5]], 1, 1) == [1]\nassert shortest_path(5, [[0, 1, 4], [0, 2, 1], [1, 2, 2], [1, 3, 5], [2, 3, 8], [3, 4, 3]], 0, 4) == [0, 2, 1, 3, 4]\nassert shortest_path(5, [[0, 1, 4], [0, 2, 1], [1, 2, 2], [1, 3, 5], [2, 3, 8], [3, 4, 3]], 4, 0) == [4, 3, 1, 2, 0]\n\nimport random\n_rng = random.Random(1)\n\ndef _rand_edges(V, E, lo, hi, directed=False):\n    pairs = [(a, b) for a in range(V) for b in range(V)\n             if a < b or (directed and a != b)]\n    picked = _rng.sample(pairs, min(E, len(pairs)))\n    return [[a, b, _rng.randint(lo, hi)] for a, b in picked]\n\ndef _all_pairs(V, edges, directed=False):\n    inf = float(\"inf\")\n    d = [[0 if i == j else inf for j in range(V)] for i in range(V)]\n    for a, b, w in edges:\n        d[a][b] = min(d[a][b], w)\n        if not directed:\n            d[b][a] = min(d[b][a], w)\n    for k in range(V):\n        for i in range(V):\n            for j in range(V):\n                d[i][j] = min(d[i][j], d[i][k] + d[k][j])\n    return d\n\ndef _good(V, edges, src, dst, best, path):\n    # Is it a real path from src to dst with the best length?\n    if best == float(\"inf\"):\n        return path == []\n    w = {}\n    for a, b, c in edges:\n        w[a, b] = w[b, a] = c\n    if not path or path[0] != src or path[-1] != dst:\n        return False\n    steps = list(zip(path, path[1:]))\n    return all(s in w for s in steps) and sum(w[s] for s in steps) == best\n\nfor _ in range(150):\n    V = _rng.randint(1, 9)\n    edges = _rand_edges(V, _rng.randint(0, 16), 1, 6)\n    src, dst = _rng.randrange(V), _rng.randrange(V)\n    best = _all_pairs(V, edges)[src][dst]\n    assert _good(V, edges, src, dst, best, shortest_path(V, edges, src, dst))\nline = [[i, i + 1, 1] for i in range(299)]\nassert shortest_path(300, line, 299, 0) == list(range(299, -1, -1))"
+    },
+    {
+     "name": "Parent list",
+     "idea": "All best paths overlap: the best path to `v` is the best path to its parent plus one edge. So store just the parent of each node, and build the single path you need at the very end.",
+     "code": "import heapq\n\ndef shortest_path(V, edges, src, dst):\n    adj = [[] for _ in range(V)]\n    for u, v, w in edges:\n        adj[u].append((v, w))\n        adj[v].append((u, w))\n    inf = float(\"inf\")\n    dist, parent = [inf] * V, [-1] * V\n    dist[src] = 0\n    heap = [(0, src)]\n    while heap:\n        d, u = heapq.heappop(heap)\n        if u == dst:\n            break\n        if d > dist[u]:\n            continue\n        for v, w in adj[u]:\n            if d + w < dist[v]:\n                dist[v] = d + w\n                parent[v] = u\n                heapq.heappush(heap, (d + w, v))\n    if dist[dst] == inf:\n        return []\n    path = []\n    while dst != -1:                # walk back to src\n        path.append(dst)\n        dst = parent[dst]\n    return path[::-1]",
+     "time": "O((V + E) log V)",
+     "space": "O(V + E)",
+     "why": "This is plain Dijkstra with one extra assignment per push. Walking back and reversing visits at most `V` nodes once, `O(V)`. The parent list adds `V` numbers to the `O(V + E)` of the graph and heap. Replacing a copied path per push by one number removes the `V·E` from both time and space.",
+     "test": "assert shortest_path(4, [[0, 1, 2], [1, 3, 2], [0, 2, 1], [2, 3, 5]], 0, 3) == [0, 1, 3]\nassert shortest_path(3, [[0, 1, 1]], 0, 2) == []\nassert shortest_path(2, [[0, 1, 5]], 1, 1) == [1]\nassert shortest_path(5, [[0, 1, 4], [0, 2, 1], [1, 2, 2], [1, 3, 5], [2, 3, 8], [3, 4, 3]], 0, 4) == [0, 2, 1, 3, 4]\nassert shortest_path(5, [[0, 1, 4], [0, 2, 1], [1, 2, 2], [1, 3, 5], [2, 3, 8], [3, 4, 3]], 4, 0) == [4, 3, 1, 2, 0]\n\nimport random\n_rng = random.Random(1)\n\ndef _rand_edges(V, E, lo, hi, directed=False):\n    pairs = [(a, b) for a in range(V) for b in range(V)\n             if a < b or (directed and a != b)]\n    picked = _rng.sample(pairs, min(E, len(pairs)))\n    return [[a, b, _rng.randint(lo, hi)] for a, b in picked]\n\ndef _all_pairs(V, edges, directed=False):\n    inf = float(\"inf\")\n    d = [[0 if i == j else inf for j in range(V)] for i in range(V)]\n    for a, b, w in edges:\n        d[a][b] = min(d[a][b], w)\n        if not directed:\n            d[b][a] = min(d[b][a], w)\n    for k in range(V):\n        for i in range(V):\n            for j in range(V):\n                d[i][j] = min(d[i][j], d[i][k] + d[k][j])\n    return d\n\ndef _good(V, edges, src, dst, best, path):\n    # Is it a real path from src to dst with the best length?\n    if best == float(\"inf\"):\n        return path == []\n    w = {}\n    for a, b, c in edges:\n        w[a, b] = w[b, a] = c\n    if not path or path[0] != src or path[-1] != dst:\n        return False\n    steps = list(zip(path, path[1:]))\n    return all(s in w for s in steps) and sum(w[s] for s in steps) == best\n\nfor _ in range(150):\n    V = _rng.randint(1, 9)\n    edges = _rand_edges(V, _rng.randint(0, 16), 1, 6)\n    src, dst = _rng.randrange(V), _rng.randrange(V)\n    best = _all_pairs(V, edges)[src][dst]\n    assert _good(V, edges, src, dst, best, shortest_path(V, edges, src, dst))\nline = [[i, i + 1, 1] for i in range(299)]\nassert shortest_path(300, line, 299, 0) == list(range(299, -1, -1))"
+    }
+   ],
+   "takeaway": "Store one parent per node during the search, then walk backwards from the target.",
+   "bench": "def bench(V):\n    \"\"\"V: number of nodes, with about 4V edges\"\"\"\n    # A line 0-1-2-..., and six hubs in the middle joined to all later\n    # nodes. Each hub offers a slightly better path, so the heap fills up.\n    edges = [[i, i + 1, 1] for i in range(V - 1)]\n    for h in range(V // 2, min(V // 2 + 6, V)):\n        edges += [[h, j, 2 * (j - h) - 1] for j in range(h + 2, V)]\n    return lambda: shortest_path(V, edges, 0, V - 1)"
+  },
+  {
+   "t": "drill",
+   "lvl": "easy",
+   "title": "Shortest distance in a binary maze",
+   "tag": "grid bfs",
+   "stmt": "Write `maze_distance(grid, src, dst)`. `grid` has `R` rows and `C` columns (both at least 1); a `1` is an open cell and a `0` is a wall. `src` and `dst` are `(row, column)` tuples inside the grid. In one step you move up, down, left or right to an open cell. Return the smallest number of steps from `src` to `dst`, or `-1` if it is impossible. If either end is a wall the answer is `-1`; if they are the same open cell it is `0`.",
+   "ex": "grid = [[1, 0, 1], [1, 0, 1], [1, 1, 1]], src = (0, 0), dst = (0, 2)  ->  6\ngrid = [[1, 0], [0, 1]], src = (0, 0), dst = (1, 1)  ->  -1\ngrid = [[1]], src = (0, 0), dst = (0, 0)  ->  0",
+   "hint": "Every step costs the same. What does that tell you about the order in which a simple queue reaches the cells?",
+   "approaches": [
+    {
+     "name": "Dijkstra with weight 1",
+     "idea": "Treat each open cell as a node and each step as an edge of weight 1, then run Dijkstra on the grid.",
+     "code": "import heapq\n\ndef maze_distance(grid, src, dst):\n    R, C = len(grid), len(grid[0])\n    if not grid[src[0]][src[1]] or not grid[dst[0]][dst[1]]:\n        return -1\n    dist = [[float(\"inf\")] * C for _ in range(R)]\n    dist[src[0]][src[1]] = 0\n    heap = [(0, *src)]\n    while heap:\n        d, r, c = heapq.heappop(heap)\n        if (r, c) == dst:\n            return d\n        for nr, nc in ((r + 1, c), (r - 1, c),\n                       (r, c + 1), (r, c - 1)):\n            if (0 <= nr < R and 0 <= nc < C and grid[nr][nc]\n                    and d + 1 < dist[nr][nc]):\n                dist[nr][nc] = d + 1\n                heapq.heappush(heap, (d + 1, nr, nc))\n    return -1",
+     "time": "O(R·C·log(R·C))",
+     "space": "O(R·C)",
+     "why": "There are up to `R·C` open cells with at most four neighbours each. With equal weights every cell is pushed once, and a heap operation costs at most `O(log(R·C))`. The `dist` table has `R·C` entries. No stale check is needed here, because the first distance a cell gets is already the best.",
+     "test": "assert maze_distance([[1, 0, 1], [1, 0, 1], [1, 1, 1]], (0, 0), (0, 2)) == 6\nassert maze_distance([[1, 0], [0, 1]], (0, 0), (1, 1)) == -1\nassert maze_distance([[1]], (0, 0), (0, 0)) == 0\nassert maze_distance([[0]], (0, 0), (0, 0)) == -1\nassert maze_distance([[1, 0]], (0, 0), (0, 1)) == -1\nassert maze_distance([[0, 1]], (0, 0), (0, 1)) == -1\nassert maze_distance([[1, 1, 1, 1]], (0, 3), (0, 0)) == 3\nassert maze_distance([[1] * 30 for _ in range(30)], (0, 0), (29, 29)) == 58\nimport random\n_rng = random.Random(1)\n\ndef _ref(grid, src, dst):\n    R, C = len(grid), len(grid[0])\n    best = {src: 0} if grid[src[0]][src[1]] else {}\n    for _ in range(R * C):\n        for r in range(R):\n            for c in range(C):\n                if grid[r][c] and (r, c) != src:\n                    near = [best[q] + 1 for q in ((r + 1, c), (r - 1, c), (r, c + 1), (r, c - 1)) if q in best]\n                    if near:\n                        best[r, c] = min(near)\n    return best.get(dst, -1)\n\nfor _ in range(120):\n    R, C = _rng.randint(1, 5), _rng.randint(1, 5)\n    g = [[int(_rng.random() < 0.7) for _ in range(C)] for _ in range(R)]\n    s = (_rng.randrange(R), _rng.randrange(C))\n    t = (_rng.randrange(R), _rng.randrange(C))\n    assert maze_distance(g, s, t) == _ref(g, s, t)"
+    },
+    {
+     "name": "Breadth-first search",
+     "idea": "If each cell is pushed only once and the distances come out in order anyway, the heap is doing nothing useful. A plain queue keeps the same order for free.",
+     "code": "from collections import deque\n\ndef maze_distance(grid, src, dst):\n    R, C = len(grid), len(grid[0])\n    if not grid[src[0]][src[1]] or not grid[dst[0]][dst[1]]:\n        return -1\n    dist = [[-1] * C for _ in range(R)]\n    dist[src[0]][src[1]] = 0\n    queue = deque([src])\n    while queue:\n        r, c = queue.popleft()\n        if (r, c) == dst:\n            return dist[r][c]\n        for nr, nc in ((r + 1, c), (r - 1, c),\n                       (r, c + 1), (r, c - 1)):\n            if (0 <= nr < R and 0 <= nc < C and grid[nr][nc]\n                    and dist[nr][nc] == -1):\n                dist[nr][nc] = dist[r][c] + 1\n                queue.append((nr, nc))\n    return -1",
+     "time": "O(R·C)",
+     "space": "O(R·C)",
+     "why": "Each cell enters the queue at most once, and `append` and `popleft` are `O(1)`, so the log factor of the heap is gone. Each cell looks at four neighbours. The `dist` table takes `O(R·C)` space; the queue never holds more than that.",
+     "test": "assert maze_distance([[1, 0, 1], [1, 0, 1], [1, 1, 1]], (0, 0), (0, 2)) == 6\nassert maze_distance([[1, 0], [0, 1]], (0, 0), (1, 1)) == -1\nassert maze_distance([[1]], (0, 0), (0, 0)) == 0\nassert maze_distance([[0]], (0, 0), (0, 0)) == -1\nassert maze_distance([[1, 0]], (0, 0), (0, 1)) == -1\nassert maze_distance([[0, 1]], (0, 0), (0, 1)) == -1\nassert maze_distance([[1, 1, 1, 1]], (0, 3), (0, 0)) == 3\nassert maze_distance([[1] * 30 for _ in range(30)], (0, 0), (29, 29)) == 58\nimport random\n_rng = random.Random(1)\n\ndef _ref(grid, src, dst):\n    R, C = len(grid), len(grid[0])\n    best = {src: 0} if grid[src[0]][src[1]] else {}\n    for _ in range(R * C):\n        for r in range(R):\n            for c in range(C):\n                if grid[r][c] and (r, c) != src:\n                    near = [best[q] + 1 for q in ((r + 1, c), (r - 1, c), (r, c + 1), (r, c - 1)) if q in best]\n                    if near:\n                        best[r, c] = min(near)\n    return best.get(dst, -1)\n\nfor _ in range(120):\n    R, C = _rng.randint(1, 5), _rng.randint(1, 5)\n    g = [[int(_rng.random() < 0.7) for _ in range(C)] for _ in range(R)]\n    s = (_rng.randrange(R), _rng.randrange(C))\n    t = (_rng.randrange(R), _rng.randrange(C))\n    assert maze_distance(g, s, t) == _ref(g, s, t)"
+    }
+   ],
+   "takeaway": "When all steps cost the same, a queue already gives cells in order of distance, so the heap is not needed.",
+   "bench": "def bench(n):\n    \"\"\"n: number of cells in the grid (rows × columns)\"\"\"\n    R = 2 ** (n.bit_length() // 2)\n    C = max(1, n // R)\n    grid = [[1] * C for _ in range(R)]\n    return lambda: maze_distance(grid, (0, 0), (R - 1, C - 1))"
+  },
+  {
+   "t": "drill",
+   "lvl": "medium",
+   "title": "Path with minimum effort",
+   "tag": "minimax path",
+   "stmt": "`heights` is a grid with `R` rows and `C` columns (both at least 1) of non-negative integers. You walk from the top left cell to the bottom right cell, moving up, down, left or right. The **effort** of a path is the largest difference in height (as an absolute value) between two neighbouring cells on it. Write `min_effort(heights)` that returns the smallest effort any path can have. A grid with a single cell has effort 0.",
+   "ex": "[[1, 3, 9], [2, 8, 4], [3, 4, 5]]  ->  1   (down, then right: 1, 2, 3, 4, 5)\n[[4, 9], [7, 8]]  ->  3   (4, 7, 8)\n[[5]]  ->  0",
+   "hint": "Score a path by its biggest step instead of the sum. Does a path ever get better when you make it longer?",
+   "approaches": [
+    {
+     "name": "Binary search on the effort",
+     "idea": "Guess a limit. Walk the grid using only steps up to that limit and see whether you can get to the end. If a limit works, every bigger one works too, so binary search for the smallest limit that works.",
+     "code": "def min_effort(heights):\n    R, C = len(heights), len(heights[0])\n\n    def can_reach(limit):\n        seen = [[False] * C for _ in range(R)]\n        seen[0][0] = True\n        stack = [(0, 0)]\n        while stack:\n            r, c = stack.pop()\n            for nr, nc in ((r + 1, c), (r - 1, c),\n                           (r, c + 1), (r, c - 1)):\n                if (0 <= nr < R and 0 <= nc < C\n                        and not seen[nr][nc]\n                        and abs(heights[nr][nc]\n                                - heights[r][c]) <= limit):\n                    seen[nr][nc] = True\n                    stack.append((nr, nc))\n        return seen[-1][-1]\n\n    lo = 0\n    hi = max(map(max, heights)) - min(map(min, heights))\n    while lo < hi:\n        mid = (lo + hi) // 2\n        if can_reach(mid):\n            hi = mid\n        else:\n            lo = mid + 1\n    return lo",
+     "time": "O(R·C·log H)",
+     "space": "O(R·C)",
+     "why": "`H` is the difference between the highest and the lowest cell (taking it as at least 2), since no step can be bigger than that. Binary search tries about `log H` limits, and each try visits every cell at most once, `O(R·C)`. The `seen` table and the stack hold up to `R·C` items and are rebuilt for each try.",
+     "test": "assert min_effort([[1, 3, 9], [2, 8, 4], [3, 4, 5]]) == 1\nassert min_effort([[4, 9], [7, 8]]) == 3\nassert min_effort([[5]]) == 0\nassert min_effort([[1, 10, 6, 7, 9, 10, 4, 9]]) == 9\nassert min_effort([[2, 2], [2, 2]]) == 0\nassert min_effort([[1, 2, 1, 1, 1], [1, 2, 1, 2, 1], [1, 2, 1, 2, 1], [1, 2, 1, 2, 1], [1, 1, 1, 2, 1]]) == 0\nassert min_effort([[0, 1000000]]) == 1000000\nimport random\n_rng = random.Random(1)\n\ndef _ref(h):\n    # All pairs minimax on the cells.\n    R, C = len(h), len(h[0])\n    N = R * C\n    d = [[float(\"inf\")] * N for _ in range(N)]\n    for a in range(N):\n        d[a][a] = 0\n        for b in range(N):\n            if abs(a // C - b // C) + abs(a % C - b % C) == 1:\n                d[a][b] = abs(h[a // C][a % C] - h[b // C][b % C])\n    for k in range(N):\n        for i in range(N):\n            for j in range(N):\n                d[i][j] = min(d[i][j], max(d[i][k], d[k][j]))\n    return d[0][N - 1]\n\nfor _ in range(60):\n    R, C = _rng.randint(1, 4), _rng.randint(1, 4)\n    g = [[_rng.randint(0, 12) for _ in range(C)] for _ in range(R)]\n    assert min_effort(g) == _ref(g)"
+    },
+    {
+     "name": "Dijkstra with max",
+     "idea": "Instead of guessing limits, let Dijkstra find the answer in one go. The score of a cell is the smallest possible largest step on the way to it. Extending a path by a step `s` gives `max(score, s)`.",
+     "code": "import heapq\n\ndef min_effort(heights):\n    R, C = len(heights), len(heights[0])\n    best = [[float(\"inf\")] * C for _ in range(R)]\n    best[0][0] = 0\n    heap = [(0, 0, 0)]              # effort, row, column\n    while heap:\n        e, r, c = heapq.heappop(heap)\n        if r == R - 1 and c == C - 1:\n            return e\n        if e > best[r][c]:\n            continue\n        for nr, nc in ((r + 1, c), (r - 1, c),\n                       (r, c + 1), (r, c - 1)):\n            if 0 <= nr < R and 0 <= nc < C:\n                step = abs(heights[nr][nc] - heights[r][c])\n                ne = max(e, step)\n                if ne < best[nr][nc]:\n                    best[nr][nc] = ne\n                    heapq.heappush(heap, (ne, nr, nc))",
+     "time": "O(R·C·log(R·C))",
+     "space": "O(R·C)",
+     "why": "A grid has `R·C` nodes and fewer than `2·R·C` edges, so there are `O(R·C)` pushes, each `O(log(R·C))`. The table and the heap take `O(R·C)` space. Compared with binary search, the cost no longer depends on how large the heights are, and the grid is explored once instead of once per guess. For small heights the two are about equally fast.",
+     "test": "assert min_effort([[1, 3, 9], [2, 8, 4], [3, 4, 5]]) == 1\nassert min_effort([[4, 9], [7, 8]]) == 3\nassert min_effort([[5]]) == 0\nassert min_effort([[1, 10, 6, 7, 9, 10, 4, 9]]) == 9\nassert min_effort([[2, 2], [2, 2]]) == 0\nassert min_effort([[1, 2, 1, 1, 1], [1, 2, 1, 2, 1], [1, 2, 1, 2, 1], [1, 2, 1, 2, 1], [1, 1, 1, 2, 1]]) == 0\nassert min_effort([[0, 1000000]]) == 1000000\nimport random\n_rng = random.Random(1)\n\ndef _ref(h):\n    # All pairs minimax on the cells.\n    R, C = len(h), len(h[0])\n    N = R * C\n    d = [[float(\"inf\")] * N for _ in range(N)]\n    for a in range(N):\n        d[a][a] = 0\n        for b in range(N):\n            if abs(a // C - b // C) + abs(a % C - b % C) == 1:\n                d[a][b] = abs(h[a // C][a % C] - h[b // C][b % C])\n    for k in range(N):\n        for i in range(N):\n            for j in range(N):\n                d[i][j] = min(d[i][j], max(d[i][k], d[k][j]))\n    return d[0][N - 1]\n\nfor _ in range(60):\n    R, C = _rng.randint(1, 4), _rng.randint(1, 4)\n    g = [[_rng.randint(0, 12) for _ in range(C)] for _ in range(R)]\n    assert min_effort(g) == _ref(g)"
+    }
+   ],
+   "takeaway": "Dijkstra works for any score that cannot improve as the path grows; for the largest step, use `max` instead of `+`.",
+   "bench": "def bench(n):\n    \"\"\"n: number of cells in the grid (rows × columns)\"\"\"\n    R = 2 ** (n.bit_length() // 2)\n    C = max(1, n // R)\n    # The last step is the steepest, so every cell is looked at first.\n    grid = [[random.randrange(1000) for _ in range(C)] for _ in range(R)]\n    grid[-1][-1] = 5000\n    return lambda: min_effort(grid)"
+  },
+  {
+   "t": "drill",
+   "lvl": "medium",
+   "title": "Cheapest flight within k stops",
+   "tag": "limited edges",
+   "stmt": "There are `V` cities numbered `0` to `V - 1`. `flights` is a list of `[a, b, price]`, a one-way flight from `a` to `b` with `price >= 1`, at most one per pair `(a, b)`. Write `cheapest_flight(V, flights, src, dst, k)` that returns the lowest total price from `src` to `dst` with **at most `k` stops** in between, which means at most `k + 1` flights, where `k >= 0`. Return `-1` if there is no such route, and `0` if `src == dst`.",
+   "ex": "V = 4, flights = [[0, 1, 1], [1, 2, 1], [0, 2, 5], [2, 3, 1]], src = 0, dst = 3, k = 1  ->  6\nthe same flights, k = 2  ->  3\nthe same flights, k = 0  ->  -1",
+   "hint": "Count flights, not stops. What is the cheapest price to each city using at most one flight? At most two?",
+   "approaches": [
+    {
+     "name": "Try every route",
+     "idea": "From each city, try every flight that leaves it, with one flight fewer to spend, and keep the cheapest. Stop at the target or when no flights are left.",
+     "code": "def cheapest_flight(V, flights, src, dst, k):\n    inf = float(\"inf\")\n    out = [[] for _ in range(V)]\n    for a, b, price in flights:\n        out[a].append((b, price))\n\n    def best(city, left):\n        if city == dst:\n            return 0\n        if left == 0:\n            return inf\n        return min((price + best(b, left - 1)\n                    for b, price in out[city]), default=inf)\n\n    ans = best(src, k + 1)\n    return ans if ans < inf else -1",
+     "time": "O(V + E + Dᵏ⁺¹)",
+     "space": "O(V + E + k)",
+     "why": "`D` is the largest number of flights leaving one city (2 or more). Each level of the recursion can branch `D` ways and there are up to `k + 1` levels, so about `Dᵏ⁺¹` calls. The same city is solved again and again for the same number of flights left. The graph takes `O(V + E)` and the recursion is at most `k + 2` deep.",
+     "test": "assert cheapest_flight(4, [[0, 1, 1], [1, 2, 1], [0, 2, 5], [2, 3, 1]], 0, 3, 1) == 6\nassert cheapest_flight(4, [[0, 1, 1], [1, 2, 1], [0, 2, 5], [2, 3, 1]], 0, 3, 2) == 3\nassert cheapest_flight(4, [[0, 1, 1], [1, 2, 1], [0, 2, 5], [2, 3, 1]], 0, 3, 0) == -1\nassert cheapest_flight(3, [[0, 1, 5]], 1, 1, 0) == 0\nassert cheapest_flight(2, [[1, 0, 5]], 0, 1, 3) == -1\nassert cheapest_flight(3, [[0, 1, 2], [1, 0, 1], [1, 2, 4]], 0, 2, 5) == 6\nassert cheapest_flight(1, [], 0, 0, 0) == 0\nassert cheapest_flight(5, [[0, 1, 1], [1, 2, 1], [2, 3, 1], [3, 4, 1], [0, 3, 9]], 0, 4, 1) == 10\n\nimport random\n_rng = random.Random(1)\n\ndef _rand_edges(V, E, lo, hi, directed=False):\n    pairs = [(a, b) for a in range(V) for b in range(V)\n             if a < b or (directed and a != b)]\n    picked = _rng.sample(pairs, min(E, len(pairs)))\n    return [[a, b, _rng.randint(lo, hi)] for a, b in picked]\n\ndef _all_pairs(V, edges, directed=False):\n    inf = float(\"inf\")\n    d = [[0 if i == j else inf for j in range(V)] for i in range(V)]\n    for a, b, w in edges:\n        d[a][b] = min(d[a][b], w)\n        if not directed:\n            d[b][a] = min(d[b][a], w)\n    for k in range(V):\n        for i in range(V):\n            for j in range(V):\n                d[i][j] = min(d[i][j], d[i][k] + d[k][j])\n    return d\n\ndef _ref(V, flights, src, dst, k):\n    # best price with exactly i flights, i = 0 .. k + 1\n    inf = float(\"inf\")\n    row = [0 if c == src else inf for c in range(V)]\n    best = row[dst]\n    for _ in range(k + 1):\n        row = [min([row[a] + p for a, b, p in flights if b == c], default=inf)\n               for c in range(V)]\n        best = min(best, row[dst])\n    return best if best < inf else -1\n\nfor _ in range(200):\n    V = _rng.randint(1, 6)\n    fl = _rand_edges(V, _rng.randint(0, 14), 1, 12, True)\n    a, b, k = _rng.randrange(V), _rng.randrange(V), _rng.randint(0, 3)\n    assert cheapest_flight(V, fl, a, b, k) == _ref(V, fl, a, b, k)"
+    },
+    {
+     "name": "Dijkstra on city and flights used",
+     "idea": "Pop states in order of price. A city popped again costs at least as much as before, so it is worth expanding only if it used fewer flights than every earlier time.",
+     "code": "import heapq\n\ndef cheapest_flight(V, flights, src, dst, k):\n    out = [[] for _ in range(V)]\n    for a, b, price in flights:\n        out[a].append((b, price))\n    fewest = [float(\"inf\")] * V\n    heap = [(0, 0, src)]            # cost, flights used, city\n    while heap:\n        cost, used, city = heapq.heappop(heap)\n        if city == dst:\n            return cost\n        if used >= fewest[city] or used == k + 1:\n            continue\n        fewest[city] = used\n        for b, price in out[city]:\n            heapq.heappush(heap, (cost + price, used + 1, b))\n    return -1",
+     "time": "O(V + k·E·log V)",
+     "space": "O(V + k·E)",
+     "why": "Take `1 <= k < V`, as more stops than cities never help. `fewest[city]` drops each time a city is expanded and lies between 0 and `k`, so each city is expanded at most `k + 1` times and each flight is pushed at most `k + 1` times. That is `O(k·E)` pushes of `O(log(k·E))`, which is `O(log V)` since `k·E < V³`. The heap may hold `O(k·E)` items. Repeated work is gone, but the heap is large.",
+     "test": "assert cheapest_flight(4, [[0, 1, 1], [1, 2, 1], [0, 2, 5], [2, 3, 1]], 0, 3, 1) == 6\nassert cheapest_flight(4, [[0, 1, 1], [1, 2, 1], [0, 2, 5], [2, 3, 1]], 0, 3, 2) == 3\nassert cheapest_flight(4, [[0, 1, 1], [1, 2, 1], [0, 2, 5], [2, 3, 1]], 0, 3, 0) == -1\nassert cheapest_flight(3, [[0, 1, 5]], 1, 1, 0) == 0\nassert cheapest_flight(2, [[1, 0, 5]], 0, 1, 3) == -1\nassert cheapest_flight(3, [[0, 1, 2], [1, 0, 1], [1, 2, 4]], 0, 2, 5) == 6\nassert cheapest_flight(1, [], 0, 0, 0) == 0\nassert cheapest_flight(5, [[0, 1, 1], [1, 2, 1], [2, 3, 1], [3, 4, 1], [0, 3, 9]], 0, 4, 1) == 10\n\nimport random\n_rng = random.Random(1)\n\ndef _rand_edges(V, E, lo, hi, directed=False):\n    pairs = [(a, b) for a in range(V) for b in range(V)\n             if a < b or (directed and a != b)]\n    picked = _rng.sample(pairs, min(E, len(pairs)))\n    return [[a, b, _rng.randint(lo, hi)] for a, b in picked]\n\ndef _all_pairs(V, edges, directed=False):\n    inf = float(\"inf\")\n    d = [[0 if i == j else inf for j in range(V)] for i in range(V)]\n    for a, b, w in edges:\n        d[a][b] = min(d[a][b], w)\n        if not directed:\n            d[b][a] = min(d[b][a], w)\n    for k in range(V):\n        for i in range(V):\n            for j in range(V):\n                d[i][j] = min(d[i][j], d[i][k] + d[k][j])\n    return d\n\ndef _ref(V, flights, src, dst, k):\n    # best price with exactly i flights, i = 0 .. k + 1\n    inf = float(\"inf\")\n    row = [0 if c == src else inf for c in range(V)]\n    best = row[dst]\n    for _ in range(k + 1):\n        row = [min([row[a] + p for a, b, p in flights if b == c], default=inf)\n               for c in range(V)]\n        best = min(best, row[dst])\n    return best if best < inf else -1\n\nfor _ in range(200):\n    V = _rng.randint(1, 6)\n    fl = _rand_edges(V, _rng.randint(0, 14), 1, 12, True)\n    a, b, k = _rng.randrange(V), _rng.randrange(V), _rng.randint(0, 3)\n    assert cheapest_flight(V, fl, a, b, k) == _ref(V, fl, a, b, k)"
+    },
+    {
+     "name": "k + 1 rounds of relaxation",
+     "idea": "Let `dist` hold the cheapest price with at most `i` flights. One round over all flights turns it into the answer for `i + 1` flights. Read from the old list and write to a copy, so that a round never uses two flights in a row.",
+     "code": "def cheapest_flight(V, flights, src, dst, k):\n    inf = float(\"inf\")\n    dist = [inf] * V\n    dist[src] = 0\n    for _ in range(k + 1):\n        new = dist[:]               # at most one more flight\n        for a, b, price in flights:\n            if dist[a] + price < new[b]:\n                new[b] = dist[a] + price\n        dist = new\n    return dist[dst] if dist[dst] < inf else -1",
+     "time": "O(k·(V + E))",
+     "space": "O(V)",
+     "why": "There are `k + 1` rounds (so count `k` as at least 1). Each one copies `V` numbers and looks at `E` flights once. Only two lists of length `V` exist at a time, and no graph or heap is built. The log factor has gone too, because nothing has to come out in sorted order.",
+     "test": "assert cheapest_flight(4, [[0, 1, 1], [1, 2, 1], [0, 2, 5], [2, 3, 1]], 0, 3, 1) == 6\nassert cheapest_flight(4, [[0, 1, 1], [1, 2, 1], [0, 2, 5], [2, 3, 1]], 0, 3, 2) == 3\nassert cheapest_flight(4, [[0, 1, 1], [1, 2, 1], [0, 2, 5], [2, 3, 1]], 0, 3, 0) == -1\nassert cheapest_flight(3, [[0, 1, 5]], 1, 1, 0) == 0\nassert cheapest_flight(2, [[1, 0, 5]], 0, 1, 3) == -1\nassert cheapest_flight(3, [[0, 1, 2], [1, 0, 1], [1, 2, 4]], 0, 2, 5) == 6\nassert cheapest_flight(1, [], 0, 0, 0) == 0\nassert cheapest_flight(5, [[0, 1, 1], [1, 2, 1], [2, 3, 1], [3, 4, 1], [0, 3, 9]], 0, 4, 1) == 10\n\nimport random\n_rng = random.Random(1)\n\ndef _rand_edges(V, E, lo, hi, directed=False):\n    pairs = [(a, b) for a in range(V) for b in range(V)\n             if a < b or (directed and a != b)]\n    picked = _rng.sample(pairs, min(E, len(pairs)))\n    return [[a, b, _rng.randint(lo, hi)] for a, b in picked]\n\ndef _all_pairs(V, edges, directed=False):\n    inf = float(\"inf\")\n    d = [[0 if i == j else inf for j in range(V)] for i in range(V)]\n    for a, b, w in edges:\n        d[a][b] = min(d[a][b], w)\n        if not directed:\n            d[b][a] = min(d[b][a], w)\n    for k in range(V):\n        for i in range(V):\n            for j in range(V):\n                d[i][j] = min(d[i][j], d[i][k] + d[k][j])\n    return d\n\ndef _ref(V, flights, src, dst, k):\n    # best price with exactly i flights, i = 0 .. k + 1\n    inf = float(\"inf\")\n    row = [0 if c == src else inf for c in range(V)]\n    best = row[dst]\n    for _ in range(k + 1):\n        row = [min([row[a] + p for a, b, p in flights if b == c], default=inf)\n               for c in range(V)]\n        best = min(best, row[dst])\n    return best if best < inf else -1\n\nfor _ in range(200):\n    V = _rng.randint(1, 6)\n    fl = _rand_edges(V, _rng.randint(0, 14), 1, 12, True)\n    a, b, k = _rng.randrange(V), _rng.randrange(V), _rng.randint(0, 3)\n    assert cheapest_flight(V, fl, a, b, k) == _ref(V, fl, a, b, k)"
+    }
+   ],
+   "takeaway": "Each Bellman-Ford round allows one more edge, so a limit on edges is a limit on rounds, provided you read from a copy.",
+   "bench": "def bench(E, k):\n    \"\"\"E: number of flights, k: stops allowed\"\"\"\n    if E < 4 * k + 8:\n        return None        # too few flights for that many stops\n    # One more flight always makes a trip a little cheaper. Airport k can be\n    # reached with 1, 2, ..., k flights and has all the remaining flights.\n    fl = [[i, i + 1, 1] for i in range(k)]\n    fl += [[0, i, 2 * i - 1] for i in range(2, k + 1)]\n    V = k + 1\n    while len(fl) < E:\n        fl.append([k, V, 3 * k])     # dear, so they wait in the heap\n        V += 1\n    # A second shape: two ways to go on from every airport.\n    W = 2 * k + 4\n    two = [[i, i + g, 2 * g - 1] for i in range(W - 2) for g in (1, 2)]\n    # The target is an airport without any flights.\n    return [lambda: cheapest_flight(V + 1, fl, 0, V, k),\n            lambda: cheapest_flight(W + 1, two, 0, W, k)]"
+  },
+  {
+   "t": "drill",
+   "lvl": "medium",
+   "title": "Minimum multiplications to reach the end",
+   "tag": "hidden graph",
+   "stmt": "Write `min_multiplications(arr, start, end, M)`. You hold the number `start`. In one step you multiply it by any number from `arr` (the same one may be used again) and keep the remainder after dividing by `M`. Return the fewest steps needed to hold exactly `end`, or `-1` if that can never happen. `arr` has `n` integers, all at least 1, and may be empty; `0 <= start, end < M`. If `start == end` the answer is 0.",
+   "ex": "arr = [2, 5, 7], start = 3, end = 75, M = 100000  ->  2   (3 · 5 = 15, 15 · 5 = 75)\narr = [2, 7], start = 3, end = 4, M = 10  ->  3   (3, 6, 2, 4)\narr = [2], start = 1, end = 3, M = 8  ->  -1",
+   "hint": "How many different numbers can you ever be holding? What are the moves between them?",
+   "approaches": [
+    {
+     "name": "Level by level, forgetting the past",
+     "idea": "Keep the set of all numbers you could be holding after 0, 1, 2, ... steps. As soon as the set contains `end`, the step count is the answer. A shortest route never holds the same number twice, so after `M - 1` steps you can give up.",
+     "code": "def min_multiplications(arr, start, end, M):\n    level = {start}\n    for steps in range(M):\n        if end in level:\n            return steps\n        level = {x * a % M for x in level for a in arr}\n    return -1",
+     "time": "O(n·M²)",
+     "space": "O(M)",
+     "why": "A level has at most `M` different numbers, and each is multiplied by `n` values, so a level costs up to `O(n·M)`. There can be `M` levels. The set holds at most `M` numbers. The waste is that the same number is expanded again on many levels.",
+     "test": "assert min_multiplications([2, 5, 7], 3, 75, 100000) == 2\nassert min_multiplications([2, 7], 3, 4, 10) == 3\nassert min_multiplications([2], 1, 3, 8) == -1\nassert min_multiplications([], 4, 4, 10) == 0\nassert min_multiplications([], 4, 5, 10) == -1\nassert min_multiplications([10], 1, 0, 1000) == 3\nassert min_multiplications([1], 5, 6, 50) == -1\nassert min_multiplications([3], 1, pow(3, 60, 101), 101) == 60\nimport random\n_rng = random.Random(1)\n\ndef _ref(arr, start, end, M):\n    best = {start: 0}\n    changed = True\n    while changed:\n        changed = False\n        for x in list(best):\n            for a in arr:\n                y = x * a % M\n                if best[x] + 1 < best.get(y, 10 ** 9):\n                    best[y] = best[x] + 1\n                    changed = True\n    return best.get(end, -1)\n\nfor _ in range(200):\n    M = _rng.randint(1, 40)\n    arr = [_rng.randint(1, 60) for _ in range(_rng.randint(0, 4))]\n    s, e = _rng.randrange(M), _rng.randrange(M)\n    assert min_multiplications(arr, s, e, M) == _ref(arr, s, e, M)"
+    },
+    {
+     "name": "BFS with remembered steps",
+     "idea": "The first time a number appears is the fastest way to get it, so expanding it again later is pointless. Remember the number of steps for each value, and put only new values in the queue.",
+     "code": "from collections import deque\n\ndef min_multiplications(arr, start, end, M):\n    steps = [-1] * M\n    steps[start] = 0\n    queue = deque([start])\n    while queue:\n        x = queue.popleft()\n        if x == end:\n            return steps[x]\n        for a in arr:\n            y = x * a % M\n            if steps[y] == -1:\n                steps[y] = steps[x] + 1\n                queue.append(y)\n    return -1",
+     "time": "O(n·M)",
+     "space": "O(M)",
+     "why": "Each of the `M` values enters the queue at most once and then tries `n` multipliers, so `O(n·M)` in total. That removes one factor of `M` compared with rebuilding levels. The `steps` list has `M` entries, and the queue holds at most `M` values.",
+     "test": "assert min_multiplications([2, 5, 7], 3, 75, 100000) == 2\nassert min_multiplications([2, 7], 3, 4, 10) == 3\nassert min_multiplications([2], 1, 3, 8) == -1\nassert min_multiplications([], 4, 4, 10) == 0\nassert min_multiplications([], 4, 5, 10) == -1\nassert min_multiplications([10], 1, 0, 1000) == 3\nassert min_multiplications([1], 5, 6, 50) == -1\nassert min_multiplications([3], 1, pow(3, 60, 101), 101) == 60\nimport random\n_rng = random.Random(1)\n\ndef _ref(arr, start, end, M):\n    best = {start: 0}\n    changed = True\n    while changed:\n        changed = False\n        for x in list(best):\n            for a in arr:\n                y = x * a % M\n                if best[x] + 1 < best.get(y, 10 ** 9):\n                    best[y] = best[x] + 1\n                    changed = True\n    return best.get(end, -1)\n\nfor _ in range(200):\n    M = _rng.randint(1, 40)\n    arr = [_rng.randint(1, 60) for _ in range(_rng.randint(0, 4))]\n    s, e = _rng.randrange(M), _rng.randrange(M)\n    assert min_multiplications(arr, s, e, M) == _ref(arr, s, e, M)"
+    }
+   ],
+   "takeaway": "A limited set of values plus fixed moves is a graph: name the states and the moves, then run BFS.",
+   "bench": "def bench(n, M):\n    \"\"\"n: how many multipliers, M: the modulus (rounded down to a power of two)\"\"\"\n    # Odd multipliers never lead from 1 to an even number, and 3 and -1 together\n    # lead to every odd number, so the whole graph is explored.\n    q = 2 ** (M.bit_length() - 1)\n    arr = [3, max(1, q - 1)] + [random.randrange(1, 2 * q, 2) for _ in range(n - 2)]\n    return lambda: min_multiplications(arr, 1, 0, q)"
+  },
+  {
+   "t": "drill",
+   "lvl": "medium",
+   "title": "Number of ways to arrive at the destination",
+   "tag": "counting paths",
+   "stmt": "A city has `V` junctions numbered `0` to `V - 1` and two-way `roads`, each `[u, v, time]` with `time >= 1`, at most one road between two junctions. Write `count_ways(V, roads)` that returns how many different routes go from junction `0` to junction `V - 1` in the **shortest possible total time**, modulo `10^9 + 7`. If the last junction cannot be reached, return 0. With `V = 1` you are already there, which counts as 1 way.",
+   "ex": "V = 4, roads = [[0, 1, 1], [0, 2, 1], [1, 3, 1], [2, 3, 1], [0, 3, 2]]  ->  3\nV = 3, roads = [[0, 1, 1], [1, 2, 1], [0, 2, 5]]  ->  1\nV = 2, roads = []  ->  0",
+   "hint": "When you find another path to a node, it can be shorter than, equal to, or longer than the best so far. What should happen to the count in each case?",
+   "approaches": [
+    {
+     "name": "Distances first, then count",
+     "idea": "Find all distances with Dijkstra. An edge from `u` to `v` lies on a shortest path exactly when `dist[u] + w == dist[v]`. So go through the nodes from nearest to farthest and let each pass its count along those edges.",
+     "code": "import heapq\n\ndef count_ways(V, roads):\n    adj = [[] for _ in range(V)]\n    for u, v, w in roads:\n        adj[u].append((v, w))\n        adj[v].append((u, w))\n    inf = float(\"inf\")\n    dist = [inf] * V\n    dist[0] = 0\n    heap = [(0, 0)]\n    while heap:\n        d, u = heapq.heappop(heap)\n        if d > dist[u]:\n            continue\n        for v, w in adj[u]:\n            if d + w < dist[v]:\n                dist[v] = d + w\n                heapq.heappush(heap, (d + w, v))\n    ways = [0] * V\n    ways[0] = 1\n    for u in sorted(range(V), key=lambda x: dist[x]):\n        if dist[u] == inf:\n            break\n        for v, w in adj[u]:\n            if dist[u] + w == dist[v]:\n                ways[v] = (ways[v] + ways[u]) % (10**9 + 7)\n    return ways[V - 1]",
+     "time": "O((V + E) log V)",
+     "space": "O(V + E)",
+     "why": "Dijkstra costs `O((V + E) log V)`. Sorting the nodes adds `O(V log V)`, and the counting pass looks at each road twice, `O(V + E)`. Walking every route one by one instead would take exponential time, because there can be exponentially many. The graph, the heap and the lists take `O(V + E)` space.",
+     "test": "assert count_ways(4, [[0, 1, 1], [0, 2, 1], [1, 3, 1], [2, 3, 1], [0, 3, 2]]) == 3\nassert count_ways(3, [[0, 1, 1], [1, 2, 1], [0, 2, 5]]) == 1\nassert count_ways(2, []) == 0\nassert count_ways(1, []) == 1\nassert count_ways(2, [[0, 1, 9]]) == 1\nassert count_ways(3, [[0, 1, 2], [0, 2, 1], [1, 2, 1]]) == 1\n# 40 diamonds in a row: 2 choices each, so 2^40 routes\n_roads = []\nfor _i in range(40):\n    _a = 3 * _i\n    _roads += [[_a, _a + 1, 1], [_a, _a + 2, 1], [_a + 1, _a + 3, 1], [_a + 2, _a + 3, 1]]\nassert count_ways(121, _roads) == 2 ** 40 % (10 ** 9 + 7)\n\nimport random\n_rng = random.Random(1)\n\ndef _rand_edges(V, E, lo, hi, directed=False):\n    pairs = [(a, b) for a in range(V) for b in range(V)\n             if a < b or (directed and a != b)]\n    picked = _rng.sample(pairs, min(E, len(pairs)))\n    return [[a, b, _rng.randint(lo, hi)] for a, b in picked]\n\ndef _all_pairs(V, edges, directed=False):\n    inf = float(\"inf\")\n    d = [[0 if i == j else inf for j in range(V)] for i in range(V)]\n    for a, b, w in edges:\n        d[a][b] = min(d[a][b], w)\n        if not directed:\n            d[b][a] = min(d[b][a], w)\n    for k in range(V):\n        for i in range(V):\n            for j in range(V):\n                d[i][j] = min(d[i][j], d[i][k] + d[k][j])\n    return d\n\ndef _ref(V, roads):\n    # Walk every simple path.\n    adj = [[] for _ in range(V)]\n    for a, b, w in roads:\n        adj[a].append((b, w))\n        adj[b].append((a, w))\n    costs, seen = [], set()\n    def walk(u, cost):\n        if u == V - 1:\n            costs.append(cost)\n            return\n        seen.add(u)\n        for v, w in adj[u]:\n            if v not in seen:\n                walk(v, cost + w)\n        seen.discard(u)\n    walk(0, 0)\n    return costs.count(min(costs)) if costs else 0\n\nfor _ in range(150):\n    V = _rng.randint(1, 7)\n    roads = _rand_edges(V, _rng.randint(0, 14), 1, 3)\n    assert count_ways(V, roads) == _ref(V, roads)"
+    },
+    {
+     "name": "Count while searching",
+     "idea": "Dijkstra already handles the nodes from nearest to farthest, so the second pass is not needed. Update the count next to the distance: copy it for a shorter path, add for a tie.",
+     "code": "import heapq\n\ndef count_ways(V, roads):\n    MOD = 10**9 + 7\n    adj = [[] for _ in range(V)]\n    for u, v, w in roads:\n        adj[u].append((v, w))\n        adj[v].append((u, w))\n    dist = [float(\"inf\")] * V\n    ways = [0] * V\n    dist[0], ways[0] = 0, 1\n    heap = [(0, 0)]\n    while heap:\n        d, u = heapq.heappop(heap)\n        if d > dist[u]:\n            continue\n        for v, w in adj[u]:\n            if d + w < dist[v]:      # shorter: start again\n                dist[v] = d + w\n                ways[v] = ways[u]\n                heapq.heappush(heap, (d + w, v))\n            elif d + w == dist[v]:   # a tie: more ways\n                ways[v] = (ways[v] + ways[u]) % MOD\n    return ways[V - 1]",
+     "time": "O((V + E) log V)",
+     "space": "O(V + E)",
+     "why": "One Dijkstra with a constant amount of extra work per edge, so the cost is that of Dijkstra. Ties do not push anything, so the heap still sees at most `E + 1` pushes. `ways` adds `V` numbers. The big O is the same as before, but the sort and the second pass are gone. It is correct because times are positive: all nodes that can add to `ways[u]` are strictly nearer and were popped earlier.",
+     "test": "assert count_ways(4, [[0, 1, 1], [0, 2, 1], [1, 3, 1], [2, 3, 1], [0, 3, 2]]) == 3\nassert count_ways(3, [[0, 1, 1], [1, 2, 1], [0, 2, 5]]) == 1\nassert count_ways(2, []) == 0\nassert count_ways(1, []) == 1\nassert count_ways(2, [[0, 1, 9]]) == 1\nassert count_ways(3, [[0, 1, 2], [0, 2, 1], [1, 2, 1]]) == 1\n# 40 diamonds in a row: 2 choices each, so 2^40 routes\n_roads = []\nfor _i in range(40):\n    _a = 3 * _i\n    _roads += [[_a, _a + 1, 1], [_a, _a + 2, 1], [_a + 1, _a + 3, 1], [_a + 2, _a + 3, 1]]\nassert count_ways(121, _roads) == 2 ** 40 % (10 ** 9 + 7)\n\nimport random\n_rng = random.Random(1)\n\ndef _rand_edges(V, E, lo, hi, directed=False):\n    pairs = [(a, b) for a in range(V) for b in range(V)\n             if a < b or (directed and a != b)]\n    picked = _rng.sample(pairs, min(E, len(pairs)))\n    return [[a, b, _rng.randint(lo, hi)] for a, b in picked]\n\ndef _all_pairs(V, edges, directed=False):\n    inf = float(\"inf\")\n    d = [[0 if i == j else inf for j in range(V)] for i in range(V)]\n    for a, b, w in edges:\n        d[a][b] = min(d[a][b], w)\n        if not directed:\n            d[b][a] = min(d[b][a], w)\n    for k in range(V):\n        for i in range(V):\n            for j in range(V):\n                d[i][j] = min(d[i][j], d[i][k] + d[k][j])\n    return d\n\ndef _ref(V, roads):\n    # Walk every simple path.\n    adj = [[] for _ in range(V)]\n    for a, b, w in roads:\n        adj[a].append((b, w))\n        adj[b].append((a, w))\n    costs, seen = [], set()\n    def walk(u, cost):\n        if u == V - 1:\n            costs.append(cost)\n            return\n        seen.add(u)\n        for v, w in adj[u]:\n            if v not in seen:\n                walk(v, cost + w)\n        seen.discard(u)\n    walk(0, 0)\n    return costs.count(min(costs)) if costs else 0\n\nfor _ in range(150):\n    V = _rng.randint(1, 7)\n    roads = _rand_edges(V, _rng.randint(0, 14), 1, 3)\n    assert count_ways(V, roads) == _ref(V, roads)"
+    }
+   ],
+   "takeaway": "Carry a count next to each distance: replace it when you find something shorter, add to it when you find a tie.",
+   "bench": "def bench(V):\n    \"\"\"V: number of junctions, with about 4V roads\"\"\"\n    # A line 0-1-2-..., and six hubs in the middle joined to all later\n    # nodes. Each hub offers a slightly better path, so the heap fills up.\n    edges = [[i, i + 1, 1] for i in range(V - 1)]\n    for h in range(V // 2, min(V // 2 + 6, V)):\n        edges += [[h, j, 2 * (j - h) - 1] for j in range(h + 2, V)]\n    return lambda: count_ways(V, edges)"
+  },
+  {
+   "t": "drill",
+   "lvl": "medium",
+   "title": "Bellman-Ford algorithm",
+   "tag": "bellman-ford",
+   "stmt": "Write `bellman_ford(V, edges, src)`. `edges` is a list of **directed** edges `[u, v, w]` between nodes `0` to `V - 1` (`V >= 1`), and `w` may be negative. Return a list `dist` with the shortest distance from `src` to each node, using `None` for a node that cannot be reached. If `src` can reach a cycle whose weights add up to less than zero, shortest distances do not exist: return an empty list `[]`.",
+   "ex": "V = 3, edges = [[0, 1, 4], [0, 2, 3], [1, 2, -2]], src = 0  ->  [0, 4, 2]\nV = 3, edges = [[0, 1, 1]], src = 0  ->  [0, 1, None]\nV = 2, edges = [[0, 1, 1], [1, 0, -2]], src = 0  ->  []",
+   "hint": "After going once over all edges, which paths are certainly right? After going over them twice?",
+   "approaches": [
+    {
+     "name": "Table by number of edges",
+     "idea": "Let `rows[i][v]` be the length of the best path to `v` with at most `i` edges. Each row comes from the one before by allowing one more edge. If row `V` is better than row `V - 1` anywhere, a path gained by using a cycle, so there is a negative cycle.",
+     "code": "def bellman_ford(V, edges, src):\n    inf = float(\"inf\")\n    first = [inf] * V\n    first[src] = 0\n    rows = [first]\n    for _ in range(V):\n        prev = rows[-1]\n        row = prev[:]\n        for u, v, w in edges:\n            row[v] = min(row[v], prev[u] + w)\n        rows.append(row)\n    if rows[V] != rows[V - 1]:\n        return []\n    return [d if d < inf else None for d in rows[V - 1]]",
+     "time": "O(V² + V·E)",
+     "space": "O(V²)",
+     "why": "There are `V` rounds. Each copies a row of `V` numbers and goes over `E` edges, so `O(V·(V + E))`. All `V + 1` rows are kept, which is `O(V²)` space. The table makes the meaning of a round clear: one more edge is allowed.",
+     "test": "assert bellman_ford(3, [[0, 1, 4], [0, 2, 3], [1, 2, -2]], 0) == [0, 4, 2]\nassert bellman_ford(3, [[0, 1, 1]], 0) == [0, 1, None]\nassert bellman_ford(2, [[0, 1, 1], [1, 0, -2]], 0) == []\nassert bellman_ford(1, [], 0) == [0]\nassert bellman_ford(1, [[0, 0, -1]], 0) == []\nassert bellman_ford(3, [[1, 2, -3], [2, 1, 1]], 0) == [0, None, None]\nassert bellman_ford(2, [[0, 1, 2], [1, 0, -2]], 0) == [0, 2]\nassert bellman_ford(4, [[2, 3, 1], [1, 2, -2], [0, 1, 4], [0, 2, 3]], 0) == [0, 4, 2, 3]\nline = [[i, i + 1, -1] for i in range(99)][::-1]\nassert bellman_ford(100, line, 0) == [-i for i in range(100)]\n\nimport random\n_rng = random.Random(1)\n\ndef _rand_edges(V, E, lo, hi, directed=False):\n    pairs = [(a, b) for a in range(V) for b in range(V)\n             if a < b or (directed and a != b)]\n    picked = _rng.sample(pairs, min(E, len(pairs)))\n    return [[a, b, _rng.randint(lo, hi)] for a, b in picked]\n\ndef _all_pairs(V, edges, directed=False):\n    inf = float(\"inf\")\n    d = [[0 if i == j else inf for j in range(V)] for i in range(V)]\n    for a, b, w in edges:\n        d[a][b] = min(d[a][b], w)\n        if not directed:\n            d[b][a] = min(d[b][a], w)\n    for k in range(V):\n        for i in range(V):\n            for j in range(V):\n                d[i][j] = min(d[i][j], d[i][k] + d[k][j])\n    return d\n\ndef _ref(V, edges, src):\n    d = _all_pairs(V, edges, True)\n    inf = float(\"inf\")\n    if any(d[i][i] < 0 and d[src][i] < inf for i in range(V)):\n        return []\n    return [x if x < inf else None for x in d[src]]\n\nfor _ in range(200):\n    V = _rng.randint(1, 7)\n    edges = _rand_edges(V, _rng.randint(0, 12), -3, 9, True)\n    s = _rng.randrange(V)\n    assert bellman_ford(V, edges, s) == _ref(V, edges, s)"
+    },
+    {
+     "name": "One list, stop early",
+     "idea": "Nobody asks for the old rows, so update a single list in place. A value may then be ahead of schedule within a round, which does no harm. If a whole round changes nothing, stop. If even round `V` still changes something, there is a negative cycle.",
+     "code": "def bellman_ford(V, edges, src):\n    inf = float(\"inf\")\n    dist = [inf] * V\n    dist[src] = 0\n    for _ in range(V):\n        changed = False\n        for u, v, w in edges:\n            if dist[u] + w < dist[v]:\n                dist[v] = dist[u] + w\n                changed = True\n        if not changed:\n            break\n    else:                     # all V rounds improved something\n        return []\n    return [d if d < inf else None for d in dist]",
+     "time": "O(V·E)",
+     "space": "O(V)",
+     "why": "At most `V` rounds over `E` edges, and an unlucky edge order really needs about `V` rounds. Only one list of `V` numbers is kept, instead of `V + 1` rows, and nothing is copied. (With no edges the single round is free, and making the list costs `O(V)`.) The `else` of a `for` loop runs only when the loop was not ended by `break`, so here it means that the last round was still improving.",
+     "test": "assert bellman_ford(3, [[0, 1, 4], [0, 2, 3], [1, 2, -2]], 0) == [0, 4, 2]\nassert bellman_ford(3, [[0, 1, 1]], 0) == [0, 1, None]\nassert bellman_ford(2, [[0, 1, 1], [1, 0, -2]], 0) == []\nassert bellman_ford(1, [], 0) == [0]\nassert bellman_ford(1, [[0, 0, -1]], 0) == []\nassert bellman_ford(3, [[1, 2, -3], [2, 1, 1]], 0) == [0, None, None]\nassert bellman_ford(2, [[0, 1, 2], [1, 0, -2]], 0) == [0, 2]\nassert bellman_ford(4, [[2, 3, 1], [1, 2, -2], [0, 1, 4], [0, 2, 3]], 0) == [0, 4, 2, 3]\nline = [[i, i + 1, -1] for i in range(99)][::-1]\nassert bellman_ford(100, line, 0) == [-i for i in range(100)]\n\nimport random\n_rng = random.Random(1)\n\ndef _rand_edges(V, E, lo, hi, directed=False):\n    pairs = [(a, b) for a in range(V) for b in range(V)\n             if a < b or (directed and a != b)]\n    picked = _rng.sample(pairs, min(E, len(pairs)))\n    return [[a, b, _rng.randint(lo, hi)] for a, b in picked]\n\ndef _all_pairs(V, edges, directed=False):\n    inf = float(\"inf\")\n    d = [[0 if i == j else inf for j in range(V)] for i in range(V)]\n    for a, b, w in edges:\n        d[a][b] = min(d[a][b], w)\n        if not directed:\n            d[b][a] = min(d[b][a], w)\n    for k in range(V):\n        for i in range(V):\n            for j in range(V):\n                d[i][j] = min(d[i][j], d[i][k] + d[k][j])\n    return d\n\ndef _ref(V, edges, src):\n    d = _all_pairs(V, edges, True)\n    inf = float(\"inf\")\n    if any(d[i][i] < 0 and d[src][i] < inf for i in range(V)):\n        return []\n    return [x if x < inf else None for x in d[src]]\n\nfor _ in range(200):\n    V = _rng.randint(1, 7)\n    edges = _rand_edges(V, _rng.randint(0, 12), -3, 9, True)\n    s = _rng.randrange(V)\n    assert bellman_ford(V, edges, s) == _ref(V, edges, s)"
+    }
+   ],
+   "takeaway": "V - 1 rounds over all edges settle every path; an improvement in round V proves a negative cycle.",
+   "bench": "def bench(V, E):\n    \"\"\"V: number of nodes, E: number of edges\"\"\"\n    if E < V - 1 or E > V * (V - 1) // 2:\n        return None\n    # The line 0-1-2-... is the best path; the other edges are shortcuts\n    # that look good at first. Listed in reverse, so that each round over\n    # the edges gets only one more node right.\n    edges = []\n    for g in range(1, V):\n        if len(edges) == E:\n            break\n        for i in range(min(V - g, E - len(edges))):\n            edges.append([i, i + g, 2 * g - 1])\n    edges.reverse()\n    return lambda: bellman_ford(V, edges, 0)"
+  },
+  {
+   "t": "drill",
+   "lvl": "medium",
+   "title": "Floyd-Warshall algorithm",
+   "tag": "all pairs",
+   "stmt": "Write `floyd_warshall(matrix)`. `matrix` is a `V` by `V` table (`V >= 1`) of a directed graph: `matrix[i][j]` is the weight of the edge from `i` to `j`, which may be negative, or `None` if there is no edge. `matrix[i][i]` is always 0. Return a new table where entry `[i][j]` is the shortest distance from `i` to `j`, or `None` if `j` cannot be reached from `i`. If the graph contains a negative cycle anywhere, return `[]`. Do not change the input.",
+   "ex": "[[0, 4, 1], [None, 0, None], [None, 2, 0]]  ->  [[0, 3, 1], [None, 0, None], [None, 2, 0]]\n[[0, 1], [-1, 0]]  ->  [[0, 1], [-1, 0]]\n[[0, 1], [-2, 0]]  ->  []",
+   "hint": "Let paths pass through node 0 only, then through nodes 0 and 1, and so on. What can node `k` improve?",
+   "approaches": [
+    {
+     "name": "Bellman-Ford from every node",
+     "idea": "One run of Bellman-Ford gives one row of the answer and can cope with negative weights. So collect the edges and run it once per starting node.",
+     "code": "def floyd_warshall(matrix):\n    V, inf = len(matrix), float(\"inf\")\n    edges = [(i, j, matrix[i][j])\n             for i in range(V) for j in range(V)\n             if i != j and matrix[i][j] is not None]\n    table = []\n    for src in range(V):\n        dist = [inf] * V\n        dist[src] = 0\n        for _ in range(V):\n            changed = False\n            for u, v, w in edges:\n                if dist[u] + w < dist[v]:\n                    dist[v] = dist[u] + w\n                    changed = True\n            if not changed:\n                break\n        else:\n            return []           # negative cycle\n        table.append([d if d < inf else None for d in dist])\n    return table",
+     "time": "O(V⁴)",
+     "space": "O(V²)",
+     "why": "A table can describe up to `V²` edges. One Bellman-Ford costs `O(V·E)`, which is `O(V³)` here, and it runs `V` times. The edge list and the answer each take `O(V²)` space.",
+     "test": "assert floyd_warshall([[0, 4, 1], [None, 0, None], [None, 2, 0]]) == [[0, 3, 1], [None, 0, None], [None, 2, 0]]\nassert floyd_warshall([[0, 1], [-1, 0]]) == [[0, 1], [-1, 0]]\nassert floyd_warshall([[0, 1], [-2, 0]]) == []\nassert floyd_warshall([[0]]) == [[0]]\nassert floyd_warshall([[0, None], [None, 0]]) == [[0, None], [None, 0]]\n_N = None\nassert floyd_warshall([[0, _N, _N, 1], [_N, 0, _N, _N], [_N, 1, 0, _N], [_N, _N, 1, 0]])[0] == [0, 3, 2, 1]\n_m = [[0, 5], [7, 0]]\nfloyd_warshall(_m)\nassert _m == [[0, 5], [7, 0]]\nimport random\n_rng = random.Random(1)\n\ndef _ref(m):\n    # Longer and longer walks: combine the table with the edges V times.\n    V, inf = len(m), float(\"inf\")\n    e = [[inf if x is None else x for x in row] for row in m]\n    d = [row[:] for row in e]\n    for _ in range(V):\n        d = [[min(d[i][k] + e[k][j] for k in range(V)) for j in range(V)] for i in range(V)]\n    if any(d[i][i] < 0 for i in range(V)):\n        return []\n    return [[x if x < inf else None for x in row] for row in d]\n\nfor _ in range(150):\n    V = _rng.randint(1, 6)\n    m = [[0 if i == j else (_rng.randint(-2, 9) if _rng.random() < 0.45 else None)\n          for j in range(V)] for i in range(V)]\n    assert floyd_warshall(m) == _ref(m)"
+    },
+    {
+     "name": "Three loops, one table",
+     "idea": "Let the paths share their work. Copy the table, then for each stopover `k` check for every pair whether going through `k` is shorter. At the end, a negative number on the diagonal gives away a negative cycle.",
+     "code": "def floyd_warshall(matrix):\n    V, inf = len(matrix), float(\"inf\")\n    d = [[inf if x is None else x for x in row]\n         for row in matrix]\n    for k in range(V):              # stopover: outer loop\n        for i in range(V):\n            for j in range(V):\n                if d[i][k] + d[k][j] < d[i][j]:\n                    d[i][j] = d[i][k] + d[k][j]\n    if any(d[i][i] < 0 for i in range(V)):\n        return []\n    return [[x if x < inf else None for x in row]\n            for row in d]",
+     "time": "O(V³)",
+     "space": "O(V²)",
+     "why": "Three loops of length `V` with constant work inside. The table is updated in place, so there are only two tables of `V²` numbers: the working one and the answer. Compared with separate runs, each pair reuses what other pairs have already found out, which saves a factor of `V`.",
+     "test": "assert floyd_warshall([[0, 4, 1], [None, 0, None], [None, 2, 0]]) == [[0, 3, 1], [None, 0, None], [None, 2, 0]]\nassert floyd_warshall([[0, 1], [-1, 0]]) == [[0, 1], [-1, 0]]\nassert floyd_warshall([[0, 1], [-2, 0]]) == []\nassert floyd_warshall([[0]]) == [[0]]\nassert floyd_warshall([[0, None], [None, 0]]) == [[0, None], [None, 0]]\n_N = None\nassert floyd_warshall([[0, _N, _N, 1], [_N, 0, _N, _N], [_N, 1, 0, _N], [_N, _N, 1, 0]])[0] == [0, 3, 2, 1]\n_m = [[0, 5], [7, 0]]\nfloyd_warshall(_m)\nassert _m == [[0, 5], [7, 0]]\nimport random\n_rng = random.Random(1)\n\ndef _ref(m):\n    # Longer and longer walks: combine the table with the edges V times.\n    V, inf = len(m), float(\"inf\")\n    e = [[inf if x is None else x for x in row] for row in m]\n    d = [row[:] for row in e]\n    for _ in range(V):\n        d = [[min(d[i][k] + e[k][j] for k in range(V)) for j in range(V)] for i in range(V)]\n    if any(d[i][i] < 0 for i in range(V)):\n        return []\n    return [[x if x < inf else None for x in row] for row in d]\n\nfor _ in range(150):\n    V = _rng.randint(1, 6)\n    m = [[0 if i == j else (_rng.randint(-2, 9) if _rng.random() < 0.45 else None)\n          for j in range(V)] for i in range(V)]\n    assert floyd_warshall(m) == _ref(m)"
+    }
+   ],
+   "takeaway": "Open up one stopover at a time for all pairs; the loop over stopovers must be the outer one.",
+   "bench": "def bench(V):\n    \"\"\"V: number of nodes (the table is V by V)\"\"\"\n    m = [[2 * abs(i - j) - 1 if i != j else 0 for j in range(V)]\n         for i in range(V)]\n    return lambda: floyd_warshall(m)"
+  },
+  {
+   "t": "drill",
+   "lvl": "medium",
+   "title": "Find the city with the fewest reachable neighbours",
+   "tag": "all pairs",
+   "stmt": "There are `V` cities (`V >= 1`) numbered `0` to `V - 1` and two-way `roads`, each `[u, v, length]` with `length >= 1`, at most one road between two cities. Write `find_city(V, roads, limit)`. For each city, count the **other** cities whose shortest distance from it is at most `limit`. Return the city with the smallest count. If several cities tie, return the one with the **largest number**.",
+   "ex": "V = 4, roads = [[0, 1, 3], [1, 2, 1], [2, 3, 4], [1, 3, 4]], limit = 4  ->  3   (cities 0 and 3 both reach 2 others)\nV = 3, roads = [[0, 1, 2], [1, 2, 2]], limit = 2  ->  2\nV = 3, roads = [], limit = 5  ->  2",
+   "hint": "You need the distance from every city to every other city. Which algorithm gives you all of them in one go?",
+   "approaches": [
+    {
+     "name": "Dijkstra from every city",
+     "idea": "Run Dijkstra once per city, count how many distances are within the limit, and keep the best city. Using `<=` while going through the cities in order makes the larger number win a tie.",
+     "code": "import heapq\n\ndef find_city(V, roads, limit):\n    adj = [[] for _ in range(V)]\n    for u, v, w in roads:\n        adj[u].append((v, w))\n        adj[v].append((u, w))\n\n    def count(src):\n        dist = [float(\"inf\")] * V\n        dist[src] = 0\n        heap = [(0, src)]\n        while heap:\n            d, u = heapq.heappop(heap)\n            if d > dist[u]:\n                continue\n            for v, w in adj[u]:\n                if d + w < dist[v]:\n                    dist[v] = d + w\n                    heapq.heappush(heap, (d + w, v))\n        return sum(d <= limit for d in dist) - 1\n\n    best, fewest = -1, V\n    for city in range(V):\n        c = count(city)\n        if c <= fewest:\n            best, fewest = city, c\n    return best",
+     "time": "O(V·(V + E) log V)",
+     "space": "O(V + E)",
+     "why": "`V` runs of `O((V + E) log V)` each. If every pair of cities has a road, `E` is about `V²/2` and this becomes `O(V³ log V)`. Each run's list and heap are thrown away afterwards, so the space is that of the graph plus one run.",
+     "test": "assert find_city(4, [[0, 1, 3], [1, 2, 1], [2, 3, 4], [1, 3, 4]], 4) == 3\nassert find_city(3, [[0, 1, 2], [1, 2, 2]], 2) == 2\nassert find_city(3, [], 5) == 2\nassert find_city(1, [], 1) == 0\nassert find_city(5, [[0, 1, 2], [0, 4, 8], [1, 2, 3], [1, 4, 2], [2, 3, 1], [3, 4, 1]], 2) == 0\nassert find_city(4, [[0, 1, 1], [1, 2, 1], [1, 3, 1]], 1) == 3\nassert find_city(3, [[1, 2, 1]], 1) == 0\n\nimport random\n_rng = random.Random(1)\n\ndef _rand_edges(V, E, lo, hi, directed=False):\n    pairs = [(a, b) for a in range(V) for b in range(V)\n             if a < b or (directed and a != b)]\n    picked = _rng.sample(pairs, min(E, len(pairs)))\n    return [[a, b, _rng.randint(lo, hi)] for a, b in picked]\n\ndef _all_pairs(V, edges, directed=False):\n    inf = float(\"inf\")\n    d = [[0 if i == j else inf for j in range(V)] for i in range(V)]\n    for a, b, w in edges:\n        d[a][b] = min(d[a][b], w)\n        if not directed:\n            d[b][a] = min(d[b][a], w)\n    for k in range(V):\n        for i in range(V):\n            for j in range(V):\n                d[i][j] = min(d[i][j], d[i][k] + d[k][j])\n    return d\n\ndef _ref(V, roads, limit):\n    # Relax all roads from each city, V times.\n    counts = []\n    for s in range(V):\n        d = [float(\"inf\")] * V\n        d[s] = 0\n        for _ in range(V):\n            for a, b, w in roads:\n                d[b] = min(d[b], d[a] + w)\n                d[a] = min(d[a], d[b] + w)\n        counts.append((sum(x <= limit for x in d), -s))\n    return -min(counts)[1]\n\nfor _ in range(150):\n    V = _rng.randint(1, 8)\n    roads = _rand_edges(V, _rng.randint(0, 14), 1, 9)\n    lim = _rng.randint(1, 14)\n    assert find_city(V, roads, lim) == _ref(V, roads, lim)"
+    },
+    {
+     "name": "Floyd-Warshall table",
+     "idea": "Compute all distances in one table with three short loops, then count in each row. The numbers of cities in such problems are small, so this is the usual answer.",
+     "code": "def find_city(V, roads, limit):\n    inf = float(\"inf\")\n    d = [[inf] * V for _ in range(V)]\n    for i in range(V):\n        d[i][i] = 0\n    for u, v, w in roads:\n        d[u][v] = d[v][u] = w\n    for k in range(V):\n        for i in range(V):\n            for j in range(V):\n                if d[i][k] + d[k][j] < d[i][j]:\n                    d[i][j] = d[i][k] + d[k][j]\n    best, fewest = -1, V\n    for city in range(V):\n        c = sum(x <= limit for x in d[city]) - 1\n        if c <= fewest:             # a tie: larger city wins\n            best, fewest = city, c\n    return best",
+     "time": "O(V³)",
+     "space": "O(V²)",
+     "why": "The three loops cost `V³` whatever the number of roads; counting the rows adds `V²`. The table holds `V²` distances. With many roads this saves the `log V` factor of the repeated Dijkstra and is much shorter to write. With few roads, say about `2V`, Dijkstra from every city costs only `O(V² log V)` and is the better choice for large `V`.",
+     "test": "assert find_city(4, [[0, 1, 3], [1, 2, 1], [2, 3, 4], [1, 3, 4]], 4) == 3\nassert find_city(3, [[0, 1, 2], [1, 2, 2]], 2) == 2\nassert find_city(3, [], 5) == 2\nassert find_city(1, [], 1) == 0\nassert find_city(5, [[0, 1, 2], [0, 4, 8], [1, 2, 3], [1, 4, 2], [2, 3, 1], [3, 4, 1]], 2) == 0\nassert find_city(4, [[0, 1, 1], [1, 2, 1], [1, 3, 1]], 1) == 3\nassert find_city(3, [[1, 2, 1]], 1) == 0\n\nimport random\n_rng = random.Random(1)\n\ndef _rand_edges(V, E, lo, hi, directed=False):\n    pairs = [(a, b) for a in range(V) for b in range(V)\n             if a < b or (directed and a != b)]\n    picked = _rng.sample(pairs, min(E, len(pairs)))\n    return [[a, b, _rng.randint(lo, hi)] for a, b in picked]\n\ndef _all_pairs(V, edges, directed=False):\n    inf = float(\"inf\")\n    d = [[0 if i == j else inf for j in range(V)] for i in range(V)]\n    for a, b, w in edges:\n        d[a][b] = min(d[a][b], w)\n        if not directed:\n            d[b][a] = min(d[b][a], w)\n    for k in range(V):\n        for i in range(V):\n            for j in range(V):\n                d[i][j] = min(d[i][j], d[i][k] + d[k][j])\n    return d\n\ndef _ref(V, roads, limit):\n    # Relax all roads from each city, V times.\n    counts = []\n    for s in range(V):\n        d = [float(\"inf\")] * V\n        d[s] = 0\n        for _ in range(V):\n            for a, b, w in roads:\n                d[b] = min(d[b], d[a] + w)\n                d[a] = min(d[a], d[b] + w)\n        counts.append((sum(x <= limit for x in d), -s))\n    return -min(counts)[1]\n\nfor _ in range(150):\n    V = _rng.randint(1, 8)\n    roads = _rand_edges(V, _rng.randint(0, 14), 1, 9)\n    lim = _rng.randint(1, 14)\n    assert find_city(V, roads, lim) == _ref(V, roads, lim)"
+    }
+   ],
+   "takeaway": "When the question is about every pair and `V` is small, fill a distance table first and answer from it.",
+   "bench": "def bench(V):\n    \"\"\"V: number of cities, with about 4V roads\"\"\"\n    # A line, and six hubs in the middle joined to all later cities.\n    roads = [[i, i + 1, 1] for i in range(V - 1)]\n    for h in range(V // 2, min(V // 2 + 6, V)):\n        roads += [[h, j, 2 * (j - h) - 1] for j in range(h + 2, V)]\n    return lambda: find_city(V, roads, V // 2)"
+  },
+  {
+   "t": "drill",
+   "lvl": "medium",
+   "title": "Network delay time",
+   "tag": "dijkstra",
+   "stmt": "A network has `V` computers numbered `1` to `V` (note: not from 0). `times` is a list of **directed** links `[u, v, t]`: a signal sent by `u` reaches `v` after `t >= 1` units of time, at most one link per pair `(u, v)`. Computer `src` sends a signal, and every computer passes it on at once over all its links. Write `network_delay(V, times, src)` that returns the time at which the last computer gets the signal, or `-1` if some computer never gets it.",
+   "ex": "V = 4, times = [[1, 2, 1], [2, 3, 2], [1, 3, 5], [3, 4, 1]], src = 1  ->  4\nV = 2, times = [[1, 2, 3]], src = 2  ->  -1\nV = 1, times = [], src = 1  ->  0",
+   "hint": "At what time does one particular computer first get the signal? Then combine those times.",
+   "approaches": [
+    {
+     "name": "Relax all links until stable",
+     "idea": "Keep the earliest known time for each computer. Go over all the links again and again, improving times, until a full round changes nothing.",
+     "code": "def network_delay(V, times, src):\n    inf = float(\"inf\")\n    at = [inf] * (V + 1)\n    at[src] = 0\n    changed = True\n    while changed:\n        changed = False\n        for u, v, t in times:\n            if at[u] + t < at[v]:\n                at[v] = at[u] + t\n                changed = True\n    last = max(at[1:])              # at[0] is not a computer\n    return last if last < inf else -1",
+     "time": "O(V·E)",
+     "space": "O(V)",
+     "why": "This is Bellman-Ford: at most `V` rounds over `E` links, since a fastest route uses at most `V - 1` links. Finding the maximum adds `O(V)`. Only the list of times is stored (plus the short copy made by the slice).",
+     "test": "assert network_delay(4, [[1, 2, 1], [2, 3, 2], [1, 3, 5], [3, 4, 1]], 1) == 4\nassert network_delay(2, [[1, 2, 3]], 2) == -1\nassert network_delay(1, [], 1) == 0\nassert network_delay(3, [[2, 1, 1], [2, 3, 7], [1, 3, 2]], 2) == 3\nassert network_delay(3, [[1, 2, 1], [2, 1, 1]], 1) == -1\nassert network_delay(50, [[i, i + 1, 2] for i in range(1, 50)], 1) == 98\n\nimport random\n_rng = random.Random(1)\n\ndef _rand_edges(V, E, lo, hi, directed=False):\n    pairs = [(a, b) for a in range(V) for b in range(V)\n             if a < b or (directed and a != b)]\n    picked = _rng.sample(pairs, min(E, len(pairs)))\n    return [[a, b, _rng.randint(lo, hi)] for a, b in picked]\n\ndef _all_pairs(V, edges, directed=False):\n    inf = float(\"inf\")\n    d = [[0 if i == j else inf for j in range(V)] for i in range(V)]\n    for a, b, w in edges:\n        d[a][b] = min(d[a][b], w)\n        if not directed:\n            d[b][a] = min(d[b][a], w)\n    for k in range(V):\n        for i in range(V):\n            for j in range(V):\n                d[i][j] = min(d[i][j], d[i][k] + d[k][j])\n    return d\n\nfor _ in range(200):\n    V = _rng.randint(1, 7)\n    links = _rand_edges(V, _rng.randint(V, 3 * V), 1, 9, True)\n    s = _rng.randrange(V)\n    far = max(_all_pairs(V, links, True)[s])\n    want = far if far < float(\"inf\") else -1\n    moved = [[a + 1, b + 1, w] for a, b, w in links]\n    assert network_delay(V, moved, s + 1) == want"
+    },
+    {
+     "name": "Dijkstra, then the maximum",
+     "idea": "All times are positive, so settle the computers in the order in which the signal reaches them. Count how many have been settled. The time of the last one is the answer, if all of them were reached.",
+     "code": "import heapq\n\ndef network_delay(V, times, src):\n    adj = [[] for _ in range(V + 1)]\n    for u, v, t in times:\n        adj[u].append((v, t))\n    at = [float(\"inf\")] * (V + 1)\n    at[src] = 0\n    heap = [(0, src)]\n    reached = last = 0\n    while heap:\n        d, u = heapq.heappop(heap)\n        if d > at[u]:\n            continue\n        reached += 1\n        last = d                    # pops come in time order\n        for v, t in adj[u]:\n            if d + t < at[v]:\n                at[v] = d + t\n                heapq.heappush(heap, (d + t, v))\n    return last if reached == V else -1",
+     "time": "O((V + E) log V)",
+     "space": "O(V + E)",
+     "why": "Each link is looked at once and pushes at most one pair, so `O(E)` heap operations of `O(log V)` each, plus `O(V + E)` to build the lists. Compared with going round all the links up to `V` times, each computer's links are used once, when its time is final. The adjacency list and the heap take `O(V + E)` space.",
+     "test": "assert network_delay(4, [[1, 2, 1], [2, 3, 2], [1, 3, 5], [3, 4, 1]], 1) == 4\nassert network_delay(2, [[1, 2, 3]], 2) == -1\nassert network_delay(1, [], 1) == 0\nassert network_delay(3, [[2, 1, 1], [2, 3, 7], [1, 3, 2]], 2) == 3\nassert network_delay(3, [[1, 2, 1], [2, 1, 1]], 1) == -1\nassert network_delay(50, [[i, i + 1, 2] for i in range(1, 50)], 1) == 98\n\nimport random\n_rng = random.Random(1)\n\ndef _rand_edges(V, E, lo, hi, directed=False):\n    pairs = [(a, b) for a in range(V) for b in range(V)\n             if a < b or (directed and a != b)]\n    picked = _rng.sample(pairs, min(E, len(pairs)))\n    return [[a, b, _rng.randint(lo, hi)] for a, b in picked]\n\ndef _all_pairs(V, edges, directed=False):\n    inf = float(\"inf\")\n    d = [[0 if i == j else inf for j in range(V)] for i in range(V)]\n    for a, b, w in edges:\n        d[a][b] = min(d[a][b], w)\n        if not directed:\n            d[b][a] = min(d[b][a], w)\n    for k in range(V):\n        for i in range(V):\n            for j in range(V):\n                d[i][j] = min(d[i][j], d[i][k] + d[k][j])\n    return d\n\nfor _ in range(200):\n    V = _rng.randint(1, 7)\n    links = _rand_edges(V, _rng.randint(V, 3 * V), 1, 9, True)\n    s = _rng.randrange(V)\n    far = max(_all_pairs(V, links, True)[s])\n    want = far if far < float(\"inf\") else -1\n    moved = [[a + 1, b + 1, w] for a, b, w in links]\n    assert network_delay(V, moved, s + 1) == want"
+    }
+   ],
+   "takeaway": "\"When has everyone got it?\" is the largest of the shortest distances.",
+   "bench": "def bench(V):\n    \"\"\"V: number of computers, with about 4V links\"\"\"\n    # A line 0-1-2-..., and six hubs in the middle joined to all later\n    # nodes. Each hub offers a slightly better path, so the heap fills up.\n    edges = [[i, i + 1, 1] for i in range(V - 1)]\n    for h in range(V // 2, min(V // 2 + 6, V)):\n        edges += [[h, j, 2 * (j - h) - 1] for j in range(h + 2, V)]\n    links = [[a + 1, b + 1, w] for a, b, w in edges]\n    back = links[::-1]\n    return [lambda: network_delay(V, links, 1),\n            lambda: network_delay(V, back, 1)]"
+  },
+  {
+   "t": "drill",
+   "lvl": "hard",
+   "title": "Swim in rising water",
+   "tag": "minimax path",
+   "stmt": "`grid` has `R` rows and `C` columns (both at least 1) and holds each of the heights `0` to `R·C - 1` exactly once. It rains, and at time `t` the water stands at level `t` everywhere. You can be in a cell only when its height is at most `t`, and you can swim between such cells up, down, left and right in no time at all. You start in the top left cell. Write `swim(grid)` that returns the earliest time at which you can be in the bottom right cell.",
+   "ex": "[[0, 2], [1, 3]]  ->  3\n[[3, 2], [0, 1]]  ->  3   (you cannot even start before time 3)\n[[0, 1, 2], [8, 7, 3], [6, 5, 4]]  ->  4",
+   "hint": "Swimming is free; waiting is what costs time. For one fixed route, which cell decides how long you wait?",
+   "approaches": [
+    {
+     "name": "Try every time",
+     "idea": "For `t` = 0, 1, 2, ... explore all cells you can get to at level `t`. The first `t` at which the last cell is reached is the answer.",
+     "code": "def swim(grid):\n    R, C = len(grid), len(grid[0])\n\n    def reachable(t):\n        if grid[0][0] > t:\n            return False\n        seen = {(0, 0)}\n        stack = [(0, 0)]\n        while stack:\n            r, c = stack.pop()\n            for nr, nc in ((r + 1, c), (r - 1, c),\n                           (r, c + 1), (r, c - 1)):\n                if (0 <= nr < R and 0 <= nc < C\n                        and (nr, nc) not in seen\n                        and grid[nr][nc] <= t):\n                    seen.add((nr, nc))\n                    stack.append((nr, nc))\n        return (R - 1, C - 1) in seen\n\n    t = 0\n    while not reachable(t):\n        t += 1\n    return t",
+     "time": "O((R·C)²)",
+     "space": "O(R·C)",
+     "why": "There are up to `R·C` different times, and each exploration can visit all `R·C` cells. The `seen` set and the stack hold at most `R·C` cells.",
+     "test": "assert swim([[0, 2], [1, 3]]) == 3\nassert swim([[3, 2], [0, 1]]) == 3\nassert swim([[0, 1, 2], [8, 7, 3], [6, 5, 4]]) == 4\nassert swim([[0]]) == 0\nassert swim([[0, 1, 2], [3, 8, 4], [5, 7, 6]]) == 6\nassert swim([[2, 3], [1, 0]]) == 2\nassert swim([[1, 3, 0, 2]]) == 3\nimport random\n_rng = random.Random(1)\n\ndef _ref(g):\n    # Smallest possible largest cell, improved until stable.\n    R, C = len(g), len(g[0])\n    best = [[R * C] * C for _ in range(R)]\n    best[0][0] = g[0][0]\n    changed = True\n    while changed:\n        changed = False\n        for r in range(R):\n            for c in range(C):\n                for a, b in ((r + 1, c), (r - 1, c), (r, c + 1), (r, c - 1)):\n                    if 0 <= a < R and 0 <= b < C and max(best[a][b], g[r][c]) < best[r][c]:\n                        best[r][c] = max(best[a][b], g[r][c])\n                        changed = True\n    return best[-1][-1]\n\nfor _ in range(120):\n    R, C = _rng.randint(1, 6), _rng.randint(1, 6)\n    vals = list(range(R * C))\n    _rng.shuffle(vals)\n    g = [vals[i * C:i * C + C] for i in range(R)]\n    assert swim(g) == _ref(g)"
+    },
+    {
+     "name": "Binary search on the time",
+     "idea": "If you can make it at time `t`, you can make it at any later time too. So the times form a run of no followed by a run of yes, and binary search finds the first yes.",
+     "code": "def swim(grid):\n    R, C = len(grid), len(grid[0])\n\n    def reachable(t):\n        seen = {(0, 0)}\n        stack = [(0, 0)]\n        while stack:\n            r, c = stack.pop()\n            for nr, nc in ((r + 1, c), (r - 1, c),\n                           (r, c + 1), (r, c - 1)):\n                if (0 <= nr < R and 0 <= nc < C\n                        and (nr, nc) not in seen\n                        and grid[nr][nc] <= t):\n                    seen.add((nr, nc))\n                    stack.append((nr, nc))\n        return (R - 1, C - 1) in seen\n\n    lo, hi = grid[0][0], R * C - 1\n    while lo < hi:\n        mid = (lo + hi) // 2\n        if reachable(mid):\n            hi = mid\n        else:\n            lo = mid + 1\n    return lo",
+     "time": "O(R·C·log(R·C))",
+     "space": "O(R·C)",
+     "why": "Binary search over at most `R·C` times needs about `log(R·C)` tries, each an `O(R·C)` exploration. Starting at `grid[0][0]` makes sure the first cell is under water. The space is the same as before.",
+     "test": "assert swim([[0, 2], [1, 3]]) == 3\nassert swim([[3, 2], [0, 1]]) == 3\nassert swim([[0, 1, 2], [8, 7, 3], [6, 5, 4]]) == 4\nassert swim([[0]]) == 0\nassert swim([[0, 1, 2], [3, 8, 4], [5, 7, 6]]) == 6\nassert swim([[2, 3], [1, 0]]) == 2\nassert swim([[1, 3, 0, 2]]) == 3\nimport random\n_rng = random.Random(1)\n\ndef _ref(g):\n    # Smallest possible largest cell, improved until stable.\n    R, C = len(g), len(g[0])\n    best = [[R * C] * C for _ in range(R)]\n    best[0][0] = g[0][0]\n    changed = True\n    while changed:\n        changed = False\n        for r in range(R):\n            for c in range(C):\n                for a, b in ((r + 1, c), (r - 1, c), (r, c + 1), (r, c - 1)):\n                    if 0 <= a < R and 0 <= b < C and max(best[a][b], g[r][c]) < best[r][c]:\n                        best[r][c] = max(best[a][b], g[r][c])\n                        changed = True\n    return best[-1][-1]\n\nfor _ in range(120):\n    R, C = _rng.randint(1, 6), _rng.randint(1, 6)\n    vals = list(range(R * C))\n    _rng.shuffle(vals)\n    g = [vals[i * C:i * C + C] for i in range(R)]\n    assert swim(g) == _ref(g)"
+    },
+    {
+     "name": "Dijkstra with max",
+     "idea": "The time a route needs is the height of its highest cell. Always step to the lowest cell you can reach next, and keep the highest cell met so far. When the last cell comes out of the heap, its value is the answer.",
+     "code": "import heapq\n\ndef swim(grid):\n    R, C = len(grid), len(grid[0])\n    heap = [(grid[0][0], 0, 0)]     # time needed, row, column\n    seen = [[False] * C for _ in range(R)]\n    seen[0][0] = True\n    while heap:\n        t, r, c = heapq.heappop(heap)\n        if r == R - 1 and c == C - 1:\n            return t\n        for nr, nc in ((r + 1, c), (r - 1, c),\n                       (r, c + 1), (r, c - 1)):\n            if (0 <= nr < R and 0 <= nc < C\n                    and not seen[nr][nc]):\n                seen[nr][nc] = True\n                nt = max(t, grid[nr][nc])\n                heapq.heappush(heap, (nt, nr, nc))",
+     "time": "O(R·C·log(R·C))",
+     "space": "O(R·C)",
+     "why": "Each of the `R·C` cells is pushed once and popped at most once, and a heap operation costs `O(log(R·C))`. The `seen` table and the heap take `O(R·C)` space. Marking a cell when it is pushed is safe here, because the first neighbour to reach it is the one with the smallest time, and the cell's own height is the same from every side. The big O matches binary search, but the grid is explored once instead of about `log(R·C)` times.",
+     "test": "assert swim([[0, 2], [1, 3]]) == 3\nassert swim([[3, 2], [0, 1]]) == 3\nassert swim([[0, 1, 2], [8, 7, 3], [6, 5, 4]]) == 4\nassert swim([[0]]) == 0\nassert swim([[0, 1, 2], [3, 8, 4], [5, 7, 6]]) == 6\nassert swim([[2, 3], [1, 0]]) == 2\nassert swim([[1, 3, 0, 2]]) == 3\nimport random\n_rng = random.Random(1)\n\ndef _ref(g):\n    # Smallest possible largest cell, improved until stable.\n    R, C = len(g), len(g[0])\n    best = [[R * C] * C for _ in range(R)]\n    best[0][0] = g[0][0]\n    changed = True\n    while changed:\n        changed = False\n        for r in range(R):\n            for c in range(C):\n                for a, b in ((r + 1, c), (r - 1, c), (r, c + 1), (r, c - 1)):\n                    if 0 <= a < R and 0 <= b < C and max(best[a][b], g[r][c]) < best[r][c]:\n                        best[r][c] = max(best[a][b], g[r][c])\n                        changed = True\n    return best[-1][-1]\n\nfor _ in range(120):\n    R, C = _rng.randint(1, 6), _rng.randint(1, 6)\n    vals = list(range(R * C))\n    _rng.shuffle(vals)\n    g = [vals[i * C:i * C + C] for i in range(R)]\n    assert swim(g) == _ref(g)"
+    }
+   ],
+   "takeaway": "Waiting for a level to rise means a path costs the maximum cell on it: that is Dijkstra with `max`.",
+   "bench": "def bench(n):\n    \"\"\"n: number of cells in the grid (rows × columns)\"\"\"\n    R = 2 ** (n.bit_length() // 2)\n    C = max(1, n // R)\n    # Heights grow row by row, so the last cell needs the highest level\n    # and every other cell is explored first.\n    tidy = [[r * C + c for c in range(C)] for r in range(R)]\n    vals = random.sample(range(R * C - 1), R * C - 1) + [R * C - 1]\n    mixed = [vals[r * C:r * C + C] for r in range(R)]\n    return [lambda: swim(tidy), lambda: swim(mixed)]"
+  }
+ ]
+}

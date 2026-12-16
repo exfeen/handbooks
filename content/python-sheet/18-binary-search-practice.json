@@ -538,7 +538,8 @@
      "test": "assert aggressive_cows([1, 2, 4, 8, 9], 3) == 3\nassert aggressive_cows([0, 3, 4, 7, 10, 9], 4) == 3\nassert aggressive_cows([10, 1, 2, 7, 5], 3) == 4\nassert aggressive_cows([1, 2], 2) == 1\nassert aggressive_cows([5, 1, 9], 3) == 4\nassert aggressive_cows([-10, 0, 10, 20], 2) == 30\nfrom itertools import combinations as _c\nimport random as _r\n_r.seed(7)\nfor _ in range(150):\n    n = _r.randint(2, 8)\n    st = _r.sample(range(-15, 30), n)\n    k = _r.randint(2, n)\n    best = max(min(b - a for a, b in zip(p, p[1:]))\n               for p in _c(sorted(st), k))\n    assert aggressive_cows(list(st), k) == best, (st, k)"
     }
    ],
-   "takeaway": "Maximise the minimum is binary search for the last yes, with a greedy check that places each item as early as it can."
+   "takeaway": "Maximise the minimum is binary search for the last yes, with a greedy check that places each item as early as it can.",
+   "bench": "def bench(n, R):\n    \"\"\"n: number of stalls, R: last position minus first position (2 cows)\"\"\"\n    if n > R + 1:\n        return None\n    stalls = [0, R] + random.sample(range(1, R), n - 2)\n    random.shuffle(stalls)\n    return lambda: aggressive_cows(stalls, 2)"
   },
   {
    "t": "drill",
@@ -568,7 +569,8 @@
      "test": "assert allocate_books([12, 34, 67, 90], 2) == 113\nassert allocate_books([25, 46, 28, 49, 24], 4) == 71\nassert allocate_books([10, 20, 30, 40], 1) == 100\nassert allocate_books([10, 20, 30, 40], 4) == 40\nassert allocate_books([10, 20], 3) == -1\nassert allocate_books([5], 1) == 5\nassert allocate_books([7, 7, 7, 7], 2) == 14\nfrom functools import lru_cache as _lru\nimport random as _r\n_r.seed(3)\nfor _ in range(150):\n    n = _r.randint(1, 8)\n    a = [_r.randint(1, 30) for _ in range(n)]\n    k = _r.randint(1, 9)\n\n    @_lru(None)\n    def _best(i, s):\n        if s == 1:\n            return sum(a[i:])\n        return min(max(sum(a[i:j]), _best(j, s - 1))\n                   for j in range(i + 1, n - s + 2))\n    want = -1 if k > n else _best(0, k)\n    assert allocate_books(list(a), k) == want, (a, k)"
     }
    ],
-   "takeaway": "Contiguous groups, a fixed number of groups and a smallest-maximum goal mean binary search on the limit with a greedy count."
+   "takeaway": "Contiguous groups, a fixed number of groups and a smallest-maximum goal mean binary search on the limit with a greedy count.",
+   "bench": "def bench(n, S):\n    \"\"\"n: number of books, S: total number of pages (one student)\"\"\"\n    if n > S:\n        return None\n    pages = [S // n + (i < S % n) for i in range(n)]\n    return lambda: allocate_books(pages, 1)"
   },
   {
    "t": "drill",
@@ -598,7 +600,8 @@
      "test": "def _is_peak(a, i):\n    left = a[i - 1] if i > 0 else float(\"-inf\")\n    right = a[i + 1] if i < len(a) - 1 else float(\"-inf\")\n    return 0 <= i < len(a) and a[i] > left and a[i] > right\n\nfor a in ([1, 3, 2, 4, 6, 5, 0], [1, 2, 3, 4], [4, 3, 2, 1],\n          [7], [2, 1], [1, 2], [-5, -1, -3], [1, 2, 1, 3, 5, 6, 4]):\n    assert _is_peak(a, find_peak(a)), a\nassert find_peak([7]) == 0\nassert find_peak([1, 2, 3, 4]) == 3\nassert find_peak([4, 3, 2, 1]) == 0\nimport random as _r\n_r.seed(5)\nfor _ in range(300):\n    n = _r.randint(1, 30)\n    a = [_r.randint(-20, 20)]\n    while len(a) < n:\n        x = _r.randint(-20, 20)\n        if x != a[-1]:\n            a.append(x)\n    assert _is_peak(a, find_peak(a)), a"
     }
    ],
-   "takeaway": "Binary search does not need a sorted list, only a test that tells you which half is sure to contain an answer."
+   "takeaway": "Binary search does not need a sorted list, only a test that tells you which half is sure to contain an answer.",
+   "bench": "def bench(n):\n    \"\"\"n: length of a (rising all the way)\"\"\"\n    a = list(range(n))\n    return lambda: find_peak(a)"
   },
   {
    "t": "drill",
@@ -637,7 +640,8 @@
      "test": "assert median_two([1, 3], [2]) == 2.0\nassert median_two([1, 2], [3, 4]) == 2.5\nassert median_two([], [5]) == 5.0\nassert median_two([4], []) == 4.0\nassert median_two([1, 3, 8], [2, 4, 6, 7, 9]) == 5.0\nassert median_two([2, 2, 2], [2, 2]) == 2.0\nassert median_two([-5, -3], [-4]) == -4.0\nassert isinstance(median_two([1, 3], [2]), float)\nimport random as _r\n_r.seed(9)\nfor _ in range(300):\n    a = sorted(_r.randint(-20, 20)\n               for _ in range(_r.randint(0, 7)))\n    b = sorted(_r.randint(-20, 20)\n               for _ in range(_r.randint(0, 7)))\n    if not a and not b:\n        continue\n    s = sorted(a + b)\n    t = len(s)\n    want = (s[t // 2] if t % 2\n            else (s[t // 2 - 1] + s[t // 2]) / 2)\n    got = median_two(list(a), list(b))\n    assert isinstance(got, float)\n    assert got == want, (a, b)"
     }
    ],
-   "takeaway": "A median is a cut with equal halves; checking the four values beside the cut lets you binary search for it."
+   "takeaway": "A median is a cut with equal halves; checking the four values beside the cut lets you binary search for it.",
+   "bench": "def bench(n, m):\n    \"\"\"n: length of the shorter list, m: length of the longer list\"\"\"\n    if n > m:\n        return None\n    b = [2 * i for i in range(m)]\n    a = [2 * m + i for i in range(n)]\n    return lambda: median_two(a, b)"
   },
   {
    "t": "drill",
@@ -667,7 +671,8 @@
      "test": "assert kth_element([2, 3, 6, 7, 9], [1, 4, 8, 10], 5) == 6\nassert kth_element([100, 200], [1, 2, 3, 4, 5, 6], 3) == 3\nassert kth_element([1, 2], [3, 4], 4) == 4\nassert kth_element([1, 2], [3, 4], 1) == 1\nassert kth_element([], [5, 6, 7], 2) == 6\nassert kth_element([3], [], 1) == 3\nassert kth_element([2, 2], [2, 2], 3) == 2\nassert kth_element([-3, 0], [-7, 5], 2) == -3\nimport random as _r\n_r.seed(21)\nfor _ in range(300):\n    a = sorted(_r.randint(-20, 20)\n               for _ in range(_r.randint(0, 7)))\n    b = sorted(_r.randint(-20, 20)\n               for _ in range(_r.randint(0, 7)))\n    if not a and not b:\n        continue\n    k = _r.randint(1, len(a) + len(b))\n    want = sorted(a + b)[k - 1]\n    assert kth_element(list(a), list(b), k) == want"
     }
    ],
-   "takeaway": "Median and k-th element are the same problem: choose how many items the shorter list puts on the left."
+   "takeaway": "Median and k-th element are the same problem: choose how many items the shorter list puts on the left.",
+   "bench": "def bench(k):\n    \"\"\"k: which element to find, with k items in each list\"\"\"\n    a = list(range(k, 2 * k))\n    b = list(range(k))\n    return lambda: kth_element(a, b, k)"
   },
   {
    "t": "drill",
@@ -706,7 +711,8 @@
      "test": "def _close(st, k, want):\n    got = round(min_max_gas_dist(list(st), k), 6)\n    return abs(got - want) < 1e-6\n\nassert _close([1, 2, 3, 4, 5, 6, 7, 8, 9, 10], 9, 0.5)\nassert _close([3, 6, 12, 19, 33, 44, 67, 72, 89, 95], 2, 14.0)\nassert _close([0, 4, 10], 3, 2.0)\nassert _close([1, 7], 2, 2.0)\nassert _close([1, 7], 0, 6.0)\nassert _close([0, 10], 2, 3.333333)\nassert _close([-5, 0, 5], 1, 5.0)\nimport random as _r\n_r.seed(13)\nfor _ in range(100):\n    n = _r.randint(2, 7)\n    st = sorted(_r.sample(range(-30, 60), n))\n    k = _r.randint(0, 8)\n    g = [b - a for a, b in zip(st, st[1:])]\n    # exact answer: best spread over the gaps\n    from itertools import product as _p\n    best = min(max(x / (c + 1) for x, c in zip(g, cs))\n               for cs in _p(range(k + 1), repeat=len(g))\n               if sum(cs) == k)\n    assert _close(st, k, round(best, 6)), (st, k)"
     }
    ],
-   "takeaway": "When the answer is a real number, binary search a fixed number of rounds and compare results with a tolerance."
+   "takeaway": "When the answer is a real number, binary search a fixed number of rounds and compare results with a tolerance.",
+   "bench": "def bench(n, k):\n    \"\"\"n: number of stations, k: how many to add\"\"\"\n    stations, x = [], 0\n    for _ in range(n):\n        x += random.randint(50, 100)\n        stations.append(x)\n    return lambda: min_max_gas_dist(stations, k)"
   },
   {
    "t": "drill",
@@ -722,8 +728,8 @@
      "idea": "Recursion: choose where the first part ends, then split the rest into `k - 1` parts the same way. The cost of a choice is the larger of the first part's sum and the best result for the rest. Keep the smallest over all choices.",
      "code": "def split_array(nums, k):\n    n = len(nums)\n\n    def best(start, parts):\n        if parts == 1:\n            return sum(nums[start:])\n        res = float(\"inf\")\n        s = 0\n        # leave at least one item for each later part\n        for end in range(start, n - parts + 1):\n            s += nums[end]\n            res = min(res, max(s, best(end + 1, parts - 1)))\n        return res\n\n    return best(0, k)",
      "time": "O(n^k) roughly",
-     "space": "O(k)",
-     "why": "Each level of the recursion tries up to `n` end points and there are `k` levels, so about `n^k` paths, which explodes quickly. The recursion is `k` calls deep, so the stack is `O(k)`.",
+     "space": "O(n)",
+     "why": "Each level of the recursion tries up to `n` end points and there are `k` levels, so about `n^k` paths, which explodes quickly. The recursion is only `k` calls deep, but the slice `nums[start:]` in the last part copies up to `n` items before adding them, so the extra space is `O(n)`.",
      "test": "assert split_array([7, 2, 5, 10, 8], 2) == 18\nassert split_array([1, 2, 3, 4, 5], 2) == 9\nassert split_array([1, 4, 4], 3) == 4\nassert split_array([5], 1) == 5\nassert split_array([1, 2, 3], 1) == 6\nassert split_array([0, 0, 0], 2) == 0\nassert split_array([3, 3, 3, 3], 2) == 6\nimport random as _r\n_r.seed(17)\nfor _ in range(150):\n    n = _r.randint(1, 8)\n    a = [_r.randint(0, 25) for _ in range(n)]\n    k = _r.randint(1, n)\n    # reference: dynamic programming over cut points\n    INF = float(\"inf\")\n    dp = [[INF] * (n + 1) for _ in range(k + 1)]\n    dp[0][0] = 0\n    for p in range(1, k + 1):\n        for j in range(1, n + 1):\n            for i in range(p - 1, j):\n                dp[p][j] = min(dp[p][j],\n                               max(dp[p - 1][i], sum(a[i:j])))\n    assert split_array(list(a), k) == dp[k][n], (a, k)"
     },
     {
@@ -736,7 +742,8 @@
      "test": "assert split_array([7, 2, 5, 10, 8], 2) == 18\nassert split_array([1, 2, 3, 4, 5], 2) == 9\nassert split_array([1, 4, 4], 3) == 4\nassert split_array([5], 1) == 5\nassert split_array([1, 2, 3], 1) == 6\nassert split_array([0, 0, 0], 2) == 0\nassert split_array([3, 3, 3, 3], 2) == 6\nimport random as _r\n_r.seed(17)\nfor _ in range(150):\n    n = _r.randint(1, 8)\n    a = [_r.randint(0, 25) for _ in range(n)]\n    k = _r.randint(1, n)\n    # reference: dynamic programming over cut points\n    INF = float(\"inf\")\n    dp = [[INF] * (n + 1) for _ in range(k + 1)]\n    dp[0][0] = 0\n    for p in range(1, k + 1):\n        for j in range(1, n + 1):\n            for i in range(p - 1, j):\n                dp[p][j] = min(dp[p][j],\n                               max(dp[p - 1][i], sum(a[i:j])))\n    assert split_array(list(a), k) == dp[k][n], (a, k)"
     }
    ],
-   "takeaway": "Book allocation, painter's partition and split array are one algorithm: binary search the limit, count groups greedily."
+   "takeaway": "Book allocation, painter's partition and split array are one algorithm: binary search the limit, count groups greedily.",
+   "bench": "def bench(n, S):\n    \"\"\"n: length of nums, S: sum of nums, split into k = 3 parts\"\"\"\n    nums = [S // n + (i < S % n) for i in range(n)]\n    return lambda: split_array(nums, min(3, n))"
   }
  ]
 }

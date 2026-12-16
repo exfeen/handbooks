@@ -11,7 +11,7 @@ Each handbook is an independent, rich HTML guide packed with detailed diagrams, 
 <!-- HANDBOOKS_TABLE_START -->
 | Handbook | Title & Description | 🌐 Read Live (GitHub Pages) | 📄 Source |
 | :--- | :--- | :--- | :--- |
-| **Python** | **DSA & Python Handbook**<br>_fundamentals, DSA practice, interviews_<br>Beginner DSA sheet with an in-browser Python practice runner, pattern printing, maths, arrays, hashing, sorting, binary search, strings, recursion and backtracking, bit manipulation, greedy, sliding window, stacks and queues, trees and BSTs, Python 3 data structures & algorithms, CPython internals, Bytecode execution, Memory & GIL, Generators & Iterators, Decorators, Concurrency (asyncio, threading, multiprocessing), and Contest-level drills. | [**Open Handbook ↗**](https://exfeen.github.io/handbooks/docs/dsa-and-python.html) | [`docs/dsa-and-python.html`](docs/dsa-and-python.html) |
+| **Python** | **DSA & Python Handbook**<br>_fundamentals, DSA practice, interviews_<br>Beginner DSA sheet with an in-browser Python practice runner that measures the time and space complexity of your code, pattern printing, maths, arrays, hashing, sorting, binary search, strings, recursion and backtracking, bit manipulation, greedy, sliding window, stacks and queues, trees and BSTs, heaps, graphs, dynamic programming, tries, advanced string algorithms, the sieve of Eratosthenes, Python 3 data structures & algorithms, CPython internals, Bytecode execution, Memory & GIL, Generators & Iterators, Decorators, Concurrency (asyncio, threading, multiprocessing), and Contest-level drills. | [**Open Handbook ↗**](https://exfeen.github.io/handbooks/docs/dsa-and-python.html) | [`docs/dsa-and-python.html`](docs/dsa-and-python.html) |
 | **SQL & Systems** | **The SQL & Systems Question Book**<br>_1000+ problems with solutions_<br>1000+ problems with solutions. Covers SELECT, Joins, Aggregation, Subqueries & CTEs, Window functions, DDL/DML, Transactions & Locking, Indexing & Query Plans, Database internals, Replication, Sharding, Caching, and Datastore tradeoffs. | [**Open Handbook ↗**](https://exfeen.github.io/handbooks/docs/db-sql.html) | [`docs/db-sql.html`](docs/db-sql.html) |
 | **System Design** | **Fifteen Systems Handbook**<br>_Fifteen systems, from whiteboard to production_<br>Large-scale distributed architectures, Horizontal scalability, Data partitioning & consistent hashing, High availability & failover, Caching tiers (Redis/Memcached), Message queues & streaming (Kafka/RabbitMQ), and 15 complete end-to-end system designs. | [**Open Handbook ↗**](https://exfeen.github.io/handbooks/docs/system-design.html) | [`docs/system-design.html`](docs/system-design.html) |
 | **DevOps & Git** | **Commit to Deploy**<br>_Everything between a commit and a running system_<br>Git object database internals, Linux systems & networking, Containers & Docker, Kubernetes orchestration, CI/CD pipelines, Infrastructure as Code, Observability, Incident response, and Production safety. | [**Open Handbook ↗**](https://exfeen.github.io/handbooks/docs/devops-and-git.html) | [`docs/devops-and-git.html`](docs/devops-and-git.html) |
@@ -65,6 +65,7 @@ handbooks/
 ├── .github/
 │   ├── scripts/
 │   │   └── build_python_sheet.py
+│   │   └── complexity_core.py
 │   │   └── judge_core.py
 │   │   └── make_judge_data.py
 │   │   └── update_readme.py

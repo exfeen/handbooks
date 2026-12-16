@@ -924,7 +924,8 @@
           "test": "def raises(fn, err):\n    try:\n        fn()\n    except err:\n        return True\n    return False\n\ns = ArrayStack(3)\nassert s.is_empty() and s.size() == 0\nassert raises(s.pop, IndexError)\nassert raises(s.peek, IndexError)\nfor x in [1, 2, 3]:\n    s.push(x)\nassert s.size() == 3 and s.peek() == 3\nassert raises(lambda: s.push(4), OverflowError)\nassert s.size() == 3 and s.peek() == 3\nassert s.pop() == 3 and s.pop() == 2\ns.push(9)\nassert s.peek() == 9 and s.size() == 2\nassert s.pop() == 9 and s.pop() == 1\nassert s.is_empty()\nassert raises(s.pop, IndexError)\nz = ArrayStack(0)\nassert raises(lambda: z.push(1), OverflowError)\none = ArrayStack(1)\none.push(\"x\")\nassert one.peek() == \"x\" and one.pop() == \"x\"\nfor i in range(5):\n    one.push(i)\n    assert one.pop() == i"
         }
       ],
-      "takeaway": "Put the top of an array stack where the free space is, and a single index does all the work."
+      "takeaway": "Put the top of an array stack where the free space is, and a single index does all the work.",
+      "bench": "def bench(n):\n    \"\"\"n: number of items pushed and then popped (all 2n calls are measured together)\"\"\"\n    def work():\n        s = ArrayStack(n)\n        for i in range(n):\n            s.push(i)\n        for i in range(n):\n            s.pop()\n    return work"
     },
     {
       "t": "drill",
@@ -954,7 +955,8 @@
           "test": "def raises(fn, err):\n    try:\n        fn()\n    except err:\n        return True\n    return False\n\nfrom collections import deque\nq = ArrayQueue(3)\nassert q.is_empty() and not q.is_full() and q.size() == 0\nassert raises(q.dequeue, IndexError)\nassert raises(q.front, IndexError)\nfor x in \"abc\":\n    q.enqueue(x)\nassert q.is_full() and q.size() == 3 and q.front() == \"a\"\nassert raises(lambda: q.enqueue(\"d\"), OverflowError)\nassert q.dequeue() == \"a\" and q.dequeue() == \"b\"\nq.enqueue(\"d\")\nq.enqueue(\"e\")       # wraps round to the start\nassert q.is_full()\nassert [q.dequeue() for _ in range(3)] == [\"c\", \"d\", \"e\"]\nassert q.is_empty()\nassert raises(q.dequeue, IndexError)\n# long run against a deque, wrapping many times\nq, model = ArrayQueue(4), deque()\nfor step in range(60):\n    if step % 3 == 2 or len(model) == 4:\n        assert q.dequeue() == model.popleft()\n    else:\n        q.enqueue(step)\n        model.append(step)\n    assert q.size() == len(model)\n    if model:\n        assert q.front() == model[0]\nz = ArrayQueue(0)\nassert z.is_empty() and z.is_full()\nassert raises(lambda: z.enqueue(1), OverflowError)"
         }
       ],
-      "takeaway": "Move the indexes, not the items, and let `%` wrap them round the array."
+      "takeaway": "Move the indexes, not the items, and let `%` wrap them round the array.",
+      "bench": "def bench(n):\n    \"\"\"n: number of items added and then removed (all 2n calls are measured together)\"\"\"\n    def work():\n        q = ArrayQueue(n)\n        for i in range(n):\n            q.enqueue(i)\n        for i in range(n):\n            q.dequeue()\n    return work"
     },
     {
       "t": "drill",
@@ -984,7 +986,8 @@
           "test": "def raises(fn, err):\n    try:\n        fn()\n    except err:\n        return True\n    return False\n\ns = QueueStack()\nassert s.is_empty() and s.size() == 0\nassert raises(s.pop, IndexError)\nassert raises(s.top, IndexError)\ns.push(1)\nassert s.top() == 1 and s.size() == 1\ns.push(2)\ns.push(3)\nassert s.top() == 3 and s.size() == 3\nassert s.pop() == 3\ns.push(4)\nassert s.pop() == 4 and s.pop() == 2\nassert s.top() == 1 and s.pop() == 1\nassert s.is_empty()\nassert raises(s.pop, IndexError)\nfor x in [7, 7, 7]:\n    s.push(x)\nassert [s.pop() for _ in range(3)] == [7, 7, 7]\nfor x in range(50):\n    s.push(x)\nassert [s.pop() for _ in range(50)] == list(range(49, -1, -1))"
         }
       ],
-      "takeaway": "When a structure hands items out in the wrong order, reorder them once on the way in."
+      "takeaway": "When a structure hands items out in the wrong order, reorder them once on the way in.",
+      "bench": "def bench(n):\n    \"\"\"n: number of items pushed and then popped (all 2n calls are measured together)\"\"\"\n    def work():\n        s = QueueStack()\n        for i in range(n):\n            s.push(i)\n        for i in range(n):\n            s.pop()\n    return work"
     },
     {
       "t": "drill",
@@ -1014,7 +1017,8 @@
           "test": "def raises(fn, err):\n    try:\n        fn()\n    except err:\n        return True\n    return False\n\nq = StackQueue()\nassert q.is_empty() and q.size() == 0\nassert raises(q.dequeue, IndexError)\nassert raises(q.front, IndexError)\nq.enqueue(1)\nq.enqueue(2)\nassert q.front() == 1 and q.size() == 2\nassert q.dequeue() == 1\nq.enqueue(3)\nq.enqueue(4)\nassert q.dequeue() == 2 and q.front() == 3\nassert q.dequeue() == 3 and q.dequeue() == 4\nassert q.is_empty()\nassert raises(q.dequeue, IndexError)\nq.enqueue(\"only\")\nassert q.front() == \"only\" and q.dequeue() == \"only\"\nfor x in range(30):\n    q.enqueue(x)\n    if x % 2:\n        q.dequeue()\nassert q.size() == 15\nassert [q.dequeue() for _ in range(15)] == list(range(15, 30))"
         }
       ],
-      "takeaway": "Two stacks make a queue when each item is reversed exactly once, which gives amortised O(1)."
+      "takeaway": "Two stacks make a queue when each item is reversed exactly once, which gives amortised O(1).",
+      "bench": "def bench(n):\n    \"\"\"n: number of items added and then removed (all 2n calls are measured together)\"\"\"\n    def work():\n        q = StackQueue()\n        for i in range(n):\n            q.enqueue(i)\n        for i in range(n):\n            q.dequeue()\n    return work"
     },
     {
       "t": "drill",
@@ -1044,7 +1048,8 @@
           "test": "def raises(fn, err):\n    try:\n        fn()\n    except err:\n        return True\n    return False\n\ns = LinkedStack()\nassert s.is_empty() and s.size() == 0\nassert raises(s.pop, IndexError)\nassert raises(s.peek, IndexError)\ns.push(1)\nassert s.peek() == 1 and s.size() == 1\ns.push(2)\ns.push(3)\nassert s.pop() == 3 and s.peek() == 2\ns.push(-5)\nassert s.size() == 3\nassert [s.pop() for _ in range(3)] == [-5, 2, 1]\nassert s.is_empty()\nassert raises(s.pop, IndexError)\nfor x in range(40):\n    s.push(x)\nassert [s.pop() for _ in range(40)] == list(range(39, -1, -1))"
         }
       ],
-      "takeaway": "In a singly linked list the head is the cheap end, so make it the top of the stack."
+      "takeaway": "In a singly linked list the head is the cheap end, so make it the top of the stack.",
+      "bench": "def bench(n):\n    \"\"\"n: number of items pushed and then popped (all 2n calls are measured together)\"\"\"\n    def work():\n        s = LinkedStack()\n        for i in range(n):\n            s.push(i)\n        for i in range(n):\n            s.pop()\n    return work"
     },
     {
       "t": "drill",
@@ -1074,7 +1079,8 @@
           "test": "def raises(fn, err):\n    try:\n        fn()\n    except err:\n        return True\n    return False\n\nq = LinkedQueue()\nassert q.is_empty() and q.size() == 0\nassert raises(q.dequeue, IndexError)\nassert raises(q.front, IndexError)\nq.enqueue(\"a\")\nassert q.front() == \"a\" and q.size() == 1\nassert q.dequeue() == \"a\" and q.is_empty()\nq.enqueue(\"b\")   # must work after becoming empty\nq.enqueue(\"c\")\nassert q.front() == \"b\" and q.size() == 2\nassert q.dequeue() == \"b\"\nq.enqueue(\"d\")\nassert [q.dequeue() for _ in range(2)] == [\"c\", \"d\"]\nassert raises(q.dequeue, IndexError)\nfor x in range(25):\n    q.enqueue(x)\n    if x % 5 == 4:\n        q.dequeue()\n        q.dequeue()\nassert q.size() == 15\nassert [q.dequeue() for _ in range(15)] == list(range(10, 25))"
         }
       ],
-      "takeaway": "Remove at the head, add at the tail, and keep both references correct when the queue becomes empty."
+      "takeaway": "Remove at the head, add at the tail, and keep both references correct when the queue becomes empty.",
+      "bench": "def bench(n):\n    \"\"\"n: number of items added and then removed (all 2n calls are measured together)\"\"\"\n    def work():\n        q = LinkedQueue()\n        for i in range(n):\n            q.enqueue(i)\n        for i in range(n):\n            q.dequeue()\n    return work"
     },
     {
       "t": "drill",
@@ -1104,7 +1110,8 @@
           "test": "assert is_balanced(\"\") is True\nassert is_balanced(\"()[]{}\") is True\nassert is_balanced(\"{[()()]}\") is True\nassert is_balanced(\"([)]\") is False\nassert is_balanced(\"(\") is False\nassert is_balanced(\")\") is False\nassert is_balanced(\"}{\") is False\nassert is_balanced(\"((\") is False\nassert is_balanced(\"(()\") is False\nassert is_balanced(\"a(b[c]{d}e)f\") is True\nassert is_balanced(\"x = [1, (2]\") is False\nassert is_balanced(\"abc\") is True\nassert is_balanced(\"[\" * 50 + \"]\" * 50) is True"
         }
       ],
-      "takeaway": "A closing bracket always matches the most recent unclosed opening bracket, and the most recent item is what a stack gives you."
+      "takeaway": "A closing bracket always matches the most recent unclosed opening bracket, and the most recent item is what a stack gives you.",
+      "bench": "def bench(n):\n    \"\"\"n: length of s\"\"\"\n    nested, opened = \"(\" * (n // 2) + \")\" * (n // 2), \"[\" * n\n    return [lambda: is_balanced(nested), lambda: is_balanced(opened)]"
     },
     {
       "t": "drill",
@@ -1134,7 +1141,8 @@
           "test": "assert to_postfix(\"a\") == \"a\"\nassert to_postfix(\"a+b\") == \"ab+\"\nassert to_postfix(\"a+b*c\") == \"abc*+\"\nassert to_postfix(\"(a+b)*c\") == \"ab+c*\"\nassert to_postfix(\"a-b-c\") == \"ab-c-\"\nassert to_postfix(\"a/b*c\") == \"ab/c*\"\nassert to_postfix(\"a^b^c\") == \"abc^^\"\nassert to_postfix(\"((a))\") == \"a\"\nassert to_postfix(\"(a+b)*(c-d)\") == \"ab+cd-*\"\nassert to_postfix(\"1+2*3^4\") == \"1234^*+\"\nbig = \"a+b*(c^d-e)^(f+g*h)-i\"\nassert to_postfix(big) == \"abcd^e-fgh*+^*+i-\""
         }
       ],
-      "takeaway": "Operands go straight out; operators wait on a stack until nothing that binds tighter can still arrive."
+      "takeaway": "Operands go straight out; operators wait on a stack until nothing that binds tighter can still arrive.",
+      "bench": "def bench(n):\n    \"\"\"n: length of the expression\"\"\"\n    k = n // 2\n    minus = \"a\" + \"-b\" * k\n    power = \"a\" + \"^b\" * k\n    nested = \"(\" * k + \"a\" + \")\" * k\n    return [lambda: to_postfix(minus), lambda: to_postfix(power), lambda: to_postfix(nested)]"
     },
     {
       "t": "drill",
@@ -1164,7 +1172,8 @@
           "test": "assert to_prefix(\"a\") == \"a\"\nassert to_prefix(\"a+b\") == \"+ab\"\nassert to_prefix(\"a+b*c\") == \"+a*bc\"\nassert to_prefix(\"(a+b)*c\") == \"*+abc\"\nassert to_prefix(\"a-b-c\") == \"--abc\"\nassert to_prefix(\"a/b*c\") == \"*/abc\"\nassert to_prefix(\"a^b^c\") == \"^a^bc\"\nassert to_prefix(\"((a))\") == \"a\"\nassert to_prefix(\"(a-b)/(c+d)\") == \"/-ab+cd\"\nassert to_prefix(\"x^y/(5*z)+2\") == \"+/^xy*5z2\"\nbig = \"a+b*(c^d-e)^(f+g*h)-i\"\nassert to_prefix(big) == \"-+a*b^-^cde+f*ghi\""
         }
       ],
-      "takeaway": "Prefix is mirrored postfix: reverse, swap the brackets, flip the tie rule, convert, and reverse back."
+      "takeaway": "Prefix is mirrored postfix: reverse, swap the brackets, flip the tie rule, convert, and reverse back.",
+      "bench": "def bench(n):\n    \"\"\"n: length of the expression\"\"\"\n    k = n // 2\n    minus = \"a\" + \"-b\" * k\n    power = \"a\" + \"^b\" * k\n    nested = \"(\" * k + \"a\" + \")\" * k\n    return [lambda: to_prefix(minus), lambda: to_prefix(power), lambda: to_prefix(nested)]"
     },
     {
       "t": "drill",
@@ -1188,13 +1197,14 @@
           "name": "One scan with a stack",
           "idea": "Scan from right to left. Push each operand. At an operator, its two operands are the top two pieces: pop the left one `a` first, then the right one `b`, and push `\"(\" + a + op + b + \")\"`. The last piece left is the answer.",
           "code": "OPS = set(\"+-*/^\")\n\ndef prefix_to_infix(s):\n    stack = []\n    for ch in reversed(s):\n        if ch in OPS:\n            a = stack.pop()\n            b = stack.pop()\n            stack.append(\"(\" + a + ch + b + \")\")\n        else:\n            stack.append(ch)\n    return stack[0]",
-          "time": "O(n)",
+          "time": "O(n²)",
           "space": "O(n)",
-          "why": "Each of the `n` characters is read once, scanning right to left, and each is pushed once and popped at most once, so there are O(n) stack steps. The stack holds at most about `n/2 + 1` pieces whose total length is O(n). Joining strings copies characters, so for a long lopsided expression the copying alone can reach O(n²); the usual quoted answer, which counts each join as one step, is O(n). Compared with rescanning, the stack always has the two finished operands sitting on top exactly when an operator needs them, so nothing is searched for twice.",
+          "why": "Each of the `n` characters is read once, scanning right to left, and each is pushed once and popped at most once, so there are only O(n) stack steps. But joining strings copies characters: in a long lopsided expression every join copies the whole result built so far, which adds up to about `n²/2` copied characters, so the worst case is O(n²). (For a balanced expression the copying is only O(n log n), and answers that count each join as one step quote O(n).) The stack holds at most about `n/2 + 1` pieces whose total length is O(n). Compared with rescanning, the stack always has the two finished operands sitting on top exactly when an operator needs them, so nothing is searched for twice and only the copying is left.",
           "test": "assert prefix_to_infix(\"a\") == \"a\"\nassert prefix_to_infix(\"+ab\") == \"(a+b)\"\nassert prefix_to_infix(\"*+abc\") == \"((a+b)*c)\"\nassert prefix_to_infix(\"+a*bc\") == \"(a+(b*c))\"\nassert prefix_to_infix(\"-+a*bcd\") == \"((a+(b*c))-d)\"\nassert prefix_to_infix(\"^a^bc\") == \"(a^(b^c))\"\nassert prefix_to_infix(\"*-ab/cd\") == \"((a-b)*(c/d))\"\nassert prefix_to_infix(\"+12\") == \"(1+2)\""
         }
       ],
-      "takeaway": "Scan prefix from the right, so each operator finds its two operands already built on the stack."
+      "takeaway": "Scan prefix from the right, so each operator finds its two operands already built on the stack.",
+      "bench": "def bench(n):\n    \"\"\"n: length of the expression (about half of it operators)\"\"\"\n    k = n // 2\n    first = \"+\" * k + \"a\" * (k + 1)      # the result grows on the left\n    last = \"+a\" * k + \"a\"                # the result grows on the right\n    return [lambda: prefix_to_infix(first), lambda: prefix_to_infix(last)]"
     },
     {
       "t": "drill",
@@ -1218,13 +1228,14 @@
           "name": "One scan with a stack",
           "idea": "Scan from right to left. Push each operand. At an operator, pop the left operand `a`, then the right operand `b`, and push `a + b + op`. The last piece left is the answer.",
           "code": "OPS = set(\"+-*/^\")\n\ndef prefix_to_postfix(s):\n    stack = []\n    for ch in reversed(s):\n        if ch in OPS:\n            a = stack.pop()\n            b = stack.pop()\n            stack.append(a + b + ch)\n        else:\n            stack.append(ch)\n    return stack[0]",
-          "time": "O(n)",
+          "time": "O(n²)",
           "space": "O(n)",
-          "why": "Each of the `n` characters is read once, scanning right to left, and each is pushed once and popped at most once, so there are O(n) stack steps. The stack holds at most about `n/2 + 1` pieces whose total length is O(n). Joining strings copies characters, so for a long lopsided expression the copying alone can reach O(n²); the usual quoted answer, which counts each join as one step, is O(n). Compared with rescanning, the stack always has the two finished operands sitting on top exactly when an operator needs them, so nothing is searched for twice.",
+          "why": "Each of the `n` characters is read once, scanning right to left, and each is pushed once and popped at most once, so there are only O(n) stack steps. But joining strings copies characters: in a long lopsided expression every join copies the whole result built so far, which adds up to about `n²/2` copied characters, so the worst case is O(n²). (For a balanced expression the copying is only O(n log n), and answers that count each join as one step quote O(n).) The stack holds at most about `n/2 + 1` pieces whose total length is O(n). Compared with rescanning, the stack always has the two finished operands sitting on top exactly when an operator needs them, so nothing is searched for twice and only the copying is left.",
           "test": "assert prefix_to_postfix(\"a\") == \"a\"\nassert prefix_to_postfix(\"+ab\") == \"ab+\"\nassert prefix_to_postfix(\"*+abc\") == \"ab+c*\"\nassert prefix_to_postfix(\"+a*bc\") == \"abc*+\"\nassert prefix_to_postfix(\"-+a*bcd\") == \"abc*+d-\"\nassert prefix_to_postfix(\"^a^bc\") == \"abc^^\"\nassert prefix_to_postfix(\"*-ab/cd\") == \"ab-cd/*\"\nassert prefix_to_postfix(\"+12\") == \"12+\""
         }
       ],
-      "takeaway": "Converting between prefix and postfix only moves each operator from before its operands to after them; the operands keep their order."
+      "takeaway": "Converting between prefix and postfix only moves each operator from before its operands to after them; the operands keep their order.",
+      "bench": "def bench(n):\n    \"\"\"n: length of the expression (about half of it operators)\"\"\"\n    k = n // 2\n    first = \"+\" * k + \"a\" * (k + 1)      # the result grows on the left\n    last = \"+a\" * k + \"a\"                # the result grows on the right\n    return [lambda: prefix_to_postfix(first), lambda: prefix_to_postfix(last)]"
     },
     {
       "t": "drill",
@@ -1248,13 +1259,14 @@
           "name": "One scan with a stack",
           "idea": "Scan from left to right. Push each operand. At an operator, pop the right operand `b` first, then the left operand `a`, and push `\"(\" + a + op + b + \")\"`. The last piece left is the answer.",
           "code": "OPS = set(\"+-*/^\")\n\ndef postfix_to_infix(s):\n    stack = []\n    for ch in s:\n        if ch in OPS:\n            b = stack.pop()\n            a = stack.pop()\n            stack.append(\"(\" + a + ch + b + \")\")\n        else:\n            stack.append(ch)\n    return stack[0]",
-          "time": "O(n)",
+          "time": "O(n²)",
           "space": "O(n)",
-          "why": "Each of the `n` characters is read once, scanning left to right, and each is pushed once and popped at most once, so there are O(n) stack steps. The stack holds at most about `n/2 + 1` pieces whose total length is O(n). Joining strings copies characters, so for a long lopsided expression the copying alone can reach O(n²); the usual quoted answer, which counts each join as one step, is O(n). Compared with rescanning, the stack always has the two finished operands sitting on top exactly when an operator needs them, so nothing is searched for twice.",
+          "why": "Each of the `n` characters is read once, scanning left to right, and each is pushed once and popped at most once, so there are only O(n) stack steps. But joining strings copies characters: in a long lopsided expression every join copies the whole result built so far, which adds up to about `n²/2` copied characters, so the worst case is O(n²). (For a balanced expression the copying is only O(n log n), and answers that count each join as one step quote O(n).) The stack holds at most about `n/2 + 1` pieces whose total length is O(n). Compared with rescanning, the stack always has the two finished operands sitting on top exactly when an operator needs them, so nothing is searched for twice and only the copying is left.",
           "test": "assert postfix_to_infix(\"a\") == \"a\"\nassert postfix_to_infix(\"ab+\") == \"(a+b)\"\nassert postfix_to_infix(\"ab+c*\") == \"((a+b)*c)\"\nassert postfix_to_infix(\"abc*+\") == \"(a+(b*c))\"\nassert postfix_to_infix(\"abc*+d-\") == \"((a+(b*c))-d)\"\nassert postfix_to_infix(\"abc^^\") == \"(a^(b^c))\"\nassert postfix_to_infix(\"ab^c^\") == \"((a^b)^c)\"\nassert postfix_to_infix(\"ab-cd/*\") == \"((a-b)*(c/d))\"\nassert postfix_to_infix(\"12-\") == \"(1-2)\""
         }
       ],
-      "takeaway": "In a left-to-right postfix scan the first value popped is the right operand; get that order right and the brackets take care of themselves."
+      "takeaway": "In a left-to-right postfix scan the first value popped is the right operand; get that order right and the brackets take care of themselves.",
+      "bench": "def bench(n):\n    \"\"\"n: length of the expression (about half of it operators)\"\"\"\n    k = n // 2\n    first = \"a\" + \"a+\" * k               # the result grows on the left\n    last = \"a\" * (k + 1) + \"+\" * k       # the result grows on the right\n    return [lambda: postfix_to_infix(first), lambda: postfix_to_infix(last)]"
     },
     {
       "t": "drill",
@@ -1278,13 +1290,14 @@
           "name": "One scan with a stack",
           "idea": "Scan from left to right. Push each operand. At an operator, pop the right operand `b` first, then the left operand `a`, and push `op + a + b`. The last piece left is the answer.",
           "code": "OPS = set(\"+-*/^\")\n\ndef postfix_to_prefix(s):\n    stack = []\n    for ch in s:\n        if ch in OPS:\n            b = stack.pop()\n            a = stack.pop()\n            stack.append(ch + a + b)\n        else:\n            stack.append(ch)\n    return stack[0]",
-          "time": "O(n)",
+          "time": "O(n²)",
           "space": "O(n)",
-          "why": "Each of the `n` characters is read once, scanning left to right, and each is pushed once and popped at most once, so there are O(n) stack steps. The stack holds at most about `n/2 + 1` pieces whose total length is O(n). Joining strings copies characters, so for a long lopsided expression the copying alone can reach O(n²); the usual quoted answer, which counts each join as one step, is O(n). Compared with rescanning, the stack always has the two finished operands sitting on top exactly when an operator needs them, so nothing is searched for twice.",
+          "why": "Each of the `n` characters is read once, scanning left to right, and each is pushed once and popped at most once, so there are only O(n) stack steps. But joining strings copies characters: in a long lopsided expression every join copies the whole result built so far, which adds up to about `n²/2` copied characters, so the worst case is O(n²). (For a balanced expression the copying is only O(n log n), and answers that count each join as one step quote O(n).) The stack holds at most about `n/2 + 1` pieces whose total length is O(n). Compared with rescanning, the stack always has the two finished operands sitting on top exactly when an operator needs them, so nothing is searched for twice and only the copying is left.",
           "test": "assert postfix_to_prefix(\"a\") == \"a\"\nassert postfix_to_prefix(\"ab+\") == \"+ab\"\nassert postfix_to_prefix(\"ab+c*\") == \"*+abc\"\nassert postfix_to_prefix(\"abc*+\") == \"+a*bc\"\nassert postfix_to_prefix(\"abc*+d-\") == \"-+a*bcd\"\nassert postfix_to_prefix(\"abc^^\") == \"^a^bc\"\nassert postfix_to_prefix(\"ab-cd/*\") == \"*-ab/cd\"\nassert postfix_to_prefix(\"12/\") == \"/12\""
         }
       ],
-      "takeaway": "Every conversion out of prefix or postfix is the same stack scan; only the scan direction, the pop order and the way the pieces are joined change."
+      "takeaway": "Every conversion out of prefix or postfix is the same stack scan; only the scan direction, the pop order and the way the pieces are joined change.",
+      "bench": "def bench(n):\n    \"\"\"n: length of the expression (about half of it operators)\"\"\"\n    k = n // 2\n    first = \"a\" + \"a+\" * k               # the result grows on the left\n    last = \"a\" * (k + 1) + \"+\" * k       # the result grows on the right\n    return [lambda: postfix_to_prefix(first), lambda: postfix_to_prefix(last)]"
     }
   ]
 }

@@ -233,7 +233,8 @@
           "test": "assert reverse_string(\"hello\") == \"olleh\"\nassert reverse_string(\"\") == \"\"\nassert reverse_string(\"a\") == \"a\"\nassert reverse_string(\"racecar\") == \"racecar\""
         }
       ],
-      "takeaway": "`s[::-1]` is the idiomatic way to reverse a string in Python."
+      "takeaway": "`s[::-1]` is the idiomatic way to reverse a string in Python.",
+      "bench": "def bench(n):\n    \"\"\"n: length of s\"\"\"\n    s = \"\".join(random.choice(\"abcdef\") for _ in range(n))\n    return lambda: reverse_string(s)"
     },
     {
       "t": "drill",
@@ -263,7 +264,8 @@
           "test": "assert is_palindrome(\"A man, a plan, a canal: Panama\")\nassert not is_palindrome(\"race a car\")\nassert is_palindrome(\"\")\nassert is_palindrome(\"a\")\nassert is_palindrome(\".,!\")\nassert not is_palindrome(\"0P\")"
         }
       ],
-      "takeaway": "Two pointers moving inwards check a palindrome without making a copy."
+      "takeaway": "Two pointers moving inwards check a palindrome without making a copy.",
+      "bench": "def bench(n):\n    \"\"\"n: length of s, a palindrome\"\"\"\n    half = \"\".join(random.choice(\"abC\") for _ in range(n // 2))\n    s = half + \"x\" * (n % 2) + half[::-1]\n    return lambda: is_palindrome(s)"
     },
     {
       "t": "drill",
@@ -293,7 +295,8 @@
           "test": "assert largest_odd(\"52\") == \"5\"\nassert largest_odd(\"4206\") == \"\"\nassert largest_odd(\"35427\") == \"35427\"\nassert largest_odd(\"\") == \"\"\nassert largest_odd(\"7\") == \"7\"\nassert largest_odd(\"10\") == \"1\""
         }
       ],
-      "takeaway": "Look for the one property that decides the answer (here, the last digit) before trying every option."
+      "takeaway": "Look for the one property that decides the answer (here, the last digit) before trying every option.",
+      "bench": "def bench(n):\n    \"\"\"n: number of digits, with no odd one or one near the end\"\"\"\n    even = \"\".join(random.choice(\"2468\") for _ in range(n))\n    odd = even[:-2] + \"72\"\n    return [lambda: largest_odd(even), lambda: largest_odd(odd)]"
     },
     {
       "t": "drill",
@@ -309,8 +312,8 @@
           "idea": "Use the first word as a guide. For each position `i`, check that every other word is long enough and has the same character there. The first failure tells you where the prefix ends.",
           "code": "def common_prefix(words):\n    if not words:\n        return \"\"\n    first = words[0]\n    for i in range(len(first)):\n        for w in words[1:]:\n            if i >= len(w) or w[i] != first[i]:\n                return first[:i]\n    return first",
           "time": "O(n * m)",
-          "space": "O(m)",
-          "why": "n is the number of words and m the length of the first word. In the worst case every character of every word is checked once. The answer is a slice of up to m characters.",
+          "space": "O(n + m)",
+          "why": "n is the number of words and m the length of the first word. In the worst case every character of every word is checked once. `words[1:]` makes a new list of n - 1 references for each column (one at a time), and the answer is a slice of up to m characters, so the space is O(n + m).",
           "test": "assert common_prefix([\"flower\", \"flow\", \"flight\"]) == \"fl\"\nassert common_prefix([\"dog\", \"racecar\", \"car\"]) == \"\"\nassert common_prefix([]) == \"\"\nassert common_prefix([\"alone\"]) == \"alone\"\nassert common_prefix([\"\", \"abc\"]) == \"\"\nassert common_prefix([\"ab\", \"ab\"]) == \"ab\""
         },
         {
@@ -323,7 +326,8 @@
           "test": "assert common_prefix([\"flower\", \"flow\", \"flight\"]) == \"fl\"\nassert common_prefix([\"dog\", \"racecar\", \"car\"]) == \"\"\nassert common_prefix([]) == \"\"\nassert common_prefix([\"alone\"]) == \"alone\"\nassert common_prefix([\"\", \"abc\"]) == \"\"\nassert common_prefix([\"abc\", \"abd\", \"ab\"]) == \"ab\""
         }
       ],
-      "takeaway": "Scan column by column and stop at the first mismatch; there is no need to look further."
+      "takeaway": "Scan column by column and stop at the first mismatch; there is no need to look further.",
+      "bench": "def bench(n, m):\n    \"\"\"n: number of words, m: length of each word, equal up to the last letter\"\"\"\n    start = \"a\" * (m - 1)\n    words = [start + random.choice(\"bcd\") for _ in range(n - 2)]\n    words += [start + \"e\", start + \"a\"]\n    return lambda: common_prefix(words)"
     },
     {
       "t": "drill",
@@ -353,7 +357,8 @@
           "test": "assert is_isomorphic(\"egg\", \"add\")\nassert not is_isomorphic(\"foo\", \"bar\")\nassert is_isomorphic(\"paper\", \"title\")\nassert not is_isomorphic(\"badc\", \"baba\")\nassert is_isomorphic(\"\", \"\")\nassert is_isomorphic(\"a\", \"z\")"
         }
       ],
-      "takeaway": "A mapping must be checked in both directions to be sure it is one to one."
+      "takeaway": "A mapping must be checked in both directions to be sure it is one to one.",
+      "bench": "def bench(n, k):\n    \"\"\"n: length of both strings, k: number of different characters\"\"\"\n    if k > n:\n        return None\n    same = (n - k) // 2\n    ids = [0] * same + list(range(k))\n    ids += [k - 1] * (n - len(ids))\n    s = \"\".join(chr(0x4E00 + i) for i in ids)\n    t = \"\".join(chr(0x4E01 + i) for i in ids)\n    return lambda: is_isomorphic(s, t)"
     },
     {
       "t": "drill",
@@ -377,13 +382,14 @@
           "name": "Search inside s + s",
           "idea": "Every rotation of `s` appears as a piece of `s + s`. So `goal` is a rotation exactly when the lengths match and `goal in s + s`.",
           "code": "def can_rotate(s, goal):\n    return len(s) == len(goal) and goal in s + s",
-          "time": "O(n^2) worst, about O(n) in practice",
+          "time": "O(n)",
           "space": "O(n)",
-          "why": "Building `s + s` is O(n). Python's substring search is very fast on real inputs, though its worst case is higher. The doubled string uses 2n characters.",
+          "why": "Building `s + s` is O(n). Since Python 3.10 the built-in substring search is linear for long strings even in the worst case; older versions could need O(n^2) on awkward inputs such as long runs of one letter. The doubled string uses 2n characters.",
           "test": "assert can_rotate(\"abcde\", \"cdeab\")\nassert not can_rotate(\"abcde\", \"abced\")\nassert can_rotate(\"\", \"\")\nassert can_rotate(\"a\", \"a\")\nassert not can_rotate(\"ab\", \"abc\")\nassert can_rotate(\"aab\", \"baa\")"
         }
       ],
-      "takeaway": "Doubling a string turns every rotation into a simple substring search."
+      "takeaway": "Doubling a string turns every rotation into a simple substring search.",
+      "bench": "def bench(n):\n    \"\"\"n: length of both strings, which almost match\"\"\"\n    s = \"a\" * n\n    goal = \"a\" * (n - 1) + \"b\"\n    return lambda: can_rotate(s, goal)"
     },
     {
       "t": "drill",
@@ -413,7 +419,8 @@
           "test": "assert is_anagram(\"listen\", \"silent\")\nassert not is_anagram(\"rat\", \"car\")\nassert is_anagram(\"\", \"\")\nassert is_anagram(\"a\", \"a\")\nassert not is_anagram(\"aab\", \"abb\")"
         }
       ],
-      "takeaway": "Counting beats sorting when you only need to know \"same characters, same amounts\"."
+      "takeaway": "Counting beats sorting when you only need to know \"same characters, same amounts\".",
+      "bench": "def bench(n, k):\n    \"\"\"n: length of both strings, k: number of different characters\"\"\"\n    if k > n:\n        return None\n    chars = [chr(0x4E00 + i % k) for i in range(n)]\n    random.shuffle(chars)\n    s = \"\".join(chars)\n    random.shuffle(chars)\n    t = \"\".join(chars)\n    return lambda: is_anagram(s, t)"
     },
     {
       "t": "drill",
@@ -443,7 +450,8 @@
           "test": "assert sort_by_freq(\"tree\") == \"eert\"\nassert sort_by_freq(\"cccaaa\") == \"aaaccc\"\nassert sort_by_freq(\"Aabb\") == \"bbAa\"\nassert sort_by_freq(\"\") == \"\"\nassert sort_by_freq(\"z\") == \"z\"\nassert sort_by_freq(\"abcabca\") == \"aaabbcc\""
         }
       ],
-      "takeaway": "A sort key that is a tuple lets you sort by one thing, then break ties by another."
+      "takeaway": "A sort key that is a tuple lets you sort by one thing, then break ties by another.",
+      "bench": "def bench(n, k):\n    \"\"\"n: length of s, k: number of different characters\"\"\"\n    if k > n:\n        return None\n    chars = [chr(0x4E00 + i % k) for i in range(n)]\n    random.shuffle(chars)\n    s = \"\".join(chars)\n    return lambda: sort_by_freq(s)"
     }
   ]
 }

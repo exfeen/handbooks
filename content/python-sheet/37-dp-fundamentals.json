@@ -1,0 +1,1220 @@
+{
+ "id": "sheet-dp",
+ "title": "Dynamic programming: 1D, 2D and grids",
+ "blurb": "Turn slow recursion into saved answers and tables: the recipe, take or skip, last-choice states, grids and two walkers.",
+ "blocks": [
+  {
+   "t": "p",
+   "x": "**Dynamic programming** (DP) means solving a problem by breaking it into smaller versions of itself, and **saving each small answer so it is never worked out twice**. That is the whole idea. It turns many searches that would take longer than a lifetime into a loop that finishes in milliseconds. This section starts from an ordinary recursive function, shows why it is slow, and fixes it in small steps. Then it uses the same steps on lines of numbers, on tables with a \"last choice\", and on grids. You should already be comfortable with recursion (a function that calls itself, with a base case that stops it) and with lists of lists."
+  },
+  {
+   "t": "h",
+   "x": "Why plain recursion repeats itself"
+  },
+  {
+   "t": "p",
+   "x": "The **Fibonacci numbers** start 0, 1 and then each one is the sum of the two before it: 0, 1, 1, 2, 3, 5, 8 and so on. Written as a recursive function the definition is three lines long. Here is what happens when you ask for `fib(5)`. Each name is one function call, and the calls it makes are drawn below it."
+  },
+  {
+   "t": "code",
+   "x": "                     fib(5)\n               /                \\\n          fib(4)                 fib(3)\n         /      \\               /      \\\n     fib(3)     fib(2)      fib(2)    fib(1)\n     /    \\     /    \\      /    \\\n fib(2) fib(1) fib(1) fib(0) fib(1) fib(0)\n /    \\\nfib(1) fib(0)",
+   "cap": "The call tree of fib(5): 15 calls for only 6 different questions."
+  },
+  {
+   "t": "p",
+   "x": "Look for repeats. `fib(3)` is worked out twice, `fib(2)` three times and `fib(1)` five times, and every repeat gives exactly the same answer as before. A small question that gets asked again and again is called an **overlapping subproblem**. Counting the calls shows how quickly it gets out of hand:"
+  },
+  {
+   "t": "code",
+   "x": "from collections import Counter\n\nasked = Counter()\n\ndef fib(n):\n    asked[n] += 1\n    if n < 2:\n        return n\n    return fib(n - 1) + fib(n - 2)\n\nfib(5)\nprint(sorted(asked.items(), reverse=True))\n\nfor n in [5, 10, 20, 25]:\n    asked.clear()\n    value = fib(n)\n    print(n, value, \"calls:\", sum(asked.values()),\n          \"different:\", len(asked))",
+   "out": "[(5, 1), (4, 1), (3, 2), (2, 3), (1, 5), (0, 3)]\n5 5 calls: 15 different: 6\n10 55 calls: 177 different: 11\n20 6765 calls: 21891 different: 21\n25 75025 calls: 242785 different: 26",
+   "cap": "How many calls are made, and how many different questions there are."
+  },
+  {
+   "t": "p",
+   "x": "`fib(25)` makes 242,785 calls to answer only 26 different questions. Each call makes up to two more and the tree is up to `n` levels deep, so the number of calls is at most `2ⁿ`: **exponential** time, `O(2ⁿ)`. (The exact growth is a little gentler, about `1.62ⁿ`, because one of the two branches is shorter. It is still hopeless for `n = 100`.) The space is only `O(n)`, because at any moment the call stack holds a single path of the tree."
+  },
+  {
+   "t": "note",
+   "k": "why",
+   "x": "All the waste comes from forgetting. The function works out `fib(3)`, returns it, and keeps no record. DP adds the record. Nothing about the logic has to change.",
+   "title": "Where the time goes"
+  },
+  {
+   "t": "h",
+   "x": "Memoisation: remember every answer"
+  },
+  {
+   "t": "p",
+   "x": "**Memoisation** means keeping a note (a **memo**) of every answer. Before doing any work, look in the memo. If the answer is there, return it. If not, work it out, write it down, and then return it. This is also called **top-down** DP, because you start from the big question and work down to the small ones. In Python there are three common ways to keep the memo."
+  },
+  {
+   "t": "code",
+   "x": "from functools import lru_cache\n\n# 1. A dictionary: works for any kind of key.\ndef fib_dict(n, memo):\n    if n < 2:\n        return n\n    if n not in memo:\n        memo[n] = fib_dict(n - 1, memo) + fib_dict(n - 2, memo)\n    return memo[n]\n\n# 2. A list: when the keys are 0, 1, 2, ..., n.\ndef fib_list(n):\n    memo = [None] * (n + 1)\n    def f(i):\n        if i < 2:\n            return i\n        if memo[i] is None:\n            memo[i] = f(i - 1) + f(i - 2)\n        return memo[i]\n    return f(n)\n\n# 3. lru_cache: Python keeps the dictionary for you.\n@lru_cache(maxsize=None)\ndef fib(n):\n    if n < 2:\n        return n\n    return fib(n - 1) + fib(n - 2)\n\nprint(fib_dict(50, {}), fib_list(50), fib(50))\nprint(fib.cache_info())",
+   "out": "12586269025 12586269025 12586269025\nCacheInfo(hits=48, misses=51, maxsize=None, currsize=51)",
+   "cap": "The same recursion with three kinds of memo."
+  },
+  {
+   "t": "p",
+   "x": "`lru_cache` is a **decorator**: a line starting with `@` above a function that wraps extra behaviour around it. This one stores every result under the arguments that produced it. `maxsize=None` tells it never to throw anything away, which is what DP needs. In the printed `cache_info`, **misses** are the questions that had to be worked out (51 of them, for 0 to 50) and **hits** are the ones answered from the memo."
+  },
+  {
+   "t": "p",
+   "x": "**Cost.** Each of the `n + 1` questions is worked out once, and working one out is a single addition plus two look-ups, so the time drops from `O(2ⁿ)` to `O(n)`. The memo holds `n + 1` answers and the recursion is up to `n` deep, so the space is `O(n)`."
+  },
+  {
+   "t": "table",
+   "head": [
+    "Memo",
+    "Good for",
+    "Watch out for"
+   ],
+   "rows": [
+    [
+     "dict",
+     "keys of any shape, or only a few of many possible keys are used",
+     "slower look-ups than a list"
+    ],
+    [
+     "list, or list of lists",
+     "keys that are small whole numbers",
+     "you must know the sizes first"
+    ],
+    [
+     "`lru_cache`",
+     "quickest to write; several arguments are fine",
+     "arguments must be hashable: numbers, strings, tuples, not lists"
+    ]
+   ]
+  },
+  {
+   "t": "note",
+   "k": "gotcha",
+   "x": "Use `None` for \"not worked out yet\", and test with `is None`. If you fill the memo with `0` or `-1` and a real answer can be `0` or `-1`, the function will think that answer is missing and work it out every time. The result is still right, but the speed is gone."
+  },
+  {
+   "t": "note",
+   "k": "tip",
+   "x": "Put the cached function **inside** the function you are asked to write, as `fib_list` does with `f`. The inner function can read the input list directly, so you never pass a list as an argument, and each new call starts with an empty memo. A cache left at the top of a file would give old answers for new input."
+  },
+  {
+   "t": "h",
+   "x": "Optimal substructure: building the best from smaller bests"
+  },
+  {
+   "t": "p",
+   "x": "Fibonacci only adds things up. Most DP problems ask for the **best** of something: the cheapest, the longest, the most. For those, saving answers is only useful if the best answer to the big problem is made out of best answers to smaller ones. That property is called **optimal substructure**."
+  },
+  {
+   "t": "p",
+   "x": "Here is an example. You walk along stops 0, 1, 2, ... and each stop has a fee. From a stop you may move forward 1 or 2 stops. Suppose the cheapest way to reach stop 5 has stop 3 just before it. Then the part that reaches stop 3 must itself be the cheapest way to reach stop 3. If there were a cheaper way, you could swap it in and the whole trip would become cheaper, which contradicts the trip being the cheapest. So this is all you need:"
+  },
+  {
+   "t": "code",
+   "x": "cheapest(i) = fee[i] + min(cheapest(i - 1), cheapest(i - 2))"
+  },
+  {
+   "t": "p",
+   "x": "A line like this, which gives an answer in terms of smaller answers, is called a **recurrence**. Finding it is the real work in DP. Everything after that is routine."
+  },
+  {
+   "t": "note",
+   "k": "gotcha",
+   "x": "Not every problem has optimal substructure. Take the **longest** route between two towns that never visits a town twice. The longest way to a middle town may already use up towns that the second half needs, so two longest halves cannot simply be joined. When the pieces interfere with each other like this, either add more information to the question you are asking, or DP is the wrong tool."
+  },
+  {
+   "t": "h",
+   "x": "Tabulation: fill a table from the bottom"
+  },
+  {
+   "t": "p",
+   "x": "Memoisation starts at the top and fills the memo in whatever order the calls happen. **Tabulation** turns that round: make a list (the **table**), put the base cases in, and use a loop to fill in each answer after the ones it needs. It is also called **bottom-up** DP. No recursion is involved, so there is no call stack to run out of. Here is the fee example both ways:"
+  },
+  {
+   "t": "code",
+   "x": "from functools import lru_cache\n\ndef cheapest_memo(fee):\n    @lru_cache(maxsize=None)\n    def f(i):\n        if i == 0:\n            return fee[0]\n        if i == 1:\n            return fee[0] + fee[1]\n        return fee[i] + min(f(i - 1), f(i - 2))\n    return f(len(fee) - 1)\n\ndef cheapest_table(fee):\n    n = len(fee)\n    best = [0] * n\n    best[0] = fee[0]\n    for i in range(1, n):\n        best[i] = fee[i] + best[i - 1]\n        if i >= 2:\n            best[i] = min(best[i], fee[i] + best[i - 2])\n    print(best)\n    return best[-1]\n\nfee = [1, 5, 2, 9, 3, 1]\nprint(cheapest_memo(fee), cheapest_table(fee))",
+   "out": "[1, 6, 3, 12, 6, 7]\n7 7",
+   "cap": "Start at stop 0 and finish at the last stop, paying the fee of each stop used."
+  },
+  {
+   "t": "table",
+   "head": [
+    "i",
+    "fee[i]",
+    "from i - 1",
+    "from i - 2",
+    "best[i]"
+   ],
+   "rows": [
+    [
+     "0",
+     "1",
+     "start",
+     "start",
+     "1"
+    ],
+    [
+     "1",
+     "5",
+     "5 + 1 = 6",
+     "none",
+     "6"
+    ],
+    [
+     "2",
+     "2",
+     "2 + 6 = 8",
+     "2 + 1 = 3",
+     "3"
+    ],
+    [
+     "3",
+     "9",
+     "9 + 3 = 12",
+     "9 + 6 = 15",
+     "12"
+    ],
+    [
+     "4",
+     "3",
+     "3 + 12 = 15",
+     "3 + 3 = 6",
+     "6"
+    ],
+    [
+     "5",
+     "1",
+     "1 + 6 = 7",
+     "1 + 12 = 13",
+     "7"
+    ]
+   ]
+  },
+  {
+   "t": "p",
+   "x": "Turning a memoised function into a table is mechanical. The argument of the function becomes the index of the table. The base cases become the cells you fill in first. Each recursive call `f(i - 1)` becomes a look-up `best[i - 1]`. The loop runs in the direction that makes every look-up already filled: here small `i` before large `i`."
+  },
+  {
+   "t": "table",
+   "head": [
+    "",
+    "Memoisation (top-down)",
+    "Tabulation (bottom-up)"
+   ],
+   "rows": [
+    [
+     "Order",
+     "works itself out",
+     "you must choose it"
+    ],
+    [
+     "Which answers",
+     "only the ones that are needed",
+     "usually all of them"
+    ],
+    [
+     "Danger",
+     "recursion too deep",
+     "reading a cell before it is filled"
+    ],
+    [
+     "Saving space",
+     "hard",
+     "easy, see the next topic"
+    ]
+   ]
+  },
+  {
+   "t": "h",
+   "x": "Space optimisation: keep only what you still need"
+  },
+  {
+   "t": "p",
+   "x": "Look at what `best[i]` reads: only `best[i - 1]` and `best[i - 2]`. Everything older is never looked at again, so there is no reason to keep it. Replace the list by two variables and slide them along. The time stays `O(n)`, and the extra space falls from `O(n)` to `O(1)`."
+  },
+  {
+   "t": "code",
+   "x": "def cheapest(fee):\n    prev2, prev1 = None, fee[0]     # best[i - 2], best[i - 1]\n    for i in range(1, len(fee)):\n        here = fee[i] + prev1\n        if prev2 is not None:\n            here = min(here, fee[i] + prev2)\n        prev2, prev1 = prev1, here  # slide along by one\n    return prev1\n\nprint(cheapest([1, 5, 2, 9, 3, 1]), cheapest([4]))",
+   "out": "7 4",
+   "cap": "The same answers with two variables."
+  },
+  {
+   "t": "p",
+   "x": "The rule of thumb is to look at how far back the recurrence reaches. One or two steps back needs one or two variables. The last `k` steps needs `k` values. The previous row of a grid needs one row. If any earlier answer might be needed, you have to keep the whole table."
+  },
+  {
+   "t": "guess",
+   "code": "a, b = 1, 1\nfor _ in range(4):\n    a = b\n    b = a + b\nprint(b)",
+   "out": "16",
+   "why": "This was meant to give Fibonacci numbers, where four more steps from 1, 1 lead to 8. But `a = b` overwrites the old `a` before it has been used, so the next line adds `b` to itself and the value simply doubles: 2, 4, 8, 16. Write both updates on one line, `a, b = b, a + b`, so that the right-hand side is worked out in full before either name changes."
+  },
+  {
+   "t": "note",
+   "k": "ask",
+   "x": "\"Can you reduce the space?\" is the standard follow-up to a DP answer. The honest trade-off is worth saying too: with only the last few values you know **how much** the best answer is, but no longer **which choices** produced it. To list the choices you keep the table and walk back through it from the end."
+  },
+  {
+   "t": "h",
+   "x": "A recipe that works every time"
+  },
+  {
+   "t": "p",
+   "x": "When a problem looks like DP, answer these five questions in order. Write the answers down in words before you write any code."
+  },
+  {
+   "t": "ul",
+   "x": [
+    "**State.** What is the smaller question, and which numbers pin it down? Say it as a full sentence, such as \"`f(i)` is the number of ways to make the total `i`\". The numbers in the brackets are the **state**.",
+    "**Choices.** Standing at that state, what can the last (or next) step be? Each choice leads to a smaller state. Combine them: add for \"how many ways\", `min` or `max` for \"the best\", `or` for \"is it possible\".",
+    "**Base case.** Which states are so small that you know the answer without any choices?",
+    "**Order.** Which states must be ready before this one? That decides the direction of the loops.",
+    "**Answer.** Which state is the answer to the original question? It is often the last cell, but sometimes it is the best, or the sum, of many cells."
+   ],
+   "ord": true
+  },
+  {
+   "t": "p",
+   "x": "Let us use it. In how many ways can you write `n` as a sum of 1s, 3s and 4s, where the order matters? For `n = 4` there are four: 1+1+1+1, 1+3, 3+1 and 4."
+  },
+  {
+   "t": "ul",
+   "x": [
+    "State: `f(i)` is the number of ordered sums that make `i`.",
+    "Choices: the last number is 1, 3 or 4, which leaves `i - 1`, `i - 3` or `i - 4` to be made by the numbers before it. Different last numbers give different sums, so nothing is counted twice: `f(i) = f(i - 1) + f(i - 3) + f(i - 4)`.",
+    "Base case: `f(0) = 1`. There is exactly one way to make nothing: write nothing. A negative total has 0 ways.",
+    "Order: `f(i)` needs smaller totals, so go from 1 up to `n`.",
+    "Answer: `f(n)`."
+   ]
+  },
+  {
+   "t": "code",
+   "x": "def ways_plain(i):\n    if i < 0:\n        return 0\n    if i == 0:\n        return 1\n    return (ways_plain(i - 1) + ways_plain(i - 3)\n            + ways_plain(i - 4))\n\ndef ways_table(n):\n    f = [0] * (n + 1)\n    f[0] = 1\n    for i in range(1, n + 1):\n        for last in (1, 3, 4):\n            if last <= i:\n                f[i] += f[i - last]\n    return f\n\nprint(ways_plain(6))\nprint(ways_table(6))",
+   "out": "9\n[1, 1, 1, 2, 4, 6, 9]",
+   "cap": "Write the plain recursion first, then turn it into a table."
+  },
+  {
+   "t": "p",
+   "x": "The first few table entries, worked by hand: `f(1) = f(0) = 1`, `f(2) = f(1) = 1`, `f(3) = f(2) + f(0) = 2`, `f(4) = f(3) + f(1) + f(0) = 4`."
+  },
+  {
+   "t": "note",
+   "k": "tip",
+   "x": "Always write the plain recursion first, even if you throw it away. It is the easiest version to get right, it tells you the state, and it makes a perfect checker: run it and the fast version on small inputs and compare. Every problem below follows the same path: plain recursion, then saved answers, then less space."
+  },
+  {
+   "t": "note",
+   "k": "gotcha",
+   "x": "For counting problems the base case is nearly always 1, not 0. \"Nothing left to do\" is one finished way. With `f(0) = 0` every total in the table would be 0."
+  },
+  {
+   "t": "h",
+   "x": "How to recognise a DP problem"
+  },
+  {
+   "t": "p",
+   "x": "No single word gives DP away, but these signs together are strong:"
+  },
+  {
+   "t": "ul",
+   "x": [
+    "The question asks for a **number**: how many ways, the largest or smallest total, or whether something is possible. If it asks you to list every solution, that is backtracking, because the list itself is exponentially long.",
+    "You make a **series of choices**, and each one changes what is left.",
+    "What is left depends only on a **small summary** (where you are, how much remains, what you did last), not on the whole history. The summary is your state.",
+    "Plain recursion would reach the same summary in many different ways."
+   ]
+  },
+  {
+   "t": "p",
+   "x": "The main rival is a **greedy** method, which takes whatever looks best right now and never reconsiders. Greedy is faster when it works, so check whether it does. Below, you start at the top-left of a grid and move only right or down to the bottom-right, adding up the numbers on the way. Greedy steps to the cheaper neighbour each time."
+  },
+  {
+   "t": "code",
+   "x": "from functools import lru_cache\n\ngrid = [[1, 2, 9],\n        [5, 9, 9],\n        [1, 1, 1]]\nR, C = 3, 3\n\ndef greedy():\n    r = c = 0\n    total = grid[0][0]\n    while (r, c) != (R - 1, C - 1):\n        moves = []\n        if r + 1 < R:\n            moves.append((grid[r + 1][c], r + 1, c))\n        if c + 1 < C:\n            moves.append((grid[r][c + 1], r, c + 1))\n        cost, r, c = min(moves)\n        total += cost\n    return total\n\ndef best():\n    @lru_cache(maxsize=None)\n    def f(r, c):\n        if r == 0 and c == 0:\n            return grid[0][0]\n        if r < 0 or c < 0:\n            return float(\"inf\")     # outside: never the best\n        return grid[r][c] + min(f(r - 1, c), f(r, c - 1))\n    return f(R - 1, C - 1)\n\nprint(\"greedy\", greedy(), \"best\", best())",
+   "out": "greedy 22 best 9",
+   "cap": "The tempting 2 leads greedy into the expensive corner."
+  },
+  {
+   "t": "p",
+   "x": "Greedy takes the 2 because it is smaller than the 5, and then has to pay 9 twice. The best route pays 5 early and walks along the row of 1s. If you can find one small counterexample like this, greedy is out and DP is the safe choice. Outside the grid the function returns infinity, so `min` never picks a route that leaves the grid."
+  },
+  {
+   "t": "h",
+   "x": "Working out the time and space"
+  },
+  {
+   "t": "p",
+   "x": "The cost of a DP solution needs no clever maths. Each state is worked out once, so:"
+  },
+  {
+   "t": "code",
+   "x": "time  = number of states  x  work for one state\nspace = number of states you keep  +  recursion depth, if any"
+  },
+  {
+   "t": "p",
+   "x": "Work for one state means the number of choices you compare, counting each recursive call as a look-up. The calls inside it are not added again, because their cost is already counted under their own states."
+  },
+  {
+   "t": "table",
+   "head": [
+    "Problem",
+    "State",
+    "States",
+    "Work each",
+    "Time"
+   ],
+   "rows": [
+    [
+     "Fibonacci",
+     "`i`",
+     "n",
+     "2 look-ups",
+     "O(n)"
+    ],
+    [
+     "Reach `i` from any of the last `k` stops",
+     "`i`",
+     "n",
+     "up to k",
+     "O(n·k)"
+    ],
+    [
+     "Cheapest path in a grid, right and down",
+     "`r, c`",
+     "R·C",
+     "2",
+     "O(R·C)"
+    ],
+    [
+     "Day and last activity, 3 activities",
+     "`day, last`",
+     "n·3",
+     "3",
+     "O(9n) = O(n)"
+    ],
+    [
+     "Two walkers on a grid",
+     "`r, c1, c2`",
+     "R·C·C",
+     "9",
+     "O(R·C²)"
+    ]
+   ]
+  },
+  {
+   "t": "p",
+   "x": "For the plain recursion without a memo, use the call tree instead: `b` choices at each step and `d` steps give up to `b` to the power `d` calls. That is why a grid with `R` rows and 3 choices per row costs about `3^R`, and why the memo matters."
+  },
+  {
+   "t": "code",
+   "x": "calls = 0\n\ndef plain(r, c):\n    global calls\n    calls += 1\n    if r == 0 and c == 0:\n        return 1\n    if r < 0 or c < 0:\n        return 0\n    return plain(r - 1, c) + plain(r, c - 1)\n\nfor size in [2, 4, 6, 8, 10]:\n    calls = 0\n    routes = plain(size - 1, size - 1)\n    print(size, \"x\", size, \"routes\", routes,\n          \"calls\", calls, \"cells\", size * size)",
+   "out": "2 x 2 routes 2 calls 7 cells 4\n4 x 4 routes 20 calls 99 cells 16\n6 x 6 routes 252 calls 1343 cells 36\n8 x 8 routes 3432 calls 18875 cells 64\n10 x 10 routes 48620 calls 272271 cells 100",
+   "cap": "Counting routes through a grid: calls made against cells that exist."
+  },
+  {
+   "t": "p",
+   "x": "A 10 by 10 grid has 100 cells, but the plain version makes 272,271 calls. With a memo it would do the work for each cell once."
+  },
+  {
+   "t": "note",
+   "k": "perf",
+   "x": "Counting answers can be enormous. Python's whole numbers never overflow, but adding two numbers with hundreds of digits does take longer than adding two small ones. The usual habit, followed here, is to count one addition as one step. Some problems avoid the question by asking for the count modulo 1,000,000,007."
+  },
+  {
+   "t": "h",
+   "x": "Recursion depth in Python"
+  },
+  {
+   "t": "p",
+   "x": "Memoised code has one practical weakness in Python. Every call that is still waiting sits on the **call stack**, and Python stops with a `RecursionError` when about 1,000 calls are waiting at once. The memo does not help, because the first trip down to the base case happens before anything has been saved."
+  },
+  {
+   "t": "code",
+   "x": "from functools import lru_cache\n\n@lru_cache(maxsize=None)\ndef count_down(n):\n    if n == 0:\n        return 0\n    return 1 + count_down(n - 1)\n\nprint(count_down(500))\ntry:\n    print(count_down(5000))\nexcept RecursionError as error:\n    print(type(error).__name__)\n\n# Ask for the small ones first: no call goes deep.\nfor i in range(5001):\n    count_down(i)\nprint(count_down(5000))",
+   "out": "500\nRecursionError\n5000",
+   "cap": "A depth of 500 is fine, 5,000 is not, unless the small answers are saved first."
+  },
+  {
+   "t": "p",
+   "x": "Before you choose memoisation, ask how deep the recursion goes. For a list it is usually `n`. For a grid where you move down and right it is `R + C`. If that could pass a few hundred, write a table. You can raise the limit with `sys.setrecursionlimit(...)`, but the computer's own stack is limited too, so a very deep recursion can still fail or even crash Python. A loop has no such problem."
+  },
+  {
+   "t": "note",
+   "k": "ask",
+   "x": "A good answer to \"memoisation or tabulation?\" is: same time complexity; memoisation is quicker to write and skips states it never needs; tabulation has no recursion limit, runs a bit faster, and makes it easy to save space."
+  },
+  {
+   "t": "h",
+   "x": "Take or skip"
+  },
+  {
+   "t": "p",
+   "x": "A very common pattern on a list: go through the items, and for each one either **take** it or **skip** it. Taking an item has a reward and also a rule about what you may no longer take. Example: each day offers some points. If you work on a day you must rest for the next **two** days. What is the most you can earn?"
+  },
+  {
+   "t": "p",
+   "x": "Let `f(i)` be the best total using days `0` to `i`. Look at the last day:"
+  },
+  {
+   "t": "ul",
+   "x": [
+    "**Skip** day `i`: you are left with the best of the days before it, `f(i - 1)`.",
+    "**Take** day `i`: you earn `points[i]`, and days `i - 1` and `i - 2` are ruled out, so add `f(i - 3)`."
+   ]
+  },
+  {
+   "t": "p",
+   "x": "The answer is the larger of the two. Skipping and taking cover every possibility, so nothing is missed. For `i < 0` there are no days, so the total is 0."
+  },
+  {
+   "t": "code",
+   "x": "def most_points(points):\n    f = []\n    for i, gain in enumerate(points):\n        skip = f[i - 1] if i >= 1 else 0\n        take = gain + (f[i - 3] if i >= 3 else 0)\n        f.append(max(skip, take))\n    print(f)\n    return f[-1]\n\nmost_points([4, 9, 3, 6, 8, 5])",
+   "out": "[4, 9, 9, 10, 17, 17]"
+  },
+  {
+   "t": "table",
+   "head": [
+    "i",
+    "points",
+    "skip: f(i - 1)",
+    "take: points + f(i - 3)",
+    "f(i)"
+   ],
+   "rows": [
+    [
+     "0",
+     "4",
+     "0",
+     "4 + 0 = 4",
+     "4"
+    ],
+    [
+     "1",
+     "9",
+     "4",
+     "9 + 0 = 9",
+     "9"
+    ],
+    [
+     "2",
+     "3",
+     "9",
+     "3 + 0 = 3",
+     "9"
+    ],
+    [
+     "3",
+     "6",
+     "9",
+     "6 + 4 = 10",
+     "10"
+    ],
+    [
+     "4",
+     "8",
+     "10",
+     "8 + 9 = 17",
+     "17"
+    ],
+    [
+     "5",
+     "5",
+     "17",
+     "5 + 9 = 14",
+     "17"
+    ]
+   ]
+  },
+  {
+   "t": "note",
+   "k": "gotcha",
+   "x": "`f[i - 3]` with `i = 2` is `f[-1]`, and Python does not complain: a negative index counts from the end of the list, so this reads the last item. You get a wrong number instead of an error. Guard every look-back, as the code does with `if i >= 3`."
+  },
+  {
+   "t": "p",
+   "x": "**When the list is a circle**, the first and last items are neighbours, and the recurrence no longer has a clear start. The way out is to notice that the two ends can never both be taken. So at least one of them is skipped, and there are only two cases: solve the line **without the last item**, solve the line **without the first item**, and return the better of the two. Each case is an ordinary straight line. A list with one item needs its own check, because removing \"the first\" and \"the last\" would leave nothing both times."
+  },
+  {
+   "t": "h",
+   "x": "States with a last choice"
+  },
+  {
+   "t": "p",
+   "x": "Sometimes knowing the position is not enough. Suppose you paint a row of houses red, blue or green. Each house has its own price for each colour, and **neighbours must have different colours**. What is the lowest total cost?"
+  },
+  {
+   "t": "p",
+   "x": "Try `f(i)` = the cheapest way to paint houses `0` to `i`. When you move to house `i + 1` you get stuck: you may not repeat the colour of house `i`, but `f(i)` does not say which colour that was. The state has lost a fact that the future needs. The cure is always the same: **add the missing fact to the state**. Let `f(i, colour)` be the cheapest way to paint houses `0` to `i` with house `i` painted in `colour`."
+  },
+  {
+   "t": "code",
+   "x": "f(i, red)   = cost[i][red]   + min(f(i-1, blue), f(i-1, green))\nf(i, blue)  = cost[i][blue]  + min(f(i-1, red),  f(i-1, green))\nf(i, green) = cost[i][green] + min(f(i-1, red),  f(i-1, blue))"
+  },
+  {
+   "t": "p",
+   "x": "This is a **2D DP**: the state has two numbers, so the table has rows (houses) and columns (colours). The last house may be any colour, so the answer is the smallest value in the last row."
+  },
+  {
+   "t": "code",
+   "x": "def paint(cost):\n    best = [cost[0][:]]             # house 0: just its price\n    for i in range(1, len(cost)):\n        row = []\n        for colour in range(3):\n            before = min(best[i - 1][c] for c in range(3)\n                         if c != colour)\n            row.append(cost[i][colour] + before)\n        best.append(row)\n    for row in best:\n        print(row)\n    return min(best[-1])\n\nprint(paint([[1, 2, 9],\n             [1, 9, 10],\n             [5, 4, 6]]))",
+   "out": "[1, 2, 9]\n[3, 10, 11]\n[15, 7, 9]\n7",
+   "cap": "Columns are red, blue and green."
+  },
+  {
+   "t": "p",
+   "x": "Picking the cheapest allowed colour house by house would pay 1 for the first house, be forced to pay 9 for the second, and end at 15. The table keeps all three options alive, sees that paying 2 for a blue first house is worth it, and finds 7. There are `n·3` states with 2 look-ups each, so the time is `O(n)` for a fixed number of colours. Each row reads only the row before it, so three numbers are enough space."
+  },
+  {
+   "t": "note",
+   "k": "tip",
+   "x": "When you are stuck on a recurrence, finish this sentence: \"I could decide this step if only I knew ...\". Whatever fills the gap belongs in the state."
+  },
+  {
+   "t": "h",
+   "x": "DP on grids"
+  },
+  {
+   "t": "p",
+   "x": "In the simplest grid problems you go from the top-left cell to the bottom-right cell, moving only **right** or **down**. So you can only arrive at a cell from the cell **above** it or the cell to its **left**. That gives the recurrence straight away. Write `R` for the number of rows and `C` for the number of columns."
+  },
+  {
+   "t": "code",
+   "x": "                 above (r-1, c)\n                       |\n                       v\nleft (r, c-1)  -->  cell (r, c)\n\nnumber of routes:\n    ways[r][c] = ways[r-1][c] + ways[r][c-1]\ncheapest route:\n    cost[r][c] = grid[r][c] + min(cost[r-1][c], cost[r][c-1])"
+  },
+  {
+   "t": "p",
+   "x": "Rows from top to bottom and columns from left to right is a safe order, because the cell above and the cell to the left are then always filled first. The top row has nothing above it and the left column has nothing to its left, so those edges need care. Here is the cheapest route for the grid from the greedy example:"
+  },
+  {
+   "t": "code",
+   "x": "def cheapest_route(grid):\n    R, C = len(grid), len(grid[0])\n    cost = [[0] * C for _ in range(R)]\n    for r in range(R):\n        for c in range(C):\n            if r == 0 and c == 0:\n                cost[r][c] = grid[r][c]\n                continue\n            above = cost[r - 1][c] if r > 0 else float(\"inf\")\n            left = cost[r][c - 1] if c > 0 else float(\"inf\")\n            cost[r][c] = grid[r][c] + min(above, left)\n    for row in cost:\n        print(row)\n    return cost[-1][-1]\n\nprint(cheapest_route([[1, 2, 9],\n                      [5, 9, 9],\n                      [1, 1, 1]]))",
+   "out": "[1, 3, 12]\n[6, 12, 21]\n[7, 8, 9]\n9",
+   "cap": "Each cell holds the cheapest total for reaching it."
+  },
+  {
+   "t": "p",
+   "x": "**Obstacles** fit in easily. A blocked cell cannot be on any route, so its count is simply 0 (or its cost is infinity), and the recurrence does the rest. In the picture below, `#` is blocked. The cells to its right and below it receive nothing from it."
+  },
+  {
+   "t": "code",
+   "x": "grid          number of routes to each cell\n. . .         1  1  1\n. # .         1  0  1\n. . .         1  1  2",
+   "cap": "Only two routes avoid the middle: round the top and round the bottom."
+  },
+  {
+   "t": "p",
+   "x": "Be careful with the top row and left column when there are obstacles. It is tempting to fill them all with 1, but every cell **after** an obstacle in the top row is unreachable and must be 0. If each cell is computed as \"above plus left\", with missing neighbours counted as 0, this comes out right by itself."
+  },
+  {
+   "t": "guess",
+   "code": "rows = [[0] * 3] * 2\nrows[0][1] = 5\nprint(rows)",
+   "out": "[[0, 5, 0], [0, 5, 0]]",
+   "why": "`[[0] * 3] * 2` does not make two rows. It makes one row and puts it in the list twice, so a change to one \"row\" shows up in both. For a DP table this ruins every answer in a way that is hard to spot. Make a new row each time: `[[0] * 3 for _ in range(2)]`."
+  },
+  {
+   "t": "h",
+   "x": "Starting or finishing anywhere"
+  },
+  {
+   "t": "p",
+   "x": "Some grid problems let you start at **any** cell of the top row, or stop at **any** cell of the bottom row. You do not need to run the DP once per start. One pass handles all of them:"
+  },
+  {
+   "t": "ul",
+   "x": [
+    "**Any start:** every cell of the top row is a base case. Fill the whole first row with its own values.",
+    "**Any finish:** the answer is the best value in the whole last row, not one particular cell.",
+    "**Fixed start, any finish:** you can also turn the question round. Let `f(r, c)` be the best total **from** this cell down to the bottom. Then the last row is the base case, you fill the rows upwards, and the answer is the single value at the start."
+   ]
+  },
+  {
+   "t": "p",
+   "x": "Example: start anywhere in the top row, and at each step move straight down or down one place to the right. Collect as much as possible."
+  },
+  {
+   "t": "code",
+   "x": "def most_collected(grid):\n    best = grid[0][:]                   # start anywhere\n    for r in range(1, len(grid)):\n        row = []\n        for c in range(len(best)):\n            came_from = best[c]             # straight down\n            if c > 0:\n                came_from = max(came_from, best[c - 1])\n            row.append(grid[r][c] + came_from)\n        best = row\n        print(best)\n    return max(best)                    # finish anywhere\n\nprint(most_collected([[3, 1, 2],\n                      [1, 8, 1],\n                      [2, 1, 4]]))",
+   "out": "[4, 11, 3]\n[6, 12, 15]\n15",
+   "cap": "The winning route is 3, 8, 4."
+  },
+  {
+   "t": "p",
+   "x": "Turning the direction round often removes the awkward edges. In a triangle where row `r` has `r + 1` numbers, a cell above the bottom row always has two cells below it but may be missing one above it. Working upwards from the bottom row means no edge checks at all."
+  },
+  {
+   "t": "h",
+   "x": "Rolling rows: grids in one row of memory"
+  },
+  {
+   "t": "p",
+   "x": "The last example kept only the previous row, because no cell ever looks further back. Those are **rolling rows**: build the new row from the old one, then let the new row become the old one. The space falls from `O(R·C)` to `O(C)`."
+  },
+  {
+   "t": "p",
+   "x": "You can often go further and update a **single** row in place. For \"above plus left\", go from left to right. At the moment you reach column `c`, `row[c]` still holds the value from the row above, and `row[c - 1]` has already been updated, so it is the value to the left. Both are exactly what you need:"
+  },
+  {
+   "t": "code",
+   "x": "def routes(R, C):\n    row = [1] * C                  # top row: one way each\n    print(row)\n    for r in range(1, R):\n        for c in range(1, C):\n            row[c] += row[c - 1]   # above + left\n        print(row)\n    return row[-1]\n\nprint(routes(3, 4))",
+   "out": "[1, 1, 1, 1]\n[1, 2, 3, 4]\n[1, 3, 6, 10]\n10",
+   "cap": "One list, updated in place, gives every row of the table in turn."
+  },
+  {
+   "t": "note",
+   "k": "gotcha",
+   "x": "In-place updating only works if you have not overwritten something you still need. If a cell needs the value **above and to the left**, `row[c - 1]` is already the new one when you go from left to right. Save the old value in a variable before overwriting it, or use two rows. When in doubt, two rows is the safe choice, with the same `O(C)` space."
+  },
+  {
+   "t": "h",
+   "x": "When every cell is an ending"
+  },
+  {
+   "t": "p",
+   "x": "In some problems the thing you are looking for can end anywhere in the grid. Then let the state be \"the best one **whose bottom-right corner is exactly this cell**\", and combine all the cells at the end. Squares made only of 1s are the classic example. Let `side(r, c)` be the side length of the largest all-ones square with its bottom-right corner at `(r, c)`. If the cell is 0, the side is 0. Otherwise:"
+  },
+  {
+   "t": "code",
+   "x": "side(r, c) = 1 + min(side(r-1, c), side(r, c-1), side(r-1, c-1))\n                        above         left        diagonal\n\nA 3 x 3 square ending at X needs three 2 x 2 squares\nending at its three neighbours:\n\na a .      . a a      . . .\na a .      . a a      a a .\n. . X      . . X      a a X\ndiagonal    above      left"
+  },
+  {
+   "t": "p",
+   "x": "The smallest of the three neighbours is the limit. If all three have side at least 2, their 2 by 2 squares together with the corner `X` cover the whole 3 by 3 square, so side 3 is possible. If one of them only manages 1, there is a 0 somewhere close enough to spoil the 3 by 3."
+  },
+  {
+   "t": "code",
+   "x": "def sides(grid):\n    R, C = len(grid), len(grid[0])\n    side = [[0] * C for _ in range(R)]\n    for r in range(R):\n        for c in range(C):\n            if grid[r][c] == 0:\n                continue\n            if r == 0 or c == 0:\n                side[r][c] = 1        # edge: no room for more\n            else:\n                side[r][c] = 1 + min(side[r - 1][c],\n                                     side[r][c - 1],\n                                     side[r - 1][c - 1])\n    return side\n\ntable = sides([[1, 1, 1],\n               [1, 1, 1],\n               [0, 1, 1]])\nfor row in table:\n    print(row)\nprint(\"largest side:\", max(max(row) for row in table))",
+   "out": "[1, 1, 1]\n[1, 2, 2]\n[0, 1, 2]\nlargest side: 2"
+  },
+  {
+   "t": "p",
+   "x": "The same table answers more than one question. The maximum is the side of the largest square. A cell with side 2 is the bottom-right corner of two squares, one of side 1 and one of side 2. In general a cell with side `s` is the corner of exactly `s` squares, which is worth remembering for counting."
+  },
+  {
+   "t": "h",
+   "x": "Two walkers at once"
+  },
+  {
+   "t": "p",
+   "x": "Suppose two people walk down the same grid, both collecting numbers, and a cell that both of them visit is **counted only once**. The obvious plan is to find the best route for the first, remove what they collected, and then find the best route for the second. It does not work, because the best route for one can spoil the pair. In the grid below the left walker starts at the top-left and steps down or down-right. The right walker starts at the top-right and steps down or down-left."
+  },
+  {
+   "t": "code",
+   "x": "from functools import lru_cache\n\ngrid = [[1, 0, 3],\n        [5, 6, 5],\n        [3, 0, 3]]\nR, C = 3, 3\n\ndef one_at_a_time():\n    left = grid[0][0] + grid[1][1] + grid[2][2]   # 1 + 6 + 3\n    right = grid[0][2] + grid[1][2]               # 3 + 5 (+ 0)\n    return left + right\n\ndef together():\n    @lru_cache(maxsize=None)\n    def f(r, a, b):\n        # best total from row r down, walkers in columns a, b\n        here = grid[r][a]\n        if a != b:\n            here += grid[r][b]\n        if r == R - 1:\n            return here\n        best = 0\n        for na in (a, a + 1):\n            for nb in (b, b - 1):\n                if na < C and nb >= 0:\n                    best = max(best, f(r + 1, na, nb))\n        return here + best\n    return f(0, 0, C - 1)\n\nprint(one_at_a_time(), together())",
+   "out": "18 20",
+   "cap": "The left walker's own best route is 1, 6, 3. The best pair simply walks straight down both sides."
+  },
+  {
+   "t": "p",
+   "x": "The fix is to move both walkers **at the same time**, one row per step. Since they are always in the same row, the state is `(r, a, b)`: the row and the two columns. At each step, try every pair of moves. With 2 moves each that is 4 pairs, and with 3 moves each it is 9. Being in the same row also makes the shared cell easy: they can only meet if `a == b`, and then you add the number once."
+  },
+  {
+   "t": "p",
+   "x": "**Cost.** There are `R·C·C` states and a fixed number of pairs to try, so the time is `O(R·C²)`. Row `r` only needs row `r + 1`, so a table can keep two layers of `C` by `C` numbers, which is `O(C²)` space. Plain recursion with 9 pairs per row would make about `9^R` calls, which is already hopeless for 12 rows."
+  },
+  {
+   "t": "note",
+   "k": "tip",
+   "x": "Whenever two things move through the same data and affect each other, put both positions in **one** state and move them in step. The same trick works for two people crossing a grid, or for one person going there and back, because a return trip walked backwards is a second walker."
+  },
+  {
+   "t": "p",
+   "x": "That is everything the problems need. For each one, say the state as a sentence, write the plain recursion, save the answers, and then ask what you can stop keeping."
+  },
+  {
+   "t": "drill",
+   "lvl": "beginner",
+   "title": "Climbing stairs",
+   "tag": "counting, 1d",
+   "stmt": "Write `climb_stairs(n)` that returns the number of different ways to climb a staircase of `n` steps when each move goes up 1 or 2 steps. The order of the moves matters, so 1 then 2 is different from 2 then 1. `n >= 0`, and there is exactly one way to climb 0 steps: do nothing.",
+   "ex": "n = 2  ->  2   (1+1, 2)\nn = 3  ->  3   (1+1+1, 1+2, 2+1)\nn = 5  ->  8",
+   "hint": "Stand on the top step and look back. Which steps could you have been on just before the last move?",
+   "approaches": [
+    {
+     "name": "Plain recursion",
+     "idea": "Let `f(i)` be the number of ways to reach step `i`. The last move came from step `i - 1` or from step `i - 2`. These two groups share no route and cover every route, so add them.",
+     "code": "def climb_stairs(n):\n    if n <= 1:\n        return 1        # one way: nothing, or a single step\n    return climb_stairs(n - 1) + climb_stairs(n - 2)",
+     "time": "O(2ⁿ)",
+     "space": "O(n)",
+     "why": "Each call makes two more and the call tree is up to `n` levels deep, so there are at most about `2ⁿ` calls (the exact growth is close to `1.62ⁿ`). The call stack holds one path of that tree, at most `n` calls.",
+     "test": "assert climb_stairs(2) == 2\nassert climb_stairs(3) == 3\nassert climb_stairs(5) == 8\nassert climb_stairs(0) == 1\nassert climb_stairs(1) == 1\nassert climb_stairs(4) == 5\nassert climb_stairs(10) == 89\nassert climb_stairs(20) == 10946\n\nfrom itertools import product\n\ndef _brute(n):\n    total = 0\n    for length in range(n + 1):\n        for moves in product((1, 2), repeat=length):\n            total += sum(moves) == n\n    return total\n\nfor _n in range(11):\n    assert climb_stairs(_n) == _brute(_n)"
+    },
+    {
+     "name": "Memoised recursion",
+     "idea": "The plain version asks for the same step again and again. Keep each answer in a list the first time, and return it from there afterwards.",
+     "code": "def climb_stairs(n):\n    memo = [None] * (n + 1)\n\n    def f(i):\n        if i <= 1:\n            return 1\n        if memo[i] is None:\n            memo[i] = f(i - 1) + f(i - 2)\n        return memo[i]\n\n    return f(n)",
+     "time": "O(n)",
+     "space": "O(n)",
+     "why": "There are `n + 1` different questions and each is worked out once with one addition, so the time falls from exponential to `O(n)`. The memo has `n + 1` places and the recursion still goes `n` deep, so the space is `O(n)`.",
+     "test": "assert climb_stairs(2) == 2\nassert climb_stairs(3) == 3\nassert climb_stairs(5) == 8\nassert climb_stairs(0) == 1\nassert climb_stairs(1) == 1\nassert climb_stairs(4) == 5\nassert climb_stairs(10) == 89\nassert climb_stairs(20) == 10946\n\nfrom itertools import product\n\ndef _brute(n):\n    total = 0\n    for length in range(n + 1):\n        for moves in product((1, 2), repeat=length):\n            total += sum(moves) == n\n    return total\n\nfor _n in range(11):\n    assert climb_stairs(_n) == _brute(_n)"
+    },
+    {
+     "name": "Table from the bottom",
+     "idea": "Fill the answers in order, from step 0 upwards. When you reach step `i`, the two answers it needs are already there, so no recursion is needed.",
+     "code": "def climb_stairs(n):\n    ways = [1] * (n + 1)      # steps 0 and 1 have one way\n    for i in range(2, n + 1):\n        ways[i] = ways[i - 1] + ways[i - 2]\n    return ways[n]",
+     "time": "O(n)",
+     "space": "O(n)",
+     "why": "One loop with one addition per step is `O(n)`. The table has `n + 1` entries. Compared with the memo there is no call stack, so a large `n` cannot cause a `RecursionError`.",
+     "test": "assert climb_stairs(2) == 2\nassert climb_stairs(3) == 3\nassert climb_stairs(5) == 8\nassert climb_stairs(0) == 1\nassert climb_stairs(1) == 1\nassert climb_stairs(4) == 5\nassert climb_stairs(10) == 89\nassert climb_stairs(20) == 10946\n\nfrom itertools import product\n\ndef _brute(n):\n    total = 0\n    for length in range(n + 1):\n        for moves in product((1, 2), repeat=length):\n            total += sum(moves) == n\n    return total\n\nfor _n in range(11):\n    assert climb_stairs(_n) == _brute(_n)"
+    },
+    {
+     "name": "Two variables",
+     "idea": "Each step only reads the two answers before it. Keep those two and slide them along.",
+     "code": "def climb_stairs(n):\n    before, here = 1, 1       # ways for steps 0 and 1\n    for _ in range(n - 1):\n        before, here = here, before + here\n    return here",
+     "time": "O(n)",
+     "space": "O(1)",
+     "why": "The loop runs `n - 1` times with one addition each: `O(n)`. Only two numbers are kept instead of a whole table, so the extra space is `O(1)`. As usual, one addition counts as one step and one number as one unit of space, although the count itself gets long for a very large `n`. (Doubling formulas for Fibonacci numbers can get there in `O(log n)` multiplications, but this is the answer people expect.)",
+     "test": "assert climb_stairs(2) == 2\nassert climb_stairs(3) == 3\nassert climb_stairs(5) == 8\nassert climb_stairs(0) == 1\nassert climb_stairs(1) == 1\nassert climb_stairs(4) == 5\nassert climb_stairs(10) == 89\nassert climb_stairs(20) == 10946\n\nfrom itertools import product\n\ndef _brute(n):\n    total = 0\n    for length in range(n + 1):\n        for moves in product((1, 2), repeat=length):\n            total += sum(moves) == n\n    return total\n\nfor _n in range(11):\n    assert climb_stairs(_n) == _brute(_n)"
+    }
+   ],
+   "takeaway": "To count ways, split them by the last move and add up the counts of what comes before it.",
+   "bench": "def bench(n):\n    \"\"\"n: number of steps in the staircase\"\"\"\n    return lambda: climb_stairs(n)"
+  },
+  {
+   "t": "drill",
+   "lvl": "easy",
+   "title": "Frog jump",
+   "tag": "min cost, 1d",
+   "stmt": "A frog stands on stone 0 and wants to reach the last stone. From stone `i` it can jump to stone `i + 1` or stone `i + 2`. A jump from `i` to `j` costs `|heights[i] - heights[j]|`, the difference in height without its sign. Write `frog_jump(heights)` that returns the lowest total cost to reach the last stone. `heights` is a list of `n >= 1` whole numbers. With one stone the cost is 0.",
+   "ex": "heights = [10, 20, 30, 10]  ->  20   (0 to 1, then 1 to 3)\nheights = [30, 10, 60, 10, 60, 50]  ->  40\nheights = [7]  ->  0",
+   "hint": "The last jump into stone `i` starts from one of two stones. If you knew the cheapest cost of reaching each of those, what would stone `i` cost?",
+   "approaches": [
+    {
+     "name": "Plain recursion",
+     "idea": "Let `f(i)` be the lowest cost to reach stone `i`. The last jump came from `i - 1` or `i - 2`. Try both and keep the cheaper.",
+     "code": "def frog_jump(heights):\n    def f(i):\n        if i == 0:\n            return 0\n        best = f(i - 1) + abs(heights[i] - heights[i - 1])\n        if i >= 2:\n            two = f(i - 2) + abs(heights[i] - heights[i - 2])\n            best = min(best, two)\n        return best\n\n    return f(len(heights) - 1)",
+     "time": "O(2ⁿ)",
+     "space": "O(n)",
+     "why": "Up to two calls per stone and up to `n` levels gives at most about `2ⁿ` calls. The stack is at most `n` calls deep.",
+     "test": "assert frog_jump([10, 20, 30, 10]) == 20\nassert frog_jump([30, 10, 60, 10, 60, 50]) == 40\nassert frog_jump([7]) == 0\nassert frog_jump([5, 9]) == 4\nassert frog_jump([4, 4, 4, 4]) == 0\nassert frog_jump([1, 100, 1]) == 0\nassert frog_jump([0, 5, 10, 15, 20]) == 20\nassert frog_jump([-3, 4, -2]) == 1\n\nimport random\nfrom itertools import combinations\n\ndef _brute(h):\n    n = len(h)\n    best = float(\"inf\")\n    for size in range(n):\n        for mid in combinations(range(1, n - 1), min(size, max(n - 2, 0))):\n            path = [0, *mid, n - 1] if n > 1 else [0]\n            if all(b - a <= 2 for a, b in zip(path, path[1:])):\n                best = min(best, sum(abs(h[a] - h[b])\n                                     for a, b in zip(path, path[1:])))\n    return best\n\n_rng = random.Random(1)\nfor _ in range(80):\n    _h = [_rng.randint(0, 20) for _ in range(_rng.randint(1, 9))]\n    assert frog_jump(_h) == _brute(_h), _h\nfor _n in (16, 18):\n    assert frog_jump(list(range(_n))) == _n - 1"
+    },
+    {
+     "name": "Memoised recursion",
+     "idea": "Only the stone number changes between calls, so there are just `n` different questions. Put a cache on `f` and leave everything else alone.",
+     "code": "from functools import lru_cache\n\ndef frog_jump(heights):\n    @lru_cache(maxsize=None)\n    def f(i):\n        if i == 0:\n            return 0\n        best = f(i - 1) + abs(heights[i] - heights[i - 1])\n        if i >= 2:\n            two = f(i - 2) + abs(heights[i] - heights[i - 2])\n            best = min(best, two)\n        return best\n\n    return f(len(heights) - 1)",
+     "time": "O(n)",
+     "space": "O(n)",
+     "why": "`n` states with two look-ups each is `O(n)` time, down from exponential. The cache and the call stack both grow to `n`, so the space is `O(n)`.",
+     "test": "assert frog_jump([10, 20, 30, 10]) == 20\nassert frog_jump([30, 10, 60, 10, 60, 50]) == 40\nassert frog_jump([7]) == 0\nassert frog_jump([5, 9]) == 4\nassert frog_jump([4, 4, 4, 4]) == 0\nassert frog_jump([1, 100, 1]) == 0\nassert frog_jump([0, 5, 10, 15, 20]) == 20\nassert frog_jump([-3, 4, -2]) == 1\n\nimport random\nfrom itertools import combinations\n\ndef _brute(h):\n    n = len(h)\n    best = float(\"inf\")\n    for size in range(n):\n        for mid in combinations(range(1, n - 1), min(size, max(n - 2, 0))):\n            path = [0, *mid, n - 1] if n > 1 else [0]\n            if all(b - a <= 2 for a, b in zip(path, path[1:])):\n                best = min(best, sum(abs(h[a] - h[b])\n                                     for a, b in zip(path, path[1:])))\n    return best\n\n_rng = random.Random(1)\nfor _ in range(80):\n    _h = [_rng.randint(0, 20) for _ in range(_rng.randint(1, 9))]\n    assert frog_jump(_h) == _brute(_h), _h\nfor _n in (16, 18):\n    assert frog_jump(list(range(_n))) == _n - 1"
+    },
+    {
+     "name": "Two variables",
+     "idea": "Go through the stones from left to right. Stone `i` needs only the costs of the two stones before it, so keep just those.",
+     "code": "def frog_jump(heights):\n    before, here = 0, 0       # costs of stones i - 2, i - 1\n    for i in range(1, len(heights)):\n        cost = here + abs(heights[i] - heights[i - 1])\n        if i >= 2:\n            two = before + abs(heights[i] - heights[i - 2])\n            cost = min(cost, two)\n        before, here = here, cost\n    return here",
+     "time": "O(n)",
+     "space": "O(1)",
+     "why": "One pass with a fixed amount of work per stone is `O(n)`. Two costs replace the cache, and there is no recursion, so the extra space is `O(1)`.",
+     "test": "assert frog_jump([10, 20, 30, 10]) == 20\nassert frog_jump([30, 10, 60, 10, 60, 50]) == 40\nassert frog_jump([7]) == 0\nassert frog_jump([5, 9]) == 4\nassert frog_jump([4, 4, 4, 4]) == 0\nassert frog_jump([1, 100, 1]) == 0\nassert frog_jump([0, 5, 10, 15, 20]) == 20\nassert frog_jump([-3, 4, -2]) == 1\n\nimport random\nfrom itertools import combinations\n\ndef _brute(h):\n    n = len(h)\n    best = float(\"inf\")\n    for size in range(n):\n        for mid in combinations(range(1, n - 1), min(size, max(n - 2, 0))):\n            path = [0, *mid, n - 1] if n > 1 else [0]\n            if all(b - a <= 2 for a, b in zip(path, path[1:])):\n                best = min(best, sum(abs(h[a] - h[b])\n                                     for a, b in zip(path, path[1:])))\n    return best\n\n_rng = random.Random(1)\nfor _ in range(80):\n    _h = [_rng.randint(0, 20) for _ in range(_rng.randint(1, 9))]\n    assert frog_jump(_h) == _brute(_h), _h\nfor _n in (16, 18):\n    assert frog_jump(list(range(_n))) == _n - 1"
+    }
+   ],
+   "takeaway": "For a cheapest route, take the best over the possible last moves, each one added to the best cost of where it came from.",
+   "bench": "def bench(n):\n    \"\"\"n: number of stones\"\"\"\n    heights = [random.randint(0, 1000) for _ in range(n)]\n    return lambda: frog_jump(heights)"
+  },
+  {
+   "t": "drill",
+   "lvl": "medium",
+   "title": "Frog jump with k distances",
+   "tag": "min cost, 1d",
+   "stmt": "The frog from the previous problem can now jump further: from stone `i` it can reach any stone from `i + 1` to `i + k`. A jump from `i` to `j` still costs `|heights[i] - heights[j]|`. Write `frog_jump_k(heights, k)` that returns the lowest total cost to get from stone 0 to the last stone. `heights` has `n >= 1` whole numbers and `k >= 1`. `k` may be larger than the number of stones.",
+   "ex": "heights = [10, 30, 40, 50, 20], k = 3  ->  30   (0 to 1, then 1 to 4)\nheights = [10, 20, 10], k = 1  ->  20\nheights = [10, 90, 10], k = 5  ->  0",
+   "hint": "Nothing changes except the number of possible last jumps. Use a loop instead of two written-out cases, and stop it at stone 0.",
+   "approaches": [
+    {
+     "name": "Plain recursion",
+     "idea": "Let `f(i)` be the lowest cost to reach stone `i`. The last jump was 1, 2, ... or `k` stones long. Try each length that does not start before stone 0.",
+     "code": "def frog_jump_k(heights, k):\n    def f(i):\n        if i == 0:\n            return 0\n        best = float(\"inf\")\n        for j in range(max(0, i - k), i):\n            jump = abs(heights[i] - heights[j])\n            best = min(best, f(j) + jump)\n        return best\n\n    return f(len(heights) - 1)",
+     "time": "O(2ⁿ)",
+     "space": "O(n)",
+     "why": "Think of a route as a yes or no for each stone in between: landed on or not. That is at most `2ⁿ` routes, however large `k` is, and when `k` is as big as `n` nearly all of them are tried. The stack is at most `n` calls deep.",
+     "test": "assert frog_jump_k([10, 30, 40, 50, 20], 3) == 30\nassert frog_jump_k([10, 20, 10], 1) == 20\nassert frog_jump_k([10, 90, 10], 5) == 0\nassert frog_jump_k([7], 1) == 0\nassert frog_jump_k([7], 4) == 0\nassert frog_jump_k([3, 8], 2) == 5\nassert frog_jump_k([40, 10, 20, 70, 80, 10, 20, 70, 80, 60], 4) == 40\nassert frog_jump_k([0, 5, 10, 15, 20], 2) == 20\n\nimport random\n\ndef _brute(h, k):\n    # Shortest path by relaxing every jump n times.\n    n = len(h)\n    d = [0] + [float(\"inf\")] * (n - 1)\n    for _ in range(n):\n        for i in range(n):\n            for j in range(i + 1, min(n, i + k + 1)):\n                d[j] = min(d[j], d[i] + abs(h[i] - h[j]))\n    return d[-1]\n\n_rng = random.Random(1)\nfor _ in range(80):\n    _h = [_rng.randint(0, 30) for _ in range(_rng.randint(1, 11))]\n    _k = _rng.randint(1, 12)\n    assert frog_jump_k(_h, _k) == _brute(_h, _k), (_h, _k)"
+    },
+    {
+     "name": "Table from the bottom",
+     "idea": "There are only `n` different questions. Work out the cost of each stone from left to right, checking up to `k` stones before it.",
+     "code": "def frog_jump_k(heights, k):\n    n = len(heights)\n    cost = [0] * n\n    for i in range(1, n):\n        cost[i] = min(\n            cost[j] + abs(heights[i] - heights[j])\n            for j in range(max(0, i - k), i)\n        )\n    return cost[-1]",
+     "time": "O(n·k)",
+     "space": "O(n)",
+     "why": "There are `n` states with at most `k` choices each, so the time is `O(n·k)`. (If `k` is larger than `n`, a stone has at most `n` stones before it, so read `k` as `min(n, k)`.) The table has one entry per stone.",
+     "test": "assert frog_jump_k([10, 30, 40, 50, 20], 3) == 30\nassert frog_jump_k([10, 20, 10], 1) == 20\nassert frog_jump_k([10, 90, 10], 5) == 0\nassert frog_jump_k([7], 1) == 0\nassert frog_jump_k([7], 4) == 0\nassert frog_jump_k([3, 8], 2) == 5\nassert frog_jump_k([40, 10, 20, 70, 80, 10, 20, 70, 80, 60], 4) == 40\nassert frog_jump_k([0, 5, 10, 15, 20], 2) == 20\n\nimport random\n\ndef _brute(h, k):\n    # Shortest path by relaxing every jump n times.\n    n = len(h)\n    d = [0] + [float(\"inf\")] * (n - 1)\n    for _ in range(n):\n        for i in range(n):\n            for j in range(i + 1, min(n, i + k + 1)):\n                d[j] = min(d[j], d[i] + abs(h[i] - h[j]))\n    return d[-1]\n\n_rng = random.Random(1)\nfor _ in range(80):\n    _h = [_rng.randint(0, 30) for _ in range(_rng.randint(1, 11))]\n    _k = _rng.randint(1, 12)\n    assert frog_jump_k(_h, _k) == _brute(_h, _k), (_h, _k)"
+    },
+    {
+     "name": "Only the last k costs",
+     "idea": "A stone never looks back further than `k` stones. Keep the last `k` costs in a `deque` with `maxlen=k`, which drops the oldest one by itself. Read it from the newest to the oldest, so `back` counts 1, 2, 3 and so on.",
+     "code": "from collections import deque\n\ndef frog_jump_k(heights, k):\n    recent = deque([0], maxlen=k)   # newest cost on the right\n    for i in range(1, len(heights)):\n        best = float(\"inf\")\n        for back, cost in enumerate(reversed(recent), 1):\n            jump = abs(heights[i] - heights[i - back])\n            best = min(best, cost + jump)\n        recent.append(best)\n    return recent[-1]",
+     "time": "O(n·k)",
+     "space": "O(k)",
+     "why": "Each stone still compares up to `k` earlier ones, so the time stays `O(n·k)`. The `deque` never holds more than `k` costs, and adding one is `O(1)`, so the space falls from `O(n)` to `O(k)`. With `k = 2` this is the two-variable solution again.",
+     "test": "assert frog_jump_k([10, 30, 40, 50, 20], 3) == 30\nassert frog_jump_k([10, 20, 10], 1) == 20\nassert frog_jump_k([10, 90, 10], 5) == 0\nassert frog_jump_k([7], 1) == 0\nassert frog_jump_k([7], 4) == 0\nassert frog_jump_k([3, 8], 2) == 5\nassert frog_jump_k([40, 10, 20, 70, 80, 10, 20, 70, 80, 60], 4) == 40\nassert frog_jump_k([0, 5, 10, 15, 20], 2) == 20\n\nimport random\n\ndef _brute(h, k):\n    # Shortest path by relaxing every jump n times.\n    n = len(h)\n    d = [0] + [float(\"inf\")] * (n - 1)\n    for _ in range(n):\n        for i in range(n):\n            for j in range(i + 1, min(n, i + k + 1)):\n                d[j] = min(d[j], d[i] + abs(h[i] - h[j]))\n    return d[-1]\n\n_rng = random.Random(1)\nfor _ in range(80):\n    _h = [_rng.randint(0, 30) for _ in range(_rng.randint(1, 11))]\n    _k = _rng.randint(1, 12)\n    assert frog_jump_k(_h, _k) == _brute(_h, _k), (_h, _k)"
+    }
+   ],
+   "takeaway": "More choices per state means an inner loop: time is states times choices, and space is how far back the choices reach.",
+   "bench": "def bench(n, k):\n    \"\"\"n: number of stones, k: longest jump (at most a quarter of n)\"\"\"\n    if k > n // 4:\n        return None\n    heights = [random.randint(0, 10**5) for _ in range(n)]\n    return lambda: frog_jump_k(heights, k)"
+  },
+  {
+   "t": "drill",
+   "lvl": "easy",
+   "title": "Maximum sum of non-adjacent elements",
+   "tag": "take or skip",
+   "stmt": "Write `max_non_adjacent(nums)` that returns the largest sum you can get by choosing numbers from `nums` so that no two chosen numbers are next to each other in the list. You may choose none at all, which gives 0, so the answer is never negative. `nums` may contain negative numbers and may be empty.",
+   "ex": "nums = [2, 1, 4, 9]  ->  11   (2 + 9)\nnums = [5, 1, 1, 5]  ->  10   (5 + 5)\nnums = [-3, -1]  ->  0",
+   "hint": "Look at the last number. If you take it, which one is ruled out? If you skip it, what is left?",
+   "approaches": [
+    {
+     "name": "Plain recursion",
+     "idea": "Let `f(i)` be the best sum using positions 0 to `i`. Skip position `i` and you have `f(i - 1)`. Take it and position `i - 1` is ruled out, so you have `nums[i] + f(i - 2)`. With no positions left the sum is 0.",
+     "code": "def max_non_adjacent(nums):\n    def f(i):\n        if i < 0:\n            return 0\n        skip = f(i - 1)\n        take = nums[i] + f(i - 2)\n        return max(skip, take)\n\n    return f(len(nums) - 1)",
+     "time": "O(2ⁿ)",
+     "space": "O(n)",
+     "why": "Two calls per position and up to `n` levels: at most about `2ⁿ` calls. The stack is at most about `n` calls deep.",
+     "test": "assert max_non_adjacent([2, 1, 4, 9]) == 11\nassert max_non_adjacent([5, 1, 1, 5]) == 10\nassert max_non_adjacent([-3, -1]) == 0\nassert max_non_adjacent([]) == 0\nassert max_non_adjacent([7]) == 7\nassert max_non_adjacent([-7]) == 0\nassert max_non_adjacent([1, 2, 3, 1]) == 4\nassert max_non_adjacent([2, 7, 9, 3, 1]) == 12\nassert max_non_adjacent([4, -1, -5, 6]) == 10\nassert max_non_adjacent([1] * 20) == 10\n\nimport random\n\ndef _brute(a):\n    n, best = len(a), 0\n    for mask in range(1 << n):\n        if mask & (mask >> 1) == 0:\n            best = max(best, sum(a[i] for i in range(n) if mask >> i & 1))\n    return best\n\n_rng = random.Random(1)\nfor _ in range(80):\n    _a = [_rng.randint(-5, 15) for _ in range(_rng.randint(0, 9))]\n    assert max_non_adjacent(_a) == _brute(_a), _a"
+    },
+    {
+     "name": "Memoised recursion",
+     "idea": "`f` depends only on `i`, so save its answer for each `i`.",
+     "code": "from functools import lru_cache\n\ndef max_non_adjacent(nums):\n    @lru_cache(maxsize=None)\n    def f(i):\n        if i < 0:\n            return 0\n        skip = f(i - 1)\n        take = nums[i] + f(i - 2)\n        return max(skip, take)\n\n    return f(len(nums) - 1)",
+     "time": "O(n)",
+     "space": "O(n)",
+     "why": "`n` positions (plus the two negative base cases) are each worked out once in constant time, so the time is `O(n)`. The cache and the call stack hold up to about `n` entries each.",
+     "test": "assert max_non_adjacent([2, 1, 4, 9]) == 11\nassert max_non_adjacent([5, 1, 1, 5]) == 10\nassert max_non_adjacent([-3, -1]) == 0\nassert max_non_adjacent([]) == 0\nassert max_non_adjacent([7]) == 7\nassert max_non_adjacent([-7]) == 0\nassert max_non_adjacent([1, 2, 3, 1]) == 4\nassert max_non_adjacent([2, 7, 9, 3, 1]) == 12\nassert max_non_adjacent([4, -1, -5, 6]) == 10\nassert max_non_adjacent([1] * 20) == 10\n\nimport random\n\ndef _brute(a):\n    n, best = len(a), 0\n    for mask in range(1 << n):\n        if mask & (mask >> 1) == 0:\n            best = max(best, sum(a[i] for i in range(n) if mask >> i & 1))\n    return best\n\n_rng = random.Random(1)\nfor _ in range(80):\n    _a = [_rng.randint(-5, 15) for _ in range(_rng.randint(0, 9))]\n    assert max_non_adjacent(_a) == _brute(_a), _a"
+    },
+    {
+     "name": "Two variables",
+     "idea": "Walk from left to right and keep the best sum so far, with and without the previous position. At each number, the new best is the larger of the old best (skip) and the one before it plus this number (take).",
+     "code": "def max_non_adjacent(nums):\n    before, best = 0, 0       # f(i - 2), f(i - 1)\n    for x in nums:\n        before, best = best, max(best, before + x)\n    return best",
+     "time": "O(n)",
+     "space": "O(1)",
+     "why": "One pass with one comparison per number is `O(n)`. Two numbers replace the cache and there is no recursion, so the extra space is `O(1)`. Starting both at 0 covers the empty list and lists of negative numbers without special cases.",
+     "test": "assert max_non_adjacent([2, 1, 4, 9]) == 11\nassert max_non_adjacent([5, 1, 1, 5]) == 10\nassert max_non_adjacent([-3, -1]) == 0\nassert max_non_adjacent([]) == 0\nassert max_non_adjacent([7]) == 7\nassert max_non_adjacent([-7]) == 0\nassert max_non_adjacent([1, 2, 3, 1]) == 4\nassert max_non_adjacent([2, 7, 9, 3, 1]) == 12\nassert max_non_adjacent([4, -1, -5, 6]) == 10\nassert max_non_adjacent([1] * 20) == 10\n\nimport random\n\ndef _brute(a):\n    n, best = len(a), 0\n    for mask in range(1 << n):\n        if mask & (mask >> 1) == 0:\n            best = max(best, sum(a[i] for i in range(n) if mask >> i & 1))\n    return best\n\n_rng = random.Random(1)\nfor _ in range(80):\n    _a = [_rng.randint(-5, 15) for _ in range(_rng.randint(0, 9))]\n    assert max_non_adjacent(_a) == _brute(_a), _a"
+    }
+   ],
+   "takeaway": "Take or skip: the best up to `i` is the better of leaving item `i` out and adding it to the best that is still allowed with it.",
+   "bench": "def bench(n):\n    \"\"\"n: length of nums\"\"\"\n    nums = [random.randint(1, 1000) for _ in range(n)]\n    return lambda: max_non_adjacent(nums)"
+  },
+  {
+   "t": "drill",
+   "lvl": "medium",
+   "title": "House robber",
+   "tag": "take or skip, circle",
+   "stmt": "Houses stand in a **circle**, so the first and the last house are neighbours. House `i` holds `nums[i]` coins (`0` or more). A robber may not take from two neighbouring houses. Write `rob_circle(nums)` that returns the most coins the robber can take. An empty list gives 0, and a single house can simply be robbed.",
+   "ex": "nums = [2, 3, 2]  ->  3   (2 and 2 are neighbours in the circle)\nnums = [1, 2, 3, 1]  ->  4   (1 + 3)\nnums = [6]  ->  6",
+   "hint": "The first and last house can never both be robbed. So in any plan, at least one of them is left out. What do the houses look like then?",
+   "approaches": [
+    {
+     "name": "Plain recursion, twice",
+     "idea": "Solve a straight street with take or skip. Then use it twice: once for the houses without the last one, and once for the houses without the first one. `line(lo, i)` is the best for houses `lo` to `i`.",
+     "code": "def rob_circle(nums):\n    def line(lo, i):\n        if i < lo:\n            return 0\n        skip = line(lo, i - 1)\n        take = nums[i] + line(lo, i - 2)\n        return max(skip, take)\n\n    n = len(nums)\n    if n <= 1:\n        return sum(nums)\n    return max(line(0, n - 2), line(1, n - 1))",
+     "time": "O(2ⁿ)",
+     "space": "O(n)",
+     "why": "Each straight street of `n - 1` houses costs up to about `2ⁿ` calls, and two of them is still `O(2ⁿ)`. The stack is at most about `n` deep.",
+     "test": "assert rob_circle([2, 3, 2]) == 3\nassert rob_circle([1, 2, 3, 1]) == 4\nassert rob_circle([6]) == 6\nassert rob_circle([]) == 0\nassert rob_circle([4, 9]) == 9\nassert rob_circle([9, 4]) == 9\nassert rob_circle([1, 2, 3]) == 3\nassert rob_circle([0, 0, 0]) == 0\nassert rob_circle([5, 1, 1, 5]) == 6\nassert rob_circle([1] * 17) == 8\n\nimport random\n\ndef _brute(a):\n    n, best = len(a), 0\n    for mask in range(1 << n):\n        picked = [i for i in range(n) if mask >> i & 1]\n        ok = all((i + 1) % n not in picked or n == 1 for i in picked)\n        if ok:\n            best = max(best, sum(a[i] for i in picked))\n    return best\n\n_rng = random.Random(1)\nfor _ in range(70):\n    _a = [_rng.randint(0, 20) for _ in range(_rng.randint(0, 8))]\n    assert rob_circle(_a) == _brute(_a), _a"
+    },
+    {
+     "name": "Table for each street",
+     "idea": "Fill a table for each of the two streets. `best[i]` is the best for the first `i` houses of that street, so `best[0] = 0` means no houses.",
+     "code": "def rob_circle(nums):\n    def line(houses):\n        best = [0] * (len(houses) + 1)\n        for i, coins in enumerate(houses, 1):\n            take = coins + (best[i - 2] if i >= 2 else 0)\n            best[i] = max(best[i - 1], take)\n        return best[-1]\n\n    if len(nums) <= 1:\n        return sum(nums)\n    return max(line(nums[:-1]), line(nums[1:]))",
+     "time": "O(n)",
+     "space": "O(n)",
+     "why": "Two passes of `n - 1` houses with constant work each: `O(n)` time. The slices `nums[:-1]` and `nums[1:]` copy the list and the table is as long as the street, so the space is `O(n)`.",
+     "test": "assert rob_circle([2, 3, 2]) == 3\nassert rob_circle([1, 2, 3, 1]) == 4\nassert rob_circle([6]) == 6\nassert rob_circle([]) == 0\nassert rob_circle([4, 9]) == 9\nassert rob_circle([9, 4]) == 9\nassert rob_circle([1, 2, 3]) == 3\nassert rob_circle([0, 0, 0]) == 0\nassert rob_circle([5, 1, 1, 5]) == 6\nassert rob_circle([1] * 17) == 8\n\nimport random\n\ndef _brute(a):\n    n, best = len(a), 0\n    for mask in range(1 << n):\n        picked = [i for i in range(n) if mask >> i & 1]\n        ok = all((i + 1) % n not in picked or n == 1 for i in picked)\n        if ok:\n            best = max(best, sum(a[i] for i in picked))\n    return best\n\n_rng = random.Random(1)\nfor _ in range(70):\n    _a = [_rng.randint(0, 20) for _ in range(_rng.randint(0, 8))]\n    assert rob_circle(_a) == _brute(_a), _a"
+    },
+    {
+     "name": "Two variables for each street",
+     "idea": "The table only looks back two places, so two variables are enough. Pass the start and end positions instead of slicing, which avoids the copies too.",
+     "code": "def rob_circle(nums):\n    def line(lo, hi):             # houses lo to hi - 1\n        before, best = 0, 0\n        for i in range(lo, hi):\n            before, best = best, max(best, before + nums[i])\n        return best\n\n    n = len(nums)\n    if n <= 1:\n        return sum(nums)\n    return max(line(0, n - 1), line(1, n))",
+     "time": "O(n)",
+     "space": "O(1)",
+     "why": "Still two passes over the houses, so `O(n)` time. There are no tables and no slices now, only a few variables: `O(1)` extra space. The check for one house matters, because with `n = 1` both streets would be empty and the answer would wrongly be 0.",
+     "test": "assert rob_circle([2, 3, 2]) == 3\nassert rob_circle([1, 2, 3, 1]) == 4\nassert rob_circle([6]) == 6\nassert rob_circle([]) == 0\nassert rob_circle([4, 9]) == 9\nassert rob_circle([9, 4]) == 9\nassert rob_circle([1, 2, 3]) == 3\nassert rob_circle([0, 0, 0]) == 0\nassert rob_circle([5, 1, 1, 5]) == 6\nassert rob_circle([1] * 17) == 8\n\nimport random\n\ndef _brute(a):\n    n, best = len(a), 0\n    for mask in range(1 << n):\n        picked = [i for i in range(n) if mask >> i & 1]\n        ok = all((i + 1) % n not in picked or n == 1 for i in picked)\n        if ok:\n            best = max(best, sum(a[i] for i in picked))\n    return best\n\n_rng = random.Random(1)\nfor _ in range(70):\n    _a = [_rng.randint(0, 20) for _ in range(_rng.randint(0, 8))]\n    assert rob_circle(_a) == _brute(_a), _a"
+    }
+   ],
+   "takeaway": "Break a circle by splitting into cases that each remove the awkward link, then solve each straight line.",
+   "bench": "def bench(n):\n    \"\"\"n: number of houses\"\"\"\n    nums = [random.randint(1, 1000) for _ in range(n)]\n    return lambda: rob_circle(nums)"
+  },
+  {
+   "t": "drill",
+   "lvl": "medium",
+   "title": "Ninja's training",
+   "tag": "last choice, 2d",
+   "stmt": "A ninja trains for `n` days. Each day he does exactly one of three activities, numbered 0, 1 and 2, and he may **not do the same activity on two days in a row**. `points[d][a]` is the number of points for doing activity `a` on day `d` (`0` or more). Write `ninja_training(points)` that returns the most points he can earn in total. There is at least one day, and every row has exactly 3 numbers.",
+   "ex": "points = [[1, 2, 5], [3, 1, 1], [3, 3, 3]]  ->  11   (5 + 3 + 3)\npoints = [[10, 40, 70], [20, 50, 80], [30, 60, 90]]  ->  210\npoints = [[4, 9, 2]]  ->  9",
+   "hint": "Knowing only the day is not enough to choose today's activity. What else do you need to know?",
+   "approaches": [
+    {
+     "name": "Plain recursion",
+     "idea": "Let `f(day, banned)` be the most points from days 0 to `day` when activity `banned` is not allowed on `day`, because it is used on the day after. Try each allowed activity. For the last day nothing is banned, so pass 3, which is no real activity.",
+     "code": "def ninja_training(points):\n    def f(day, banned):\n        if day < 0:\n            return 0\n        best = 0\n        for a in range(3):\n            if a != banned:\n                total = points[day][a] + f(day - 1, a)\n                best = max(best, total)\n        return best\n\n    return f(len(points) - 1, 3)",
+     "time": "O(2ⁿ)",
+     "space": "O(n)",
+     "why": "The last day has 3 choices and every other day has 2, so there are `3 · 2^(n - 1)` plans, which is `O(2ⁿ)`. The stack has one call per day.",
+     "test": "assert ninja_training([[1, 2, 5], [3, 1, 1], [3, 3, 3]]) == 11\nassert ninja_training([[10, 40, 70], [20, 50, 80], [30, 60, 90]]) == 210\nassert ninja_training([[4, 9, 2]]) == 9\nassert ninja_training([[0, 0, 0], [0, 0, 0]]) == 0\nassert ninja_training([[9, 8, 0], [9, 1, 0]]) == 17\nassert ninja_training([[18, 11, 19], [4, 13, 7], [1, 8, 13]]) == 45\nassert ninja_training([[5, 5, 5]] * 12) == 60\n\nimport random\nfrom itertools import product\n\ndef _brute(p):\n    best = 0\n    for plan in product(range(3), repeat=len(p)):\n        if all(a != b for a, b in zip(plan, plan[1:])):\n            best = max(best, sum(p[d][a] for d, a in enumerate(plan)))\n    return best\n\n_rng = random.Random(1)\nfor _ in range(40):\n    _p = [[_rng.randint(0, 20) for _ in range(3)]\n          for _ in range(_rng.randint(1, 6))]\n    _copy = [row[:] for row in _p]\n    assert ninja_training(_p) == _brute(_copy), _copy"
+    },
+    {
+     "name": "Table of days and activities",
+     "idea": "Let `best[d][a]` be the most points up to day `d` when activity `a` is done **on** day `d`. The day before must use one of the other two activities, so take the better of those two.",
+     "code": "def ninja_training(points):\n    n = len(points)\n    best = [[0] * 3 for _ in range(n)]\n    best[0] = points[0][:]\n    for d in range(1, n):\n        for a in range(3):\n            before = max(best[d - 1][b]\n                         for b in range(3) if b != a)\n            best[d][a] = points[d][a] + before\n    return max(best[-1])",
+     "time": "O(n)",
+     "space": "O(n)",
+     "why": "There are `3n` states and each compares 2 earlier ones, so the work is about `6n`: `O(n)`, because the number of activities is fixed at 3. The table has `3n` cells. Compared with plain recursion, each day and activity is settled once instead of once per plan.",
+     "test": "assert ninja_training([[1, 2, 5], [3, 1, 1], [3, 3, 3]]) == 11\nassert ninja_training([[10, 40, 70], [20, 50, 80], [30, 60, 90]]) == 210\nassert ninja_training([[4, 9, 2]]) == 9\nassert ninja_training([[0, 0, 0], [0, 0, 0]]) == 0\nassert ninja_training([[9, 8, 0], [9, 1, 0]]) == 17\nassert ninja_training([[18, 11, 19], [4, 13, 7], [1, 8, 13]]) == 45\nassert ninja_training([[5, 5, 5]] * 12) == 60\n\nimport random\nfrom itertools import product\n\ndef _brute(p):\n    best = 0\n    for plan in product(range(3), repeat=len(p)):\n        if all(a != b for a, b in zip(plan, plan[1:])):\n            best = max(best, sum(p[d][a] for d, a in enumerate(plan)))\n    return best\n\n_rng = random.Random(1)\nfor _ in range(40):\n    _p = [[_rng.randint(0, 20) for _ in range(3)]\n          for _ in range(_rng.randint(1, 6))]\n    _copy = [row[:] for row in _p]\n    assert ninja_training(_p) == _brute(_copy), _copy"
+    },
+    {
+     "name": "Three variables",
+     "idea": "Each day reads only the day before. Keep three totals, one for each activity done most recently, and update all three together.",
+     "code": "def ninja_training(points):\n    a = b = c = 0     # best totals ending in activity 0, 1, 2\n    for p, q, r in points:\n        a, b, c = (p + max(b, c),\n                   q + max(a, c),\n                   r + max(a, b))\n    return max(a, b, c)",
+     "time": "O(n)",
+     "space": "O(1)",
+     "why": "One pass with three small updates per day is `O(n)`. Three numbers replace the table: `O(1)` space. All three must be updated on one line, so that each new total is built from yesterday's values and not from ones already changed today.",
+     "test": "assert ninja_training([[1, 2, 5], [3, 1, 1], [3, 3, 3]]) == 11\nassert ninja_training([[10, 40, 70], [20, 50, 80], [30, 60, 90]]) == 210\nassert ninja_training([[4, 9, 2]]) == 9\nassert ninja_training([[0, 0, 0], [0, 0, 0]]) == 0\nassert ninja_training([[9, 8, 0], [9, 1, 0]]) == 17\nassert ninja_training([[18, 11, 19], [4, 13, 7], [1, 8, 13]]) == 45\nassert ninja_training([[5, 5, 5]] * 12) == 60\n\nimport random\nfrom itertools import product\n\ndef _brute(p):\n    best = 0\n    for plan in product(range(3), repeat=len(p)):\n        if all(a != b for a, b in zip(plan, plan[1:])):\n            best = max(best, sum(p[d][a] for d, a in enumerate(plan)))\n    return best\n\n_rng = random.Random(1)\nfor _ in range(40):\n    _p = [[_rng.randint(0, 20) for _ in range(3)]\n          for _ in range(_rng.randint(1, 6))]\n    _copy = [row[:] for row in _p]\n    assert ninja_training(_p) == _brute(_copy), _copy"
+    }
+   ],
+   "takeaway": "If today's options depend on yesterday's choice, put yesterday's choice in the state.",
+   "bench": "def bench(n):\n    \"\"\"n: number of days\"\"\"\n    points = [[random.randint(1, 100) for _ in range(3)] for _ in range(n)]\n    return lambda: ninja_training(points)"
+  },
+  {
+   "t": "drill",
+   "lvl": "easy",
+   "title": "Grid unique paths",
+   "tag": "grid counting",
+   "stmt": "A robot stands in the top-left cell of a grid with `rows` rows and `cols` columns. It can only move one cell **right** or one cell **down**. Write `unique_paths(rows, cols)` that returns the number of different paths to the bottom-right cell. Both sizes are at least 1. A 1 by 1 grid has one path: stay where you are. In the costs below, `R` is `rows` and `C` is `cols`.",
+   "ex": "rows = 3, cols = 2  ->  3\nrows = 3, cols = 7  ->  28\nrows = 1, cols = 5  ->  1",
+   "hint": "The last move into a cell came from above or from the left. How many paths reach each of those?",
+   "approaches": [
+    {
+     "name": "Plain recursion",
+     "idea": "Let `f(r, c)` be the number of paths to cell `(r, c)`. Add the paths to the cell above and the paths to the cell on the left. In the top row and the left column there is only one path, straight along the edge.",
+     "code": "def unique_paths(rows, cols):\n    def f(r, c):\n        if r == 0 or c == 0:\n            return 1\n        return f(r - 1, c) + f(r, c - 1)\n\n    return f(rows - 1, cols - 1)",
+     "time": "O(2^(R + C))",
+     "space": "O(R + C)",
+     "why": "Each call makes two more, and a path has at most `R + C - 2` moves, so there are at most about `2^(R + C)` calls. The call stack holds one path, which is `O(R + C)`.",
+     "test": "assert unique_paths(3, 2) == 3\nassert unique_paths(3, 7) == 28\nassert unique_paths(1, 5) == 1\nassert unique_paths(1, 1) == 1\nassert unique_paths(5, 1) == 1\nassert unique_paths(2, 2) == 2\nassert unique_paths(3, 3) == 6\nassert unique_paths(7, 3) == 28\nassert unique_paths(7, 7) == 924\n\nfrom itertools import combinations\n\ndef _brute(rows, cols):\n    # Choose which of the moves go down.\n    moves = rows + cols - 2\n    return sum(1 for _ in combinations(range(moves), rows - 1))\n\nfor _r in range(1, 7):\n    for _c in range(1, 8):\n        assert unique_paths(_r, _c) == _brute(_r, _c)"
+    },
+    {
+     "name": "Table of cells",
+     "idea": "There are only `R·C` different cells. Fill them row by row. The edges start at 1, and every other cell is the one above plus the one to the left.",
+     "code": "def unique_paths(rows, cols):\n    ways = [[1] * cols for _ in range(rows)]\n    for r in range(1, rows):\n        for c in range(1, cols):\n            ways[r][c] = ways[r - 1][c] + ways[r][c - 1]\n    return ways[-1][-1]",
+     "time": "O(R·C)",
+     "space": "O(R·C)",
+     "why": "One addition per cell, with each cell worked out once: `O(R·C)`. The table stores every cell, so the space is the same.",
+     "test": "assert unique_paths(3, 2) == 3\nassert unique_paths(3, 7) == 28\nassert unique_paths(1, 5) == 1\nassert unique_paths(1, 1) == 1\nassert unique_paths(5, 1) == 1\nassert unique_paths(2, 2) == 2\nassert unique_paths(3, 3) == 6\nassert unique_paths(7, 3) == 28\nassert unique_paths(7, 7) == 924\n\nfrom itertools import combinations\n\ndef _brute(rows, cols):\n    # Choose which of the moves go down.\n    moves = rows + cols - 2\n    return sum(1 for _ in combinations(range(moves), rows - 1))\n\nfor _r in range(1, 7):\n    for _c in range(1, 8):\n        assert unique_paths(_r, _c) == _brute(_r, _c)"
+    },
+    {
+     "name": "One row",
+     "idea": "A row only needs the row above it. Update one list in place: before the update `row[c]` is the value from above, and `row[c - 1]` is the new value to the left.",
+     "code": "def unique_paths(rows, cols):\n    row = [1] * cols\n    for _ in range(rows - 1):\n        for c in range(1, cols):\n            row[c] += row[c - 1]    # above + left\n    return row[-1]",
+     "time": "O(R·C)",
+     "space": "O(C)",
+     "why": "The same additions are done, so the time is unchanged at `O(R·C)`. Only one row of `C` numbers is kept instead of all `R` rows. This is the version to know, because it still works when the grid has obstacles or costs.",
+     "test": "assert unique_paths(3, 2) == 3\nassert unique_paths(3, 7) == 28\nassert unique_paths(1, 5) == 1\nassert unique_paths(1, 1) == 1\nassert unique_paths(5, 1) == 1\nassert unique_paths(2, 2) == 2\nassert unique_paths(3, 3) == 6\nassert unique_paths(7, 3) == 28\nassert unique_paths(7, 7) == 924\n\nfrom itertools import combinations\n\ndef _brute(rows, cols):\n    # Choose which of the moves go down.\n    moves = rows + cols - 2\n    return sum(1 for _ in combinations(range(moves), rows - 1))\n\nfor _r in range(1, 7):\n    for _c in range(1, 8):\n        assert unique_paths(_r, _c) == _brute(_r, _c)"
+    },
+    {
+     "name": "Count the moves with a formula",
+     "idea": "Every path has exactly `R - 1` down moves and `C - 1` right moves, in some order. So a path is just a choice of which of the `R + C - 2` moves go right. The number of ways to choose is a binomial coefficient, which can be built up one factor at a time. This works only when no cell is blocked.",
+     "code": "def unique_paths(rows, cols):\n    down = rows - 1\n    total = 1\n    for i in range(1, cols):\n        # choose i right moves out of down + i moves\n        total = total * (down + i) // i\n    return total",
+     "time": "O(C)",
+     "space": "O(1)",
+     "why": "The loop has `C - 1` rounds with one multiplication and one division each, so it is `O(C)` (swap `rows` and `cols` first and it becomes `O(min(R, C))`). Only one number is kept. The division is always exact, because after round `i` the total is itself a count of choices. No cell of the grid is visited at all, which is what removes the factor `R`. As usual, one operation on a number counts as one step, even when the number is long.",
+     "test": "assert unique_paths(3, 2) == 3\nassert unique_paths(3, 7) == 28\nassert unique_paths(1, 5) == 1\nassert unique_paths(1, 1) == 1\nassert unique_paths(5, 1) == 1\nassert unique_paths(2, 2) == 2\nassert unique_paths(3, 3) == 6\nassert unique_paths(7, 3) == 28\nassert unique_paths(7, 7) == 924\n\nfrom itertools import combinations\n\ndef _brute(rows, cols):\n    # Choose which of the moves go down.\n    moves = rows + cols - 2\n    return sum(1 for _ in combinations(range(moves), rows - 1))\n\nfor _r in range(1, 7):\n    for _c in range(1, 8):\n        assert unique_paths(_r, _c) == _brute(_r, _c)"
+    }
+   ],
+   "takeaway": "In a grid with only right and down moves, each cell is built from the cell above and the cell to the left.",
+   "bench": "def bench(R, C):\n    \"\"\"R: number of rows, C: number of columns\"\"\"\n    return lambda: unique_paths(R, C)"
+  },
+  {
+   "t": "drill",
+   "lvl": "medium",
+   "title": "Unique paths II",
+   "tag": "grid, obstacles",
+   "stmt": "Same robot, same moves (right or down, from the top-left to the bottom-right cell), but some cells are blocked. `grid[r][c]` is `1` for an obstacle and `0` for a free cell. Write `unique_paths_with_obstacles(grid)` that returns the number of paths that avoid every obstacle. The grid has `R >= 1` rows and `C >= 1` columns. If the start or the end is blocked the answer is 0.",
+   "ex": "grid = [[0, 0, 0], [0, 1, 0], [0, 0, 0]]  ->  2\ngrid = [[0, 1], [0, 0]]  ->  1\ngrid = [[1]]  ->  0",
+   "hint": "How many paths go through a blocked cell? Put that number in the table and keep the same rule everywhere else.",
+   "approaches": [
+    {
+     "name": "Plain recursion",
+     "idea": "Let `f(r, c)` be the number of free paths to `(r, c)`. Outside the grid or on an obstacle the count is 0. At the start it is 1. Otherwise add the counts from above and from the left. Check for the obstacle before the start, in case the start itself is blocked.",
+     "code": "def unique_paths_with_obstacles(grid):\n    def f(r, c):\n        if r < 0 or c < 0 or grid[r][c] == 1:\n            return 0\n        if r == 0 and c == 0:\n            return 1\n        return f(r - 1, c) + f(r, c - 1)\n\n    return f(len(grid) - 1, len(grid[0]) - 1)",
+     "time": "O(2^(R + C))",
+     "space": "O(R + C)",
+     "why": "With few obstacles there are two calls per cell along paths of up to `R + C` moves, so at most about `2^(R + C)` calls. The stack holds one path.",
+     "test": "assert unique_paths_with_obstacles([[0, 0, 0], [0, 1, 0], [0, 0, 0]]) == 2\nassert unique_paths_with_obstacles([[0, 1], [0, 0]]) == 1\nassert unique_paths_with_obstacles([[1]]) == 0\nassert unique_paths_with_obstacles([[0]]) == 1\nassert unique_paths_with_obstacles([[1, 0], [0, 0]]) == 0\nassert unique_paths_with_obstacles([[0, 0], [0, 1]]) == 0\nassert unique_paths_with_obstacles([[0, 1, 0, 0]]) == 0\nassert unique_paths_with_obstacles([[0], [0], [0]]) == 1\nassert unique_paths_with_obstacles([[0], [1], [0]]) == 0\nassert unique_paths_with_obstacles([[0, 1, 0], [1, 0, 0], [0, 0, 0]]) == 0\nassert unique_paths_with_obstacles([[0] * 7 for _ in range(7)]) == 924\n\nimport random\nfrom itertools import combinations\n\ndef _brute(g):\n    R, C = len(g), len(g[0])\n    count = 0\n    for downs in combinations(range(R + C - 2), R - 1):\n        r = c = 0\n        ok = g[0][0] == 0\n        for move in range(R + C - 2):\n            if move in downs:\n                r += 1\n            else:\n                c += 1\n            ok = ok and g[r][c] == 0\n        count += ok\n    return count\n\n_rng = random.Random(1)\nfor _ in range(80):\n    _R, _C = _rng.randint(1, 5), _rng.randint(1, 5)\n    _g = [[int(_rng.random() < 0.2) for _ in range(_C)]\n          for _ in range(_R)]\n    _copy = [row[:] for row in _g]\n    assert unique_paths_with_obstacles(_g) == _brute(_copy), _copy"
+    },
+    {
+     "name": "Memoised recursion",
+     "idea": "The answer depends only on the cell, so cache it by `(r, c)`.",
+     "code": "from functools import lru_cache\n\ndef unique_paths_with_obstacles(grid):\n    @lru_cache(maxsize=None)\n    def f(r, c):\n        if r < 0 or c < 0 or grid[r][c] == 1:\n            return 0\n        if r == 0 and c == 0:\n            return 1\n        return f(r - 1, c) + f(r, c - 1)\n\n    return f(len(grid) - 1, len(grid[0]) - 1)",
+     "time": "O(R·C)",
+     "space": "O(R·C)",
+     "why": "Each cell is worked out once with two look-ups: `O(R·C)`. The cache has one entry per cell, plus a few just outside the edges. The call stack adds `O(R + C)`, which is smaller than the cache.",
+     "test": "assert unique_paths_with_obstacles([[0, 0, 0], [0, 1, 0], [0, 0, 0]]) == 2\nassert unique_paths_with_obstacles([[0, 1], [0, 0]]) == 1\nassert unique_paths_with_obstacles([[1]]) == 0\nassert unique_paths_with_obstacles([[0]]) == 1\nassert unique_paths_with_obstacles([[1, 0], [0, 0]]) == 0\nassert unique_paths_with_obstacles([[0, 0], [0, 1]]) == 0\nassert unique_paths_with_obstacles([[0, 1, 0, 0]]) == 0\nassert unique_paths_with_obstacles([[0], [0], [0]]) == 1\nassert unique_paths_with_obstacles([[0], [1], [0]]) == 0\nassert unique_paths_with_obstacles([[0, 1, 0], [1, 0, 0], [0, 0, 0]]) == 0\nassert unique_paths_with_obstacles([[0] * 7 for _ in range(7)]) == 924\n\nimport random\nfrom itertools import combinations\n\ndef _brute(g):\n    R, C = len(g), len(g[0])\n    count = 0\n    for downs in combinations(range(R + C - 2), R - 1):\n        r = c = 0\n        ok = g[0][0] == 0\n        for move in range(R + C - 2):\n            if move in downs:\n                r += 1\n            else:\n                c += 1\n            ok = ok and g[r][c] == 0\n        count += ok\n    return count\n\n_rng = random.Random(1)\nfor _ in range(80):\n    _R, _C = _rng.randint(1, 5), _rng.randint(1, 5)\n    _g = [[int(_rng.random() < 0.2) for _ in range(_C)]\n          for _ in range(_R)]\n    _copy = [row[:] for row in _g]\n    assert unique_paths_with_obstacles(_g) == _brute(_copy), _copy"
+    },
+    {
+     "name": "One row",
+     "idea": "Keep one row of counts. Start with 1 way to be at the first cell and 0 for the rest, as if a row above the grid could only feed column 0. For each cell, an obstacle sets the count to 0. Otherwise add the count from the left to the count from above, which is already in place.",
+     "code": "def unique_paths_with_obstacles(grid):\n    row = [0] * len(grid[0])\n    row[0] = 1                       # the way in, from above\n    for cells in grid:\n        for c, blocked in enumerate(cells):\n            if blocked:\n                row[c] = 0\n            elif c > 0:\n                row[c] += row[c - 1]    # above + left\n    return row[-1]",
+     "time": "O(R·C)",
+     "space": "O(C)",
+     "why": "Every cell is handled once in constant time: `O(R·C)`. One row of `C` counts replaces the cache, and there is no recursion. Column 0 needs no extra rule: it keeps the value from above until an obstacle turns it to 0, and then it stays 0 for all the rows below.",
+     "test": "assert unique_paths_with_obstacles([[0, 0, 0], [0, 1, 0], [0, 0, 0]]) == 2\nassert unique_paths_with_obstacles([[0, 1], [0, 0]]) == 1\nassert unique_paths_with_obstacles([[1]]) == 0\nassert unique_paths_with_obstacles([[0]]) == 1\nassert unique_paths_with_obstacles([[1, 0], [0, 0]]) == 0\nassert unique_paths_with_obstacles([[0, 0], [0, 1]]) == 0\nassert unique_paths_with_obstacles([[0, 1, 0, 0]]) == 0\nassert unique_paths_with_obstacles([[0], [0], [0]]) == 1\nassert unique_paths_with_obstacles([[0], [1], [0]]) == 0\nassert unique_paths_with_obstacles([[0, 1, 0], [1, 0, 0], [0, 0, 0]]) == 0\nassert unique_paths_with_obstacles([[0] * 7 for _ in range(7)]) == 924\n\nimport random\nfrom itertools import combinations\n\ndef _brute(g):\n    R, C = len(g), len(g[0])\n    count = 0\n    for downs in combinations(range(R + C - 2), R - 1):\n        r = c = 0\n        ok = g[0][0] == 0\n        for move in range(R + C - 2):\n            if move in downs:\n                r += 1\n            else:\n                c += 1\n            ok = ok and g[r][c] == 0\n        count += ok\n    return count\n\n_rng = random.Random(1)\nfor _ in range(80):\n    _R, _C = _rng.randint(1, 5), _rng.randint(1, 5)\n    _g = [[int(_rng.random() < 0.2) for _ in range(_C)]\n          for _ in range(_R)]\n    _copy = [row[:] for row in _g]\n    assert unique_paths_with_obstacles(_g) == _brute(_copy), _copy"
+    }
+   ],
+   "takeaway": "A forbidden state is not a special case: give it the value that contributes nothing (0 when counting) and carry on.",
+   "bench": "def bench(R, C):\n    \"\"\"R: number of rows, C: number of columns\"\"\"\n    grid = [[0] * C for _ in range(R)]\n    # A wall with one gap keeps the counts small but every cell is visited.\n    for r in range(R - 1):\n        grid[r][1] = 1\n    return lambda: unique_paths_with_obstacles(grid)"
+  },
+  {
+   "t": "drill",
+   "lvl": "medium",
+   "title": "Minimum falling path sum",
+   "tag": "grid, any start",
+   "stmt": "A **falling path** starts at any cell of the top row and moves down one row at a time, to the cell straight below, or diagonally below to the left or right. It ends in the bottom row. Write `min_falling_path(grid)` that returns the smallest possible sum of the numbers on a falling path. The grid has `R >= 1` rows and `C >= 1` columns and may contain negative numbers. The path must stay inside the grid.",
+   "ex": "grid = [[2, 1, 3], [6, 5, 4], [7, 8, 9]]  ->  13   (1 + 5 + 7)\ngrid = [[-19, 57], [-40, -5]]  ->  -59\ngrid = [[4, 2, 7]]  ->  2",
+   "hint": "From which three cells can you arrive at `(r, c)`? And which cells could be the end of the path?",
+   "approaches": [
+    {
+     "name": "Plain recursion",
+     "idea": "Let `f(r, c)` be the smallest sum of a path that ends at `(r, c)`. In the top row that is the cell itself. Below it, add the cell to the best of the three cells above. Cells outside the grid return infinity so they are never chosen. Try every cell of the bottom row as the end.",
+     "code": "def min_falling_path(grid):\n    R, C = len(grid), len(grid[0])\n\n    def f(r, c):\n        if c < 0 or c >= C:\n            return float(\"inf\")\n        if r == 0:\n            return grid[0][c]\n        return grid[r][c] + min(f(r - 1, c - 1),\n                                f(r - 1, c),\n                                f(r - 1, c + 1))\n\n    return min(f(R - 1, c) for c in range(C))",
+     "time": "O(C · 3^R)",
+     "space": "O(R)",
+     "why": "There are `C` possible ends, and each one branches into 3 calls per row, so at most about `C · 3^R` calls. The stack has one call per row.",
+     "test": "assert min_falling_path([[2, 1, 3], [6, 5, 4], [7, 8, 9]]) == 13\nassert min_falling_path([[-19, 57], [-40, -5]]) == -59\nassert min_falling_path([[4, 2, 7]]) == 2\nassert min_falling_path([[5]]) == 5\nassert min_falling_path([[1], [2], [3]]) == 6\nassert min_falling_path([[1, 9, 9, 1], [9, 9, 9, 1], [1, 9, 9, 9]]) == 11\nassert min_falling_path([[0, 0], [0, 0]]) == 0\nassert min_falling_path([[1, 99, 99], [99, 99, 1]]) == 100\n\nimport random\nfrom itertools import product\n\ndef _brute(g):\n    R, C = len(g), len(g[0])\n    best = float(\"inf\")\n    for cols in product(range(C), repeat=R):\n        if all(abs(a - b) <= 1 for a, b in zip(cols, cols[1:])):\n            best = min(best, sum(g[r][c] for r, c in enumerate(cols)))\n    return best\n\n_rng = random.Random(1)\nfor _ in range(60):\n    _R, _C = _rng.randint(1, 5), _rng.randint(1, 4)\n    _g = [[_rng.randint(-9, 20) for _ in range(_C)] for _ in range(_R)]\n    _copy = [row[:] for row in _g]\n    assert min_falling_path(_g) == _brute(_copy), _copy"
+    },
+    {
+     "name": "Table of cells",
+     "idea": "Fill the table row by row. Copy the top row as it is. For each later cell, look at the slice of the row above that covers the columns `c - 1` to `c + 1`, cut off at the edges.",
+     "code": "def min_falling_path(grid):\n    R, C = len(grid), len(grid[0])\n    best = [[0] * C for _ in range(R)]\n    best[0] = grid[0][:]\n    for r in range(1, R):\n        for c in range(C):\n            above = best[r - 1][max(0, c - 1):c + 2]\n            best[r][c] = grid[r][c] + min(above)\n    return min(best[-1])",
+     "time": "O(R·C)",
+     "space": "O(R·C)",
+     "why": "Each of the `R·C` cells compares at most 3 values, and the slice holds at most 3 items, so the work per cell is constant: `O(R·C)`. The whole table is stored. Every cell is now settled once, where the recursion returned to it from many paths.",
+     "test": "assert min_falling_path([[2, 1, 3], [6, 5, 4], [7, 8, 9]]) == 13\nassert min_falling_path([[-19, 57], [-40, -5]]) == -59\nassert min_falling_path([[4, 2, 7]]) == 2\nassert min_falling_path([[5]]) == 5\nassert min_falling_path([[1], [2], [3]]) == 6\nassert min_falling_path([[1, 9, 9, 1], [9, 9, 9, 1], [1, 9, 9, 9]]) == 11\nassert min_falling_path([[0, 0], [0, 0]]) == 0\nassert min_falling_path([[1, 99, 99], [99, 99, 1]]) == 100\n\nimport random\nfrom itertools import product\n\ndef _brute(g):\n    R, C = len(g), len(g[0])\n    best = float(\"inf\")\n    for cols in product(range(C), repeat=R):\n        if all(abs(a - b) <= 1 for a, b in zip(cols, cols[1:])):\n            best = min(best, sum(g[r][c] for r, c in enumerate(cols)))\n    return best\n\n_rng = random.Random(1)\nfor _ in range(60):\n    _R, _C = _rng.randint(1, 5), _rng.randint(1, 4)\n    _g = [[_rng.randint(-9, 20) for _ in range(_C)] for _ in range(_R)]\n    _copy = [row[:] for row in _g]\n    assert min_falling_path(_g) == _brute(_copy), _copy"
+    },
+    {
+     "name": "Two rows",
+     "idea": "Only the previous row is ever read. Build a new row from it, then replace it. Updating a single row in place would be wrong here, because `c - 1` would already have been overwritten when you need its old value.",
+     "code": "def min_falling_path(grid):\n    prev = grid[0][:]\n    for r in range(1, len(grid)):\n        row = []\n        for c, x in enumerate(grid[r]):\n            row.append(x + min(prev[max(0, c - 1):c + 2]))\n        prev = row\n    return min(prev)",
+     "time": "O(R·C)",
+     "space": "O(C)",
+     "why": "The same `R·C` small steps, so the time does not change. Only two rows of `C` numbers exist at once, which brings the space from `O(R·C)` down to `O(C)`. The input grid is not changed.",
+     "test": "assert min_falling_path([[2, 1, 3], [6, 5, 4], [7, 8, 9]]) == 13\nassert min_falling_path([[-19, 57], [-40, -5]]) == -59\nassert min_falling_path([[4, 2, 7]]) == 2\nassert min_falling_path([[5]]) == 5\nassert min_falling_path([[1], [2], [3]]) == 6\nassert min_falling_path([[1, 9, 9, 1], [9, 9, 9, 1], [1, 9, 9, 9]]) == 11\nassert min_falling_path([[0, 0], [0, 0]]) == 0\nassert min_falling_path([[1, 99, 99], [99, 99, 1]]) == 100\n\nimport random\nfrom itertools import product\n\ndef _brute(g):\n    R, C = len(g), len(g[0])\n    best = float(\"inf\")\n    for cols in product(range(C), repeat=R):\n        if all(abs(a - b) <= 1 for a, b in zip(cols, cols[1:])):\n            best = min(best, sum(g[r][c] for r, c in enumerate(cols)))\n    return best\n\n_rng = random.Random(1)\nfor _ in range(60):\n    _R, _C = _rng.randint(1, 5), _rng.randint(1, 4)\n    _g = [[_rng.randint(-9, 20) for _ in range(_C)] for _ in range(_R)]\n    _copy = [row[:] for row in _g]\n    assert min_falling_path(_g) == _brute(_copy), _copy"
+    }
+   ],
+   "takeaway": "Any start means the whole first row is the base case; any finish means the answer is the best of the whole last row.",
+   "bench": "def bench(R, C):\n    \"\"\"R: number of rows, C: number of columns\"\"\"\n    grid = [[random.randint(-100, 100) for _ in range(C)] for _ in range(R)]\n    return lambda: min_falling_path(grid)"
+  },
+  {
+   "t": "drill",
+   "lvl": "medium",
+   "title": "Triangle",
+   "tag": "grid, fixed start",
+   "stmt": "`triangle` is a list of `n >= 1` rows, where row `r` has `r + 1` numbers (they may be negative). Start at the single number at the top. From position `c` in one row you may move to position `c` or `c + 1` in the next row. Write `min_triangle(triangle)` that returns the smallest sum of a path from the top to the bottom row.",
+   "ex": "triangle = [[2], [3, 4], [6, 5, 7], [4, 1, 8, 3]]  ->  11   (2 + 3 + 5 + 1)\ntriangle = [[-10]]  ->  -10\ntriangle = [[1], [2, 3]]  ->  3",
+   "hint": "The start is fixed but the end is not. What if you work out, for each number, the best sum from there down to the bottom?",
+   "approaches": [
+    {
+     "name": "Plain recursion",
+     "idea": "Let `f(r, c)` be the smallest sum from this number down to the bottom row. In the bottom row it is the number itself. Higher up, add the number to the better of the two positions below.",
+     "code": "def min_triangle(triangle):\n    last = len(triangle) - 1\n\n    def f(r, c):\n        if r == last:\n            return triangle[r][c]\n        return triangle[r][c] + min(f(r + 1, c),\n                                    f(r + 1, c + 1))\n\n    return f(0, 0)",
+     "time": "O(2ⁿ)",
+     "space": "O(n)",
+     "why": "Two calls per row over `n` rows makes `2ⁿ - 1` calls. The stack has one call per row.",
+     "test": "assert min_triangle([[2], [3, 4], [6, 5, 7], [4, 1, 8, 3]]) == 11\nassert min_triangle([[-10]]) == -10\nassert min_triangle([[1], [2, 3]]) == 3\nassert min_triangle([[1], [3, 2]]) == 3\nassert min_triangle([[1], [2, 3], [9, 9, 1]]) == 5\nassert min_triangle([[0], [0, 0], [0, 0, 0]]) == 0\nassert min_triangle([[-1], [2, 3], [1, -1, -3]]) == -1\nassert min_triangle([[1] * (r + 1) for r in range(13)]) == 13\n\nimport random\nfrom itertools import product\n\ndef _brute(t):\n    best = float(\"inf\")\n    for moves in product((0, 1), repeat=len(t) - 1):\n        c, total = 0, t[0][0]\n        for r, m in enumerate(moves, 1):\n            c += m\n            total += t[r][c]\n        best = min(best, total)\n    return best\n\n_rng = random.Random(1)\nfor _ in range(60):\n    _t = [[_rng.randint(-9, 20) for _ in range(r + 1)]\n          for r in range(_rng.randint(1, 7))]\n    _copy = [row[:] for row in _t]\n    assert min_triangle(_t) == _brute(_copy), _copy"
+    },
+    {
+     "name": "Memoised recursion",
+     "idea": "Going left then right reaches the same number as right then left, so the calls overlap. Cache the answer for each `(r, c)`.",
+     "code": "from functools import lru_cache\n\ndef min_triangle(triangle):\n    last = len(triangle) - 1\n\n    @lru_cache(maxsize=None)\n    def f(r, c):\n        if r == last:\n            return triangle[r][c]\n        return triangle[r][c] + min(f(r + 1, c),\n                                    f(r + 1, c + 1))\n\n    return f(0, 0)",
+     "time": "O(n²)",
+     "space": "O(n²)",
+     "why": "A triangle with `n` rows has `n(n + 1) / 2` numbers, and each is worked out once with two look-ups: `O(n²)`. The cache holds an answer for every number, so the space is `O(n²)` too. That is the same order as the size of the input.",
+     "test": "assert min_triangle([[2], [3, 4], [6, 5, 7], [4, 1, 8, 3]]) == 11\nassert min_triangle([[-10]]) == -10\nassert min_triangle([[1], [2, 3]]) == 3\nassert min_triangle([[1], [3, 2]]) == 3\nassert min_triangle([[1], [2, 3], [9, 9, 1]]) == 5\nassert min_triangle([[0], [0, 0], [0, 0, 0]]) == 0\nassert min_triangle([[-1], [2, 3], [1, -1, -3]]) == -1\nassert min_triangle([[1] * (r + 1) for r in range(13)]) == 13\n\nimport random\nfrom itertools import product\n\ndef _brute(t):\n    best = float(\"inf\")\n    for moves in product((0, 1), repeat=len(t) - 1):\n        c, total = 0, t[0][0]\n        for r, m in enumerate(moves, 1):\n            c += m\n            total += t[r][c]\n        best = min(best, total)\n    return best\n\n_rng = random.Random(1)\nfor _ in range(60):\n    _t = [[_rng.randint(-9, 20) for _ in range(r + 1)]\n          for r in range(_rng.randint(1, 7))]\n    _copy = [row[:] for row in _t]\n    assert min_triangle(_t) == _brute(_copy), _copy"
+    },
+    {
+     "name": "One row, from the bottom up",
+     "idea": "Start with a copy of the bottom row. Move up one row at a time, and replace position `c` by the number above plus the smaller of positions `c` and `c + 1`. Going left to right is safe, because position `c` is never needed again once it has been replaced.",
+     "code": "def min_triangle(triangle):\n    best = triangle[-1][:]\n    for r in range(len(triangle) - 2, -1, -1):\n        for c, x in enumerate(triangle[r]):\n            best[c] = x + min(best[c], best[c + 1])\n    return best[0]",
+     "time": "O(n²)",
+     "space": "O(n)",
+     "why": "Each number is still visited once, so the time is `O(n²)`, which cannot be beaten because every number may matter. Only one list of `n` sums is kept instead of the whole cache. A number above the bottom row always has two numbers below it, so no edge checks are needed.",
+     "test": "assert min_triangle([[2], [3, 4], [6, 5, 7], [4, 1, 8, 3]]) == 11\nassert min_triangle([[-10]]) == -10\nassert min_triangle([[1], [2, 3]]) == 3\nassert min_triangle([[1], [3, 2]]) == 3\nassert min_triangle([[1], [2, 3], [9, 9, 1]]) == 5\nassert min_triangle([[0], [0, 0], [0, 0, 0]]) == 0\nassert min_triangle([[-1], [2, 3], [1, -1, -3]]) == -1\nassert min_triangle([[1] * (r + 1) for r in range(13)]) == 13\n\nimport random\nfrom itertools import product\n\ndef _brute(t):\n    best = float(\"inf\")\n    for moves in product((0, 1), repeat=len(t) - 1):\n        c, total = 0, t[0][0]\n        for r, m in enumerate(moves, 1):\n            c += m\n            total += t[r][c]\n        best = min(best, total)\n    return best\n\n_rng = random.Random(1)\nfor _ in range(60):\n    _t = [[_rng.randint(-9, 20) for _ in range(r + 1)]\n          for r in range(_rng.randint(1, 7))]\n    _copy = [row[:] for row in _t]\n    assert min_triangle(_t) == _brute(_copy), _copy"
+    }
+   ],
+   "takeaway": "When one end is fixed and the other is free, run the DP towards the fixed end: the answer lands in a single cell and the edge cases vanish.",
+   "bench": "def bench(n):\n    \"\"\"n: number of rows in the triangle\"\"\"\n    triangle = [[random.randint(-100, 100) for _ in range(r + 1)]\n                for r in range(n)]\n    return lambda: min_triangle(triangle)"
+  },
+  {
+   "t": "drill",
+   "lvl": "hard",
+   "title": "Cherry pickup II",
+   "tag": "two walkers",
+   "stmt": "`grid[r][c]` is the number of cherries in a cell (`0` or more). Robot A starts in the top-left corner and robot B in the top-right corner. Both move down one row at a time, and on each move a robot goes to the cell straight below, or diagonally below to the left or right, without leaving the grid. A robot collects all the cherries in each cell it stands on, and if both stand on the same cell the cherries are counted **once**. Write `cherry_pickup(grid)` that returns the most cherries the two can collect together by the time they reach the bottom row. There are `R >= 1` rows and `C >= 2` columns.",
+   "ex": "grid = [[3, 1, 1], [2, 5, 1], [1, 5, 5], [2, 1, 1]]  ->  24\ngrid = [[4, 7]]  ->  11\ngrid = [[1, 0, 1], [0, 9, 0]]  ->  11",
+   "hint": "The two robots are always in the same row. Which three numbers describe the whole situation at any moment?",
+   "approaches": [
+    {
+     "name": "Memoised recursion",
+     "idea": "Let `f(r, a, b)` be the most cherries from row `r` down to the bottom when the robots are in columns `a` and `b`. Collect this row (once if they share a cell), then try all 3 by 3 pairs of moves. Without the cache this would make about `9^R` calls, too many even for a small grid, so start with the cache in place.",
+     "code": "from functools import lru_cache\n\ndef cherry_pickup(grid):\n    R, C = len(grid), len(grid[0])\n\n    @lru_cache(maxsize=None)\n    def f(r, a, b):\n        here = grid[r][a]\n        if a != b:\n            here += grid[r][b]\n        if r == R - 1:\n            return here\n        best = 0\n        for na in range(max(0, a - 1), min(C, a + 2)):\n            for nb in range(max(0, b - 1), min(C, b + 2)):\n                best = max(best, f(r + 1, na, nb))\n        return here + best\n\n    return f(0, 0, C - 1)",
+     "time": "O(R·C²)",
+     "space": "O(R·C²)",
+     "why": "There are `R` rows and `C` choices for each robot's column, so at most `R·C²` states. Each tries at most 9 moves, a constant, so the time is `O(R·C²)`. The cache stores every state it meets. (With fewer rows than columns the robots cannot reach every column, so the real count is lower.) The call stack adds only `R`.",
+     "test": "assert cherry_pickup([[3, 1, 1], [2, 5, 1], [1, 5, 5], [2, 1, 1]]) == 24\nassert cherry_pickup([[4, 7]]) == 11\nassert cherry_pickup([[1, 0, 1], [0, 9, 0]]) == 11\nassert cherry_pickup([[0, 0], [0, 0]]) == 0\nassert cherry_pickup([[1, 1], [1, 1]]) == 4\nassert cherry_pickup([[1, 0, 0, 1], [0, 0, 0, 0], [0, 5, 6, 0]]) == 13\nassert cherry_pickup([[0, 8, 0], [1, 1, 1], [9, 0, 9]]) == 20\nassert cherry_pickup([[1, 0, 0, 0, 0, 0, 1], [2, 0, 0, 0, 0, 3, 0],\n                      [2, 0, 9, 0, 0, 0, 0], [0, 3, 0, 5, 4, 0, 0],\n                      [1, 0, 2, 3, 0, 0, 6]]) == 28\n\nimport random\n\ndef _brute(g):\n    R, C = len(g), len(g[0])\n    def paths(start):\n        out = [[start]]\n        for _ in range(R - 1):\n            out = [p + [p[-1] + d] for p in out for d in (-1, 0, 1)\n                   if 0 <= p[-1] + d < C]\n        return out\n    best = 0\n    for p in paths(0):\n        for q in paths(C - 1):\n            cells = {(r, p[r]) for r in range(R)}\n            cells |= {(r, q[r]) for r in range(R)}\n            best = max(best, sum(g[r][c] for r, c in cells))\n    return best\n\n_rng = random.Random(1)\nfor _ in range(40):\n    _R, _C = _rng.randint(1, 4), _rng.randint(2, 4)\n    _g = [[_rng.randint(0, 9) for _ in range(_C)] for _ in range(_R)]\n    _copy = [row[:] for row in _g]\n    assert cherry_pickup(_g) == _brute(_copy), _copy"
+    },
+    {
+     "name": "Table of rows and column pairs",
+     "idea": "The same recurrence as a table. `best[r][a][b]` means the same as `f(r, a, b)`. It reads row `r + 1`, so fill the rows from the bottom to the top.",
+     "code": "def cherry_pickup(grid):\n    R, C = len(grid), len(grid[0])\n    # One extra layer of zeros below the last row.\n    best = [[[0] * C for _ in range(C)] for _ in range(R + 1)]\n    for r in range(R - 1, -1, -1):\n        below = best[r + 1]\n        for a in range(C):\n            for b in range(C):\n                here = grid[r][a]\n                if a != b:\n                    here += grid[r][b]\n                best[r][a][b] = here + max(\n                    below[na][nb]\n                    for na in (a - 1, a, a + 1) if 0 <= na < C\n                    for nb in (b - 1, b, b + 1) if 0 <= nb < C\n                )\n    return best[0][0][C - 1]",
+     "time": "O(R·C²)",
+     "space": "O(R·C²)",
+     "why": "Every state is filled exactly once from at most 9 cells, so the time is the same as with the cache. The table holds `(R + 1)·C²` numbers. The gain is that there is no recursion, so a tall grid cannot hit the recursion limit.",
+     "test": "assert cherry_pickup([[3, 1, 1], [2, 5, 1], [1, 5, 5], [2, 1, 1]]) == 24\nassert cherry_pickup([[4, 7]]) == 11\nassert cherry_pickup([[1, 0, 1], [0, 9, 0]]) == 11\nassert cherry_pickup([[0, 0], [0, 0]]) == 0\nassert cherry_pickup([[1, 1], [1, 1]]) == 4\nassert cherry_pickup([[1, 0, 0, 1], [0, 0, 0, 0], [0, 5, 6, 0]]) == 13\nassert cherry_pickup([[0, 8, 0], [1, 1, 1], [9, 0, 9]]) == 20\nassert cherry_pickup([[1, 0, 0, 0, 0, 0, 1], [2, 0, 0, 0, 0, 3, 0],\n                      [2, 0, 9, 0, 0, 0, 0], [0, 3, 0, 5, 4, 0, 0],\n                      [1, 0, 2, 3, 0, 0, 6]]) == 28\n\nimport random\n\ndef _brute(g):\n    R, C = len(g), len(g[0])\n    def paths(start):\n        out = [[start]]\n        for _ in range(R - 1):\n            out = [p + [p[-1] + d] for p in out for d in (-1, 0, 1)\n                   if 0 <= p[-1] + d < C]\n        return out\n    best = 0\n    for p in paths(0):\n        for q in paths(C - 1):\n            cells = {(r, p[r]) for r in range(R)}\n            cells |= {(r, q[r]) for r in range(R)}\n            best = max(best, sum(g[r][c] for r, c in cells))\n    return best\n\n_rng = random.Random(1)\nfor _ in range(40):\n    _R, _C = _rng.randint(1, 4), _rng.randint(2, 4)\n    _g = [[_rng.randint(0, 9) for _ in range(_C)] for _ in range(_R)]\n    _copy = [row[:] for row in _g]\n    assert cherry_pickup(_g) == _brute(_copy), _copy"
+    },
+    {
+     "name": "Two layers",
+     "idea": "Each layer reads only the layer below it, so keep one layer of `C` by `C` numbers, build the next from it, and replace it. The 9 pairs of moves can be tried in two short steps. For a fixed column `a` of robot A, first take the best of A's three moves for every possible column of B (that list is `near`). Then, for each column `b`, take the best of B's three moves from it. `near` has a 0 added at each end so that the edges need no check; since cherries are never negative, the 0 can never beat a real move.",
+     "code": "def cherry_pickup(grid):\n    C = len(grid[0])\n    below = [[0] * C for _ in range(C)]\n    for cells in reversed(grid):\n        layer = []\n        for a in range(C):\n            rows = below[max(0, a - 1):a + 2]      # A's moves\n            near = [0, *(max(t) for t in zip(*rows)), 0]\n            row = [cells[a] + cells[b]\n                   + max(near[b], near[b + 1], near[b + 2])\n                   for b in range(C)]              # B's moves\n            row[a] -= cells[a]      # same cell: count it once\n            layer.append(row)\n        below = layer\n    return below[0][C - 1]",
+     "time": "O(R·C²)",
+     "space": "O(C²)",
+     "why": "There are still `R·C²` states. Each now compares 3 values for A and 3 for B instead of 9 pairs, which is quicker but still a constant, so the time stays `O(R·C²)`. Only two layers of `C²` numbers exist at any time, so the space no longer depends on the number of rows. The answer is read at `[0][C - 1]`, the two starting corners.",
+     "test": "assert cherry_pickup([[3, 1, 1], [2, 5, 1], [1, 5, 5], [2, 1, 1]]) == 24\nassert cherry_pickup([[4, 7]]) == 11\nassert cherry_pickup([[1, 0, 1], [0, 9, 0]]) == 11\nassert cherry_pickup([[0, 0], [0, 0]]) == 0\nassert cherry_pickup([[1, 1], [1, 1]]) == 4\nassert cherry_pickup([[1, 0, 0, 1], [0, 0, 0, 0], [0, 5, 6, 0]]) == 13\nassert cherry_pickup([[0, 8, 0], [1, 1, 1], [9, 0, 9]]) == 20\nassert cherry_pickup([[1, 0, 0, 0, 0, 0, 1], [2, 0, 0, 0, 0, 3, 0],\n                      [2, 0, 9, 0, 0, 0, 0], [0, 3, 0, 5, 4, 0, 0],\n                      [1, 0, 2, 3, 0, 0, 6]]) == 28\n\nimport random\n\ndef _brute(g):\n    R, C = len(g), len(g[0])\n    def paths(start):\n        out = [[start]]\n        for _ in range(R - 1):\n            out = [p + [p[-1] + d] for p in out for d in (-1, 0, 1)\n                   if 0 <= p[-1] + d < C]\n        return out\n    best = 0\n    for p in paths(0):\n        for q in paths(C - 1):\n            cells = {(r, p[r]) for r in range(R)}\n            cells |= {(r, q[r]) for r in range(R)}\n            best = max(best, sum(g[r][c] for r, c in cells))\n    return best\n\n_rng = random.Random(1)\nfor _ in range(40):\n    _R, _C = _rng.randint(1, 4), _rng.randint(2, 4)\n    _g = [[_rng.randint(0, 9) for _ in range(_C)] for _ in range(_R)]\n    _copy = [row[:] for row in _g]\n    assert cherry_pickup(_g) == _brute(_copy), _copy"
+    }
+   ],
+   "takeaway": "Two paths that affect each other need one shared state that moves both of them in step.",
+   "bench": "def bench(R, C):\n    \"\"\"R: number of rows, C: number of columns (small grids, as there are R·C·C states)\"\"\"\n    if R * C * C > 60000:\n        return None\n    grid = [[random.randint(0, 9999) for _ in range(C)]\n            for _ in range(R)]\n    return lambda: cherry_pickup(grid)"
+  },
+  {
+   "t": "drill",
+   "lvl": "medium",
+   "title": "Count square submatrices with all ones",
+   "tag": "squares ending here",
+   "stmt": "`matrix` is a grid of `0`s and `1`s with `R >= 1` rows and `C >= 1` columns. Write `count_squares(matrix)` that returns how many square blocks of any size (1 by 1, 2 by 2, and so on) contain only `1`s. Squares in different places or of different sizes count separately, even if they overlap.",
+   "ex": "matrix = [[0, 1, 1, 1], [1, 1, 1, 1], [0, 1, 1, 1]]  ->  15\nmatrix = [[1, 0, 1], [1, 1, 0], [1, 1, 0]]  ->  7\nmatrix = [[0]]  ->  0",
+   "hint": "Count the squares by their bottom-right corner. If the largest all-ones square ending at a cell has side 3, how many squares end there?",
+   "approaches": [
+    {
+     "name": "Check every square",
+     "idea": "Try every cell as the top-left corner and every side length that fits. Look at all the cells of that square. As soon as one size fails, bigger squares from the same corner fail too, so stop.",
+     "code": "def count_squares(matrix):\n    R, C = len(matrix), len(matrix[0])\n\n    def all_ones(r, c, side):\n        return all(matrix[i][j] == 1\n                   for i in range(r, r + side)\n                   for j in range(c, c + side))\n\n    total = 0\n    for r in range(R):\n        for c in range(C):\n            for side in range(1, min(R - r, C - c) + 1):\n                if not all_ones(r, c, side):\n                    break\n                total += 1\n    return total",
+     "time": "O(R·C·s³)",
+     "space": "O(1)",
+     "why": "Let `s = min(R, C)`, the largest possible side. Each of the `R·C` corners tries up to `s` sides, and checking one square costs up to `s²` cells, which gives `O(R·C·s³)` when the matrix is all ones. Nothing is stored except counters.",
+     "test": "assert count_squares([[0, 1, 1, 1], [1, 1, 1, 1], [0, 1, 1, 1]]) == 15\nassert count_squares([[1, 0, 1], [1, 1, 0], [1, 1, 0]]) == 7\nassert count_squares([[0]]) == 0\nassert count_squares([[1]]) == 1\nassert count_squares([[1, 1], [1, 1]]) == 5\nassert count_squares([[1, 1, 1, 1]]) == 4\nassert count_squares([[1], [1], [0]]) == 2\nassert count_squares([[1, 1, 1], [1, 0, 1], [1, 1, 1]]) == 8\nassert count_squares([[1] * 4 for _ in range(4)]) == 30\n\nimport random\n\ndef _brute(m):\n    R, C = len(m), len(m[0])\n    total = 0\n    for side in range(1, min(R, C) + 1):\n        for r in range(R - side + 1):\n            for c in range(C - side + 1):\n                block = [row[c:c + side] for row in m[r:r + side]]\n                total += sum(map(sum, block)) == side * side\n    return total\n\n_rng = random.Random(1)\nfor _ in range(80):\n    _R, _C = _rng.randint(1, 7), _rng.randint(1, 7)\n    _m = [[int(_rng.random() < 0.8) for _ in range(_C)]\n          for _ in range(_R)]\n    _copy = [row[:] for row in _m]\n    assert count_squares(_m) == _brute(_copy), _copy"
+    },
+    {
+     "name": "Table of largest squares",
+     "idea": "Let `side[r][c]` be the side of the largest all-ones square whose bottom-right corner is this cell. For a `1` it is one more than the smallest of the three neighbours above, left and diagonal. A cell with side `s` is the corner of exactly `s` squares (sides 1 to `s`), so the answer is the sum of the table.",
+     "code": "def count_squares(matrix):\n    R, C = len(matrix), len(matrix[0])\n    # An extra row and column of zeros saves the edge checks.\n    side = [[0] * (C + 1) for _ in range(R + 1)]\n    total = 0\n    for r in range(1, R + 1):\n        for c in range(1, C + 1):\n            if matrix[r - 1][c - 1] == 1:\n                side[r][c] = 1 + min(side[r - 1][c],\n                                     side[r][c - 1],\n                                     side[r - 1][c - 1])\n                total += side[r][c]\n    return total",
+     "time": "O(R·C)",
+     "space": "O(R·C)",
+     "why": "Each cell looks at three neighbours once, so the time is `O(R·C)`. The neighbours already hold everything that was learned about the cells above and to the left, so no square is scanned again. The table has `(R + 1)·(C + 1)` cells.",
+     "test": "assert count_squares([[0, 1, 1, 1], [1, 1, 1, 1], [0, 1, 1, 1]]) == 15\nassert count_squares([[1, 0, 1], [1, 1, 0], [1, 1, 0]]) == 7\nassert count_squares([[0]]) == 0\nassert count_squares([[1]]) == 1\nassert count_squares([[1, 1], [1, 1]]) == 5\nassert count_squares([[1, 1, 1, 1]]) == 4\nassert count_squares([[1], [1], [0]]) == 2\nassert count_squares([[1, 1, 1], [1, 0, 1], [1, 1, 1]]) == 8\nassert count_squares([[1] * 4 for _ in range(4)]) == 30\n\nimport random\n\ndef _brute(m):\n    R, C = len(m), len(m[0])\n    total = 0\n    for side in range(1, min(R, C) + 1):\n        for r in range(R - side + 1):\n            for c in range(C - side + 1):\n                block = [row[c:c + side] for row in m[r:r + side]]\n                total += sum(map(sum, block)) == side * side\n    return total\n\n_rng = random.Random(1)\nfor _ in range(80):\n    _R, _C = _rng.randint(1, 7), _rng.randint(1, 7)\n    _m = [[int(_rng.random() < 0.8) for _ in range(_C)]\n          for _ in range(_R)]\n    _copy = [row[:] for row in _m]\n    assert count_squares(_m) == _brute(_copy), _copy"
+    },
+    {
+     "name": "One row and a saved corner",
+     "idea": "Keep one row. Before updating `row[c]` it holds the value from above, and `row[c - 1]` is the new value to the left. The diagonal value would already be overwritten, so save the old `row[c]` in `diagonal` just before it is replaced, ready for the next column.",
+     "code": "def count_squares(matrix):\n    C = len(matrix[0])\n    row = [0] * (C + 1)\n    total = 0\n    for cells in matrix:\n        diagonal = 0\n        for c in range(1, C + 1):\n            above = row[c]\n            if cells[c - 1] == 1:\n                row[c] = 1 + min(above, row[c - 1], diagonal)\n            else:\n                row[c] = 0\n            total += row[c]\n            diagonal = above      # for the next column\n    return total",
+     "time": "O(R·C)",
+     "space": "O(C)",
+     "why": "The same constant work for each cell gives `O(R·C)`, and every cell must be read at least once, so this cannot be improved. One row of `C + 1` numbers and one saved value replace the full table. Zeros must be written too, or a stale value from the row above would be used by mistake.",
+     "test": "assert count_squares([[0, 1, 1, 1], [1, 1, 1, 1], [0, 1, 1, 1]]) == 15\nassert count_squares([[1, 0, 1], [1, 1, 0], [1, 1, 0]]) == 7\nassert count_squares([[0]]) == 0\nassert count_squares([[1]]) == 1\nassert count_squares([[1, 1], [1, 1]]) == 5\nassert count_squares([[1, 1, 1, 1]]) == 4\nassert count_squares([[1], [1], [0]]) == 2\nassert count_squares([[1, 1, 1], [1, 0, 1], [1, 1, 1]]) == 8\nassert count_squares([[1] * 4 for _ in range(4)]) == 30\n\nimport random\n\ndef _brute(m):\n    R, C = len(m), len(m[0])\n    total = 0\n    for side in range(1, min(R, C) + 1):\n        for r in range(R - side + 1):\n            for c in range(C - side + 1):\n                block = [row[c:c + side] for row in m[r:r + side]]\n                total += sum(map(sum, block)) == side * side\n    return total\n\n_rng = random.Random(1)\nfor _ in range(80):\n    _R, _C = _rng.randint(1, 7), _rng.randint(1, 7)\n    _m = [[int(_rng.random() < 0.8) for _ in range(_C)]\n          for _ in range(_R)]\n    _copy = [row[:] for row in _m]\n    assert count_squares(_m) == _brute(_copy), _copy"
+    }
+   ],
+   "takeaway": "Let the state be \"the largest one ending exactly here\"; adding the states up then counts every one exactly once.",
+   "bench": "def bench(R, C):\n    \"\"\"R: number of rows, C: number of columns\"\"\"\n    matrix = [[1] * C for _ in range(R)]\n    return lambda: count_squares(matrix)"
+  }
+ ]
+}

@@ -189,7 +189,8 @@
           "test": "assert most_frequent([1, 3, 3, 2, 1, 3]) == 3\nassert most_frequent([4, 4, 1, 1]) == 1\nassert most_frequent([-2]) == -2\nassert most_frequent([5, -1, -1, 5, 0]) == -1\nassert most_frequent([0, 0, 0]) == 0\nassert most_frequent([9, 8, 7]) == 7"
         }
       ],
-      "takeaway": "Count once into a dict, then answer the question from the counts."
+      "takeaway": "Count once into a dict, then answer the question from the counts.",
+      "bench": "def bench(n):\n    \"\"\"n: length of the list, all values different\"\"\"\n    a = random.sample(range(10 * n), n)\n    return lambda: most_frequent(a)"
     },
     {
       "t": "drill",
@@ -204,9 +205,9 @@
           "name": "Sort the distinct counts",
           "idea": "Build the frequency map. Put the distinct counts in a set and sort them from biggest to smallest. If there are fewer than two, return -1. Otherwise take the second count and return the smallest value that has it.",
           "code": "def second_most_frequent(a):\n    freq = {}\n    for x in a:\n        freq[x] = freq.get(x, 0) + 1\n    counts = sorted(set(freq.values()), reverse=True)\n    if len(counts) < 2:\n        return -1\n    target = counts[1]\n    return min(x for x, c in freq.items() if c == target)",
-          "time": "O(n log n)",
+          "time": "O(n)",
           "space": "O(n)",
-          "why": "Sorting up to `n` distinct counts costs `n log n`. The dict and set hold up to `n` entries.",
+          "why": "Building the dict takes `n` steps. The sort looks costly but is small: the counts add up to `n`, and `c` different counts add up to at least `1 + 2 + ... + c`, so there are at most about `sqrt(2n)` of them. Sorting that few takes less than `n` steps, so the total is O(n). The dict holds up to `n` entries.",
           "test": "f = second_most_frequent\nassert f([1, 1, 1, 2, 2, 3]) == 2\nassert f([5, 5, 4, 4, 3]) == 3\nassert f([7, 7, 8, 8]) == -1\nassert f([]) == -1\nassert f([9]) == -1\nassert f([-1, -1, -1, 4, -5, 4, -5]) == -5"
         },
         {
@@ -215,11 +216,12 @@
           "code": "def second_most_frequent(a):\n    freq = {}\n    for x in a:\n        freq[x] = freq.get(x, 0) + 1\n    top = max(freq.values(), default=0)\n    best, best_count = -1, 0\n    for x, c in freq.items():\n        if c == top:\n            continue\n        if c > best_count or (\n            c == best_count and x < best\n        ):\n            best, best_count = x, c\n    return best",
           "time": "O(n)",
           "space": "O(n)",
-          "why": "A few single passes, no sorting. The dict holds up to `n` values.",
+          "why": "A few single passes and no sorting, so it is plainly O(n), with no need to argue that the sort is small. The dict holds up to `n` values.",
           "test": "f = second_most_frequent\nassert f([1, 1, 1, 2, 2, 3]) == 2\nassert f([5, 5, 4, 4, 3]) == 3\nassert f([7, 7, 8, 8]) == -1\nassert f([]) == -1\nassert f([9]) == -1\nassert f([-1, -1, -1, 4, -5, 4, -5]) == -5\nassert f([0, 0, 0, 3, 2, 2]) == 2"
         }
       ],
-      "takeaway": "\"Second largest\" means skipping everything equal to the largest, not just one item."
+      "takeaway": "\"Second largest\" means skipping everything equal to the largest, not just one item.",
+      "bench": "def bench(n):\n    \"\"\"n: length of the list\"\"\"\n    different = random.sample(range(10 * n), n - 1)\n    different.append(different[0])\n    many_counts = []\n    value = 0\n    while len(many_counts) < n:\n        value += 1\n        many_counts += [value] * value\n    many_counts = many_counts[:n]\n    return [lambda: second_most_frequent(different),\n            lambda: second_most_frequent(many_counts)]"
     },
     {
       "t": "drill",
@@ -249,7 +251,8 @@
           "test": "assert max_plus_min_freq([1, 2, 2, 3, 3, 3]) == 4\nassert max_plus_min_freq([5, 5, 5]) == 6\nassert max_plus_min_freq([]) == 0\nassert max_plus_min_freq([8]) == 2\nassert max_plus_min_freq([-1, -1, 0, 0]) == 4"
         }
       ],
-      "takeaway": "Once the counts exist, many frequency questions are just max and min over them."
+      "takeaway": "Once the counts exist, many frequency questions are just max and min over them.",
+      "bench": "def bench(n):\n    \"\"\"n: length of the list, all values different\"\"\"\n    a = random.sample(range(10 * n), n)\n    return lambda: max_plus_min_freq(a)"
     }
   ]
 }

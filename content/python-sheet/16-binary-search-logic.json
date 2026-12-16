@@ -505,7 +505,8 @@
           "test": "from bisect import bisect_left\nassert insert_pos([1, 3, 5, 6], 5) == 2\nassert insert_pos([1, 3, 5, 6], 2) == 1\nassert insert_pos([1, 3, 5, 6], 7) == 4\nassert insert_pos([1, 3, 5, 6], 0) == 0\nassert insert_pos([], 3) == 0\nassert insert_pos([2, 2, 2], 2) == 0\nassert insert_pos([-4, -1], -2) == 1\nfor b in ([], [1], [1, 1, 2], [-3, 0, 0, 4, 9]):\n    for x in range(-5, 11):\n        assert insert_pos(b, x) == bisect_left(b, x)"
         }
       ],
-      "takeaway": "\"Where would it go?\" in a sorted list is always lower bound."
+      "takeaway": "\"Where would it go?\" in a sorted list is always lower bound.",
+      "bench": "def bench(n):\n    \"\"\"n: length of a (x is bigger than every item)\"\"\"\n    a = list(range(n))\n    return lambda: insert_pos(a, n)"
     },
     {
       "t": "drill",
@@ -535,7 +536,8 @@
           "test": "a = [1, 2, 8, 10, 10, 12, 19]\nassert floor_ceil(a, 5) == [2, 8]\nassert floor_ceil(a, 10) == [10, 10]\nassert floor_ceil(a, 0) == [-1, 1]\nassert floor_ceil(a, 20) == [19, -1]\nassert floor_ceil([], 4) == [-1, -1]\nassert floor_ceil([7], 7) == [7, 7]\nassert floor_ceil([3, 3, 3], 2) == [-1, 3]\nassert floor_ceil([0, 5], 0) == [0, 0]\ndef ref(b, x):\n    lo = [v for v in b if v <= x]\n    hi = [v for v in b if v >= x]\n    return [max(lo, default=-1), min(hi, default=-1)]\nfor b in ([], [4], [0, 0, 3], [1, 2, 8, 10, 10, 12]):\n    for x in range(-3, 15):\n        assert floor_ceil(b, x) == ref(b, x)"
         }
       ],
-      "takeaway": "Floor sits just before the upper bound and ceil sits at the lower bound; the answer variable pattern finds both directly."
+      "takeaway": "Floor sits just before the upper bound and ceil sits at the lower bound; the answer variable pattern finds both directly.",
+      "bench": "def bench(n):\n    \"\"\"n: length of a (x is bigger than every item)\"\"\"\n    a = list(range(n))\n    return lambda: floor_ceil(a, n)"
     },
     {
       "t": "drill",
@@ -574,7 +576,8 @@
           "test": "a = [5, 7, 7, 8, 8, 8, 10]\nassert first_last(a, 8) == [3, 5]\nassert first_last(a, 7) == [1, 2]\nassert first_last(a, 5) == [0, 0]\nassert first_last(a, 6) == [-1, -1]\nassert first_last(a, 11) == [-1, -1]\nassert first_last([], 1) == [-1, -1]\nassert first_last([2, 2, 2], 2) == [0, 2]\nassert first_last([-3, -3, 0], -3) == [0, 1]\nfor b in ([], [1], [1, 1], [0, 2, 2, 2, 5, 5, 9]):\n    for x in range(-2, 11):\n        idx = [i for i, v in enumerate(b) if v == x]\n        want = [idx[0], idx[-1]] if idx else [-1, -1]\n        assert first_last(b, x) == want"
         }
       ],
-      "takeaway": "First copy is lower bound, last copy is upper bound minus one; never walk across a run of duplicates."
+      "takeaway": "First copy is lower bound, last copy is upper bound minus one; never walk across a run of duplicates.",
+      "bench": "def bench(n, k):\n    \"\"\"n: length of a, k: number of copies of x (at the end of a)\"\"\"\n    if k > n:\n        return None\n    a = list(range(n - k)) + [n] * k\n    return lambda: first_last(a, n)"
     },
     {
       "t": "drill",
@@ -613,7 +616,8 @@
           "test": "assert search_rotated([4, 5, 6, 7, 0, 1, 2], 0) == 4\nassert search_rotated([4, 5, 6, 7, 0, 1, 2], 3) == -1\nassert search_rotated([6, 7, 0, 1, 2, 4, 5], 4) == 5\nassert search_rotated([1], 1) == 0\nassert search_rotated([1], 0) == -1\nassert search_rotated([], 5) == -1\nassert search_rotated([3, 1], 1) == 1\ns = [-3, 1, 3, 5, 7, 9, 11]\nfor k in range(len(s)):\n    r = s[k:] + s[:k]\n    for x in range(-5, 13):\n        want = r.index(x) if x in r else -1\n        assert search_rotated(r, x) == want"
         }
       ],
-      "takeaway": "In a rotated sorted array one half is always sorted, and a sorted half can answer \"is x in here?\" with two comparisons."
+      "takeaway": "In a rotated sorted array one half is always sorted, and a sorted half can answer \"is x in here?\" with two comparisons.",
+      "bench": "def bench(n):\n    \"\"\"n: length of a (rotated by half, x is not there)\"\"\"\n    a = list(range(n // 2, n)) + list(range(n // 2))\n    return lambda: search_rotated(a, n)"
     },
     {
       "t": "drill",
@@ -643,7 +647,8 @@
           "test": "assert contains([2, 5, 6, 0, 0, 1, 2], 0) is True\nassert contains([2, 5, 6, 0, 0, 1, 2], 3) is False\nassert contains([3, 1, 3, 3, 3], 1) is True\nassert contains([3, 3, 3, 1, 3], 1) is True\nassert contains([1, 1, 1, 1], 2) is False\nassert contains([], 1) is False\nassert contains([5], 5) is True\nfor s in ([0, 0, 1, 2, 2, 5, 6], [1, 1, 1, 2, 1],\n          [1, 1, 1, 1, 2], [3, 3, 3, 3], [-2, 0, 0, 4]):\n    t = sorted(s)\n    for k in range(len(t)):\n        r = t[k:] + t[:k]\n        for x in range(-3, 8):\n            assert contains(r, x) == (x in r)"
         }
       ],
-      "takeaway": "Duplicates can hide which half is sorted; when the ends and the middle are equal, trim both ends and accept an O(n) worst case."
+      "takeaway": "Duplicates can hide which half is sorted; when the ends and the middle are equal, trim both ends and accept an O(n) worst case.",
+      "bench": "def bench(n):\n    \"\"\"n: length of a (all items equal, x is not there: the worst case)\"\"\"\n    a = [1] * n\n    return lambda: contains(a, 2)"
     },
     {
       "t": "drill",
@@ -673,7 +678,8 @@
           "test": "assert find_min([4, 5, 6, 7, 0, 1, 2]) == 0\nassert find_min([3, 4, 5, 1, 2]) == 1\nassert find_min([11, 13, 15, 17]) == 11\nassert find_min([2, 1]) == 1\nassert find_min([5]) == 5\nassert find_min([-1, -7, -4]) == -7\ns = [-5, -2, 0, 3, 8, 9, 14]\nfor k in range(len(s)):\n    r = s[k:] + s[:k]\n    assert find_min(r) == -5"
         }
       ],
-      "takeaway": "The minimum of a rotated array is the pivot; compare the middle with the right end to see which side it lies on."
+      "takeaway": "The minimum of a rotated array is the pivot; compare the middle with the right end to see which side it lies on.",
+      "bench": "def bench(n):\n    \"\"\"n: length of a (the smallest value is last)\"\"\"\n    a = list(range(1, n)) + [0]\n    return lambda: find_min(a)"
     },
     {
       "t": "drill",
@@ -703,7 +709,8 @@
           "test": "assert rotations([4, 5, 6, 7, 0, 1, 2]) == 4\nassert rotations([3, 4, 5, 1, 2]) == 3\nassert rotations([1, 2, 3]) == 0\nassert rotations([2, 1]) == 1\nassert rotations([9]) == 0\ns = [-6, -1, 0, 4, 7, 10]\nfor k in range(len(s)):\n    r = s[-k:] + s[:-k] if k else s[:]   # right by k\n    assert rotations(r) == k"
         }
       ],
-      "takeaway": "The rotation count is just the index of the minimum, so it is the same search with a different return value."
+      "takeaway": "The rotation count is just the index of the minimum, so it is the same search with a different return value.",
+      "bench": "def bench(n):\n    \"\"\"n: length of a (the smallest value is last)\"\"\"\n    a = list(range(1, n)) + [0]\n    return lambda: rotations(a)"
     },
     {
       "t": "drill",
@@ -742,7 +749,8 @@
           "test": "assert single([1, 1, 2, 2, 3, 4, 4, 5, 5]) == 3\nassert single([1, 1, 2, 3, 3]) == 2\nassert single([7]) == 7\nassert single([0, 4, 4]) == 0\nassert single([1, 1, 9]) == 9\nassert single([-5, -5, -2, 0, 0]) == -2\nfor n in range(1, 8):\n    vals = list(range(-3, -3 + n))\n    for s in vals:\n        a = sorted(v for v in vals for _ in\n                   range(1 if v == s else 2))\n        assert single(a) == s"
         }
       ],
-      "takeaway": "Binary search needs only a test that flips once along the list; here the test is whether pairs still start at even indexes."
+      "takeaway": "Binary search needs only a test that flips once along the list; here the test is whether pairs still start at even indexes.",
+      "bench": "def bench(n):\n    \"\"\"n: length of a, one more if n is even (the single value is last)\"\"\"\n    a = [i // 2 for i in range(n // 2 * 2 + 1)]\n    return lambda: single(a)"
     },
     {
       "t": "drill",
@@ -781,7 +789,8 @@
           "test": "a = [1, 1, 2, 2, 2, 2, 3]\nassert count_occ(a, 2) == 4\nassert count_occ(a, 1) == 2\nassert count_occ(a, 3) == 1\nassert count_occ(a, 4) == 0\nassert count_occ(a, 0) == 0\nassert count_occ([], 1) == 0\nassert count_occ([5, 5, 5], 5) == 3\nfor b in ([], [0], [0, 0, 1, 3, 3, 3], [-2, -2, 4]):\n    for x in range(-3, 6):\n        assert count_occ(b, x) == b.count(x)"
         }
       ],
-      "takeaway": "The count of `x` in a sorted list is upper bound minus lower bound, with no special case for absence."
+      "takeaway": "The count of `x` in a sorted list is upper bound minus lower bound, with no special case for absence.",
+      "bench": "def bench(n):\n    \"\"\"n: length of a (half of the items are x)\"\"\"\n    a = [1] * (n // 4) + [2] * (n // 2) + [3] * (n - n // 4 - n // 2)\n    return lambda: count_occ(a, 2)"
     }
   ]
 }

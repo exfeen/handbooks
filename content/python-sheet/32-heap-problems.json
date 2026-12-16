@@ -1,0 +1,871 @@
+{
+ "id": "sheet-heap-problems",
+ "title": "Heaps: problems",
+ "blurb": "Streaming top k, k-way merge, greedy with a heap, schedules, running medians, buckets and lazy deletion.",
+ "blocks": [
+  {
+   "t": "p",
+   "x": "The last section built a heap from nothing. This one puts it to work. Heap problems rarely say the word heap: they talk about the k largest, the next event, the cheapest pair, or a median that keeps changing. Underneath, they all ask the same thing again and again: **give me the smallest (or largest) item, while the collection keeps changing**. You should already know `heapq`: `heappush`, `heappop`, `heapify`, `heapreplace`, negative numbers for a max heap, and tuples with a tie-break. Each topic below teaches one pattern, and the drills then use them one by one."
+  },
+  {
+   "t": "p",
+   "x": "One drill merges linked lists, so here is a small toolkit for them. A **linked list** is a chain of nodes. Each node holds a value and a link called `next` to the node after it, and the last node's `next` is `None`. The first node is the **head**, and having the head means having the whole list. `build_list` makes a chain from a Python list and `to_list` turns it back."
+  },
+  {
+   "t": "code",
+   "x": "class ListNode:\n    def __init__(self, val=0, next=None):\n        self.val = val\n        self.next = next\n\ndef build_list(values):\n    head = None\n    for v in reversed(values):\n        head = ListNode(v, head)\n    return head\n\ndef to_list(head):\n    out = []\n    while head is not None:\n        out.append(head.val)\n        head = head.next\n    return out\n\nhead = build_list([1, 4, 5])\nprint(head.val, head.next.val, head.next.next.val)\nprint(to_list(head), build_list([]))",
+   "out": "1 4 5\n[1, 4, 5] None",
+   "cap": "The toolkit. An empty list is just None."
+  },
+  {
+   "t": "h",
+   "x": "How to recognise a heap problem"
+  },
+  {
+   "t": "p",
+   "x": "Ask yourself two questions. Do I need the smallest or largest item **more than once**? Does the collection **change in between**? If both answers are yes, try a heap. If nothing changes in between, sorting once is simpler and just as fast. If you need the smallest only once, `min` does it in one pass."
+  },
+  {
+   "t": "table",
+   "head": [
+    "The problem says",
+    "Pattern",
+    "What goes in the heap"
+   ],
+   "rows": [
+    [
+     "k largest, k closest, kth largest so far",
+     "size-k heap",
+     "the k best values so far, weakest at the root"
+    ],
+    [
+     "every item is at most k places from home",
+     "sliding heap",
+     "the next k + 1 items"
+    ],
+    [
+     "merge k sorted lists, newest posts from many people",
+     "k-way merge",
+     "the front item of each list"
+    ],
+    [
+     "best k pairs from two sorted lists",
+     "best-first search",
+     "the next pair worth trying"
+    ],
+    [
+     "always join, pay for or run the cheapest (or biggest) one",
+     "greedy",
+     "everything still available"
+    ],
+    [
+     "median of the numbers so far",
+     "two heaps",
+     "the lower half and the upper half"
+    ],
+    [
+     "most frequent items",
+     "counts, then a heap",
+     "(count, item) pairs"
+    ]
+   ]
+  },
+  {
+   "t": "p",
+   "x": "The costs follow a pattern too. Every push or pop costs `O(log s)`, where `s` is the **size of the heap**, not the size of the input. So count the pushes, multiply by `log s`, and try to keep the heap small."
+  },
+  {
+   "t": "h",
+   "x": "Top k of a stream"
+  },
+  {
+   "t": "p",
+   "x": "A **stream** is data that arrives one value at a time, with no known end. You cannot sort a stream, because it is never complete. But you can always keep the k largest values seen so far in a min heap of size `k`, as in the last section. The root is the weakest of them, which makes it the kth largest so far."
+  },
+  {
+   "t": "code",
+   "x": "import heapq\n\nk = 3\nheap = []\nfor x in [4, 5, 8, 2, 10, 9]:\n    if len(heap) < k:\n        heapq.heappush(heap, x)\n    elif x > heap[0]:\n        heapq.heapreplace(heap, x)\n    answer = heap[0] if len(heap) == k else None\n    print(x, sorted(heap), \"3rd largest:\", answer)",
+   "out": "4 [4] 3rd largest: None\n5 [4, 5] 3rd largest: None\n8 [4, 5, 8] 3rd largest: 4\n2 [4, 5, 8] 3rd largest: 4\n10 [5, 8, 10] 3rd largest: 5\n9 [8, 9, 10] 3rd largest: 8",
+   "cap": "After each value: the k best so far, then the answer."
+  },
+  {
+   "t": "p",
+   "x": "Why is it safe to forget a value for good? When a value is dropped, there are already `k` values at least as large in the heap. New values can only push it further down the ranking, never back up. So it can never be the kth largest again."
+  },
+  {
+   "t": "p",
+   "x": "Each new value costs `O(log k)`, however many have gone by, and the memory is `O(k)`. A sorted list of everything would need `O(n)` memory and would shift up to `n` items for every insert."
+  },
+  {
+   "t": "note",
+   "k": "gotcha",
+   "x": "This works because values are only ever **added**. If values can also be removed, a forgotten value might be needed again, and a size-k heap is no longer enough."
+  },
+  {
+   "t": "h",
+   "x": "Nearly sorted data"
+  },
+  {
+   "t": "p",
+   "x": "A list is **k-sorted** if every value is at most `k` positions away from where it would be in sorted order. Data like this is common: log lines that arrive slightly late, or readings from several sensors that were mixed together."
+  },
+  {
+   "t": "p",
+   "x": "Where can the smallest value be? Its place is index 0, and it is at most `k` away, so it is somewhere in the first `k + 1` items. Put those in a min heap and pop: that is the first output. Now add the next item and pop again. The heap always holds the only `k + 1` items that could come next."
+  },
+  {
+   "t": "code",
+   "x": "import heapq\n\nnums, k = [3, 1, 2, 6, 4, 5], 2\nheap = nums[:k + 1]\nheapq.heapify(heap)\nout = []\nfor x in nums[k + 1:]:\n    print(\"heap\", sorted(heap), \"-> output\", heap[0])\n    out.append(heapq.heapreplace(heap, x))\nwhile heap:\n    out.append(heapq.heappop(heap))\nprint(out)",
+   "out": "heap [1, 2, 3] -> output 1\nheap [2, 3, 6] -> output 2\nheap [3, 4, 6] -> output 3\n[1, 2, 3, 4, 5, 6]",
+   "cap": "Each pop looks at only three items."
+  },
+  {
+   "t": "p",
+   "x": "All `n` items go in and out of a heap of size `k + 1`, so the time is `O(n log k)` and the heap takes `O(k)` space. (To be precise it is `log(k + 1)`, which matters only for the tiny cases `k = 0` and `k = 1`.) When `k` is small this is almost linear. When `k` is close to `n` it is the same as an ordinary `O(n log n)` sort."
+  },
+  {
+   "t": "note",
+   "k": "gotcha",
+   "x": "The heap needs `k + 1` items, not `k`. With `k = 2` the smallest value may be at index 0, 1 or 2, and that is three places."
+  },
+  {
+   "t": "h",
+   "x": "Merging many sorted lists"
+  },
+  {
+   "t": "p",
+   "x": "You have `k` sorted lists and want one sorted list. The smallest value overall must be at the **front** of one of them, because everything behind a front item is at least as large. So compare only the `k` fronts, take the smallest, and move forward in the list it came from. A heap holds the fronts, so each step costs `O(log k)` instead of `O(k)`. This is called a **k-way merge**."
+  },
+  {
+   "t": "code",
+   "x": "import heapq\n\nlists = [[1, 4, 9], [2, 3], [5, 8]]\nheap = [(row[0], i, 0) for i, row in enumerate(lists)]\nheapq.heapify(heap)\nout = []\nwhile heap:\n    val, i, j = heap[0]           # value, which list, where\n    out.append(val)\n    if j + 1 < len(lists[i]):\n        heapq.heapreplace(heap, (lists[i][j + 1], i, j + 1))\n    else:\n        heapq.heappop(heap)       # that list is used up\n    print(out[-1], \"| fronts:\", sorted(h[0] for h in heap))\nprint(out)",
+   "out": "1 | fronts: [2, 4, 5]\n2 | fronts: [3, 4, 5]\n3 | fronts: [4, 5]\n4 | fronts: [5, 9]\n5 | fronts: [8, 9]\n8 | fronts: [9]\n9 | fronts: []\n[1, 2, 3, 4, 5, 8, 9]",
+   "cap": "Each line: the value taken, then the fronts left in the heap."
+  },
+  {
+   "t": "p",
+   "x": "With `n` values in total, there are `n` steps of `O(log k)` each: `O(n log k)` time, and the heap holds at most `k` entries. Joining everything and using a general sort would cost `O(n log n)`, and it would need all the data at once. The merge needs only the front of each list, so it can also join files that are too big for memory. Python has this ready-made as `heapq.merge(*lists)`."
+  },
+  {
+   "t": "p",
+   "x": "**Linked lists** work the same way, and moving forward is even simpler: `node = node.next`. There is one trap. The tuple `(node.val, node)` fails as soon as two values are equal, because Python then tries to compare two `ListNode` objects. Put the list's number in between: `(node.val, i, node)`. Each list has only one node in the heap at a time, so `i` settles every tie."
+  },
+  {
+   "t": "code",
+   "x": "import heapq\n\nclass ListNode:\n    def __init__(self, val=0, next=None):\n        self.val = val\n        self.next = next\n\na = ListNode(1, ListNode(4))\nb = ListNode(1, ListNode(3))\ntry:\n    heapq.heapify([(a.val, a), (b.val, b)])\nexcept TypeError:\n    print(\"cannot compare two nodes\")\n\nheap = [(a.val, 0, a), (b.val, 1, b)]\nheapq.heapify(heap)\ndummy = tail = ListNode()\nwhile heap:\n    val, i, node = heapq.heappop(heap)\n    tail.next = node              # hang it on the result\n    tail = node\n    if node.next is not None:\n        heapq.heappush(heap, (node.next.val, i, node.next))\n\nnode = dummy.next\nwhile node is not None:\n    print(node.val, end=\" \")\n    node = node.next",
+   "out": "cannot compare two nodes\n1 1 3 4 "
+  },
+  {
+   "t": "p",
+   "x": "The **dummy node** is a throwaway first node. It means the result always has a last node to attach to, so the first real node needs no special case. The answer starts at `dummy.next`."
+  },
+  {
+   "t": "p",
+   "x": "**A news feed is a k-way merge.** Each person's posts are already in time order, because they are added as they happen. To show the 10 newest posts from everyone you follow, merge those lists from the **newest** end and stop after 10. You never look at anyone's old posts. Give each post a number from a counter that goes up by one, and store its negative in the heap, so that the newest comes out first."
+  },
+  {
+   "t": "h",
+   "x": "The best pairs, one at a time"
+  },
+  {
+   "t": "p",
+   "x": "You have two lists and want the largest sums of one value from each. With `n` values in each list there are `n²` pairs, too many to build if you only want a few. Sort both lists in descending order and picture the sums as a grid:"
+  },
+  {
+   "t": "code",
+   "x": "            b = 7    5    1\na = 8          15   13    9\na = 4          11    9    5\na = 2           9    7    3",
+   "cap": "Sums for a = [8, 4, 2] and b = [7, 5, 1]."
+  },
+  {
+   "t": "p",
+   "x": "Sums get smaller, or stay equal, as you move right and as you move down. So the largest is in the top left corner. After taking a cell, the next largest must be a neighbour of something already taken. Keep those candidates in a max heap: this is a **best-first search**."
+  },
+  {
+   "t": "p",
+   "x": "You must not put the same cell in the heap twice, and a cell can be reached both from its left and from above. One simple rule gives every cell a single way in: from `(i, j)` always offer the cell to the right, `(i, j + 1)`. Only from the first column, `j == 0`, also offer the cell below, `(i + 1, 0)`."
+  },
+  {
+   "t": "code",
+   "x": "import heapq\n\na, b, k = [8, 4, 2], [7, 5, 1], 5\nheap = [(-(a[0] + b[0]), 0, 0)]\nout = []\nwhile len(out) < k:\n    total, i, j = heapq.heappop(heap)\n    out.append(-total)\n    if j + 1 < len(b):\n        heapq.heappush(heap, (-(a[i] + b[j + 1]), i, j + 1))\n    if j == 0 and i + 1 < len(a):\n        heapq.heappush(heap, (-(a[i + 1] + b[0]), i + 1, 0))\n    print(f\"took {-total} at {(i, j)}, waiting:\",\n          sorted((-t for t, _, _ in heap), reverse=True))\nprint(out)",
+   "out": "took 15 at (0, 0), waiting: [13, 11]\ntook 13 at (0, 1), waiting: [11, 9]\ntook 11 at (1, 0), waiting: [9, 9, 9]\ntook 9 at (0, 2), waiting: [9, 9]\ntook 9 at (1, 1), waiting: [9, 5]\n[15, 13, 11, 9, 9]",
+   "cap": "Five of the nine sums are found without building the grid."
+  },
+  {
+   "t": "p",
+   "x": "Why is the order right? Each cell is offered by a cell whose sum is at least as large. So any cell that has not been taken yet is either in the heap, or waits behind a cell in the heap that is no smaller. The largest entry in the heap is therefore the largest of everything left."
+  },
+  {
+   "t": "p",
+   "x": "**Cost.** Sorting is `O(n log n)`. Each of the `k` pops brings at most two pushes, so that part is `O(k log k)`. At most one cell per row is waiting at any time, so the heap never holds more than `n` entries."
+  },
+  {
+   "t": "h",
+   "x": "Keeping the index with the value"
+  },
+  {
+   "t": "p",
+   "x": "Often the answer has to go back to where the value came from. Put the pair `(value, index)` in the heap: the value decides the order and the index tells you where to write. For example, to give every item its **rank** (1 for the smallest, 2 for the next larger value, and so on, with equal values sharing a rank), pop the pairs in order and raise the rank only when the value changes."
+  },
+  {
+   "t": "code",
+   "x": "import heapq\n\nnums = [40, 10, 20, 10]\nheap = [(x, i) for i, x in enumerate(nums)]\nheapq.heapify(heap)\nranks = [0] * len(nums)\nrank, last = 0, None\nwhile heap:\n    x, i = heapq.heappop(heap)\n    if x != last:\n        rank, last = rank + 1, x\n    ranks[i] = rank\n    print(f\"value {x} from index {i} gets rank {rank}\")\nprint(ranks)",
+   "out": "value 10 from index 1 gets rank 1\nvalue 10 from index 3 gets rank 1\nvalue 20 from index 2 gets rank 2\nvalue 40 from index 0 gets rank 3\n[3, 1, 2, 1]"
+  },
+  {
+   "t": "note",
+   "k": "tip",
+   "x": "Here every value is popped and nothing new arrives, so the heap is only a slow way to sort. Sorting the distinct values and numbering them in a dictionary is shorter and costs the same `O(n log n)`. A heap pays off when you stop early or when the data keeps changing."
+  },
+  {
+   "t": "h",
+   "x": "Greedy with a heap"
+  },
+  {
+   "t": "p",
+   "x": "A **greedy** method takes the best-looking choice at each step and never goes back. When that choice is \"the smallest (or largest) item left\", and each step puts something new into the collection, a heap fits perfectly."
+  },
+  {
+   "t": "p",
+   "x": "A classic example: you have sticks of different lengths. Joining two costs the sum of their lengths and gives one longer stick. What is the cheapest way to join them all? The rule is: always join the **two shortest**."
+  },
+  {
+   "t": "table",
+   "head": [
+    "Sticks",
+    "Join",
+    "Cost",
+    "Total so far"
+   ],
+   "rows": [
+    [
+     "[2, 3, 4, 6]",
+     "2 + 3",
+     "5",
+     "5"
+    ],
+    [
+     "[4, 5, 6]",
+     "4 + 5",
+     "9",
+     "14"
+    ],
+    [
+     "[6, 9]",
+     "6 + 9",
+     "15",
+     "29"
+    ]
+   ]
+  },
+  {
+   "t": "p",
+   "x": "Why is that right? A stick is paid for again each time the piece it belongs to is joined. So the total cost is each length multiplied by the number of joins it goes through. In any plan, some two sticks are joined to each other and go through the most joins of all. If one of them is longer than a stick that goes through fewer joins, exchange those two: the total can only fall or stay equal. So there is always a cheapest plan in which the two shortest sticks are joined to each other. After that join you have the same problem with one stick fewer, and the same argument applies again."
+  },
+  {
+   "t": "code",
+   "x": "import heapq\n\ndef join_two_shortest(sticks):\n    heap = sticks[:]\n    heapq.heapify(heap)\n    total = 0\n    while len(heap) > 1:\n        a = heapq.heappop(heap)\n        b = heapq.heappop(heap)\n        total += a + b\n        heapq.heappush(heap, a + b)\n    return total\n\ndef join_left_to_right(sticks):\n    piece, total = sticks[0], 0\n    for x in sticks[1:]:\n        piece += x\n        total += piece\n    return total\n\nprint(join_two_shortest([2, 3, 4, 6]))\nprint(join_left_to_right([6, 4, 3, 2]))\nprint(join_two_shortest([4, 4, 4, 4]),\n      join_left_to_right([4, 4, 4, 4]))",
+   "out": "29\n38\n32 36",
+   "cap": "Order matters, even when all the sticks are the same length."
+  },
+  {
+   "t": "note",
+   "k": "gotcha",
+   "x": "Sorting once at the start is not enough. Each joined stick goes back into the collection, and it may be longer than some sticks that are still waiting. In the last example the first join makes an 8, and the best next join is 4 + 4, not 8 + 4."
+  },
+  {
+   "t": "h",
+   "x": "Counts and schedules"
+  },
+  {
+   "t": "p",
+   "x": "Some problems do not care about single items, only about **how many of each kind** are left. Count them first with a `Counter`, then let a heap or a sorted order pick which kind comes next."
+  },
+  {
+   "t": "p",
+   "x": "**Scheduling with a cooldown.** A computer runs one task per time unit. After a task of one kind, it must wait at least `gap` time units before running the same kind again. How soon can everything finish? The kind with the most copies left is the hardest to fit in, so at every moment run the available kind with the **largest count**. A max heap of counts finds it. Kinds that are cooling down wait in a queue, and the first to enter is the first to become ready."
+  },
+  {
+   "t": "code",
+   "x": "import heapq\nfrom collections import Counter, deque\n\ntasks, gap = \"AAABBC\", 2\nheap = [(-c, t) for t, c in Counter(tasks).items()]\nheapq.heapify(heap)\nwaiting = deque()                 # (ready time, count, task)\ntime, plan = 0, \"\"\nwhile heap or waiting:\n    if waiting and waiting[0][0] <= time:\n        _, c, t = waiting.popleft()\n        heapq.heappush(heap, (c, t))\n    if heap:\n        c, t = heapq.heappop(heap)\n        plan += t\n        if c + 1 < 0:             # copies left\n            waiting.append((time + gap + 1, c + 1, t))\n    else:\n        plan += \".\"               # nothing is ready\n    time += 1\nprint(plan, time)",
+   "out": "ABCAB.A 7",
+   "cap": "A dot is an idle time unit."
+  },
+  {
+   "t": "p",
+   "x": "If you only need the **length** of the schedule, you can work it out without simulating. Say the largest count is `m`. The copies of that kind force at least `m - 1` full blocks of length `gap + 1`, and then one last copy. If `c` kinds share the count `m`, the final row has `c` tasks:"
+  },
+  {
+   "t": "code",
+   "x": "tasks A A A B B B C, gap 3        m = 3, c = 2\n\nA B C .     block 1   (gap + 1 = 4 units)\nA B . .     block 2   (4 units)\nA B         last row  (c = 2 units)\n\n(m - 1) * (gap + 1) + c  =  2 * 4 + 2  =  10"
+  },
+  {
+   "t": "p",
+   "x": "All the other tasks fill the dots. If there are more tasks than dots, the blocks simply become longer, no idle time is needed at all, and the answer is the number of tasks. So the answer is the larger of the two: `max(len(tasks), (m - 1) * (gap + 1) + c)`."
+  },
+  {
+   "t": "p",
+   "x": "**Groups of consecutive numbers.** Can a set of cards be split into groups of `size` consecutive values? Look at the **smallest** card left. No smaller card exists, so it cannot be in the middle or at the end of a group: it must **start** one. That leaves no choice. If `c` copies of it are left, then `c` groups start there, and each of the next `size - 1` values must have at least `c` copies to give."
+  },
+  {
+   "t": "table",
+   "head": [
+    "Cards left",
+    "Smallest",
+    "Remove one group of 3"
+   ],
+   "rows": [
+    [
+     "1, 2, 2, 3, 3, 4",
+     "1",
+     "1, 2, 3"
+    ],
+    [
+     "2, 3, 4",
+     "2",
+     "2, 3, 4"
+    ],
+    [
+     "none",
+     "",
+     "possible"
+    ]
+   ]
+  },
+  {
+   "t": "p",
+   "x": "A heap of the distinct values hands you the smallest one each time. You can even do without it. A card also has to start a group when there is **no card one below it**, so a value whose lower neighbour has run out can be handled straight away, wherever it is. From any card, step down while the lower neighbour is still there, and begin with the card you reach."
+  },
+  {
+   "t": "h",
+   "x": "Two heaps for a running median"
+  },
+  {
+   "t": "p",
+   "x": "The **median** is the middle value of sorted data, or the average of the two middle values when there is an even number of them. After every new number, we want the current median. A single heap cannot do it, because a heap only shows its smallest or largest item, not its middle."
+  },
+  {
+   "t": "p",
+   "x": "The trick is to split the numbers in two. `low` holds the smaller half and `high` the larger half. The middle is where the halves meet, so you need the **largest** value of `low` and the **smallest** value of `high`. Make `low` a max heap and `high` a min heap, and both are at a root."
+  },
+  {
+   "t": "code",
+   "x": "numbers so far: 1 3 5 8 9\n\n low (max heap)      high (min heap)\n   1  3  [5]            [8]  9\n\n roots: 5 and 8;   low has one more, so the median is 5"
+  },
+  {
+   "t": "p",
+   "x": "Keep two rules true after every insert:"
+  },
+  {
+   "t": "ul",
+   "x": [
+    "**Order:** nothing in `low` is larger than anything in `high`.",
+    "**Balance:** the sizes are equal, or `low` has one more."
+   ]
+  },
+  {
+   "t": "p",
+   "x": "To add `x` without thinking about cases: push it into `low`, then move the largest of `low` across to `high`. That keeps the order right whatever `x` is. If `high` is now bigger than `low`, move its smallest back."
+  },
+  {
+   "t": "code",
+   "x": "import heapq\n\nlow, high = [], []                # low stores negatives\nfor x in [5, 9, 1, 8, 3]:\n    largest = -heapq.heappushpop(low, -x)\n    heapq.heappush(high, largest)\n    if len(high) > len(low):\n        heapq.heappush(low, -heapq.heappop(high))\n    if len(low) > len(high):\n        median = -low[0]\n    else:\n        median = (-low[0] + high[0]) / 2\n    print(x, sorted(-v for v in low), sorted(high), median)",
+   "out": "5 [5] [] 5\n9 [5] [9] 7.0\n1 [1, 5] [9] 5\n8 [1, 5] [8, 9] 6.5\n3 [1, 3, 5] [8, 9] 5",
+   "cap": "Each line: the new number, the lower half, the upper half, the median."
+  },
+  {
+   "t": "p",
+   "x": "Adding a number takes at most four heap operations, so it is `O(log n)`. Reading the median looks at one or two roots, so it is `O(1)`. With an odd count the median is the root of `low`; with an even count it is the average of both roots."
+  },
+  {
+   "t": "guess",
+   "code": "import heapq\n\nlow, high = [], []\nfor x in [10, 20, 30, 40]:\n    heapq.heappush(high, -heapq.heappushpop(low, -x))\n    if len(high) > len(low):\n        heapq.heappush(low, -heapq.heappop(high))\nprint(low[0], high[0])\nprint((low[0] + high[0]) / 2)",
+   "out": "-20 30\n5.0",
+   "why": "`low` stores **negative** numbers, so its root is -20, not 20. Averaging the raw roots gives 5.0 instead of the real median, 25.0. Flip the sign every time you read from `low`. This is the most common mistake with two heaps."
+  },
+  {
+   "t": "h",
+   "x": "Most frequent: counts with a heap or buckets"
+  },
+  {
+   "t": "p",
+   "x": "To find the `k` most frequent values, first count them with a `Counter`. Now it is a top-k problem on the counts: keep a min heap of `(count, value)` pairs of size `k`, for `O(n log k)` time in total."
+  },
+  {
+   "t": "p",
+   "x": "But counts are special. They are whole numbers between 1 and `n`, so they can be used as **list indexes**. Make a list of **buckets**, where `buckets[c]` holds every value that occurs exactly `c` times. Then walk from the highest count down and stop after `k` values. Nothing is compared, so the time is `O(n)`."
+  },
+  {
+   "t": "code",
+   "x": "from collections import Counter\n\nnums = [4, 1, 4, 7, 7, 4, 9]\ncount = Counter(nums)\nbuckets = [[] for _ in range(len(nums) + 1)]\nfor value, c in count.items():\n    buckets[c].append(value)\nprint(dict(count))\nprint(buckets)\n\ntop = []\nfor c in range(len(nums), 0, -1):\n    top.extend(buckets[c])\nprint(top[:2])",
+   "out": "{4: 3, 1: 1, 7: 2, 9: 1}\n[[], [1, 9], [7], [4], [], [], [], []]\n[4, 7]",
+   "cap": "Index = count. Values 1 and 9 share a bucket because both occur once."
+  },
+  {
+   "t": "note",
+   "k": "tip",
+   "x": "A `Counter` remembers the order in which values were first seen, so values in the same bucket are in order of first appearance. The drill uses that as its tie rule. If ties had to be in order of value instead, you would need some sorting again."
+  },
+  {
+   "t": "h",
+   "x": "Lazy deletion"
+  },
+  {
+   "t": "p",
+   "x": "A heap has no quick way to remove an item from the middle. You would have to search for it, which is `O(n)`. **Lazy deletion** avoids the search: do not remove the item, just **write down** that it is gone. A dead item does no harm while it is buried. It matters only when it reaches the root, and there it is cheap to pop."
+  },
+  {
+   "t": "code",
+   "x": "import heapq\nfrom collections import Counter\n\nheap, gone = [], Counter()\n\ndef add(x):\n    heapq.heappush(heap, x)\n\ndef remove(x):                    # x must be present\n    gone[x] += 1                  # only make a note\n\ndef smallest():\n    while heap and gone[heap[0]] > 0:\n        gone[heap[0]] -= 1        # now really remove it\n        heapq.heappop(heap)\n    return heap[0] if heap else None\n\nfor x in [5, 2, 8, 2]:\n    add(x)\nremove(2)\nprint(smallest(), len(heap))\nremove(2)\nprint(smallest(), len(heap))\nremove(8)\nprint(smallest(), len(heap))",
+   "out": "2 3\n5 2\n5 2",
+   "cap": "After the last remove, 8 is still in the list, but it is not at the root, so nobody sees it."
+  },
+  {
+   "t": "p",
+   "x": "**Cost.** A single call to `smallest` may have to clear away many dead items, but each item is pushed once and popped at most once. So any sequence of `n` operations takes `O(n log n)` in total, which is `O(log n)` amortised per operation. The price is memory: dead items stay in the list until they come to the top."
+  },
+  {
+   "t": "p",
+   "x": "The same trick handles a **changed priority**. Push a new entry with the new priority and leave the old one where it is. Keep the current priority of each item in a dictionary, and when an entry comes out that does not match it, skip it. Shortest path algorithms on graphs do exactly this."
+  },
+  {
+   "t": "note",
+   "k": "ask",
+   "x": "\"How would you delete from a heap?\" is a common follow-up. Give both answers. Lazy deletion is simple and fast on average. The other way is to keep a dictionary from each item to its index, updated on every swap, so that you can swap the item with the last one and sift: a true `O(log n)`, but much more code."
+  },
+  {
+   "t": "p",
+   "x": "Now the drills. Before you code, say out loud what is in the heap, what decides the order, and how large the heap can get. If you can answer those three, the code is usually short and the cost is easy to work out."
+  },
+  {
+   "t": "drill",
+   "lvl": "easy",
+   "title": "Kth largest element in a stream",
+   "tag": "size-k heap",
+   "stmt": "Write a class `KthLargest(k, nums)` with `k >= 1` and a list of starting numbers `nums`, which must not be changed. The method `add(val)` adds a number to the stream and returns the kth largest of all the numbers so far, including the starting ones. Repeated values count separately. `nums` always holds at least `k - 1` numbers, so there is always an answer.",
+   "ex": "KthLargest(3, [4, 5, 8, 2]): add(3)  ->  4\nadd(5)  ->  5, add(10)  ->  5\nadd(9)  ->  8, add(4)  ->  8",
+   "hint": "Could a number that is not among the k largest now ever become the kth largest later?",
+   "approaches": [
+    {
+     "name": "Store all, sort every time",
+     "idea": "Append the new number, sort a copy of everything, and read the kth from the end.",
+     "code": "class KthLargest:\n    def __init__(self, k, nums):\n        self.k = k\n        self.vals = nums[:]\n\n    def add(self, val):\n        self.vals.append(val)\n        return sorted(self.vals)[-self.k]",
+     "time": "O(n log n) per add",
+     "space": "O(n)",
+     "why": "Here `n` is how many numbers have arrived so far. Every call sorts all of them again, `O(n log n)`, and builds a sorted copy. All `n` numbers are kept for ever.",
+     "test": "import random\n\ns = KthLargest(3, [4, 5, 8, 2])\nassert s.add(3) == 4\nassert s.add(5) == 5\nassert s.add(10) == 5\nassert s.add(9) == 8\nassert s.add(4) == 8\ns = KthLargest(1, [])\nassert [s.add(x) for x in [-3, -5, 0, -1, 7]] == [-3, -3, 0, 0, 7]\ns = KthLargest(2, [0])\nassert [s.add(x) for x in [-1, 1, -2, 1]] == [-1, 0, 0, 1]\n_nums = [5, 1, 9]\nKthLargest(2, _nums).add(4)\nassert _nums == [5, 1, 9]\n\n_rng = random.Random(1)\nfor _ in range(60):\n    _k = _rng.randint(1, 8)\n    _all = [_rng.randint(-20, 20)\n            for _ in range(_k - 1 + _rng.randint(0, 10))]\n    _s = KthLargest(_k, _all[:])\n    for _ in range(30):\n        _x = _rng.randint(-20, 20)\n        _all.append(_x)\n        assert _s.add(_x) == sorted(_all)[-_k]"
+    },
+    {
+     "name": "Keep a sorted list",
+     "idea": "Keep the list sorted between calls. `bisect.insort` puts the new number in its place, and the answer is at index `-k`.",
+     "code": "from bisect import insort\n\nclass KthLargest:\n    def __init__(self, k, nums):\n        self.k = k\n        self.vals = sorted(nums)\n\n    def add(self, val):\n        insort(self.vals, val)\n        return self.vals[-self.k]",
+     "time": "O(n) per add",
+     "space": "O(n)",
+     "why": "Finding the place takes `O(log n)` steps, but inserting there shifts up to `n` items, so a call is `O(n)`. Building sorts the starting numbers once. It is faster than sorting again, but it still keeps every number, including those that can never matter again.",
+     "test": "import random\n\ns = KthLargest(3, [4, 5, 8, 2])\nassert s.add(3) == 4\nassert s.add(5) == 5\nassert s.add(10) == 5\nassert s.add(9) == 8\nassert s.add(4) == 8\ns = KthLargest(1, [])\nassert [s.add(x) for x in [-3, -5, 0, -1, 7]] == [-3, -3, 0, 0, 7]\ns = KthLargest(2, [0])\nassert [s.add(x) for x in [-1, 1, -2, 1]] == [-1, 0, 0, 1]\n_nums = [5, 1, 9]\nKthLargest(2, _nums).add(4)\nassert _nums == [5, 1, 9]\n\n_rng = random.Random(1)\nfor _ in range(60):\n    _k = _rng.randint(1, 8)\n    _all = [_rng.randint(-20, 20)\n            for _ in range(_k - 1 + _rng.randint(0, 10))]\n    _s = KthLargest(_k, _all[:])\n    for _ in range(30):\n        _x = _rng.randint(-20, 20)\n        _all.append(_x)\n        assert _s.add(_x) == sorted(_all)[-_k]"
+    },
+    {
+     "name": "Min heap of size k",
+     "idea": "Keep only the k largest numbers in a min heap. A new number enters if there is room or if it beats the root, which it then replaces. The root is always the kth largest.",
+     "code": "import heapq\n\nclass KthLargest:\n    def __init__(self, k, nums):\n        self.k = k\n        self.heap = []\n        for x in nums:\n            self.add(x)\n\n    def add(self, val):\n        if len(self.heap) < self.k:\n            heapq.heappush(self.heap, val)\n        elif val > self.heap[0]:\n            heapq.heapreplace(self.heap, val)\n        return self.heap[0]",
+     "time": "O(log k) per add",
+     "space": "O(k)",
+     "why": "A call does at most one sift in a heap of `k` items, `O(log k)`, no matter how long the stream is. Building calls `add` once for each starting number, so it costs `O(log k)` for each of them. Only `k` numbers are kept, because a number outside the top k can never come back, so the memory no longer grows with the stream.",
+     "test": "import random\n\ns = KthLargest(3, [4, 5, 8, 2])\nassert s.add(3) == 4\nassert s.add(5) == 5\nassert s.add(10) == 5\nassert s.add(9) == 8\nassert s.add(4) == 8\ns = KthLargest(1, [])\nassert [s.add(x) for x in [-3, -5, 0, -1, 7]] == [-3, -3, 0, 0, 7]\ns = KthLargest(2, [0])\nassert [s.add(x) for x in [-1, 1, -2, 1]] == [-1, 0, 0, 1]\n_nums = [5, 1, 9]\nKthLargest(2, _nums).add(4)\nassert _nums == [5, 1, 9]\n\n_rng = random.Random(1)\nfor _ in range(60):\n    _k = _rng.randint(1, 8)\n    _all = [_rng.randint(-20, 20)\n            for _ in range(_k - 1 + _rng.randint(0, 10))]\n    _s = KthLargest(_k, _all[:])\n    for _ in range(30):\n        _x = _rng.randint(-20, 20)\n        _all.append(_x)\n        assert _s.add(_x) == sorted(_all)[-_k]"
+    }
+   ],
+   "takeaway": "For a running top k, keep a min heap of k items and forget everything else.",
+   "bench": "def bench(n, k):\n    \"\"\"n: number of add calls, k: which largest; the total for building with k - 1 starting numbers and then all n calls is measured\"\"\"\n    start = list(range(k - 1))\n    rising = list(range(k, k + n))\n\n    def work():\n        s = KthLargest(k, start)\n        for x in rising:          # each one enters the top k\n            s.add(x)\n\n    return work"
+  },
+  {
+   "t": "drill",
+   "lvl": "medium",
+   "title": "Sort a k-sorted array",
+   "tag": "sliding heap",
+   "stmt": "Every value in `nums` is at most `k` positions away from where it belongs in sorted order. Write `sort_k_sorted(nums, k)` that sorts the list in ascending order in place and returns the same list. `nums` has at least one value and `0 <= k < len(nums)`. Values may repeat.",
+   "ex": "nums = [3, 1, 2, 6, 4, 5], k = 2  ->  [1, 2, 3, 4, 5, 6]\nnums = [2, 1], k = 1  ->  [1, 2]\nnums = [1, 2, 3], k = 0  ->  [1, 2, 3]",
+   "hint": "Where could the smallest value possibly be? How many positions is that?",
+   "approaches": [
+    {
+     "name": "Ordinary sort",
+     "idea": "Ignore the hint about `k` and sort the list.",
+     "code": "def sort_k_sorted(nums, k):\n    nums.sort()\n    return nums",
+     "time": "O(n log n)",
+     "space": "O(n)",
+     "why": "A general sort costs `O(n log n)` in the worst case. Python's sort may borrow a temporary list of up to about `n / 2` items. The promise about `k` is not used. (Python's sort does notice runs that are already in order, so it can be quicker than this on some inputs.)",
+     "test": "import random\n\nassert sort_k_sorted([3, 1, 2, 6, 4, 5], 2) == [1, 2, 3, 4, 5, 6]\nassert sort_k_sorted([2, 1], 1) == [1, 2]\nassert sort_k_sorted([1, 2, 3], 0) == [1, 2, 3]\nassert sort_k_sorted([9], 0) == [9]\nassert sort_k_sorted([4, 3, 2, 1], 3) == [1, 2, 3, 4]\nassert sort_k_sorted([2, 2, 1, 3, 3], 2) == [1, 2, 2, 3, 3]\n_a = [2, 1, 3]\nassert sort_k_sorted(_a, 1) is _a\n\n_rng = random.Random(1)\nfor _ in range(200):\n    _n = _rng.randint(1, 40)\n    _k = _rng.randint(0, _n - 1)\n    _vals = sorted(_rng.randint(-20, 20) for _ in range(_n))\n    _order = sorted(range(_n), key=lambda i: i + _rng.uniform(0, _k))\n    assert all(abs(i - j) <= _k for i, j in enumerate(_order))\n    assert sort_k_sorted([_vals[i] for i in _order], _k) == _vals"
+    },
+    {
+     "name": "Insertion sort",
+     "idea": "Take each value and shift the larger values before it one step to the right until its place is free. Because nothing is far from home, no value has to travel far.",
+     "code": "def sort_k_sorted(nums, k):\n    for i in range(1, len(nums)):\n        x = nums[i]\n        j = i\n        while j > 0 and nums[j - 1] > x:\n            nums[j] = nums[j - 1]\n            j -= 1\n        nums[j] = x\n    return nums",
+     "time": "O(n·k)",
+     "space": "O(1)",
+     "why": "How many larger values can stand before `x`? `x` is at most `k` places after its sorted position, and a larger value is at most `k` places before its own, so they are all within `2k` positions. Each of the `n` values shifts at most about `2k` others: `O(n·k)`. Only a few variables are used. It is very good for tiny `k`, and becomes `O(n²)` when `k` is close to `n`.",
+     "test": "import random\n\nassert sort_k_sorted([3, 1, 2, 6, 4, 5], 2) == [1, 2, 3, 4, 5, 6]\nassert sort_k_sorted([2, 1], 1) == [1, 2]\nassert sort_k_sorted([1, 2, 3], 0) == [1, 2, 3]\nassert sort_k_sorted([9], 0) == [9]\nassert sort_k_sorted([4, 3, 2, 1], 3) == [1, 2, 3, 4]\nassert sort_k_sorted([2, 2, 1, 3, 3], 2) == [1, 2, 2, 3, 3]\n_a = [2, 1, 3]\nassert sort_k_sorted(_a, 1) is _a\n\n_rng = random.Random(1)\nfor _ in range(200):\n    _n = _rng.randint(1, 40)\n    _k = _rng.randint(0, _n - 1)\n    _vals = sorted(_rng.randint(-20, 20) for _ in range(_n))\n    _order = sorted(range(_n), key=lambda i: i + _rng.uniform(0, _k))\n    assert all(abs(i - j) <= _k for i, j in enumerate(_order))\n    assert sort_k_sorted([_vals[i] for i in _order], _k) == _vals"
+    },
+    {
+     "name": "Heap of k + 1 items",
+     "idea": "Put the first `k + 1` values in a min heap. The smallest of them is the next output, so write it at the front of the list and let the next unread value take its place in the heap. At the end, empty the heap.",
+     "code": "import heapq\n\ndef sort_k_sorted(nums, k):\n    heap = nums[:k + 1]\n    heapq.heapify(heap)\n    write = 0\n    for read in range(k + 1, len(nums)):\n        nums[write] = heapq.heapreplace(heap, nums[read])\n        write += 1\n    while heap:\n        nums[write] = heapq.heappop(heap)\n        write += 1\n    return nums",
+     "time": "O(n log k)",
+     "space": "O(k)",
+     "why": "Each of the `n` values is written once, after one heap step among `k + 1` items: `O(n log k)`. The heap holds `k + 1` values, so `O(k)` extra space. Writing into the same list is safe, because the write position is always `k + 1` behind the read position. Compared with insertion sort, the factor `k` has become `log k`.",
+     "test": "import random\n\nassert sort_k_sorted([3, 1, 2, 6, 4, 5], 2) == [1, 2, 3, 4, 5, 6]\nassert sort_k_sorted([2, 1], 1) == [1, 2]\nassert sort_k_sorted([1, 2, 3], 0) == [1, 2, 3]\nassert sort_k_sorted([9], 0) == [9]\nassert sort_k_sorted([4, 3, 2, 1], 3) == [1, 2, 3, 4]\nassert sort_k_sorted([2, 2, 1, 3, 3], 2) == [1, 2, 2, 3, 3]\n_a = [2, 1, 3]\nassert sort_k_sorted(_a, 1) is _a\n\n_rng = random.Random(1)\nfor _ in range(200):\n    _n = _rng.randint(1, 40)\n    _k = _rng.randint(0, _n - 1)\n    _vals = sorted(_rng.randint(-20, 20) for _ in range(_n))\n    _order = sorted(range(_n), key=lambda i: i + _rng.uniform(0, _k))\n    assert all(abs(i - j) <= _k for i, j in enumerate(_order))\n    assert sort_k_sorted([_vals[i] for i in _order], _k) == _vals"
+    }
+   ],
+   "takeaway": "When order is only locally wrong, a heap as wide as the disorder is enough to fix it.",
+   "bench": "def bench(n, k):\n    \"\"\"n: length of nums, k: how far a value can be from its place (k < n)\"\"\"\n    if k >= n:\n        return None\n    blocks = []\n    for lo in range(0, n, k + 1):\n        blocks += range(min(n, lo + k + 1) - 1, lo - 1, -1)\n    mixed = sorted(range(n), key=lambda i: i + random.uniform(0, k))\n    return [lambda: sort_k_sorted(blocks, k),\n            lambda: sort_k_sorted(mixed, k)]"
+  },
+  {
+   "t": "drill",
+   "lvl": "hard",
+   "title": "Merge k sorted lists",
+   "tag": "k-way merge",
+   "stmt": "`lists` is a Python list of `k` linked lists, each given by its head node (or `None` for an empty one) and each sorted in ascending order. Write `merge_k(lists)` that merges them into one sorted linked list and returns its head, or `None` if there are no nodes. You may relink the existing nodes. `n` is the total number of nodes. The helpers `ListNode`, `build_list` and `to_list` are given.",
+   "ex": "[1, 4, 5], [1, 3, 4], [2, 6]  ->  [1, 1, 2, 3, 4, 4, 5, 6]\n[], [1]  ->  [1]\nno lists at all  ->  None",
+   "hint": "The next node of the result is always at the front of one of the lists. How can you find the smallest of `k` fronts without looking at all of them?",
+   "approaches": [
+    {
+     "name": "Merge one list at a time",
+     "idea": "Merging two sorted lists is easy: keep taking the smaller front. Start with an empty result and merge each list into it in turn.",
+     "code": "# ListNode and build_list() are from the start of the section.\ndef merge_k(lists):\n    def merge(a, b):\n        dummy = tail = ListNode()\n        while a and b:\n            if b.val < a.val:\n                a, b = b, a       # a has the smaller front\n            tail.next = a\n            tail = a\n            a = a.next\n        tail.next = a or b\n        return dummy.next\n\n    result = None\n    for head in lists:\n        result = merge(result, head)\n    return result",
+     "time": "O(n·k)",
+     "space": "O(1)",
+     "why": "The result grows, and each merge may walk through all of it again. Nodes from the first list can be passed over in all `k` merges, so the total is up to `O(n·k)`. Nodes are relinked, not copied, so the extra space is `O(1)`.",
+     "test": "import random\n\nclass ListNode:\n    def __init__(self, val=0, next=None):\n        self.val = val\n        self.next = next\n\ndef build_list(values):\n    head = None\n    for v in reversed(values):\n        head = ListNode(v, head)\n    return head\n\ndef to_list(head):\n    out = []\n    while head is not None:\n        out.append(head.val)\n        head = head.next\n    return out\n\n\nassert to_list(merge_k([build_list([1, 4, 5]), build_list([1, 3, 4]), build_list([2, 6])])) == [1, 1, 2, 3, 4, 4, 5, 6]\nassert to_list(merge_k([build_list([]), build_list([1])])) == [1]\nassert merge_k([]) is None\nassert merge_k([None]) is None\nassert merge_k([None, None, None]) is None\nassert to_list(merge_k([build_list([3, 7])])) == [3, 7]\nassert to_list(merge_k([build_list([2, 2]), build_list([2]), build_list([2, 2])])) == [2] * 5\nassert to_list(merge_k([build_list([5, 6]), build_list([-2, 0])])) == [-2, 0, 5, 6]\n\n_rng = random.Random(1)\nfor _ in range(150):\n    _rows = [sorted(_rng.randint(-9, 9) for _ in range(_rng.randint(0, 6)))\n             for _ in range(_rng.randint(0, 8))]\n    _got = to_list(merge_k([build_list(r) for r in _rows]))\n    assert _got == sorted(v for r in _rows for v in r)\n_rows = [list(range(i, 1000, 50)) for i in range(50)]\nassert to_list(merge_k([build_list(r) for r in _rows])) == list(range(1000))"
+    },
+    {
+     "name": "Merge in halves",
+     "idea": "Split the group of lists into two halves, merge each half into one list by recursion, then merge the two results. It is merge sort, starting from runs that are already sorted.",
+     "code": "# ListNode and build_list() are from the start of the section.\ndef merge_k(lists):\n    def merge(a, b):\n        dummy = tail = ListNode()\n        while a and b:\n            if b.val < a.val:\n                a, b = b, a       # a has the smaller front\n            tail.next = a\n            tail = a\n            a = a.next\n        tail.next = a or b\n        return dummy.next\n\n    def solve(lo, hi):            # lists[lo], ..., lists[hi]\n        if lo == hi:\n            return lists[lo]\n        mid = (lo + hi) // 2\n        return merge(solve(lo, mid), solve(mid + 1, hi))\n\n    return solve(0, len(lists) - 1) if lists else None",
+     "time": "O(n log k)",
+     "space": "O(log k)",
+     "why": "Halving `k` lists gives about `log2 k` rounds, and each node is walked over at most once per round: `O(n log k)`. That replaces the factor `k` of the first approach with `log k`. The recursion is `O(log k)` deep, and nodes are only relinked.",
+     "test": "import random\n\nclass ListNode:\n    def __init__(self, val=0, next=None):\n        self.val = val\n        self.next = next\n\ndef build_list(values):\n    head = None\n    for v in reversed(values):\n        head = ListNode(v, head)\n    return head\n\ndef to_list(head):\n    out = []\n    while head is not None:\n        out.append(head.val)\n        head = head.next\n    return out\n\n\nassert to_list(merge_k([build_list([1, 4, 5]), build_list([1, 3, 4]), build_list([2, 6])])) == [1, 1, 2, 3, 4, 4, 5, 6]\nassert to_list(merge_k([build_list([]), build_list([1])])) == [1]\nassert merge_k([]) is None\nassert merge_k([None]) is None\nassert merge_k([None, None, None]) is None\nassert to_list(merge_k([build_list([3, 7])])) == [3, 7]\nassert to_list(merge_k([build_list([2, 2]), build_list([2]), build_list([2, 2])])) == [2] * 5\nassert to_list(merge_k([build_list([5, 6]), build_list([-2, 0])])) == [-2, 0, 5, 6]\n\n_rng = random.Random(1)\nfor _ in range(150):\n    _rows = [sorted(_rng.randint(-9, 9) for _ in range(_rng.randint(0, 6)))\n             for _ in range(_rng.randint(0, 8))]\n    _got = to_list(merge_k([build_list(r) for r in _rows]))\n    assert _got == sorted(v for r in _rows for v in r)\n_rows = [list(range(i, 1000, 50)) for i in range(50)]\nassert to_list(merge_k([build_list(r) for r in _rows])) == list(range(1000))"
+    },
+    {
+     "name": "Heap of list fronts",
+     "idea": "Put the first node of every list in a min heap as `(value, list number, node)`. Pop the smallest, attach it to the result, and push the next node of the same list.",
+     "code": "# ListNode and build_list() are from the start of the section.\nimport heapq\n\ndef merge_k(lists):\n    heap = [(node.val, i, node)\n            for i, node in enumerate(lists) if node]\n    heapq.heapify(heap)\n    dummy = tail = ListNode()\n    while heap:\n        _, i, node = heap[0]\n        tail.next = node\n        tail = node\n        if node.next:             # refill from the same list\n            entry = (node.next.val, i, node.next)\n            heapq.heapreplace(heap, entry)\n        else:\n            heapq.heappop(heap)\n    return dummy.next",
+     "time": "O(n log k)",
+     "space": "O(k)",
+     "why": "Building the heap is `O(k)`. Each of the `n` nodes then costs one heap step among at most `k` entries: `O(n log k)`. The heap takes `O(k)` space. The time is the same as merging in halves, with slightly more memory, but the heap reads each list strictly from front to back and produces the result from the first node on. So it also works for files or streams, and you can stop early after the first few results. That is why it is the version worth remembering.",
+     "test": "import random\n\nclass ListNode:\n    def __init__(self, val=0, next=None):\n        self.val = val\n        self.next = next\n\ndef build_list(values):\n    head = None\n    for v in reversed(values):\n        head = ListNode(v, head)\n    return head\n\ndef to_list(head):\n    out = []\n    while head is not None:\n        out.append(head.val)\n        head = head.next\n    return out\n\n\nassert to_list(merge_k([build_list([1, 4, 5]), build_list([1, 3, 4]), build_list([2, 6])])) == [1, 1, 2, 3, 4, 4, 5, 6]\nassert to_list(merge_k([build_list([]), build_list([1])])) == [1]\nassert merge_k([]) is None\nassert merge_k([None]) is None\nassert merge_k([None, None, None]) is None\nassert to_list(merge_k([build_list([3, 7])])) == [3, 7]\nassert to_list(merge_k([build_list([2, 2]), build_list([2]), build_list([2, 2])])) == [2] * 5\nassert to_list(merge_k([build_list([5, 6]), build_list([-2, 0])])) == [-2, 0, 5, 6]\n\n_rng = random.Random(1)\nfor _ in range(150):\n    _rows = [sorted(_rng.randint(-9, 9) for _ in range(_rng.randint(0, 6)))\n             for _ in range(_rng.randint(0, 8))]\n    _got = to_list(merge_k([build_list(r) for r in _rows]))\n    assert _got == sorted(v for r in _rows for v in r)\n_rows = [list(range(i, 1000, 50)) for i in range(50)]\nassert to_list(merge_k([build_list(r) for r in _rows])) == list(range(1000))"
+    }
+   ],
+   "takeaway": "To merge many sorted sources, keep only the front of each in a heap and refill from the source you just used.",
+   "bench": "def bench(n, k):\n    \"\"\"n: total number of nodes, k: number of lists (k <= n)\"\"\"\n    if k > n:\n        return None\n    # The lists take turns: 0, k, 2k, ... and 1, k + 1, ...\n    turns = [build_list(range(i, n, k)) for i in range(k)]\n    # Each list continues where the one before it ended.\n    blocks = [build_list(range(i * n // k, (i + 1) * n // k))\n              for i in range(k)]\n    # Python reuses freed tuples, which would hide part of the heap's memory.\n    # Holding this many keeps that store empty while the calls run.\n    held = [(i, i, i) for i in range(2100)]\n    return [lambda keep=held: merge_k(turns),\n            lambda keep=held: merge_k(blocks)]"
+  },
+  {
+   "t": "drill",
+   "lvl": "easy",
+   "title": "Replace elements by their rank",
+   "tag": "rank",
+   "stmt": "Write `rank_elements(nums)` that returns a new list in which every value is replaced by its **rank**. The smallest value has rank 1, the next larger different value has rank 2, and so on. Equal values get the same rank and ranks have no gaps. `nums` must not be changed. An empty list gives an empty list.",
+   "ex": "nums = [40, 10, 20, 10]  ->  [3, 1, 2, 1]\nnums = [5, 5, 5]  ->  [1, 1, 1]\nnums = []  ->  []",
+   "hint": "If you met the values in ascending order, when would the rank go up, and how would you know where to write it?",
+   "approaches": [
+    {
+     "name": "Count the smaller values",
+     "idea": "The rank of `x` is one more than the number of different values below it. Collect those in a set for each `x`.",
+     "code": "def rank_elements(nums):\n    ranks = []\n    for x in nums:\n        smaller = {y for y in nums if y < x}\n        ranks.append(len(smaller) + 1)\n    return ranks",
+     "time": "O(n²)",
+     "space": "O(n)",
+     "why": "For each of the `n` values, all `n` values are read again. The set can hold up to `n - 1` different values, so the extra space is `O(n)` even without counting the answer.",
+     "test": "import random\n\nassert rank_elements([40, 10, 20, 10]) == [3, 1, 2, 1]\nassert rank_elements([5, 5, 5]) == [1, 1, 1]\nassert rank_elements([]) == []\nassert rank_elements([7]) == [1]\nassert rank_elements([-5, 0, -10]) == [2, 3, 1]\nassert rank_elements([20, 15, 26, 2, 98, 6]) == [4, 3, 5, 1, 6, 2]\nassert rank_elements([1, 100, 10000]) == [1, 2, 3]\n_a = [3, 1, 2]\nrank_elements(_a)\nassert _a == [3, 1, 2]\n\n_rng = random.Random(1)\nfor _ in range(200):\n    _a = [_rng.randint(-10, 10) for _ in range(_rng.randint(0, 30))]\n    _d = sorted(set(_a))\n    assert rank_elements(_a) == [_d.index(x) + 1 for x in _a]"
+    },
+    {
+     "name": "Heap of value and index",
+     "idea": "Put `(value, index)` pairs in a min heap. Pop them in ascending order, raise the rank when the value changes, and write the rank at the index in the pair.",
+     "code": "import heapq\n\ndef rank_elements(nums):\n    heap = [(x, i) for i, x in enumerate(nums)]\n    heapq.heapify(heap)\n    ranks = [0] * len(nums)\n    rank, last = 0, None\n    while heap:\n        x, i = heapq.heappop(heap)\n        if x != last:\n            rank += 1\n            last = x\n        ranks[i] = rank\n    return ranks",
+     "time": "O(n log n)",
+     "space": "O(n)",
+     "why": "Building the heap is `O(n)`, and `n` pops cost `O(log n)` each. Values now arrive in order, so nobody has to count the smaller ones again. The heap and the answer each hold `n` entries.",
+     "test": "import random\n\nassert rank_elements([40, 10, 20, 10]) == [3, 1, 2, 1]\nassert rank_elements([5, 5, 5]) == [1, 1, 1]\nassert rank_elements([]) == []\nassert rank_elements([7]) == [1]\nassert rank_elements([-5, 0, -10]) == [2, 3, 1]\nassert rank_elements([20, 15, 26, 2, 98, 6]) == [4, 3, 5, 1, 6, 2]\nassert rank_elements([1, 100, 10000]) == [1, 2, 3]\n_a = [3, 1, 2]\nrank_elements(_a)\nassert _a == [3, 1, 2]\n\n_rng = random.Random(1)\nfor _ in range(200):\n    _a = [_rng.randint(-10, 10) for _ in range(_rng.randint(0, 30))]\n    _d = sorted(set(_a))\n    assert rank_elements(_a) == [_d.index(x) + 1 for x in _a]"
+    },
+    {
+     "name": "Sort the distinct values",
+     "idea": "Remove duplicates with a set, sort, and number the values from 1 in a dictionary. Then look up every value.",
+     "code": "def rank_elements(nums):\n    rank = {}\n    for r, x in enumerate(sorted(set(nums)), start=1):\n        rank[x] = r\n    return [rank[x] for x in nums]",
+     "time": "O(n log n)",
+     "space": "O(n)",
+     "why": "Sorting at most `n` distinct values is `O(n log n)`, and the dictionary lookups are `O(1)` each on average. The set, the sorted list and the dictionary are all `O(n)`. The limits are the same as for the heap, but the code is shorter and faster in practice. All values are known at the start and all are needed in order, so the heap has no advantage here.",
+     "test": "import random\n\nassert rank_elements([40, 10, 20, 10]) == [3, 1, 2, 1]\nassert rank_elements([5, 5, 5]) == [1, 1, 1]\nassert rank_elements([]) == []\nassert rank_elements([7]) == [1]\nassert rank_elements([-5, 0, -10]) == [2, 3, 1]\nassert rank_elements([20, 15, 26, 2, 98, 6]) == [4, 3, 5, 1, 6, 2]\nassert rank_elements([1, 100, 10000]) == [1, 2, 3]\n_a = [3, 1, 2]\nrank_elements(_a)\nassert _a == [3, 1, 2]\n\n_rng = random.Random(1)\nfor _ in range(200):\n    _a = [_rng.randint(-10, 10) for _ in range(_rng.randint(0, 30))]\n    _d = sorted(set(_a))\n    assert rank_elements(_a) == [_d.index(x) + 1 for x in _a]"
+    }
+   ],
+   "takeaway": "A rank is a position among the sorted distinct values. A dictionary from value to rank carries it back to every place.",
+   "bench": "def bench(n):\n    \"\"\"n: length of nums\"\"\"\n    mixed = random.sample(range(10 * n), n)\n    falling = list(range(n, 0, -1))\n    return [lambda: rank_elements(mixed), lambda: rank_elements(falling)]"
+  },
+  {
+   "t": "drill",
+   "lvl": "medium",
+   "title": "Task scheduler",
+   "tag": "greedy with counts",
+   "stmt": "`tasks` is a non-empty list of capital letters `\"A\"` to `\"Z\"`, one for each task, and `gap >= 0` is the cooldown. Each task takes one time unit and they can run in any order. Between two tasks with the same letter there must be at least `gap` time units, filled by other tasks or left idle. Write `least_time(tasks, gap)` that returns the smallest number of time units needed to finish all tasks.",
+   "ex": "tasks = [A, A, A, B, B, B], gap = 2  ->  8 (A B . A B . A B)\ntasks = [A, A, A, B, B, B], gap = 0  ->  6\ntasks = [A, B, C], gap = 5  ->  3",
+   "hint": "Which letter is the hardest to fit in? Draw its tasks first, as far apart as they have to be, and look at the holes.",
+   "approaches": [
+    {
+     "name": "Simulate every time unit",
+     "idea": "Keep a clock. At each time unit, look at every letter, choose the one with the most tasks left among those that are ready, and run it. If none is ready, the unit is idle.",
+     "code": "from collections import Counter\n\ndef least_time(tasks, gap):\n    left = Counter(tasks)\n    ready = dict.fromkeys(left, 0)   # next allowed time\n    time = done = 0\n    while done < len(tasks):\n        best = None\n        for t in left:\n            if left[t] and ready[t] <= time:\n                if best is None or left[t] > left[best]:\n                    best = t\n        if best is not None:\n            left[best] -= 1\n            ready[best] = time + gap + 1\n            done += 1\n        time += 1\n    return time",
+     "time": "O(n·g)",
+     "space": "O(1)",
+     "why": "`n` is the number of tasks and `g` is `gap`. With a single letter there are `n - 1` waits of `g` idle units, so the clock can tick about `n·g` times (and `n` times when `g` is 0). Each tick looks at no more than 26 letters, a constant. The two dictionaries have at most 26 entries, so the extra space is `O(1)`.",
+     "test": "import random\nfrom functools import lru_cache\n\nassert least_time([\"A\", \"A\", \"A\", \"B\", \"B\", \"B\"], 2) == 8\nassert least_time([\"A\", \"A\", \"A\", \"B\", \"B\", \"B\"], 0) == 6\nassert least_time([\"A\", \"B\", \"C\"], 5) == 3\nassert least_time([\"A\"], 10) == 1\nassert least_time([\"A\", \"A\"], 3) == 5\nassert least_time(list(\"AAAAAABCDEFG\"), 2) == 16\nassert least_time(list(\"AAABBBCCCDDE\"), 2) == 12\nassert least_time(list(\"AAABBBC\"), 3) == 10\nassert least_time([\"Z\"] * 60, 20) == 59 * 21 + 1\n\ndef _slow(tasks, gap):\n    kinds = sorted(set(tasks))\n\n    @lru_cache(maxsize=None)\n    def go(left, wait):\n        if not any(left):\n            return 0\n        cooled = tuple(max(0, w - 1) for w in wait)\n        best = None\n        for i, c in enumerate(left):\n            if c and wait[i] == 0:\n                nl = left[:i] + (c - 1,) + left[i + 1:]\n                nw = cooled[:i] + (gap,) + cooled[i + 1:]\n                t = 1 + go(nl, nw)\n                best = t if best is None else min(best, t)\n        if best is None or any(wait):\n            t = 1 + go(left, cooled)\n            best = t if best is None else min(best, t)\n        return best\n\n    return go(tuple(tasks.count(x) for x in kinds), (0,) * len(kinds))\n\n_rng = random.Random(1)\nfor _ in range(60):\n    _t = [_rng.choice(\"ABCD\") for _ in range(_rng.randint(1, 7))]\n    _g = _rng.randint(0, 3)\n    assert least_time(_t, _g) == _slow(_t, _g)"
+    },
+    {
+     "name": "Max heap and a waiting queue",
+     "idea": "Ready letters sit in a max heap by the number of tasks left. A letter that has just run waits in a queue with the time it is ready again. When the heap is empty, jump the clock straight to the first ready time instead of ticking.",
+     "code": "import heapq\nfrom collections import Counter, deque\n\ndef least_time(tasks, gap):\n    heap = [-c for c in Counter(tasks).values()]\n    heapq.heapify(heap)\n    waiting = deque()         # (ready time, negative count)\n    time = 0\n    while heap or waiting:\n        if not heap:\n            time = waiting[0][0]  # skip the idle units\n        if waiting and waiting[0][0] <= time:\n            heapq.heappush(heap, waiting.popleft()[1])\n        left = heapq.heappop(heap) + 1\n        time += 1\n        if left < 0:\n            waiting.append((time + gap, left))\n    return time",
+     "time": "O(n)",
+     "space": "O(1)",
+     "why": "Each turn of the loop runs one task, so there are `n` turns, and idle time costs nothing because the clock jumps. A heap step among at most 26 letters is at most about 5 swaps, a constant. (With `u` different kinds of task it would be `O(n log u)`.) Heap and queue together hold at most 26 entries: `O(1)`.",
+     "test": "import random\nfrom functools import lru_cache\n\nassert least_time([\"A\", \"A\", \"A\", \"B\", \"B\", \"B\"], 2) == 8\nassert least_time([\"A\", \"A\", \"A\", \"B\", \"B\", \"B\"], 0) == 6\nassert least_time([\"A\", \"B\", \"C\"], 5) == 3\nassert least_time([\"A\"], 10) == 1\nassert least_time([\"A\", \"A\"], 3) == 5\nassert least_time(list(\"AAAAAABCDEFG\"), 2) == 16\nassert least_time(list(\"AAABBBCCCDDE\"), 2) == 12\nassert least_time(list(\"AAABBBC\"), 3) == 10\nassert least_time([\"Z\"] * 60, 20) == 59 * 21 + 1\n\ndef _slow(tasks, gap):\n    kinds = sorted(set(tasks))\n\n    @lru_cache(maxsize=None)\n    def go(left, wait):\n        if not any(left):\n            return 0\n        cooled = tuple(max(0, w - 1) for w in wait)\n        best = None\n        for i, c in enumerate(left):\n            if c and wait[i] == 0:\n                nl = left[:i] + (c - 1,) + left[i + 1:]\n                nw = cooled[:i] + (gap,) + cooled[i + 1:]\n                t = 1 + go(nl, nw)\n                best = t if best is None else min(best, t)\n        if best is None or any(wait):\n            t = 1 + go(left, cooled)\n            best = t if best is None else min(best, t)\n        return best\n\n    return go(tuple(tasks.count(x) for x in kinds), (0,) * len(kinds))\n\n_rng = random.Random(1)\nfor _ in range(60):\n    _t = [_rng.choice(\"ABCD\") for _ in range(_rng.randint(1, 7))]\n    _g = _rng.randint(0, 3)\n    assert least_time(_t, _g) == _slow(_t, _g)"
+    },
+    {
+     "name": "Count the blocks",
+     "idea": "Let `m` be the largest count and `c` the number of letters that have it. Those letters force `m - 1` blocks of length `gap + 1` plus a last row of `c` tasks. If there are more tasks than that, they all fit without idle time, so the answer is the number of tasks.",
+     "code": "from collections import Counter\n\ndef least_time(tasks, gap):\n    counts = Counter(tasks).values()\n    m = max(counts)\n    c = sum(1 for x in counts if x == m)\n    return max(len(tasks), (m - 1) * (gap + 1) + c)",
+     "time": "O(n)",
+     "space": "O(1)",
+     "why": "Counting reads each task once, `O(n)`. The rest looks at no more than 26 counts. Nothing is simulated, so `gap` no longer matters to the running time, and the 26 counters are constant space. The heap version has the same limit, but it does many more steps per task; its advantage is that it can also tell you the actual schedule.",
+     "test": "import random\nfrom functools import lru_cache\n\nassert least_time([\"A\", \"A\", \"A\", \"B\", \"B\", \"B\"], 2) == 8\nassert least_time([\"A\", \"A\", \"A\", \"B\", \"B\", \"B\"], 0) == 6\nassert least_time([\"A\", \"B\", \"C\"], 5) == 3\nassert least_time([\"A\"], 10) == 1\nassert least_time([\"A\", \"A\"], 3) == 5\nassert least_time(list(\"AAAAAABCDEFG\"), 2) == 16\nassert least_time(list(\"AAABBBCCCDDE\"), 2) == 12\nassert least_time(list(\"AAABBBC\"), 3) == 10\nassert least_time([\"Z\"] * 60, 20) == 59 * 21 + 1\n\ndef _slow(tasks, gap):\n    kinds = sorted(set(tasks))\n\n    @lru_cache(maxsize=None)\n    def go(left, wait):\n        if not any(left):\n            return 0\n        cooled = tuple(max(0, w - 1) for w in wait)\n        best = None\n        for i, c in enumerate(left):\n            if c and wait[i] == 0:\n                nl = left[:i] + (c - 1,) + left[i + 1:]\n                nw = cooled[:i] + (gap,) + cooled[i + 1:]\n                t = 1 + go(nl, nw)\n                best = t if best is None else min(best, t)\n        if best is None or any(wait):\n            t = 1 + go(left, cooled)\n            best = t if best is None else min(best, t)\n        return best\n\n    return go(tuple(tasks.count(x) for x in kinds), (0,) * len(kinds))\n\n_rng = random.Random(1)\nfor _ in range(60):\n    _t = [_rng.choice(\"ABCD\") for _ in range(_rng.randint(1, 7))]\n    _g = _rng.randint(0, 3)\n    assert least_time(_t, _g) == _slow(_t, _g)"
+    }
+   ],
+   "takeaway": "With cooldowns, the most frequent item sets the framework and everything else fills the holes.",
+   "bench": "def bench(n):\n    \"\"\"n: number of tasks (gap is also n for the one-letter case)\"\"\"\n    one = [\"A\"] * n\n    four = [chr(65 + i % 4) for i in range(n)]\n    return [lambda: least_time(one, n), lambda: least_time(four, 3)]"
+  },
+  {
+   "t": "drill",
+   "lvl": "medium",
+   "title": "Hand of straights",
+   "tag": "smallest first",
+   "stmt": "`hand` is a non-empty list of whole numbers (cards) and `size >= 1` is a group size. Write `can_group(hand, size)` that returns `True` if **all** the cards can be split into groups of exactly `size` cards, where each group holds consecutive values such as 4, 5, 6. Otherwise return `False`. Do not change `hand`.",
+   "ex": "hand = [1, 2, 3, 6, 2, 3, 4, 7, 8], size = 3  ->  True (1 2 3, 2 3 4, 6 7 8)\nhand = [1, 2, 3, 4, 5], size = 4  ->  False\nhand = [1, 1, 2, 2], size = 2  ->  True",
+   "hint": "Look at the smallest card. Which position in its group must it have?",
+   "approaches": [
+    {
+     "name": "Take the smallest and remove",
+     "idea": "Work on a copy. Find the smallest card left, which has to start a group, and remove it and the next `size - 1` values from the list. If one of them is missing, the answer is no.",
+     "code": "def can_group(hand, size):\n    cards = hand[:]\n    while cards:\n        start = min(cards)\n        for v in range(start, start + size):\n            if v not in cards:\n                return False\n            cards.remove(v)\n    return True",
+     "time": "O(n²)",
+     "space": "O(n)",
+     "why": "`n` is the number of cards. For every card, `in` and `remove` each search the list and `remove` also shifts the rest, all `O(n)`. Finding the minimum is another `O(n)` per group. With `n` cards that is `O(n²)`. The copy takes `O(n)` space.",
+     "test": "import random\nfrom functools import lru_cache\n\nassert can_group([1, 2, 3, 6, 2, 3, 4, 7, 8], 3) == True\nassert can_group([1, 2, 3, 4, 5], 4) == False\nassert can_group([1, 1, 2, 2], 2) == True\nassert can_group([5], 1) == True\nassert can_group([5, 5, 9], 1) == True\nassert can_group([5], 2) == False\nassert can_group([1, 3], 2) == False\nassert can_group([1, 1, 2, 3], 2) == False\nassert can_group([3, 2, 1, 2, 3, 4, 3, 4, 5, 9, 10, 11], 3) == True\nassert can_group([-1, 0, 1, 0, 1, 2], 3) == True\nassert can_group([1, 2, 3, 3, 4, 4, 5, 6], 4) == True\nassert can_group(list(range(600, 0, -1)), 6) == True\n_a = [3, 1, 2]\ncan_group(_a, 3)\nassert _a == [3, 1, 2]\n\n@lru_cache(maxsize=None)\ndef _slow(cards, size):\n    # try every possible group, in any order\n    if not cards:\n        return True\n    for s in set(cards):\n        rest = list(cards)\n        try:\n            for v in range(s, s + size):\n                rest.remove(v)\n        except ValueError:\n            continue\n        if _slow(tuple(rest), size):\n            return True\n    return False\n\n_rng = random.Random(1)\nfor _ in range(400):\n    _size = _rng.randint(1, 4)\n    _a = []\n    for _ in range(_rng.randint(1, 8 // _size)):\n        _s = _rng.randint(0, 5)\n        _a += range(_s, _s + _size)\n    if _rng.random() < 0.5:\n        _a[_rng.randrange(len(_a))] = _rng.randint(0, 8)\n    _rng.shuffle(_a)\n    assert can_group(_a, _size) == _slow(tuple(sorted(_a)), _size)"
+    },
+    {
+     "name": "Counts and a min heap",
+     "idea": "Count the copies of each value and put the distinct values in a min heap. The root is the smallest value. If `c` copies of it are left, take `c` copies of each of the `size` values starting there. Pop it once it has run out.",
+     "code": "import heapq\nfrom collections import Counter\n\ndef can_group(hand, size):\n    if len(hand) % size != 0:\n        return False\n    count = Counter(hand)\n    heap = list(count)\n    heapq.heapify(heap)\n    while heap:\n        start = heapq.heappop(heap)\n        c = count[start]\n        if c == 0:\n            continue              # used by earlier groups\n        for v in range(start, start + size):\n            if count[v] < c:\n                return False\n            count[v] -= c\n    return True",
+     "time": "O(n log n)",
+     "space": "O(n)",
+     "why": "There are at most `n` distinct values, and popping them all costs `O(n log n)`. The inner loop uses up at least one card per step, except for the step that fails and ends the function, so all the inner loops together take `O(n)`. Counting replaces the slow searches in the list. The counter and the heap hold up to `n` values each.",
+     "test": "import random\nfrom functools import lru_cache\n\nassert can_group([1, 2, 3, 6, 2, 3, 4, 7, 8], 3) == True\nassert can_group([1, 2, 3, 4, 5], 4) == False\nassert can_group([1, 1, 2, 2], 2) == True\nassert can_group([5], 1) == True\nassert can_group([5, 5, 9], 1) == True\nassert can_group([5], 2) == False\nassert can_group([1, 3], 2) == False\nassert can_group([1, 1, 2, 3], 2) == False\nassert can_group([3, 2, 1, 2, 3, 4, 3, 4, 5, 9, 10, 11], 3) == True\nassert can_group([-1, 0, 1, 0, 1, 2], 3) == True\nassert can_group([1, 2, 3, 3, 4, 4, 5, 6], 4) == True\nassert can_group(list(range(600, 0, -1)), 6) == True\n_a = [3, 1, 2]\ncan_group(_a, 3)\nassert _a == [3, 1, 2]\n\n@lru_cache(maxsize=None)\ndef _slow(cards, size):\n    # try every possible group, in any order\n    if not cards:\n        return True\n    for s in set(cards):\n        rest = list(cards)\n        try:\n            for v in range(s, s + size):\n                rest.remove(v)\n        except ValueError:\n            continue\n        if _slow(tuple(rest), size):\n            return True\n    return False\n\n_rng = random.Random(1)\nfor _ in range(400):\n    _size = _rng.randint(1, 4)\n    _a = []\n    for _ in range(_rng.randint(1, 8 // _size)):\n        _s = _rng.randint(0, 5)\n        _a += range(_s, _s + _size)\n    if _rng.random() < 0.5:\n        _a[_rng.randrange(len(_a))] = _rng.randint(0, 8)\n    _rng.shuffle(_a)\n    assert can_group(_a, _size) == _slow(tuple(sorted(_a)), _size)"
+    },
+    {
+     "name": "Start from the bottom of a run",
+     "idea": "The global smallest is not needed. Any value with no card one below it must also start a group. From each card, step down while the lower neighbour is still there. Then walk back up, starting groups at every value that still has cards.",
+     "code": "from collections import Counter\n\ndef can_group(hand, size):\n    if len(hand) % size != 0:\n        return False\n    count = Counter(hand)\n    for card in hand:\n        start = card\n        while count[start - 1] > 0:\n            start -= 1            # bottom of the run\n        while start <= card:\n            c = count[start]\n            if c > 0:\n                for v in range(start, start + size):\n                    if count[v] < c:\n                        return False\n                    count[v] -= c\n            start += 1\n    return True",
+     "time": "O(n)",
+     "space": "O(n)",
+     "why": "It looks like three nested loops, but every step is paid for by cards. Each value passed on the way down still had cards, and on the way back up all of them are used, so no value is passed in this way twice. Together the loops take `O(n)` steps, with `O(1)` average time for each dictionary lookup. No ordering of the values is needed, which removes the `log n`. The counter is `O(n)`.",
+     "test": "import random\nfrom functools import lru_cache\n\nassert can_group([1, 2, 3, 6, 2, 3, 4, 7, 8], 3) == True\nassert can_group([1, 2, 3, 4, 5], 4) == False\nassert can_group([1, 1, 2, 2], 2) == True\nassert can_group([5], 1) == True\nassert can_group([5, 5, 9], 1) == True\nassert can_group([5], 2) == False\nassert can_group([1, 3], 2) == False\nassert can_group([1, 1, 2, 3], 2) == False\nassert can_group([3, 2, 1, 2, 3, 4, 3, 4, 5, 9, 10, 11], 3) == True\nassert can_group([-1, 0, 1, 0, 1, 2], 3) == True\nassert can_group([1, 2, 3, 3, 4, 4, 5, 6], 4) == True\nassert can_group(list(range(600, 0, -1)), 6) == True\n_a = [3, 1, 2]\ncan_group(_a, 3)\nassert _a == [3, 1, 2]\n\n@lru_cache(maxsize=None)\ndef _slow(cards, size):\n    # try every possible group, in any order\n    if not cards:\n        return True\n    for s in set(cards):\n        rest = list(cards)\n        try:\n            for v in range(s, s + size):\n                rest.remove(v)\n        except ValueError:\n            continue\n        if _slow(tuple(rest), size):\n            return True\n    return False\n\n_rng = random.Random(1)\nfor _ in range(400):\n    _size = _rng.randint(1, 4)\n    _a = []\n    for _ in range(_rng.randint(1, 8 // _size)):\n        _s = _rng.randint(0, 5)\n        _a += range(_s, _s + _size)\n    if _rng.random() < 0.5:\n        _a[_rng.randrange(len(_a))] = _rng.randint(0, 8)\n    _rng.shuffle(_a)\n    assert can_group(_a, _size) == _slow(tuple(sorted(_a)), _size)"
+    }
+   ],
+   "takeaway": "When the smallest item has only one possible role, there is nothing to choose: handle it, remove it and repeat.",
+   "bench": "def bench(n):\n    \"\"\"n: number of cards (group size 2, so there are n // 2 groups)\"\"\"\n    falling = list(range(n // 2 * 2, 0, -1))\n    mixed = falling[:]\n    random.shuffle(mixed)\n    return [lambda: can_group(falling, 2), lambda: can_group(mixed, 2)]"
+  },
+  {
+   "t": "drill",
+   "lvl": "hard",
+   "title": "Design Twitter",
+   "tag": "k-way merge",
+   "stmt": "Write a class `Twitter`. `post_tweet(user, tweet_id)` records a new tweet. `follow(a, b)` makes user `a` follow user `b`, and `unfollow(a, b)` undoes it; repeating a follow, or unfollowing someone who is not followed, changes nothing. `get_news_feed(user)` returns a list of at most 10 tweet ids, newest first, from the user and everyone they follow **now**, including tweets posted before the follow. Users are whole numbers and exist without being registered. Tweet ids are all different and say nothing about time.",
+   "ex": "post_tweet(1, 5), get_news_feed(1)  ->  [5]\nfollow(1, 2), post_tweet(2, 6), get_news_feed(1)  ->  [6, 5]\nunfollow(1, 2), get_news_feed(1)  ->  [5]",
+   "hint": "Each user's own tweets are already in time order. What do you call the job of joining many ordered lists, when you need only the first 10 results?",
+   "approaches": [
+    {
+     "name": "One list of all tweets",
+     "idea": "Keep every tweet in one list in the order it was posted. For a feed, walk backwards from the newest and keep those by the right people, until there are 10.",
+     "code": "from collections import defaultdict\n\nclass Twitter:\n    def __init__(self):\n        self.log = []                 # (user, tweet_id)\n        self.follows = defaultdict(set)\n\n    def post_tweet(self, user, tweet_id):\n        self.log.append((user, tweet_id))\n\n    def get_news_feed(self, user):\n        people = self.follows[user] | {user}\n        feed = []\n        for who, tweet_id in reversed(self.log):\n            if who in people:\n                feed.append(tweet_id)\n                if len(feed) == 10:\n                    break\n        return feed\n\n    def follow(self, a, b):\n        self.follows[a].add(b)\n\n    def unfollow(self, a, b):\n        self.follows[a].discard(b)",
+     "time": "O(t + f) per feed, O(1) otherwise",
+     "space": "O(f) extra per feed",
+     "why": "`t` is the number of tweets by everyone and `f` is how many people the user follows. If those people have been quiet, the scan goes through tweets by strangers all the way to the start of the list: `O(t)`. Building the set `people` is `O(f)`, in time and space. Besides that, the class stores all the tweets and all the follow links.",
+     "test": "import random\n\nt = Twitter()\nt.post_tweet(1, 5)\nassert t.get_news_feed(1) == [5]\nt.follow(1, 2)\nt.post_tweet(2, 6)\nassert t.get_news_feed(1) == [6, 5]\nt.unfollow(1, 2)\nassert t.get_news_feed(1) == [5]\nassert t.get_news_feed(2) == [6]\nassert t.get_news_feed(99) == []\nt.unfollow(1, 2)\nt.unfollow(7, 8)\nt.follow(1, 2)\nt.follow(1, 2)\nassert t.get_news_feed(1) == [6, 5]\nt.unfollow(1, 2)\nassert t.get_news_feed(1) == [5]\nt.follow(1, 1)\nassert t.get_news_feed(1) == [5]\nt = Twitter()\nfor i in range(15):\n    t.post_tweet(1, 100 - i)\nassert t.get_news_feed(1) == list(range(86, 96))\nt.follow(2, 1)\nt.post_tweet(2, 7)\nassert t.get_news_feed(2) == [7] + list(range(86, 95))\n\n_rng = random.Random(1)\n_t, _log, _fol = Twitter(), [], set()\n_ids = _rng.sample(range(10000), 1200)\nfor _i in range(1200):\n    _a, _b = _rng.randint(1, 8), _rng.randint(1, 8)\n    _r = _rng.random()\n    if _r < 0.4:\n        _t.post_tweet(_a, _ids[_i])\n        _log.append((_a, _ids[_i]))\n    elif _r < 0.55:\n        _t.follow(_a, _b)\n        _fol.add((_a, _b))\n    elif _r < 0.7:\n        _t.unfollow(_a, _b)\n        _fol.discard((_a, _b))\n    else:\n        _want = [x for u, x in reversed(_log) if u == _a or (_a, u) in _fol]\n        assert _t.get_news_feed(_a) == _want[:10]"
+    },
+    {
+     "name": "Newest 10 of each, then sort",
+     "idea": "Give each user their own list of `(time, tweet_id)`, where the time is a counter that goes up with every tweet. A tweet that is not in someone's newest 10 cannot be in the feed. So collect the newest 10 from each person, sort them, and keep the first 10.",
+     "code": "from collections import defaultdict\n\nclass Twitter:\n    def __init__(self):\n        self.time = 0\n        self.tweets = defaultdict(list)\n        self.follows = defaultdict(set)\n\n    def post_tweet(self, user, tweet_id):\n        self.tweets[user].append((self.time, tweet_id))\n        self.time += 1\n\n    def get_news_feed(self, user):\n        recent = []\n        for who in self.follows[user] | {user}:\n            recent.extend(self.tweets[who][-10:])\n        recent.sort(reverse=True)\n        return [tweet_id for _, tweet_id in recent[:10]]\n\n    def follow(self, a, b):\n        self.follows[a].add(b)\n\n    def unfollow(self, a, b):\n        self.follows[a].discard(b)",
+     "time": "O(f log f) per feed, O(1) otherwise",
+     "space": "O(f) extra per feed",
+     "why": "At most `10 * (f + 1)` tweets are collected, which is `O(f)` because 10 is a constant, and sorting them is `O(f log f)`. Strangers' tweets no longer cost anything. The collected tweets take `O(f)` space while the feed is being built.",
+     "test": "import random\n\nt = Twitter()\nt.post_tweet(1, 5)\nassert t.get_news_feed(1) == [5]\nt.follow(1, 2)\nt.post_tweet(2, 6)\nassert t.get_news_feed(1) == [6, 5]\nt.unfollow(1, 2)\nassert t.get_news_feed(1) == [5]\nassert t.get_news_feed(2) == [6]\nassert t.get_news_feed(99) == []\nt.unfollow(1, 2)\nt.unfollow(7, 8)\nt.follow(1, 2)\nt.follow(1, 2)\nassert t.get_news_feed(1) == [6, 5]\nt.unfollow(1, 2)\nassert t.get_news_feed(1) == [5]\nt.follow(1, 1)\nassert t.get_news_feed(1) == [5]\nt = Twitter()\nfor i in range(15):\n    t.post_tweet(1, 100 - i)\nassert t.get_news_feed(1) == list(range(86, 96))\nt.follow(2, 1)\nt.post_tweet(2, 7)\nassert t.get_news_feed(2) == [7] + list(range(86, 95))\n\n_rng = random.Random(1)\n_t, _log, _fol = Twitter(), [], set()\n_ids = _rng.sample(range(10000), 1200)\nfor _i in range(1200):\n    _a, _b = _rng.randint(1, 8), _rng.randint(1, 8)\n    _r = _rng.random()\n    if _r < 0.4:\n        _t.post_tweet(_a, _ids[_i])\n        _log.append((_a, _ids[_i]))\n    elif _r < 0.55:\n        _t.follow(_a, _b)\n        _fol.add((_a, _b))\n    elif _r < 0.7:\n        _t.unfollow(_a, _b)\n        _fol.discard((_a, _b))\n    else:\n        _want = [x for u, x in reversed(_log) if u == _a or (_a, u) in _fol]\n        assert _t.get_news_feed(_a) == _want[:10]"
+    },
+    {
+     "name": "Merge from the newest end",
+     "idea": "Put only the newest tweet of each person in a heap, with negative times so that the newest is at the root. Ten times, take the root and replace it with the next older tweet of the same person.",
+     "code": "import heapq\nfrom collections import defaultdict\n\nclass Twitter:\n    def __init__(self):\n        self.time = 0\n        self.tweets = defaultdict(list)\n        self.follows = defaultdict(set)\n\n    def post_tweet(self, user, tweet_id):\n        # A negative time puts the newest first.\n        self.tweets[user].append((-self.time, tweet_id))\n        self.time += 1\n\n    def get_news_feed(self, user):\n        heap = []\n        for who in self.follows[user] | {user}:\n            posts = self.tweets[who]\n            if posts:\n                last = len(posts) - 1\n                heap.append((*posts[last], who, last))\n        heapq.heapify(heap)\n        feed = []\n        while heap and len(feed) < 10:\n            _, tweet_id, who, i = heapq.heappop(heap)\n            feed.append(tweet_id)\n            if i > 0:             # next older one by them\n                older = self.tweets[who][i - 1]\n                heapq.heappush(heap, (*older, who, i - 1))\n        return feed\n\n    def follow(self, a, b):\n        self.follows[a].add(b)\n\n    def unfollow(self, a, b):\n        self.follows[a].discard(b)",
+     "time": "O(f) per feed, O(1) otherwise",
+     "space": "O(f) extra per feed",
+     "why": "Collecting one tweet per person and calling `heapify` is `O(f)`. Then come at most 10 pops and 10 pushes of `O(log f)` each, which is small next to `O(f)`. The full sort is gone, because only the first 10 places have to be in order. The heap has at most `f + 1` entries. The other methods are one append or one set operation each. The stored tweets and follow links take space in proportion to how many there are.",
+     "test": "import random\n\nt = Twitter()\nt.post_tweet(1, 5)\nassert t.get_news_feed(1) == [5]\nt.follow(1, 2)\nt.post_tweet(2, 6)\nassert t.get_news_feed(1) == [6, 5]\nt.unfollow(1, 2)\nassert t.get_news_feed(1) == [5]\nassert t.get_news_feed(2) == [6]\nassert t.get_news_feed(99) == []\nt.unfollow(1, 2)\nt.unfollow(7, 8)\nt.follow(1, 2)\nt.follow(1, 2)\nassert t.get_news_feed(1) == [6, 5]\nt.unfollow(1, 2)\nassert t.get_news_feed(1) == [5]\nt.follow(1, 1)\nassert t.get_news_feed(1) == [5]\nt = Twitter()\nfor i in range(15):\n    t.post_tweet(1, 100 - i)\nassert t.get_news_feed(1) == list(range(86, 96))\nt.follow(2, 1)\nt.post_tweet(2, 7)\nassert t.get_news_feed(2) == [7] + list(range(86, 95))\n\n_rng = random.Random(1)\n_t, _log, _fol = Twitter(), [], set()\n_ids = _rng.sample(range(10000), 1200)\nfor _i in range(1200):\n    _a, _b = _rng.randint(1, 8), _rng.randint(1, 8)\n    _r = _rng.random()\n    if _r < 0.4:\n        _t.post_tweet(_a, _ids[_i])\n        _log.append((_a, _ids[_i]))\n    elif _r < 0.55:\n        _t.follow(_a, _b)\n        _fol.add((_a, _b))\n    elif _r < 0.7:\n        _t.unfollow(_a, _b)\n        _fol.discard((_a, _b))\n    else:\n        _want = [x for u, x in reversed(_log) if u == _a or (_a, u) in _fol]\n        assert _t.get_news_feed(_a) == _want[:10]"
+    }
+   ],
+   "takeaway": "Newest items from many ordered sources is a k-way merge from the newest end, stopped early.",
+   "bench": "def bench(f):\n    \"\"\"f: number of users followed, each with 10 tweets; one get_news_feed call is measured\"\"\"\n    t = Twitter()\n    tid = 0\n    for round_ in range(10):\n        for u in range(1, f + 1):\n            t.post_tweet(u, tid)\n            tid += 1\n    for u in range(1, f + 1):\n        t.follow(0, u)\n    for _ in range(10 * f):           # newer tweets by a stranger\n        t.post_tweet(-1, tid)\n        tid += 1\n    return lambda: t.get_news_feed(0)"
+  },
+  {
+   "t": "drill",
+   "lvl": "medium",
+   "title": "Minimum cost to connect sticks",
+   "tag": "greedy",
+   "stmt": "`sticks` is a list of positive stick lengths. Joining two sticks of lengths `x` and `y` costs `x + y` and gives one stick of length `x + y`. Write `connect_sticks(sticks)` that returns the smallest total cost of joining all the sticks into one. With no sticks or a single stick the cost is 0. Do not change `sticks`.",
+   "ex": "sticks = [2, 4, 3]  ->  14 (2 + 3 = 5, then 5 + 4 = 9)\nsticks = [1, 8, 3, 5]  ->  30\nsticks = [5]  ->  0",
+   "hint": "A length is paid for again in every later join. Which sticks should be joined most often?",
+   "approaches": [
+    {
+     "name": "Scan for the two shortest",
+     "idea": "Work on a copy. Find and remove the shortest stick, twice, add their sum to the total and put the joined stick back. Repeat until one stick is left.",
+     "code": "def connect_sticks(sticks):\n    pile = sticks[:]\n    total = 0\n    while len(pile) > 1:\n        a = min(pile)\n        pile.remove(a)\n        b = min(pile)\n        pile.remove(b)\n        total += a + b\n        pile.append(a + b)\n    return total",
+     "time": "O(n²)",
+     "space": "O(n)",
+     "why": "Each join makes the pile one stick smaller, so there are `n - 1` joins. Each one does two `min` scans and two `remove` calls, all `O(n)`. Together that is `O(n²)`. The copy of the pile is `O(n)`.",
+     "test": "import random\nfrom functools import lru_cache\n\nassert connect_sticks([2, 4, 3]) == 14\nassert connect_sticks([1, 8, 3, 5]) == 30\nassert connect_sticks([5]) == 0\nassert connect_sticks([]) == 0\nassert connect_sticks([1, 1]) == 2\nassert connect_sticks([4, 4, 4, 4]) == 32\nassert connect_sticks([1] * 256) == 256 * 8\n_a = [3, 1, 2]\nconnect_sticks(_a)\nassert _a == [3, 1, 2]\n\n@lru_cache(maxsize=None)\ndef _slow(sticks):\n    # try every possible pair at every step\n    if len(sticks) < 2:\n        return 0\n    best = None\n    for i in range(len(sticks)):\n        for j in range(i):\n            s = sticks[i] + sticks[j]\n            rest = [x for m, x in enumerate(sticks) if m not in (i, j)]\n            cost = s + _slow(tuple(sorted(rest + [s])))\n            best = cost if best is None else min(best, cost)\n    return best\n\n_rng = random.Random(1)\nfor _ in range(50):\n    _a = [_rng.randint(1, 12) for _ in range(_rng.randint(0, 6))]\n    assert connect_sticks(_a) == _slow(tuple(sorted(_a)))"
+    },
+    {
+     "name": "Min heap",
+     "idea": "The same greedy rule, with the pile in a min heap. Pop the two shortest, add their sum to the total, push the sum.",
+     "code": "import heapq\n\ndef connect_sticks(sticks):\n    heap = sticks[:]\n    heapq.heapify(heap)\n    total = 0\n    while len(heap) > 1:\n        a = heapq.heappop(heap)\n        b = heapq.heappop(heap)\n        total += a + b\n        heapq.heappush(heap, a + b)\n    return total",
+     "time": "O(n log n)",
+     "space": "O(n)",
+     "why": "There are still `n - 1` joins, but each is now two pops and one push, `O(log n)`, instead of full scans. Building the heap is `O(n)`, so the total is `O(n log n)`. The heap is a copy of the list, `O(n)`. Sorting once is not enough by itself, because the joined sticks have to find their place among the others.",
+     "test": "import random\nfrom functools import lru_cache\n\nassert connect_sticks([2, 4, 3]) == 14\nassert connect_sticks([1, 8, 3, 5]) == 30\nassert connect_sticks([5]) == 0\nassert connect_sticks([]) == 0\nassert connect_sticks([1, 1]) == 2\nassert connect_sticks([4, 4, 4, 4]) == 32\nassert connect_sticks([1] * 256) == 256 * 8\n_a = [3, 1, 2]\nconnect_sticks(_a)\nassert _a == [3, 1, 2]\n\n@lru_cache(maxsize=None)\ndef _slow(sticks):\n    # try every possible pair at every step\n    if len(sticks) < 2:\n        return 0\n    best = None\n    for i in range(len(sticks)):\n        for j in range(i):\n            s = sticks[i] + sticks[j]\n            rest = [x for m, x in enumerate(sticks) if m not in (i, j)]\n            cost = s + _slow(tuple(sorted(rest + [s])))\n            best = cost if best is None else min(best, cost)\n    return best\n\n_rng = random.Random(1)\nfor _ in range(50):\n    _a = [_rng.randint(1, 12) for _ in range(_rng.randint(0, 6))]\n    assert connect_sticks(_a) == _slow(tuple(sorted(_a)))"
+    }
+   ],
+   "takeaway": "If what you make goes back into the pile and you always need the smallest, let a heap hold the pile.",
+   "bench": "def bench(n):\n    \"\"\"n: number of sticks\"\"\"\n    mixed = random.sample(range(1, 10 * n + 1), n)\n    same = [1] * n\n    falling = list(range(n, 0, -1))\n    return [lambda: connect_sticks(mixed), lambda: connect_sticks(same),\n            lambda: connect_sticks(falling)]"
+  },
+  {
+   "t": "drill",
+   "lvl": "hard",
+   "title": "Maximum sum combination",
+   "tag": "best-first",
+   "stmt": "`a` and `b` are lists of the same length `n >= 1`. A **combination** is one value from `a` plus one value from `b`, so there are `n * n` of them, and each pair of indexes may be used only once. Write `max_sum_pairs(a, b, k)` that returns the `k` largest sums in descending order, with `1 <= k <= n * n`. Equal sums from different pairs of indexes all count. The lists may hold negative values and must not be changed.",
+   "ex": "a = [3, 2], b = [1, 4], k = 2  ->  [7, 6]\na = [1, 4, 2, 3], b = [2, 5, 1, 6], k = 4  ->  [10, 9, 9, 8]\na = [1, 1], b = [1, 1], k = 3  ->  [2, 2, 2]",
+   "hint": "Sort both lists, largest first. Where is the best sum? Once you have taken it, which two pairs could be next?",
+   "approaches": [
+    {
+     "name": "Build all the sums",
+     "idea": "Make every sum, sort them in descending order and take the first `k`.",
+     "code": "def max_sum_pairs(a, b, k):\n    sums = [x + y for x in a for y in b]\n    sums.sort(reverse=True)\n    return sums[:k]",
+     "time": "O(n² log n)",
+     "space": "O(n²)",
+     "why": "There are `n²` sums. Sorting them costs `O(n² log n²)`, and since `log n²` is `2 log n`, that is `O(n² log n)`. All the sums are stored, so the space is `O(n²)`.",
+     "test": "import random\n\nassert max_sum_pairs([3, 2], [1, 4], 2) == [7, 6]\nassert max_sum_pairs([1, 4, 2, 3], [2, 5, 1, 6], 4) == [10, 9, 9, 8]\nassert max_sum_pairs([1, 1], [1, 1], 3) == [2, 2, 2]\nassert max_sum_pairs([5], [-7], 1) == [-2]\nassert max_sum_pairs([3, 2], [1, 4], 4) == [7, 6, 4, 3]\nassert max_sum_pairs([-1, -2], [-3, -4], 3) == [-4, -5, -5]\nassert max_sum_pairs([0, 100], [0, 1], 3) == [101, 100, 1]\n_a, _b = [1, 3, 2], [4, 6, 5]\nmax_sum_pairs(_a, _b, 5)\nassert _a == [1, 3, 2] and _b == [4, 6, 5]\n\n_rng = random.Random(1)\nfor _ in range(200):\n    _n = _rng.randint(1, 8)\n    _a = [_rng.randint(-10, 10) for _ in range(_n)]\n    _b = [_rng.randint(-10, 10) for _ in range(_n)]\n    _k = _rng.randint(1, _n * _n)\n    _all = sorted((x + y for x in _a for y in _b), reverse=True)\n    assert max_sum_pairs(_a, _b, _k) == _all[:_k]"
+    },
+    {
+     "name": "Size-k heap over all sums",
+     "idea": "Still look at every sum, but keep only the `k` largest in a min heap. At the end, sort those `k`.",
+     "code": "import heapq\n\ndef max_sum_pairs(a, b, k):\n    heap = []\n    for x in a:\n        for y in b:\n            if len(heap) < k:\n                heapq.heappush(heap, x + y)\n            elif x + y > heap[0]:\n                heapq.heapreplace(heap, x + y)\n    return sorted(heap, reverse=True)",
+     "time": "O(n² log k)",
+     "space": "O(k)",
+     "why": "Each of the `n²` sums costs at most one step in a heap of `k` items. The last sort is `O(k log k)`, which is not more than that because `k <= n²`. The space falls from `n²` to `k`, but every pair is still looked at.",
+     "test": "import random\n\nassert max_sum_pairs([3, 2], [1, 4], 2) == [7, 6]\nassert max_sum_pairs([1, 4, 2, 3], [2, 5, 1, 6], 4) == [10, 9, 9, 8]\nassert max_sum_pairs([1, 1], [1, 1], 3) == [2, 2, 2]\nassert max_sum_pairs([5], [-7], 1) == [-2]\nassert max_sum_pairs([3, 2], [1, 4], 4) == [7, 6, 4, 3]\nassert max_sum_pairs([-1, -2], [-3, -4], 3) == [-4, -5, -5]\nassert max_sum_pairs([0, 100], [0, 1], 3) == [101, 100, 1]\n_a, _b = [1, 3, 2], [4, 6, 5]\nmax_sum_pairs(_a, _b, 5)\nassert _a == [1, 3, 2] and _b == [4, 6, 5]\n\n_rng = random.Random(1)\nfor _ in range(200):\n    _n = _rng.randint(1, 8)\n    _a = [_rng.randint(-10, 10) for _ in range(_n)]\n    _b = [_rng.randint(-10, 10) for _ in range(_n)]\n    _k = _rng.randint(1, _n * _n)\n    _all = sorted((x + y for x in _a for y in _b), reverse=True)\n    assert max_sum_pairs(_a, _b, _k) == _all[:_k]"
+    },
+    {
+     "name": "Sort both, search best-first",
+     "idea": "With both lists in descending order, the best pair is `(0, 0)`. Keep the next candidates in a max heap. After taking `(i, j)`, offer `(i, j + 1)`; if `j` is 0, offer `(i + 1, 0)` too. Every pair then has exactly one way into the heap.",
+     "code": "import heapq\n\ndef max_sum_pairs(a, b, k):\n    a = sorted(a, reverse=True)\n    b = sorted(b, reverse=True)\n    heap = [(-(a[0] + b[0]), 0, 0)]\n    out = []\n    while len(out) < k:\n        total, i, j = heapq.heappop(heap)\n        out.append(-total)\n        if j + 1 < len(b):\n            s = a[i] + b[j + 1]\n            heapq.heappush(heap, (-s, i, j + 1))\n        if j == 0 and i + 1 < len(a):\n            s = a[i + 1] + b[0]\n            heapq.heappush(heap, (-s, i + 1, 0))\n    return out",
+     "time": "O(n log n + k log k)",
+     "space": "O(n + k)",
+     "why": "Sorting the two lists is `O(n log n)`. Then there are `k` rounds of one pop and at most two pushes. The heap grows by at most one entry per round, so a round is `O(log k)` and all of them are `O(k log k)`. The sorted copies take `O(n)` and the answer takes `O(k)`; the heap has at most one waiting pair for each value of `i`, so it never holds more than `n`. Most of the `n²` pairs are never looked at when `k` is small.",
+     "test": "import random\n\nassert max_sum_pairs([3, 2], [1, 4], 2) == [7, 6]\nassert max_sum_pairs([1, 4, 2, 3], [2, 5, 1, 6], 4) == [10, 9, 9, 8]\nassert max_sum_pairs([1, 1], [1, 1], 3) == [2, 2, 2]\nassert max_sum_pairs([5], [-7], 1) == [-2]\nassert max_sum_pairs([3, 2], [1, 4], 4) == [7, 6, 4, 3]\nassert max_sum_pairs([-1, -2], [-3, -4], 3) == [-4, -5, -5]\nassert max_sum_pairs([0, 100], [0, 1], 3) == [101, 100, 1]\n_a, _b = [1, 3, 2], [4, 6, 5]\nmax_sum_pairs(_a, _b, 5)\nassert _a == [1, 3, 2] and _b == [4, 6, 5]\n\n_rng = random.Random(1)\nfor _ in range(200):\n    _n = _rng.randint(1, 8)\n    _a = [_rng.randint(-10, 10) for _ in range(_n)]\n    _b = [_rng.randint(-10, 10) for _ in range(_n)]\n    _k = _rng.randint(1, _n * _n)\n    _all = sorted((x + y for x in _a for y in _b), reverse=True)\n    assert max_sum_pairs(_a, _b, _k) == _all[:_k]"
+    }
+   ],
+   "takeaway": "When every candidate is at least as good as the ones behind it, a heap can explore them in order and stop after k.",
+   "bench": "def bench(n, k):\n    \"\"\"n: length of each list, k: how many sums to return (k <= n * n)\"\"\"\n    if k > n * n:\n        return None\n    a = random.sample(range(10 * n), n)\n    b = random.sample(range(10 * n), n)\n    wide = [1000 * n * x for x in range(n)]   # sums only go up\n    rising = list(range(n))\n    return [lambda: max_sum_pairs(a, b, k),\n            lambda: max_sum_pairs(wide, rising, k)]"
+  },
+  {
+   "t": "drill",
+   "lvl": "hard",
+   "title": "Find median from a data stream",
+   "tag": "two heaps",
+   "stmt": "Write a class `MedianFinder` that starts empty. `add_num(x)` adds a whole number. `find_median()` returns the median of all the numbers so far: the middle one in sorted order for an odd count, or the average of the two middle ones for an even count (for example 1.5). `find_median` is only called after at least one number has been added. Repeated and negative values are allowed.",
+   "ex": "add_num(1), add_num(2), find_median()  ->  1.5\nadd_num(3), find_median()  ->  2\nadd_num(-10), find_median()  ->  1.5",
+   "hint": "You need only the middle, not the full order. If you split the numbers into a lower and an upper half, which item of each half matters?",
+   "approaches": [
+    {
+     "name": "Sort when asked",
+     "idea": "Append numbers as they come. When the median is wanted, sort a copy and read the middle.",
+     "code": "class MedianFinder:\n    def __init__(self):\n        self.nums = []\n\n    def add_num(self, x):\n        self.nums.append(x)\n\n    def find_median(self):\n        s = sorted(self.nums)\n        mid = len(s) // 2\n        if len(s) % 2 == 1:\n            return s[mid]\n        return (s[mid - 1] + s[mid]) / 2",
+     "time": "O(1) add_num, O(n log n) find_median",
+     "space": "O(n)",
+     "why": "`n` is how many numbers have been added so far. Adding is one append. Every median sorts all `n` numbers again and builds a copy. That is fine if you ask once at the end, and slow if you ask after every number.",
+     "test": "import random\n\nm = MedianFinder()\nm.add_num(1)\nm.add_num(2)\nassert m.find_median() == 1.5\nm.add_num(3)\nassert m.find_median() == 2\nm.add_num(-10)\nassert m.find_median() == 1.5\nm = MedianFinder()\nm.add_num(7)\nassert m.find_median() == 7\nm.add_num(7)\nassert m.find_median() == 7\nm = MedianFinder()\n_out = []\nfor x in [5, 4, 3, 2, 1]:\n    m.add_num(x)\n    _out.append(m.find_median())\nassert _out == [5, 4.5, 4, 3.5, 3]\n\n_rng = random.Random(1)\nfor _ in range(25):\n    _m, _all = MedianFinder(), []\n    for _ in range(40):\n        _x = _rng.randint(-30, 30)\n        _m.add_num(_x)\n        _all = sorted(_all + [_x])\n        _n = len(_all)\n        _want = (_all[_n // 2] + _all[(_n - 1) // 2]) / 2\n        assert _m.find_median() == _want"
+    },
+    {
+     "name": "Keep the list sorted",
+     "idea": "Insert each number at its place with `bisect.insort`. The median is then one or two lookups in the middle.",
+     "code": "from bisect import insort\n\nclass MedianFinder:\n    def __init__(self):\n        self.nums = []\n\n    def add_num(self, x):\n        insort(self.nums, x)\n\n    def find_median(self):\n        s = self.nums\n        mid = len(s) // 2\n        if len(s) % 2 == 1:\n            return s[mid]\n        return (s[mid - 1] + s[mid]) / 2",
+     "time": "O(n) add_num, O(1) find_median",
+     "space": "O(n)",
+     "why": "The search for the place is `O(log n)`, but making room shifts up to `n` items, so adding is `O(n)`. Reading the middle of a sorted list is `O(1)`. The numbers themselves are the only storage.",
+     "test": "import random\n\nm = MedianFinder()\nm.add_num(1)\nm.add_num(2)\nassert m.find_median() == 1.5\nm.add_num(3)\nassert m.find_median() == 2\nm.add_num(-10)\nassert m.find_median() == 1.5\nm = MedianFinder()\nm.add_num(7)\nassert m.find_median() == 7\nm.add_num(7)\nassert m.find_median() == 7\nm = MedianFinder()\n_out = []\nfor x in [5, 4, 3, 2, 1]:\n    m.add_num(x)\n    _out.append(m.find_median())\nassert _out == [5, 4.5, 4, 3.5, 3]\n\n_rng = random.Random(1)\nfor _ in range(25):\n    _m, _all = MedianFinder(), []\n    for _ in range(40):\n        _x = _rng.randint(-30, 30)\n        _m.add_num(_x)\n        _all = sorted(_all + [_x])\n        _n = len(_all)\n        _want = (_all[_n // 2] + _all[(_n - 1) // 2]) / 2\n        assert _m.find_median() == _want"
+    },
+    {
+     "name": "Two heaps",
+     "idea": "`low` is a max heap (negative numbers) with the smaller half, `high` a min heap with the larger half. Pass each new number through `low` into `high`, then move one back if `high` has become bigger. `low` has the same size as `high` or one more, so the median is at the roots.",
+     "code": "import heapq\n\nclass MedianFinder:\n    def __init__(self):\n        self.low = []             # max heap, negated\n        self.high = []            # min heap\n\n    def add_num(self, x):\n        largest = -heapq.heappushpop(self.low, -x)\n        heapq.heappush(self.high, largest)\n        if len(self.high) > len(self.low):\n            back = heapq.heappop(self.high)\n            heapq.heappush(self.low, -back)\n\n    def find_median(self):\n        if len(self.low) > len(self.high):\n            return -self.low[0]\n        return (-self.low[0] + self.high[0]) / 2",
+     "time": "O(log n) add_num, O(1) find_median",
+     "space": "O(n)",
+     "why": "Adding does at most four heap steps, each `O(log n)`, and nothing is shifted. Reading the median looks at one or two roots, `O(1)`. The numbers are split between two heaps, `O(n)` in total. Compared with the sorted list, only the border between the halves is kept in order, which is all the median needs.",
+     "test": "import random\n\nm = MedianFinder()\nm.add_num(1)\nm.add_num(2)\nassert m.find_median() == 1.5\nm.add_num(3)\nassert m.find_median() == 2\nm.add_num(-10)\nassert m.find_median() == 1.5\nm = MedianFinder()\nm.add_num(7)\nassert m.find_median() == 7\nm.add_num(7)\nassert m.find_median() == 7\nm = MedianFinder()\n_out = []\nfor x in [5, 4, 3, 2, 1]:\n    m.add_num(x)\n    _out.append(m.find_median())\nassert _out == [5, 4.5, 4, 3.5, 3]\n\n_rng = random.Random(1)\nfor _ in range(25):\n    _m, _all = MedianFinder(), []\n    for _ in range(40):\n        _x = _rng.randint(-30, 30)\n        _m.add_num(_x)\n        _all = sorted(_all + [_x])\n        _n = len(_all)\n        _want = (_all[_n // 2] + _all[(_n - 1) // 2]) / 2\n        assert _m.find_median() == _want"
+    }
+   ],
+   "takeaway": "To follow the middle of changing data, keep a max heap of the lower half and a min heap of the upper half, and keep them balanced.",
+   "bench": "def bench(n):\n    \"\"\"n: number of add_num calls, each followed by one find_median; the total is measured\"\"\"\n\n    def work(values):\n        m = MedianFinder()\n        for x in values:\n            m.add_num(x)\n            m.find_median()\n\n    rising = list(range(n))\n    falling = list(range(n, 0, -1))\n    mixed = random.sample(range(10 * n), n)\n    return [lambda: work(rising), lambda: work(falling),\n            lambda: work(mixed)]"
+  },
+  {
+   "t": "drill",
+   "lvl": "medium",
+   "title": "Top k frequent elements",
+   "tag": "counts and buckets",
+   "stmt": "Write `top_k_frequent(nums, k)` that returns the `k` values that occur most often in `nums`, most frequent first. Values with the same count are listed in the order in which they first appear in `nums`, and this rule also decides which of them get into the answer. `nums` is not empty and `k` is between 1 and the number of different values.",
+   "ex": "nums = [1, 1, 1, 2, 2, 3], k = 2  ->  [1, 2]\nnums = [4, 7, 7, 4, 9], k = 2  ->  [4, 7]\nnums = [5, 3, 8], k = 2  ->  [5, 3]",
+   "hint": "After counting, this is a top-k problem. And how large can a count be?",
+   "approaches": [
+    {
+     "name": "Count and sort",
+     "idea": "Count every value, then sort the distinct values by count, largest first. Python's sort is stable and a `Counter` keeps first-appearance order, so ties come out right by themselves.",
+     "code": "from collections import Counter\n\ndef top_k_frequent(nums, k):\n    count = Counter(nums)\n    order = sorted(count, key=count.get, reverse=True)\n    return order[:k]",
+     "time": "O(n log n)",
+     "space": "O(n)",
+     "why": "Counting is `O(n)`. There can be up to `n` different values, and sorting them is `O(n log n)`. The counter and the sorted list are both `O(n)`. With `reverse=True` Python still keeps equal items in their original order.",
+     "test": "import random\n\nassert top_k_frequent([1, 1, 1, 2, 2, 3], 2) == [1, 2]\nassert top_k_frequent([4, 7, 7, 4, 9], 2) == [4, 7]\nassert top_k_frequent([5, 3, 8], 2) == [5, 3]\nassert top_k_frequent([6], 1) == [6]\nassert top_k_frequent([2, 2, 2], 1) == [2]\nassert top_k_frequent([9, -1, -1, 3, 3, 3], 3) == [3, -1, 9]\nassert top_k_frequent([1, 2, 3, 3, 2, 1], 1) == [1]\nassert top_k_frequent(list(range(500, 0, -1)), 3) == [500, 499, 498]\n\n_rng = random.Random(1)\nfor _ in range(300):\n    _a = [_rng.randint(-5, 5) for _ in range(_rng.randint(1, 30))]\n    _d = sorted(set(_a), key=lambda v: (-_a.count(v), _a.index(v)))\n    _k = _rng.randint(1, len(_d))\n    assert top_k_frequent(_a, _k) == _d[:_k]"
+    },
+    {
+     "name": "Heap of size k",
+     "idea": "Keep the best `k` values in a min heap of `(count, -position, value)`, where the position is the order of first appearance. The root is the weakest: lowest count, and among those the latest to appear. Sort the survivors at the end.",
+     "code": "import heapq\nfrom collections import Counter\n\ndef top_k_frequent(nums, k):\n    heap = []\n    count = Counter(nums)\n    for pos, (value, c) in enumerate(count.items()):\n        entry = (c, -pos, value)\n        if len(heap) < k:\n            heapq.heappush(heap, entry)\n        elif entry > heap[0]:\n            heapq.heapreplace(heap, entry)\n    heap.sort(reverse=True)\n    return [value for _, _, value in heap]",
+     "time": "O(n log k)",
+     "space": "O(n)",
+     "why": "Counting is `O(n)`. Each distinct value costs at most one step in a heap of `k` entries, and sorting the last `k` is `O(k log k)`, so the total is `O(n log k)`. The heap needs only `O(k)`, but the counter may hold `n` different values. It beats the full sort when `k` is much smaller than the number of different values.",
+     "test": "import random\n\nassert top_k_frequent([1, 1, 1, 2, 2, 3], 2) == [1, 2]\nassert top_k_frequent([4, 7, 7, 4, 9], 2) == [4, 7]\nassert top_k_frequent([5, 3, 8], 2) == [5, 3]\nassert top_k_frequent([6], 1) == [6]\nassert top_k_frequent([2, 2, 2], 1) == [2]\nassert top_k_frequent([9, -1, -1, 3, 3, 3], 3) == [3, -1, 9]\nassert top_k_frequent([1, 2, 3, 3, 2, 1], 1) == [1]\nassert top_k_frequent(list(range(500, 0, -1)), 3) == [500, 499, 498]\n\n_rng = random.Random(1)\nfor _ in range(300):\n    _a = [_rng.randint(-5, 5) for _ in range(_rng.randint(1, 30))]\n    _d = sorted(set(_a), key=lambda v: (-_a.count(v), _a.index(v)))\n    _k = _rng.randint(1, len(_d))\n    assert top_k_frequent(_a, _k) == _d[:_k]"
+    },
+    {
+     "name": "Buckets by count",
+     "idea": "A count is between 1 and `n`, so use it as an index: `buckets[c]` lists the values that occur `c` times, in order of first appearance. Walk from the highest count down until `k` values are collected.",
+     "code": "from collections import Counter\n\ndef top_k_frequent(nums, k):\n    count = Counter(nums)\n    buckets = [[] for _ in range(len(nums) + 1)]\n    for value, c in count.items():\n        buckets[c].append(value)\n    out = []\n    for c in range(len(nums), 0, -1):\n        for value in buckets[c]:\n            out.append(value)\n            if len(out) == k:\n                return out",
+     "time": "O(n)",
+     "space": "O(n)",
+     "why": "Counting, filling the buckets and walking over them are each `O(n)`: there are `n + 1` buckets with at most `n` values in total. No two counts are ever compared, so the `log` factor disappears. (Dictionary operations are `O(1)` on average.) The buckets and the counter take `O(n)` space.",
+     "test": "import random\n\nassert top_k_frequent([1, 1, 1, 2, 2, 3], 2) == [1, 2]\nassert top_k_frequent([4, 7, 7, 4, 9], 2) == [4, 7]\nassert top_k_frequent([5, 3, 8], 2) == [5, 3]\nassert top_k_frequent([6], 1) == [6]\nassert top_k_frequent([2, 2, 2], 1) == [2]\nassert top_k_frequent([9, -1, -1, 3, 3, 3], 3) == [3, -1, 9]\nassert top_k_frequent([1, 2, 3, 3, 2, 1], 1) == [1]\nassert top_k_frequent(list(range(500, 0, -1)), 3) == [500, 499, 498]\n\n_rng = random.Random(1)\nfor _ in range(300):\n    _a = [_rng.randint(-5, 5) for _ in range(_rng.randint(1, 30))]\n    _d = sorted(set(_a), key=lambda v: (-_a.count(v), _a.index(v)))\n    _k = _rng.randint(1, len(_d))\n    assert top_k_frequent(_a, _k) == _d[:_k]"
+    }
+   ],
+   "takeaway": "If the sort key is a small whole number, use it as an index into buckets instead of comparing.",
+   "bench": "def bench(n):\n    \"\"\"n: length of nums (k is the number of different values, the most work)\"\"\"\n    different = random.sample(range(10 * n), n)\n    skewed = []\n    value = 0\n    while len(skewed) < n:            # counts 1, 2, 3, ...\n        value += 1\n        skewed += [value] * value\n    skewed = skewed[:n]\n    k = len(set(skewed))\n    return [lambda: top_k_frequent(different, n),\n            lambda: top_k_frequent(skewed, k)]"
+  }
+ ]
+}

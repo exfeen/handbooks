@@ -1,0 +1,480 @@
+{
+ "id": "sheet-sieve",
+ "title": "Maths: sieve of Eratosthenes",
+ "blurb": "Why the sieve works and what it costs, a fast Python version, smallest prime factors, prefix counts and segments.",
+ "blocks": [
+  {
+   "t": "p",
+   "x": "The basic maths section tested one number for being prime and met the **sieve of Eratosthenes** briefly. This section takes the sieve seriously: why each of its shortcuts is correct, what it really costs, how to make it fast in Python, and how small changes to it let you factorise numbers or answer thousands of range questions. A **prime** is a whole number greater than 1 whose only divisors are 1 and itself. A whole number greater than 1 that is not prime is **composite**."
+  },
+  {
+   "t": "h",
+   "x": "Trial division: good for one number, slow for many"
+  },
+  {
+   "t": "p",
+   "x": "**Trial division** tests a number `x` by trying to divide it by 2, 3, 4 and so on. It can stop at the square root: if `x = a * b`, the smaller of `a` and `b` is at most `sqrt(x)`, so a composite number always shows a divisor by then. One test costs `O(√x)`."
+  },
+  {
+   "t": "code",
+   "x": "def is_prime(x):\n    if x < 2:\n        return False\n    d = 2\n    while d * d <= x:\n        if x % d == 0:\n            return False\n        d += 1\n    return True\n\nprint([x for x in range(30) if is_prime(x)])\nprint(is_prime(1_000_003))",
+   "out": "[2, 3, 5, 7, 11, 13, 17, 19, 23, 29]\nTrue"
+  },
+  {
+   "t": "p",
+   "x": "For a single number this is hard to beat: about 1,000 divisions settle any number near a million. To list **all** primes up to `n`, though, you would run `n` separate tests, up to `O(n√n)` steps. Each test also learns nothing from the others. Having found that 7 divides 91, the next test starts again from 2. The sieve turns the question round: instead of asking each number for its divisors, it takes each prime and marks its multiples."
+  },
+  {
+   "t": "h",
+   "x": "The sieve, step by step"
+  },
+  {
+   "t": "p",
+   "x": "Write down all numbers from 2 to `n` and assume that each is prime. Go through them in order. When you reach a number that is **not** crossed out, it is prime, so cross out its multiples. When you reach a number that is already crossed out, skip it. Here is the result up to 30. The small number under each composite is the prime that crossed it out **first**:"
+  },
+  {
+   "t": "code",
+   "x": "    .    2    3    4    5    6    7    8    9   10\n                   2         2         2    3    2\n\n   11   12   13   14   15   16   17   18   19   20\n         2         2    3    2         2         2\n\n   21   22   23   24   25   26   27   28   29   30\n    3    2         2    5    2    3    2         2",
+   "cap": "Numbers with nothing under them are prime: 2, 3, 5, 7, 11, 13, 17, 19, 23, 29."
+  },
+  {
+   "t": "table",
+   "head": [
+    "Prime p",
+    "First number crossed out",
+    "Crossed out in this round",
+    "How many"
+   ],
+   "rows": [
+    [
+     "2",
+     "4",
+     "4, 6, 8, ..., 30",
+     "14"
+    ],
+    [
+     "3",
+     "9",
+     "9, 12, 15, 18, 21, 24, 27, 30",
+     "8"
+    ],
+    [
+     "5",
+     "25",
+     "25, 30",
+     "2"
+    ],
+    [
+     "7",
+     "49, which is above 30",
+     "stop",
+     "0"
+    ]
+   ]
+  },
+  {
+   "t": "p",
+   "x": "Some numbers are crossed out more than once: 30 is reached by 2, by 3 and by 5. That is harmless, only a little wasted work."
+  },
+  {
+   "t": "code",
+   "x": "def sieve(n):\n    is_p = [True] * (n + 1)\n    is_p[0] = is_p[1] = False\n    p = 2\n    while p * p <= n:\n        if is_p[p]:\n            crossed = list(range(p * p, n + 1, p))\n            print(p, crossed)\n            for m in crossed:\n                is_p[m] = False\n        p += 1\n    return [i for i in range(n + 1) if is_p[i]]\n\nprint(sieve(30))",
+   "out": "2 [4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30]\n3 [9, 12, 15, 18, 21, 24, 27, 30]\n5 [25, 30]\n[2, 3, 5, 7, 11, 13, 17, 19, 23, 29]",
+   "cap": "p = 4 is skipped without printing, because 2 has already crossed it out."
+  },
+  {
+   "t": "note",
+   "k": "gotcha",
+   "x": "The list needs `n + 1` places, so that index `n` exists. And this `sieve` needs `n` to be at least 1, because it sets `is_p[1]`. Handle smaller values first with `if n < 2: return []`."
+  },
+  {
+   "t": "h",
+   "x": "Why it starts at p * p and stops at the square root"
+  },
+  {
+   "t": "p",
+   "x": "Both shortcuts come from one fact: **every composite number has a prime factor that is at most its square root.**"
+  },
+  {
+   "t": "ul",
+   "x": [
+    "**Start at `p * p`.** A smaller multiple of `p` has the form `k * p` with `k` from 2 to `p - 1`. Such a `k` has a prime factor smaller than `p`, and that smaller prime has already crossed out `k * p`. For `p = 5`: 10, 15 and 20 went with 2 and 3, so 25 is the first one that needs 5.",
+    "**Stop when `p * p > n`.** Any composite number up to `n` has a prime factor of at most `sqrt(n)`, and all those primes have had their turn. Whatever is still standing is prime."
+   ]
+  },
+  {
+   "t": "p",
+   "x": "The two rules agree with each other: once `p * p` is above `n`, the round would start beyond the end of the list and cross out nothing."
+  },
+  {
+   "t": "p",
+   "x": "It also explains why an uncrossed number is prime when you **reach** it. If `p` were composite, it would have a smaller prime factor `q` with `q * q <= p`, and the round of `q` would have crossed `p` out."
+  },
+  {
+   "t": "note",
+   "k": "tip",
+   "x": "Write the test as `p * p <= n`. If you prefer a `for` loop, use `range(2, math.isqrt(n) + 1)`, where `math.isqrt` is the exact whole-number square root. Avoid `int(n ** 0.5)`, because floating point rounding can make it wrong for very large `n`."
+  },
+  {
+   "t": "h",
+   "x": "What the sieve costs"
+  },
+  {
+   "t": "p",
+   "x": "The round for a prime `p` crosses out at most `n / p` numbers. Adding up the rounds gives:"
+  },
+  {
+   "t": "code",
+   "x": "n/2 + n/3 + n/5 + n/7 + n/11 + ...     (primes only)\n= n * (1/2 + 1/3 + 1/5 + 1/7 + 1/11 + ...)"
+  },
+  {
+   "t": "p",
+   "x": "If the sum ran over **all** whole numbers, the bracket would grow like `log n`. Primes get rarer and rarer, and over primes alone it grows only like the logarithm **of the logarithm** of `n`. So the sieve takes `O(n log log n)` time. The value of `log log n` barely moves: with natural logarithms it is only about 3 for a billion. You can count the work directly:"
+  },
+  {
+   "t": "code",
+   "x": "def crossings(n):\n    is_p = bytearray([1]) * (n + 1)\n    total = 0\n    p = 2\n    while p * p <= n:\n        if is_p[p]:\n            size = len(range(p * p, n + 1, p))\n            is_p[p * p::p] = bytes(size)\n            total += size\n        p += 1\n    return total\n\nfor n in (1_000, 10_000, 100_000, 1_000_000):\n    print(n, crossings(n), round(crossings(n) / n, 2))",
+   "out": "1000 1411 1.41\n10000 16981 1.7\n100000 193078 1.93\n1000000 2122048 2.12",
+   "cap": "Crossings per number: n grows a thousand times, and the last column only goes from 1.41 to 2.12. The slice line is explained in the next topic."
+  },
+  {
+   "t": "p",
+   "x": "The space is `O(n)`: one flag per number. For large `n` the memory usually runs out before the time does, which is what the last topic of this section deals with."
+  },
+  {
+   "t": "h",
+   "x": "Faster in Python: a bytearray and slices"
+  },
+  {
+   "t": "p",
+   "x": "The inner loop of the sieve runs in slow Python bytecode, one number at a time. Two changes keep the method the same but let Python's built-in C code do the crossing out."
+  },
+  {
+   "t": "ul",
+   "x": [
+    "Use a **bytearray**, a list of small numbers (0 to 255) that takes **one byte** per entry. A normal list stores an 8-byte reference per entry. Here 1 means \"still prime\" and 0 means \"crossed out\".",
+    "Assign to a **slice with a step**. `flags[p * p::p]` is every `p`-th place starting at `p * p`, exactly the numbers to cross out. `bytes(k)` is a row of `k` zeros."
+   ]
+  },
+  {
+   "t": "p",
+   "x": "The right-hand side must have exactly as many entries as the slice, or Python raises a `ValueError`. `len(range(p * p, n + 1, p))` gives that number without building anything."
+  },
+  {
+   "t": "code",
+   "x": "def primes_up_to(n):\n    if n < 2:\n        return []\n    flags = bytearray([1]) * (n + 1)\n    flags[0] = flags[1] = 0\n    p = 2\n    while p * p <= n:\n        if flags[p]:\n            size = len(range(p * p, n + 1, p))\n            flags[p * p::p] = bytes(size)\n        p += 1\n    return [i for i in range(n + 1) if flags[i]]\n\nprint(primes_up_to(50))\nprint(len(primes_up_to(1_000_000)))",
+   "out": "[2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47]\n78498"
+  },
+  {
+   "t": "note",
+   "k": "perf",
+   "x": "The number of crossings is the same, so the growth is still `O(n log log n)`, but the sieve itself typically runs ten times faster or more. `sum(flags)` counts the primes without building a list."
+  },
+  {
+   "t": "guess",
+   "code": "flags = bytearray([1]) * 11\nflags[4::2] = bytes(len(range(4, 11, 2)))\nprint(list(flags))\nprint([i for i in range(11) if flags[i]])",
+   "out": "[1, 1, 1, 1, 0, 1, 0, 1, 0, 1, 0]\n[0, 1, 2, 3, 5, 7, 9]",
+   "why": "Only the round for 2 was done, so 9 is still standing; the round for 3 would remove it. And 0 and 1 are still marked because nobody cleared them. They are not multiples that any round reaches, so a sieve must set them to 0 by hand."
+  },
+  {
+   "t": "h",
+   "x": "Factorising one number by trial division"
+  },
+  {
+   "t": "p",
+   "x": "The **prime factorisation** of a number writes it as a product of primes, such as `84 = 2 * 2 * 3 * 7`. Apart from the order there is only one way to do it. Trial division finds it: try `d = 2, 3, 4, ...`, and whenever `d` divides the number, write `d` down and divide it out, as often as possible. Here is 84:"
+  },
+  {
+   "t": "table",
+   "head": [
+    "d",
+    "x before",
+    "What happens",
+    "Factors so far"
+   ],
+   "rows": [
+    [
+     "2",
+     "84",
+     "84 / 2 = 42, then 42 / 2 = 21",
+     "2, 2"
+    ],
+    [
+     "3",
+     "21",
+     "21 / 3 = 7",
+     "2, 2, 3"
+    ],
+    [
+     "4",
+     "7",
+     "`4 * 4` is above 7: stop",
+     "2, 2, 3"
+    ],
+    [
+     "end",
+     "7",
+     "7 is above 1, so it is a prime factor itself",
+     "2, 2, 3, 7"
+    ]
+   ]
+  },
+  {
+   "t": "code",
+   "x": "def factorise(x):\n    out = []\n    d = 2\n    while d * d <= x:\n        while x % d == 0:\n            out.append(d)\n            x //= d\n        d += 1\n    if x > 1:\n        out.append(x)\n    return out\n\nprint(factorise(84))\nprint(factorise(97), factorise(64), factorise(1))",
+   "out": "[2, 2, 3, 7]\n[97] [2, 2, 2, 2, 2, 2] []"
+  },
+  {
+   "t": "p",
+   "x": "Two points need a reason. **Why is every divisor written down a prime?** If `d` were composite, its smaller prime factors would already have been divided out of `x`, so `d` could not divide it. **Why is the leftover prime?** When the loop stops, `x` has no divisor up to its own square root, so it is prime or 1."
+  },
+  {
+   "t": "p",
+   "x": "**Cost.** The loop runs while `d * d <= x`, so at most `O(√x)` rounds. Dividing factors out makes `x` smaller and the loop shorter. The worst case is a prime, where nothing is ever divided out."
+  },
+  {
+   "t": "note",
+   "k": "gotcha",
+   "x": "Forgetting `if x > 1` after the loop is the classic mistake: `factorise(84)` would lose the 7, and a prime number would get no factors at all."
+  },
+  {
+   "t": "h",
+   "x": "A sieve that remembers the smallest prime factor"
+  },
+  {
+   "t": "p",
+   "x": "If many numbers have to be factorised, trial division repeats itself just as prime testing did. The sieve can help again. Instead of marking a number merely as crossed out, write down **who crossed it out first**. Primes take their turn in increasing order, so that is the **smallest prime factor**, or **SPF**. It is the small number in the grid near the start of this section."
+  },
+  {
+   "t": "code",
+   "x": "def build_spf(n):\n    spf = list(range(n + 1))      # each number: itself\n    p = 2\n    while p * p <= n:\n        if spf[p] == p:           # p is prime\n            for m in range(p * p, n + 1, p):\n                if spf[m] == m:   # not claimed yet\n                    spf[m] = p\n        p += 1\n    return spf\n\nspf = build_spf(60)\nprint(spf[2:16])\n\nx = 60\nwhile x > 1:\n    print(x, \"->\", spf[x])\n    x //= spf[x]",
+   "out": "[2, 3, 2, 5, 2, 7, 2, 3, 2, 11, 2, 13, 2, 3]\n60 -> 2\n30 -> 2\n15 -> 3\n5 -> 5",
+   "cap": "A number whose SPF is itself is prime. Then 60 falls apart in four steps: 2 * 2 * 3 * 5."
+  },
+  {
+   "t": "p",
+   "x": "To factorise `x`, read `spf[x]`, write it down, divide by it, and repeat until 1 is left. Each step divides by at least 2, so there are at most `log2(x)` steps: no more than 19 for any number up to a million. The factors come out in increasing order."
+  },
+  {
+   "t": "table",
+   "head": [
+    "",
+    "Trial division",
+    "SPF sieve"
+   ],
+   "rows": [
+    [
+     "Preparation for numbers up to M",
+     "none",
+     "`O(M log log M)` time, `O(M)` space"
+    ],
+    [
+     "One factorisation",
+     "`O(√M)`",
+     "`O(log M)`"
+    ],
+    [
+     "Best for",
+     "one or a few numbers, even very large ones",
+     "many numbers with a moderate limit"
+    ]
+   ]
+  },
+  {
+   "t": "guess",
+   "code": "n = 20\nspf = list(range(n + 1))\nfor p in (2, 3):\n    for m in range(p * p, n + 1, p):\n        spf[m] = p                # no check!\nprint(spf[12], spf[18], spf[15])",
+   "out": "3 3 3",
+   "why": "Without the test `spf[m] == m`, every later prime overwrites the earlier one, so 12 and 18 end up with 3 instead of 2. The result is then the **largest** prime that crossed the number out, not the smallest. Walking down with such a table still finds prime factors, but no longer in increasing order."
+  },
+  {
+   "t": "h",
+   "x": "Prefix counts for range questions"
+  },
+  {
+   "t": "p",
+   "x": "\"How many primes are there from `l` to `r`?\" One such question can be answered by counting flags. A thousand of them would walk over the same flags again and again. Use **prefix counts**, the same idea as prefix sums for arrays: let `below[i]` be the number of primes **smaller than** `i`. Then the primes from `l` to `r`, both included, are those smaller than `r + 1` without those smaller than `l`:"
+  },
+  {
+   "t": "code",
+   "x": "count(l, r) = below[r + 1] - below[l]"
+  },
+  {
+   "t": "p",
+   "x": "For the numbers 0 to 12:"
+  },
+  {
+   "t": "code",
+   "x": "i        0  1  2  3  4  5  6  7  8  9 10 11 12 13\nprime?   .  .  P  P  .  P  .  P  .  .  .  P  .\nbelow    0  0  0  1  2  2  3  3  4  4  4  4  5  5",
+   "cap": "P marks a prime. below[13] needs no flag of its own: it counts everything up to 12."
+  },
+  {
+   "t": "code",
+   "x": "from itertools import accumulate\n\nflags = [0, 0, 1, 1, 0, 1, 0, 1, 0, 0, 0, 1, 0]   # 0 to 12\nbelow = [0] + list(accumulate(flags))\nprint(below)\n\nfor l, r in [(4, 11), (0, 12), (8, 10), (2, 2)]:\n    print(l, r, below[r + 1] - below[l])",
+   "out": "[0, 0, 0, 1, 2, 2, 3, 3, 4, 4, 4, 4, 5, 5]\n4 11 3\n0 12 5\n8 10 0\n2 2 1",
+   "cap": "From 4 to 11 the primes are 5, 7 and 11."
+  },
+  {
+   "t": "p",
+   "x": "The sieve costs `O(M log log M)` once, where `M` is the largest `r`, and the prefix counts another `O(M)`. After that every question is one subtraction, `O(1)`."
+  },
+  {
+   "t": "note",
+   "k": "tip",
+   "x": "Shifting the list by one place, with `below[0] = 0`, means that `l = 0` needs no special case. With \"primes up to and including `i`\" you would need `count[l - 1]`, and in Python index `-1` silently reads the **last** entry instead of failing."
+  },
+  {
+   "t": "h",
+   "x": "The segmented sieve for large ranges"
+  },
+  {
+   "t": "p",
+   "x": "Suppose you need the primes between `10 ** 12` and `10 ** 12 + 100`. A normal sieve would need a trillion flags. But only about a hundred numbers are of interest, and the facts above still hold: a composite number up to `R` has a prime factor of at most `sqrt(R)`. So the **segmented sieve** works in two parts:"
+  },
+  {
+   "t": "ul",
+   "x": [
+    "Find all primes up to `sqrt(R)` with the normal sieve. For `R` near `10 ** 12` that is only up to a million.",
+    "Keep flags only for the numbers from `L` to `R`, where position `i` stands for the number `L + i`. For each small prime `p`, cross out its multiples inside that range."
+   ],
+   "ord": true
+  },
+  {
+   "t": "p",
+   "x": "The first multiple of `p` that is at least `L` is `(L + p - 1) // p * p`, which divides by `p` rounding up and multiplies back. For example, with `L = 100` and `p = 7` it is `106 // 7 * 7 = 105`. As before there is no need to start below `p * p`, and starting there also makes sure that `p` never crosses out itself."
+  },
+  {
+   "t": "code",
+   "x": "from math import isqrt\n\ndef small_primes(n):\n    flags = bytearray([1]) * (n + 1)\n    flags[:2] = bytes(2)\n    for p in range(2, isqrt(n) + 1):\n        if flags[p]:\n            size = len(range(p * p, n + 1, p))\n            flags[p * p::p] = bytes(size)\n    return [i for i in range(n + 1) if flags[i]]\n\ndef primes_between(L, R):\n    L = max(L, 2)\n    if R < L:\n        return []\n    flags = bytearray([1]) * (R - L + 1)\n    for p in small_primes(isqrt(R)):\n        first = max(p * p, (L + p - 1) // p * p)\n        for m in range(first, R + 1, p):\n            flags[m - L] = 0\n    return [L + i for i, f in enumerate(flags) if f]\n\nprint(primes_between(90, 120))\nprint(primes_between(10**12, 10**12 + 100))",
+   "out": "[97, 101, 103, 107, 109, 113]\n[1000000000039, 1000000000061, 1000000000063, 1000000000091]"
+  },
+  {
+   "t": "p",
+   "x": "The time is `O(√R log log R)` for the small sieve plus `O((R - L + 1) log log R)` for the crossing out, plus one step for each small prime even if it has no multiple in the range. The memory is `O(√R + R - L + 1)`, instead of `O(R)`. To handle a long range, cut it into blocks and reuse the same small primes for each block."
+  },
+  {
+   "t": "note",
+   "k": "ask",
+   "x": "Before choosing a method, ask for the limits. One large number: trial division. All primes up to a few million: the sieve. Many factorisations: SPF. Many range counts: sieve and prefix counts. A short range of huge numbers: the segmented sieve."
+  },
+  {
+   "t": "drill",
+   "lvl": "easy",
+   "title": "Print all primes till N",
+   "tag": "sieve",
+   "stmt": "Given a whole number `n`, write `primes_up_to(n)` that returns the list of all prime numbers less than or equal to `n`, in increasing order. Return the list rather than printing it. If there are none, which includes every `n` below 2, return `[]`.",
+   "ex": "10  ->  [2, 3, 5, 7]\n2  ->  [2]\n1  ->  []",
+   "hint": "Instead of testing each number on its own, what can you cross out as soon as you know that 2 is prime? And then 3?",
+   "approaches": [
+    {
+     "name": "Test each number",
+     "idea": "Go through the numbers from 2 to `n` and test each one by trial division up to its square root.",
+     "code": "def primes_up_to(n):\n    def is_prime(x):\n        d = 2\n        while d * d <= x:\n            if x % d == 0:\n                return False\n            d += 1\n        return True\n\n    return [x for x in range(2, n + 1) if is_prime(x)]",
+     "time": "O(n√n)",
+     "space": "O(n)",
+     "why": "There are about `n` numbers, and one test takes up to `sqrt(n)` divisions. (Most composite numbers stop much earlier, but every prime goes all the way.) The returned list of primes is the only thing stored, at most `O(n)`; besides that the space is `O(1)`.",
+     "test": "assert primes_up_to(10) == [2, 3, 5, 7]\nassert primes_up_to(2) == [2]\nassert primes_up_to(1) == []\nassert primes_up_to(0) == []\nassert primes_up_to(-5) == []\nassert primes_up_to(3) == [2, 3]\nassert primes_up_to(4) == [2, 3]\nassert primes_up_to(25) == [2, 3, 5, 7, 11, 13, 17, 19, 23]\nassert primes_up_to(30) == [2, 3, 5, 7, 11, 13, 17, 19, 23, 29]\n\ndef _brute(n):\n    return [x for x in range(2, n + 1)\n            if all(x % d for d in range(2, x))]\n\nfor _n in range(130):\n    assert primes_up_to(_n) == _brute(_n)\n_p = primes_up_to(20000)\nassert len(_p) == 2262 and _p[-1] == 19997"
+    },
+    {
+     "name": "Sieve of Eratosthenes",
+     "idea": "Keep one flag per number, all `True` at first except for 0 and 1. For each `p` with `p * p <= n` that is still marked, cross out `p * p`, `p * p + p`, and so on. Collect what is left.",
+     "code": "def primes_up_to(n):\n    if n < 2:\n        return []\n    is_p = [True] * (n + 1)\n    is_p[0] = is_p[1] = False\n    p = 2\n    while p * p <= n:\n        if is_p[p]:\n            for m in range(p * p, n + 1, p):\n                is_p[m] = False\n        p += 1\n    return [i for i in range(n + 1) if is_p[i]]",
+     "time": "O(n log log n)",
+     "space": "O(n)",
+     "why": "The round for `p` crosses out at most `n / p` numbers, and the sum of `1 / p` over the primes grows like `log log n`. No division is ever done: each number is reached only by its own prime factors instead of being tested against every candidate. The speed is paid for with one flag per number, `O(n)`.",
+     "test": "assert primes_up_to(10) == [2, 3, 5, 7]\nassert primes_up_to(2) == [2]\nassert primes_up_to(1) == []\nassert primes_up_to(0) == []\nassert primes_up_to(-5) == []\nassert primes_up_to(3) == [2, 3]\nassert primes_up_to(4) == [2, 3]\nassert primes_up_to(25) == [2, 3, 5, 7, 11, 13, 17, 19, 23]\nassert primes_up_to(30) == [2, 3, 5, 7, 11, 13, 17, 19, 23, 29]\n\ndef _brute(n):\n    return [x for x in range(2, n + 1)\n            if all(x % d for d in range(2, x))]\n\nfor _n in range(130):\n    assert primes_up_to(_n) == _brute(_n)\n_p = primes_up_to(20000)\nassert len(_p) == 2262 and _p[-1] == 19997"
+    },
+    {
+     "name": "Sieve with a bytearray",
+     "idea": "The same sieve with one byte per flag. Each round becomes a single slice assignment that writes a row of zeros over the multiples of `p`.",
+     "code": "def primes_up_to(n):\n    if n < 2:\n        return []\n    flags = bytearray([1]) * (n + 1)\n    flags[0] = flags[1] = 0\n    p = 2\n    while p * p <= n:\n        if flags[p]:\n            size = len(range(p * p, n + 1, p))\n            flags[p * p::p] = bytes(size)\n        p += 1\n    return [i for i in range(n + 1) if flags[i]]",
+     "time": "O(n log log n)",
+     "space": "O(n)",
+     "why": "Exactly the same numbers are crossed out, so the growth does not change, but the crossing out happens inside Python's C code and is many times faster. The flags take one byte each instead of eight. The longest row of zeros has about `n / 2` bytes, so the space is still `O(n)`, only with a much smaller factor.",
+     "test": "assert primes_up_to(10) == [2, 3, 5, 7]\nassert primes_up_to(2) == [2]\nassert primes_up_to(1) == []\nassert primes_up_to(0) == []\nassert primes_up_to(-5) == []\nassert primes_up_to(3) == [2, 3]\nassert primes_up_to(4) == [2, 3]\nassert primes_up_to(25) == [2, 3, 5, 7, 11, 13, 17, 19, 23]\nassert primes_up_to(30) == [2, 3, 5, 7, 11, 13, 17, 19, 23, 29]\n\ndef _brute(n):\n    return [x for x in range(2, n + 1)\n            if all(x % d for d in range(2, x))]\n\nfor _n in range(130):\n    assert primes_up_to(_n) == _brute(_n)\n_p = primes_up_to(20000)\nassert len(_p) == 2262 and _p[-1] == 19997"
+    }
+   ],
+   "takeaway": "To find all primes up to a limit, let each prime cross out its multiples instead of testing every number.",
+   "bench": "def bench(n):\n    \"\"\"n: the largest number to check\"\"\"\n    return lambda: primes_up_to(n)"
+  },
+  {
+   "t": "drill",
+   "lvl": "medium",
+   "title": "Prime factorisation of a number",
+   "tag": "smallest prime factor",
+   "stmt": "The **prime factorisation** of a number lists the primes that multiply to give it, in increasing order, with repeats: for 12 it is `[2, 2, 3]`. You are given a list `numbers` with one or many whole numbers, each from 1 to 1,000,000. Write `prime_factors(numbers)` that returns a list with the factorisation of each number, in the same order. The number 1 has no prime factors, so it gives `[]`, and an empty input gives `[]`. In the costs, `q` is the length of `numbers` and `M` is the largest value in it.",
+   "ex": "[12]  ->  [[2, 2, 3]]\n[84, 97, 1]  ->  [[2, 2, 3, 7], [97], []]\n[]  ->  []",
+   "hint": "For one number, divide out 2, then 3, and so on, up to the square root. For many numbers, what could a sieve write down to save you the searching?",
+   "approaches": [
+    {
+     "name": "Try every divisor",
+     "idea": "For each number, count `d` up from 2. While `d` divides what is left, write it down and divide. Stop when 1 is left.",
+     "code": "def prime_factors(numbers):\n    result = []\n    for x in numbers:\n        factors = []\n        d = 2\n        while x > 1:\n            while x % d == 0:\n                factors.append(d)\n                x //= d\n            d += 1\n        result.append(factors)\n    return result",
+     "time": "O(q·M)",
+     "space": "O(q log M)",
+     "why": "If a number is prime, nothing can be divided out until `d` reaches the number itself, which is up to `M` steps. That can happen for each of the `q` numbers. The space is the returned lists: a number has at most `log2(M)` prime factors, because each is at least 2. Besides them only `x` and `d` are kept.",
+     "test": "import random\n\nassert prime_factors([12]) == [[2, 2, 3]]\nassert prime_factors([84, 97, 1]) == [[2, 2, 3, 7], [97], []]\nassert prime_factors([]) == []\nassert prime_factors([1]) == [[]]\nassert prime_factors([2]) == [[2]]\nassert prime_factors([4, 9, 25]) == [[2, 2], [3, 3], [5, 5]]\nassert prime_factors([1024]) == [[2] * 10]\nassert prime_factors([30, 30, 7]) == [[2, 3, 5], [2, 3, 5], [7]]\nassert prime_factors([9409, 9991]) == [[97, 97], [97, 103]]\nassert prime_factors([30030]) == [[2, 3, 5, 7, 11, 13]]\n\ndef _good(x, factors):\n    product = 1\n    for f in factors:\n        product *= f\n        assert f > 1 and all(f % d for d in range(2, f))\n    return product == x and factors == sorted(factors)\n\n_rng = random.Random(1)\n_nums = list(range(1, 200)) + [_rng.randint(1, 2000) for _ in range(60)]\n_out = prime_factors(list(_nums))\nassert len(_out) == len(_nums)\nfor _x, _f in zip(_nums, _out):\n    assert _good(_x, _f)"
+    },
+    {
+     "name": "Trial division to the square root",
+     "idea": "Stop as soon as `d * d` is larger than what is left. A leftover above 1 then has no divisor up to its square root, so it is prime and is the last factor.",
+     "code": "def prime_factors(numbers):\n    result = []\n    for x in numbers:\n        factors = []\n        d = 2\n        while d * d <= x:\n            while x % d == 0:\n                factors.append(d)\n                x //= d\n            d += 1\n        if x > 1:\n            factors.append(x)     # the leftover is prime\n        result.append(factors)\n    return result",
+     "time": "O(q·√M)",
+     "space": "O(q log M)",
+     "why": "Each number needs at most `sqrt(M)` values of `d`, plus at most `log2(M)` divisions. The search above the square root is gone, because at most one prime factor can be that large. Only the returned lists are stored, `O(q log M)`, and besides them the space is `O(1)`. For a single number this is the method to use: there is nothing to prepare.",
+     "test": "import random\n\nassert prime_factors([12]) == [[2, 2, 3]]\nassert prime_factors([84, 97, 1]) == [[2, 2, 3, 7], [97], []]\nassert prime_factors([]) == []\nassert prime_factors([1]) == [[]]\nassert prime_factors([2]) == [[2]]\nassert prime_factors([4, 9, 25]) == [[2, 2], [3, 3], [5, 5]]\nassert prime_factors([1024]) == [[2] * 10]\nassert prime_factors([30, 30, 7]) == [[2, 3, 5], [2, 3, 5], [7]]\nassert prime_factors([9409, 9991]) == [[97, 97], [97, 103]]\nassert prime_factors([30030]) == [[2, 3, 5, 7, 11, 13]]\n\ndef _good(x, factors):\n    product = 1\n    for f in factors:\n        product *= f\n        assert f > 1 and all(f % d for d in range(2, f))\n    return product == x and factors == sorted(factors)\n\n_rng = random.Random(1)\n_nums = list(range(1, 200)) + [_rng.randint(1, 2000) for _ in range(60)]\n_out = prime_factors(list(_nums))\nassert len(_out) == len(_nums)\nfor _x, _f in zip(_nums, _out):\n    assert _good(_x, _f)"
+    },
+    {
+     "name": "Smallest prime factor sieve",
+     "idea": "Sieve once up to the largest number and record for each number the first prime that reaches it. To factorise `x`, read `spf[x]`, write it down, divide, and repeat until 1 is left.",
+     "code": "def prime_factors(numbers):\n    top = max(numbers, default=1)\n    spf = list(range(top + 1))    # smallest prime factor\n    p = 2\n    while p * p <= top:\n        if spf[p] == p:\n            for m in range(p * p, top + 1, p):\n                if spf[m] == m:\n                    spf[m] = p\n        p += 1\n\n    result = []\n    for x in numbers:\n        factors = []\n        while x > 1:\n            factors.append(spf[x])\n            x //= spf[x]\n        result.append(factors)\n    return result",
+     "time": "O(M log log M + q log M)",
+     "space": "O(M + q log M)",
+     "why": "The sieve costs `O(M log log M)` once. After that each step divides the number by at least 2, so a factorisation takes at most `log2(M)` steps instead of `sqrt(M)`. The table adds `O(M)` space to the returned lists. This pays off when there are many numbers: for one number near a million, trial division needs about 1,000 steps and the sieve needs millions, but for 100,000 numbers the sieve is far ahead.",
+     "test": "import random\n\nassert prime_factors([12]) == [[2, 2, 3]]\nassert prime_factors([84, 97, 1]) == [[2, 2, 3, 7], [97], []]\nassert prime_factors([]) == []\nassert prime_factors([1]) == [[]]\nassert prime_factors([2]) == [[2]]\nassert prime_factors([4, 9, 25]) == [[2, 2], [3, 3], [5, 5]]\nassert prime_factors([1024]) == [[2] * 10]\nassert prime_factors([30, 30, 7]) == [[2, 3, 5], [2, 3, 5], [7]]\nassert prime_factors([9409, 9991]) == [[97, 97], [97, 103]]\nassert prime_factors([30030]) == [[2, 3, 5, 7, 11, 13]]\n\ndef _good(x, factors):\n    product = 1\n    for f in factors:\n        product *= f\n        assert f > 1 and all(f % d for d in range(2, f))\n    return product == x and factors == sorted(factors)\n\n_rng = random.Random(1)\n_nums = list(range(1, 200)) + [_rng.randint(1, 2000) for _ in range(60)]\n_out = prime_factors(list(_nums))\nassert len(_out) == len(_nums)\nfor _x, _f in zip(_nums, _out):\n    assert _good(_x, _f)"
+    }
+   ],
+   "takeaway": "Trial division suits a few numbers; for many, sieve the smallest prime factors once and read each factorisation off the table.",
+   "bench": "def bench(q, M):\n    \"\"\"q: how many numbers, M: the largest of them\"\"\"\n    def is_prime(x):\n        d = 2\n        while d * d <= x:\n            if x % d == 0:\n                return False\n            d += 1\n        return True\n\n    prime = M\n    while not is_prime(prime):\n        prime -= 1\n    two = 1\n    while two * 2 <= M:\n        two *= 2\n    # Primes are the worst case for trial division,\n    # powers of two for walking down a table.\n    numbers = [prime if i % 2 == 0 else two for i in range(q)]\n    return lambda: prime_factors(numbers)"
+  },
+  {
+   "t": "drill",
+   "lvl": "medium",
+   "title": "Count primes in range L to R",
+   "tag": "prefix counts",
+   "stmt": "You are given a list `queries` of pairs `(l, r)` with `0 <= l <= r <= 1,000,000`. For each pair, count the primes `p` with `l <= p <= r`, both ends included. Write `count_primes_in_ranges(queries)` that returns the counts in the order of the queries. An empty list of queries gives `[]`. In the costs, `q` is the number of queries and `M` is the largest `r`.",
+   "ex": "[(1, 10), (4, 11), (8, 10)]  ->  [4, 3, 0]\n[(2, 2)]  ->  [1]\n[(0, 1)]  ->  [0]",
+   "hint": "Find the primes once for all the queries. Then, which two running totals give the number of primes between `l` and `r`?",
+   "approaches": [
+    {
+     "name": "Test every number in every range",
+     "idea": "For each query, go from `l` to `r` and test each number by trial division.",
+     "code": "def count_primes_in_ranges(queries):\n    def is_prime(x):\n        if x < 2:\n            return False\n        d = 2\n        while d * d <= x:\n            if x % d == 0:\n                return False\n            d += 1\n        return True\n\n    return [sum(is_prime(x) for x in range(l, r + 1))\n            for l, r in queries]",
+     "time": "O(q·M·√M)",
+     "space": "O(q)",
+     "why": "A range can hold up to `M + 1` numbers, and each test takes up to `sqrt(M)` steps. If ranges overlap, the same numbers are tested again for every query. The space is the returned list of `q` answers, and besides that `O(1)`.",
+     "test": "import random\n\nassert count_primes_in_ranges([(1, 10), (4, 11), (8, 10)]) == [4, 3, 0]\nassert count_primes_in_ranges([(2, 2)]) == [1]\nassert count_primes_in_ranges([(0, 1)]) == [0]\nassert count_primes_in_ranges([]) == []\nassert count_primes_in_ranges([(0, 0)]) == [0]\nassert count_primes_in_ranges([(0, 100), (0, 2), (3, 3)]) == [25, 1, 1]\nassert count_primes_in_ranges([(97, 97), (90, 96)]) == [1, 0]\nassert count_primes_in_ranges([(0, 5000)]) == [669]\nassert count_primes_in_ranges([(5, 7)] * 3) == [2, 2, 2]\n\n_known = [x for x in range(2, 400) if all(x % d for d in range(2, x))]\n_rng = random.Random(1)\nfor _ in range(30):\n    qs = [tuple(sorted((_rng.randint(0, 399), _rng.randint(0, 399))))\n          for _ in range(_rng.randint(0, 8))]\n    want = [sum(l <= x <= r for x in _known) for l, r in qs]\n    assert count_primes_in_ranges(list(qs)) == want"
+    },
+    {
+     "name": "Sieve once, count flags",
+     "idea": "Run one sieve up to the largest `r`. Then answer each query by adding up the flags from `l` to `r`.",
+     "code": "def count_primes_in_ranges(queries):\n    top = max((r for l, r in queries), default=0)\n    flags = bytearray([1]) * (top + 1)\n    flags[:2] = bytes(min(2, top + 1))\n    p = 2\n    while p * p <= top:\n        if flags[p]:\n            size = len(range(p * p, top + 1, p))\n            flags[p * p::p] = bytes(size)\n        p += 1\n\n    return [sum(flags[i] for i in range(l, r + 1))\n            for l, r in queries]",
+     "time": "O(M log log M + q·M)",
+     "space": "O(M + q)",
+     "why": "Whether a number is prime is now worked out once, `O(M log log M)` for all of them, instead of again for each query. But a query still walks over its whole range, up to `M + 1` flags. The flags take `O(M)` space, next to the `q` answers.",
+     "test": "import random\n\nassert count_primes_in_ranges([(1, 10), (4, 11), (8, 10)]) == [4, 3, 0]\nassert count_primes_in_ranges([(2, 2)]) == [1]\nassert count_primes_in_ranges([(0, 1)]) == [0]\nassert count_primes_in_ranges([]) == []\nassert count_primes_in_ranges([(0, 0)]) == [0]\nassert count_primes_in_ranges([(0, 100), (0, 2), (3, 3)]) == [25, 1, 1]\nassert count_primes_in_ranges([(97, 97), (90, 96)]) == [1, 0]\nassert count_primes_in_ranges([(0, 5000)]) == [669]\nassert count_primes_in_ranges([(5, 7)] * 3) == [2, 2, 2]\n\n_known = [x for x in range(2, 400) if all(x % d for d in range(2, x))]\n_rng = random.Random(1)\nfor _ in range(30):\n    qs = [tuple(sorted((_rng.randint(0, 399), _rng.randint(0, 399))))\n          for _ in range(_rng.randint(0, 8))]\n    want = [sum(l <= x <= r for x in _known) for l, r in qs]\n    assert count_primes_in_ranges(list(qs)) == want"
+    },
+    {
+     "name": "Sieve and prefix counts",
+     "idea": "After the sieve, build `below`, where `below[i]` is the number of primes smaller than `i`. The primes from `l` to `r` are those smaller than `r + 1` without those smaller than `l`.",
+     "code": "def count_primes_in_ranges(queries):\n    top = max((r for l, r in queries), default=0)\n    flags = bytearray([1]) * (top + 1)\n    flags[:2] = bytes(min(2, top + 1))   # 0 and 1\n    p = 2\n    while p * p <= top:\n        if flags[p]:\n            size = len(range(p * p, top + 1, p))\n            flags[p * p::p] = bytes(size)\n        p += 1\n\n    below = [0] * (top + 2)       # primes smaller than i\n    for i in range(top + 1):\n        below[i + 1] = below[i] + flags[i]\n    return [below[r + 1] - below[l] for l, r in queries]",
+     "time": "O(M log log M + q)",
+     "space": "O(M + q)",
+     "why": "The sieve and the running totals are done once, `O(M log log M)` and `O(M)`. Each query is then one subtraction, so the `q·M` part shrinks to `q`. The flags and the totals both take `O(M)` space, and the returned list has `q` answers.",
+     "test": "import random\n\nassert count_primes_in_ranges([(1, 10), (4, 11), (8, 10)]) == [4, 3, 0]\nassert count_primes_in_ranges([(2, 2)]) == [1]\nassert count_primes_in_ranges([(0, 1)]) == [0]\nassert count_primes_in_ranges([]) == []\nassert count_primes_in_ranges([(0, 0)]) == [0]\nassert count_primes_in_ranges([(0, 100), (0, 2), (3, 3)]) == [25, 1, 1]\nassert count_primes_in_ranges([(97, 97), (90, 96)]) == [1, 0]\nassert count_primes_in_ranges([(0, 5000)]) == [669]\nassert count_primes_in_ranges([(5, 7)] * 3) == [2, 2, 2]\n\n_known = [x for x in range(2, 400) if all(x % d for d in range(2, x))]\n_rng = random.Random(1)\nfor _ in range(30):\n    qs = [tuple(sorted((_rng.randint(0, 399), _rng.randint(0, 399))))\n          for _ in range(_rng.randint(0, 8))]\n    want = [sum(l <= x <= r for x in _known) for l, r in qs]\n    assert count_primes_in_ranges(list(qs)) == want"
+    }
+   ],
+   "takeaway": "Sieve once, build prefix counts, and each range question becomes a single subtraction.",
+   "bench": "def bench(q, M):\n    \"\"\"q: number of queries, M: the largest r\"\"\"\n    return lambda: count_primes_in_ranges([(0, M)] * q)"
+  }
+ ]
+}

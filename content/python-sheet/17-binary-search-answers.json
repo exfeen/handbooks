@@ -581,7 +581,8 @@
      "test": "import math\nassert floor_sqrt(0) == 0\nassert floor_sqrt(1) == 1\nassert floor_sqrt(8) == 2\nassert floor_sqrt(16) == 4\nassert floor_sqrt(30) == 5\nfor n in range(3000):\n    assert floor_sqrt(n) == math.isqrt(n), n\nfor n in [10**18, 10**30 - 1, 10**30, 2**61 - 1,\n          (10**15 + 1) ** 2 - 1, (10**15 + 1) ** 2]:\n    assert floor_sqrt(n) == math.isqrt(n), n"
     }
    ],
-   "takeaway": "A floor root is the last value whose square fits, so it is a last-true binary search that never touches a float."
+   "takeaway": "A floor root is the last value whose square fits, so it is a last-true binary search that never touches a float.",
+   "bench": "def bench(n):\n    \"\"\"n: the number itself\"\"\"\n    return lambda: floor_sqrt(n)"
   },
   {
    "t": "drill",
@@ -620,7 +621,8 @@
      "test": "assert nth_root(3, 27) == 3\nassert nth_root(4, 69) == -1\nassert nth_root(1, 14) == 14\nassert nth_root(5, 0) == 0\nassert nth_root(7, 1) == 1\nassert nth_root(2, 2) == -1\nassert nth_root(10, 1024) == 2\nfor n in range(1, 6):\n    roots = {x ** n: x for x in range(0, 3001)}\n    for m in range(0, 3000):\n        assert nth_root(n, m) == roots.get(m, -1), (n, m)\nassert nth_root(2, 10**18) == 10**9\nassert nth_root(2, 10**18 + 1) == -1\nassert nth_root(30, 2**30) == 2\nassert nth_root(30, 10**9) == -1\nassert nth_root(3, 10**27) == 10**9\nassert nth_root(3, 10**27 + 1) == -1\nassert nth_root(1, 10**12) == 10**12\nassert nth_root(60, 3**60) == 3"
     }
    ],
-   "takeaway": "When the check involves a power, stop multiplying as soon as you pass the target: it keeps numbers small and is the same answer."
+   "takeaway": "When the check involves a power, stop multiplying as soon as you pass the target: it keeps numbers small and is the same answer.",
+   "bench": "def bench(m):\n    \"\"\"m: the number (about m, never a perfect square), with n = 2\"\"\"\n    return lambda: nth_root(2, m - 1)"
   },
   {
    "t": "drill",
@@ -650,7 +652,8 @@
      "test": "assert smallest_divisor([1, 2, 5, 9], 6) == 5\nassert smallest_divisor([44, 22, 33, 11, 1], 5) == 44\nassert smallest_divisor([2, 3, 5, 7, 11], 11) == 3\nassert smallest_divisor([7], 7) == 1\nassert smallest_divisor([7], 1) == 7\nassert smallest_divisor([4, 4, 4], 3) == 4\nassert smallest_divisor([4, 4, 4], 6) == 2\nassert smallest_divisor([1, 1, 1], 100) == 1\ndef _ref(a, t):\n    d = 1\n    while sum(-(-x // d) for x in a) > t:\n        d += 1\n    return d\nimport random as _r\n_r.seed(3)\nfor _ in range(300):\n    a = [_r.randint(1, 60) for _ in range(_r.randint(1, 8))]\n    t = _r.randint(len(a), 3 * len(a) + 40)\n    assert smallest_divisor(a, t) == _ref(a, t), (a, t)\nbig = [10**9] * 5\nassert smallest_divisor(big, 5) == 10**9\nassert smallest_divisor(big, 10) == 5 * 10**8"
     }
    ],
-   "takeaway": "If a bigger guess can only make the check easier, replace \"try every value\" with a first-true binary search over the same values."
+   "takeaway": "If a bigger guess can only make the check easier, replace \"try every value\" with a first-true binary search over the same values.",
+   "bench": "def bench(n, M):\n    \"\"\"n: length of a, M: max(a), with the threshold as tight as possible\"\"\"\n    a = [random.randint(1, M) for _ in range(n - 1)] + [M]\n    return lambda: smallest_divisor(a, n)"
   },
   {
    "t": "drill",
@@ -680,7 +683,8 @@
      "test": "assert min_eating_speed([3, 6, 7, 11], 8) == 4\nassert min_eating_speed([30, 11, 23, 4, 20], 5) == 30\nassert min_eating_speed([30, 11, 23, 4, 20], 6) == 23\nassert min_eating_speed([1], 1) == 1\nassert min_eating_speed([9], 3) == 3\nassert min_eating_speed([5, 5, 5], 3) == 5\nassert min_eating_speed([5, 5, 5], 100) == 1\ndef _ref(piles, h):\n    k = 1\n    while sum(-(-p // k) for p in piles) > h:\n        k += 1\n    return k\nimport random as _r\n_r.seed(5)\nfor _ in range(300):\n    piles = [_r.randint(1, 50) for _ in range(_r.randint(1, 7))]\n    h = _r.randint(len(piles), 4 * len(piles) + 30)\n    assert min_eating_speed(piles, h) == _ref(piles, h)\nassert min_eating_speed([10**9] * 3, 3) == 10**9\nassert min_eating_speed([10**9], 2) == 5 * 10**8\nassert min_eating_speed([10**9], 10**9) == 1"
     }
    ],
-   "takeaway": "Koko is the smallest-divisor problem in disguise: a rounded-up sum that only shrinks as the guess grows."
+   "takeaway": "Koko is the smallest-divisor problem in disguise: a rounded-up sum that only shrinks as the guess grows.",
+   "bench": "def bench(n, M):\n    \"\"\"n: number of piles, M: max(piles), with one hour for each pile\"\"\"\n    piles = [random.randint(1, M) for _ in range(n - 1)] + [M]\n    return lambda: min_eating_speed(piles, n)"
   },
   {
    "t": "drill",
@@ -710,7 +714,8 @@
      "test": "assert min_days([1, 10, 3, 10, 2], 3, 1) == 3\nassert min_days([1, 10, 3, 10, 2], 3, 2) == -1\nassert min_days([7, 7, 7, 7, 12, 7, 7], 2, 3) == 12\nassert min_days([5], 1, 1) == 5\nassert min_days([5], 1, 2) == -1\nassert min_days([4, 4, 4], 1, 3) == 4\nassert min_days([3, 1, 2], 3, 1) == 3\nassert min_days([1, 2, 3, 4], 1, 2) == 2\ndef _ref(bloom, m, k):\n    if m * k > len(bloom):\n        return -1\n    for day in sorted(set(bloom)):\n        made = run = 0\n        for b in bloom:\n            run = run + 1 if b <= day else 0\n            if run == k:\n                made, run = made + 1, 0\n        if made >= m:\n            return day\nimport random as _r\n_r.seed(7)\nfor _ in range(300):\n    n = _r.randint(1, 10)\n    bloom = [_r.randint(1, 30) for _ in range(n)]\n    m, k = _r.randint(1, 4), _r.randint(1, 4)\n    assert min_days(bloom, m, k) == _ref(bloom, m, k)\nassert min_days([10**9, 1, 10**9], 1, 3) == 10**9\nassert min_days([10**9, 1, 10**9], 2, 1) == 10**9\nassert min_days([10**9, 1, 2], 1, 2) == 2"
     }
    ],
-   "takeaway": "Rule out the impossible case first, then binary search the day with a single pass that counts runs."
+   "takeaway": "Rule out the impossible case first, then binary search the day with a single pass that counts runs.",
+   "bench": "def bench(n, D):\n    \"\"\"n: number of flowers, D: max - min of the opening days (every flower is needed)\"\"\"\n    bloom = [1] + [random.randint(1, D + 1) for _ in range(n - 2)] + [D + 1]\n    return lambda: min_days(bloom, n, 1)"
   },
   {
    "t": "drill",
@@ -740,7 +745,8 @@
      "test": "assert ship_within_days(list(range(1, 11)), 5) == 15\nassert ship_within_days([3, 2, 2, 4, 1, 4], 3) == 6\nassert ship_within_days([1, 2, 3, 1, 1], 4) == 3\nassert ship_within_days([5], 1) == 5\nassert ship_within_days([5], 3) == 5\nassert ship_within_days([2, 2, 2, 2], 1) == 8\nassert ship_within_days([2, 2, 2, 2], 4) == 2\nassert ship_within_days([1, 9, 1], 2) == 10\ndef _ref(w, d):\n    from itertools import combinations\n    n, best = len(w), sum(w)\n    for cuts in range(min(d, n)):\n        for cs in combinations(range(1, n), cuts):\n            ps = [0, *cs, n]\n            worst = max(sum(w[ps[i]:ps[i + 1]])\n                        for i in range(len(ps) - 1))\n            best = min(best, worst)\n    return best\nimport random as _r\n_r.seed(9)\nfor _ in range(200):\n    w = [_r.randint(1, 20) for _ in range(_r.randint(1, 7))]\n    d = _r.randint(1, 8)\n    assert ship_within_days(w, d) == _ref(w, d), (w, d)\nassert ship_within_days([10**9] * 4, 2) == 2 * 10**9\nassert ship_within_days([10**9] * 4, 1) == 4 * 10**9"
     }
    ],
-   "takeaway": "Splitting an ordered list into at most d groups with the smallest largest sum is always: greedy count plus binary search on the limit."
+   "takeaway": "Splitting an ordered list into at most d groups with the smallest largest sum is always: greedy count plus binary search on the limit.",
+   "bench": "def bench(n, S):\n    \"\"\"n: number of packages, S: sum of the weights (all shipped in one day)\"\"\"\n    if n > S:\n        return None\n    weights = [S // n + (i < S % n) for i in range(n)]\n    return lambda: ship_within_days(weights, 1)"
   },
   {
    "t": "drill",
@@ -779,7 +785,8 @@
      "test": "assert find_kth_missing([2, 3, 4, 7, 11], 5) == 9\nassert find_kth_missing([1, 2, 3, 4], 2) == 6\nassert find_kth_missing([], 3) == 3\nassert find_kth_missing([5], 1) == 1\nassert find_kth_missing([5], 4) == 4\nassert find_kth_missing([5], 5) == 6\nassert find_kth_missing([1], 1) == 2\ndef _ref(a, k):\n    s, x = set(a), 0\n    while k:\n        x += 1\n        if x not in s:\n            k -= 1\n    return x\nimport random as _r\n_r.seed(13)\nfor _ in range(400):\n    pool = list(range(1, 40))\n    a = sorted(_r.sample(pool, _r.randint(0, 20)))\n    k = _r.randint(1, 30)\n    assert find_kth_missing(a, k) == _ref(a, k), (a, k)"
     }
    ],
-   "takeaway": "When a derived quantity like a[i] - (i + 1) is sorted, you can binary search on it even if the question is about values that are not in the list."
+   "takeaway": "When a derived quantity like a[i] - (i + 1) is sorted, you can binary search on it even if the question is about values that are not in the list.",
+   "bench": "def bench(n, k):\n    \"\"\"n: length of a, k: which missing number to find (a is 1 to n)\"\"\"\n    a = list(range(1, n + 1))\n    return lambda: find_kth_missing(a, k)"
   },
   {
    "t": "drill",
@@ -809,7 +816,8 @@
      "test": "assert painters_partition([10, 20, 30, 40], 2) == 60\nassert painters_partition([5, 5, 5, 5], 2) == 10\nassert painters_partition([10, 20, 30, 40], 1) == 100\nassert painters_partition([7, 2, 5, 10, 8], 2) == 18\nassert painters_partition([7, 2, 5, 10, 8], 5) == 10\nassert painters_partition([7, 2, 5, 10, 8], 9) == 10\nassert painters_partition([4], 3) == 4\nfrom functools import lru_cache\ndef _ref(b, k):\n    INF = float(\"inf\")\n    @lru_cache(None)\n    def go(i, left):\n        if i == len(b):\n            return 0\n        if left == 0:\n            return INF\n        best, s = INF, 0\n        for j in range(i, len(b)):\n            s += b[j]\n            best = min(best, max(s, go(j + 1, left - 1)))\n        return best\n    return go(0, k)\nimport random as _r\n_r.seed(17)\nfor _ in range(250):\n    b = [_r.randint(1, 25) for _ in range(_r.randint(1, 8))]\n    k = _r.randint(1, 6)\n    assert painters_partition(b, k) == _ref(b, k), (b, k)\nassert painters_partition([10**9] * 6, 3) == 2 * 10**9\nassert painters_partition([10**9] * 6, 6) == 10**9"
     }
    ],
-   "takeaway": "Minimise the maximum: binary search the maximum, and check each guess with a greedy count of how many groups it needs."
+   "takeaway": "Minimise the maximum: binary search the maximum, and check each guess with a greedy count of how many groups it needs.",
+   "bench": "def bench(n, S):\n    \"\"\"n: number of boards, S: sum of the lengths (one painter)\"\"\"\n    if n > S:\n        return None\n    boards = [S // n + (i < S % n) for i in range(n)]\n    return lambda: painters_partition(boards, 1)"
   }
  ]
 }

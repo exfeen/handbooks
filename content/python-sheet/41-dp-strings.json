@@ -1,0 +1,1101 @@
+{
+ "id": "sheet-dp-strings",
+ "title": "Dynamic programming: strings",
+ "blurb": "Two strings as one table: common subsequences, edit distance, wildcards, word break and palindromes.",
+ "blocks": [
+  {
+   "t": "p",
+   "x": "Many string problems compare two strings, or one string with itself: how similar are they, what do they share, how many changes turn one into the other? Trying every way to line them up takes exponential time. Dynamic programming brings it down to filling in one table. This section builds that table slowly for one problem, the longest common subsequence, then changes a single rule at a time to get edit distance, wildcard matching and the rest."
+  },
+  {
+   "t": "p",
+   "x": "You should already know the basic ideas from the earlier dynamic programming sections. A quick recap: a **state** is the small set of numbers that describes one subproblem. **Memoisation** is plain recursion that stores each state's answer the first time it is computed. **Tabulation** fills the same answers into a table with loops, smallest subproblems first. A **rolling array** keeps only the last row or two of that table. Throughout, `n` is the length of the first string and `m` is the length of the second."
+  },
+  {
+   "t": "h",
+   "x": "Two strings, one table: states made of prefixes"
+  },
+  {
+   "t": "p",
+   "x": "A **subsequence** of a string is what is left after deleting some letters (possibly none) without changing the order. `lant` is a subsequence of `planet`: delete the `p` and the `e`. A **substring** is stricter: the letters must sit next to each other. `lan` is a substring of `planet`, `lant` is not. A **prefix** is a substring that starts at the beginning, so `pla` is the prefix of length 3."
+  },
+  {
+   "t": "p",
+   "x": "The **longest common subsequence** (LCS) of two strings is the longest string that is a subsequence of both. For `planet` and `lament` the answer has length 4. How could we find it from smaller answers? Look only at the **last letter of each string**. There are two cases:"
+  },
+  {
+   "t": "ul",
+   "x": [
+    "**The last letters are equal.** Pair them up. That letter is worth 1, and what remains is the same problem on both strings with their last letter removed.",
+    "**They differ.** They cannot both be the last letter of the common subsequence, so at least one of them is not used. Drop the last letter of the first string, or drop the last letter of the second, and keep the better result."
+   ]
+  },
+  {
+   "t": "p",
+   "x": "Whichever case applies, what is left is always a prefix of the first string and a prefix of the second. Two numbers describe that: `i`, how many letters of `a` are left, and `j`, how many letters of `b` are left. So the state is `(i, j)` and it means **the LCS length of the first i letters of a and the first j letters of b**. The base case is an empty prefix (`i == 0` or `j == 0`), where nothing can be shared and the answer is 0."
+  },
+  {
+   "t": "code",
+   "x": "def count_calls(a, b):\n    calls = 0\n    seen = set()\n\n    def best(i, j):\n        nonlocal calls\n        calls += 1\n        seen.add((i, j))\n        if i == 0 or j == 0:\n            return 0\n        if a[i - 1] == b[j - 1]:\n            return 1 + best(i - 1, j - 1)\n        return max(best(i - 1, j), best(i, j - 1))\n\n    length = best(len(a), len(b))\n    return length, calls, len(seen)\n\nprint(count_calls(\"planet\", \"lament\"))\nprint(count_calls(\"aaaaaaaa\", \"bbbbbbbb\"))",
+   "out": "(4, 82, 26)\n(0, 25739, 80)",
+   "cap": "Plain recursion: LCS length, number of calls, number of different states."
+  },
+  {
+   "t": "p",
+   "x": "The last letter of the first `i` letters is `a[i - 1]`, because Python counts from 0. That `- 1` shows up in every solution below. The second line of output shows the waste: two strings of 8 letters that share nothing cause 25,739 calls, yet there were only 80 different questions. There can never be more than `(n + 1)(m + 1)` states, so storing each answer turns exponential time into `O(n·m)`."
+  },
+  {
+   "t": "note",
+   "k": "why",
+   "x": "When the last letters are equal, why is it safe to pair them without trying the other options? Take any best common subsequence. If it uses neither of these two last letters, adding them at the end makes it longer, so it was not the best. If it uses only one of them, matched with an earlier copy in the other string, move that match to the last letter: the length stays the same and the order is still correct. So some best answer always pairs the two last letters.",
+   "title": "Why pairing equal letters is safe"
+  },
+  {
+   "t": "h",
+   "x": "Filling and tracing the LCS table"
+  },
+  {
+   "t": "p",
+   "x": "Now put the states in a grid. Row `i` stands for the first `i` letters of `a`, column `j` for the first `j` letters of `b`. Row 0 and column 0 stand for empty prefixes, so the grid is one bigger than the strings in each direction. The rule for one cell `t[i][j]` looks at three neighbours that are already filled if we go row by row, left to right:"
+  },
+  {
+   "t": "code",
+   "x": "t[i-1][j-1]   t[i-1][j]          letters equal:\n     diag        up                 t[i][j] = diag + 1\n        \\        |\n         \\       v               letters differ:\n t[i][j-1] --> t[i][j]              t[i][j] = max(up, left)\n    left",
+   "cap": "Each cell depends on the cell above, the cell to the left and the one diagonally between them."
+  },
+  {
+   "t": "code",
+   "x": "def lcs_table(a, b):\n    n, m = len(a), len(b)\n    t = [[0] * (m + 1) for _ in range(n + 1)]\n    for i in range(1, n + 1):\n        for j in range(1, m + 1):\n            if a[i - 1] == b[j - 1]:\n                t[i][j] = t[i - 1][j - 1] + 1\n            else:\n                t[i][j] = max(t[i - 1][j], t[i][j - 1])\n    return t\n\na, b = \"planet\", \"lament\"\nt = lcs_table(a, b)\nprint(\"    . \" + \" \".join(b))\nfor letter, row in zip(\".\" + a, t):\n    print(letter, \"|\", \" \".join(map(str, row)))\nprint(\"LCS length:\", t[len(a)][len(b)])",
+   "out": "    . l a m e n t\n. | 0 0 0 0 0 0 0\np | 0 0 0 0 0 0 0\nl | 0 1 1 1 1 1 1\na | 0 1 2 2 2 2 2\nn | 0 1 2 2 2 3 3\ne | 0 1 2 2 3 3 3\nt | 0 1 2 2 3 3 4\nLCS length: 4",
+   "cap": "The dot marks the empty prefix. The answer is the bottom right cell."
+  },
+  {
+   "t": "p",
+   "x": "Follow a few cells to see the rule at work:"
+  },
+  {
+   "t": "table",
+   "head": [
+    "Cell",
+    "Letters",
+    "Rule",
+    "Value"
+   ],
+   "rows": [
+    [
+     "row `l`, column `l`",
+     "equal",
+     "diagonal 0, plus 1",
+     "1"
+    ],
+    [
+     "row `a`, column `a`",
+     "equal",
+     "diagonal 1, plus 1",
+     "2"
+    ],
+    [
+     "row `n`, column `e`",
+     "differ",
+     "max(up 2, left 2)",
+     "2"
+    ],
+    [
+     "row `n`, column `n`",
+     "equal",
+     "diagonal 2, plus 1",
+     "3"
+    ],
+    [
+     "row `e`, column `e`",
+     "equal",
+     "diagonal 2, plus 1",
+     "3"
+    ],
+    [
+     "row `e`, column `n`",
+     "differ",
+     "max(up 3, left 3)",
+     "3"
+    ],
+    [
+     "row `t`, column `t`",
+     "equal",
+     "diagonal 3, plus 1",
+     "4"
+    ]
+   ]
+  },
+  {
+   "t": "p",
+   "x": "Values never go down as you move right or down, because longer prefixes can only share more. A value goes up by at most 1 per step, because one extra letter can add at most one match."
+  },
+  {
+   "t": "p",
+   "x": "**Cost.** There are `n·m` cells and each one does a fixed amount of work, so time is `O(n·m)`. The grid holds `(n + 1)(m + 1)` numbers, so space is `O(n·m)`."
+  },
+  {
+   "t": "note",
+   "k": "gotcha",
+   "x": "Build the grid with `[[0] * (m + 1) for _ in range(n + 1)]`. The shorter `[[0] * (m + 1)] * (n + 1)` repeats **one** row object, so writing to a cell changes that column in every row."
+  },
+  {
+   "t": "h",
+   "x": "Rebuilding the answer by walking back"
+  },
+  {
+   "t": "p",
+   "x": "The table stores lengths, not the string itself. But it also records every decision, if you read it backwards. Start at the bottom right cell and ask: how did this cell get its value?"
+  },
+  {
+   "t": "ul",
+   "x": [
+    "If the two letters are equal, the value came from the diagonal. That letter is part of the answer. Move diagonally.",
+    "If they differ, the value was copied from above or from the left. Move to the larger of the two. On a tie either direction leads to a best answer.",
+    "Stop when you reach row 0 or column 0. The letters were collected from last to first, so reverse them."
+   ]
+  },
+  {
+   "t": "code",
+   "x": "def lcs_string(a, b):\n    n, m = len(a), len(b)\n    t = [[0] * (m + 1) for _ in range(n + 1)]\n    for i in range(1, n + 1):\n        for j in range(1, m + 1):\n            if a[i - 1] == b[j - 1]:\n                t[i][j] = t[i - 1][j - 1] + 1\n            else:\n                t[i][j] = max(t[i - 1][j], t[i][j - 1])\n    out = []\n    i, j = n, m\n    while i > 0 and j > 0:\n        if a[i - 1] == b[j - 1]:\n            print((i, j), \"take\", a[i - 1])\n            out.append(a[i - 1])\n            i, j = i - 1, j - 1\n        elif t[i - 1][j] >= t[i][j - 1]:\n            print((i, j), \"go up\")\n            i -= 1\n        else:\n            print((i, j), \"go left\")\n            j -= 1\n    return \"\".join(reversed(out))\n\nprint(lcs_string(\"planet\", \"lament\"))",
+   "out": "(6, 6) take t\n(5, 5) go up\n(4, 5) take n\n(3, 4) go left\n(3, 3) go left\n(3, 2) take a\n(2, 1) take l\nlant"
+  },
+  {
+   "t": "p",
+   "x": "At cell `(5, 5)` the letters are `e` and `n`, with 3 above and 3 to the left. This code goes up on a tie and finds `lant`. Going left instead would have found `laet`, which is just as long. When a problem asks for the string, check whether it accepts any best answer or wants a particular one."
+  },
+  {
+   "t": "p",
+   "x": "**Cost.** Every step moves up, left or both, so the walk takes at most `n + m` steps. The table is the expensive part. Note that the walk needs the **whole** table, so it does not work with the space saving in the next topic."
+  },
+  {
+   "t": "h",
+   "x": "Rolling rows: keeping only what the next row needs"
+  },
+  {
+   "t": "p",
+   "x": "If only the length is wanted, look at what a cell reads: the row above and the current row. Rows further up are never used again. So keep two rows, `prev` and `cur`, and memory falls from `O(n·m)` to `O(m)`."
+  },
+  {
+   "t": "p",
+   "x": "You can go down to one row. Before you overwrite `row[j]`, it still holds the value from the row above (that is **up**). The cell `row[j - 1]` has already been overwritten, so it is **left**. The only value that gets lost is the **diagonal**, so save it in a variable just before it is overwritten."
+  },
+  {
+   "t": "code",
+   "x": "def lcs_two_rows(a, b):\n    prev = [0] * (len(b) + 1)\n    for x in a:\n        cur = [0]\n        for j, y in enumerate(b, 1):\n            if x == y:\n                cur.append(prev[j - 1] + 1)\n            else:\n                cur.append(max(prev[j], cur[j - 1]))\n        prev = cur\n    return prev[-1]\n\ndef lcs_one_row(a, b):\n    row = [0] * (len(b) + 1)\n    for x in a:\n        diag = 0                 # row above, column 0\n        for j, y in enumerate(b, 1):\n            up = row[j]          # not overwritten yet\n            if x == y:\n                row[j] = diag + 1\n            else:\n                row[j] = max(up, row[j - 1])\n            diag = up            # diagonal for the next column\n    return row[-1]\n\nprint(lcs_two_rows(\"planet\", \"lament\"))\nprint(lcs_one_row(\"planet\", \"lament\"))",
+   "out": "4\n4"
+  },
+  {
+   "t": "table",
+   "head": [
+    "Version",
+    "Time",
+    "Extra space",
+    "Can rebuild the string?"
+   ],
+   "rows": [
+    [
+     "Full table",
+     "`O(n·m)`",
+     "`O(n·m)`",
+     "yes"
+    ],
+    [
+     "Two rows",
+     "`O(n·m)`",
+     "`O(m)`",
+     "no"
+    ],
+    [
+     "One row and `diag`",
+     "`O(n·m)`",
+     "`O(m)`",
+     "no"
+    ]
+   ]
+  },
+  {
+   "t": "note",
+   "k": "tip",
+   "x": "The row runs along the second string. The LCS of `a` and `b` is the same as the LCS of `b` and `a`, so you may swap them first to run the row along the shorter one."
+  },
+  {
+   "t": "guess",
+   "code": "def lcs_bad(a, b):\n    row = [0] * (len(b) + 1)\n    for x in a:\n        for j, y in enumerate(b, 1):\n            if x == y:\n                row[j] = row[j - 1] + 1\n            else:\n                row[j] = max(row[j], row[j - 1])\n    return row[-1]\n\nprint(lcs_bad(\"a\", \"aaa\"))",
+   "out": "3",
+   "why": "The real LCS of `a` and `aaa` has length 1. This code forgot to save the diagonal, so `row[j - 1]` is the value just written in the **same** row. The single letter `a` gets matched again at every column: 1, then 2, then 3."
+  },
+  {
+   "t": "h",
+   "x": "Substring or subsequence: when to reset to 0"
+  },
+  {
+   "t": "p",
+   "x": "Now ask for the longest common **substring**: the shared letters must be next to each other in both strings. Only two things change."
+  },
+  {
+   "t": "ul",
+   "x": [
+    "**The meaning of a cell.** `t[i][j]` is now the length of the longest common run that **ends exactly** at letter `i` of `a` and letter `j` of `b`. If those letters differ, no common run ends there, so the cell is **0**. We are not allowed to carry an older value along, because that would mean skipping a letter.",
+    "**Where the answer is.** The best run can end anywhere, so the answer is the largest cell in the table, not the bottom right one."
+   ]
+  },
+  {
+   "t": "code",
+   "x": "def run_table(a, b):\n    n, m = len(a), len(b)\n    t = [[0] * (m + 1) for _ in range(n + 1)]\n    for i in range(1, n + 1):\n        for j in range(1, m + 1):\n            if a[i - 1] == b[j - 1]:\n                t[i][j] = t[i - 1][j - 1] + 1\n            # letters differ: the cell stays 0\n    return t\n\na, b = \"planet\", \"lament\"\nt = run_table(a, b)\nprint(\"    . \" + \" \".join(b))\nfor letter, row in zip(\".\" + a, t):\n    print(letter, \"|\", \" \".join(map(str, row)))\nprint(\"longest:\", max(max(row) for row in t))",
+   "out": "    . l a m e n t\n. | 0 0 0 0 0 0 0\np | 0 0 0 0 0 0 0\nl | 0 1 0 0 0 0 0\na | 0 0 2 0 0 0 0\nn | 0 0 0 0 0 1 0\ne | 0 0 0 0 1 0 0\nt | 0 0 0 0 0 0 1\nlongest: 2"
+  },
+  {
+   "t": "p",
+   "x": "The 2 comes from the run `la`. Every other match is a run of length 1. A common substring shows up as an unbroken diagonal line of growing numbers."
+  },
+  {
+   "t": "table",
+   "head": [
+    "",
+    "Common subsequence",
+    "Common substring"
+   ],
+   "rows": [
+    [
+     "Cell means",
+     "best using these two prefixes",
+     "run ending exactly here"
+    ],
+    [
+     "Letters equal",
+     "diagonal + 1",
+     "diagonal + 1"
+    ],
+    [
+     "Letters differ",
+     "max(up, left)",
+     "0"
+    ],
+    [
+     "Answer",
+     "last cell",
+     "largest cell"
+    ]
+   ]
+  },
+  {
+   "t": "h",
+   "x": "Palindromes: compare a string with its reverse"
+  },
+  {
+   "t": "p",
+   "x": "A **palindrome** reads the same in both directions, like `level`. The **longest palindromic subsequence** (LPS) of a string is its longest subsequence that is a palindrome. In `agbdba` it is `abdba`, with length 5."
+  },
+  {
+   "t": "p",
+   "x": "A palindromic subsequence of `s` is also a subsequence of `s` reversed, because reversing a palindrome changes nothing. So it is common to both, and the LPS is never longer than the LCS of `s` and its reverse. It turns out the two lengths are always equal, so the LCS code solves this problem with no changes."
+  },
+  {
+   "t": "note",
+   "k": "why",
+   "x": "Why can the LCS not be longer than the LPS? Say the LCS has length `k`. Its letters are matched in order to positions in `s`, and the reversed copy matches the same letters to positions going backwards through `s`. Going forwards through one list of positions and backwards through the other, the two must cross. Take the half before the crossing and mirror it, or the half after it and mirror that: whichever is longer gives a palindrome in `s` with at least `k` letters (the two halves may share one middle letter). The string the LCS walk-back prints may not itself be a palindrome, but one of the same length exists.",
+   "title": "Why the lengths match"
+  },
+  {
+   "t": "p",
+   "x": "There is also a direct way, working on one string from both ends. The state is a **range** `(i, j)`, the piece from index `i` to index `j`. If `s[i] == s[j]`, those two letters wrap around the best answer inside: 2 plus the result for `(i + 1, j - 1)`. If they differ, drop one end or the other."
+  },
+  {
+   "t": "code",
+   "x": "from functools import cache\n\ndef lcs(a, b):\n    row = [0] * (len(b) + 1)\n    for x in a:\n        diag = 0\n        for j, y in enumerate(b, 1):\n            up = row[j]\n            row[j] = diag + 1 if x == y else max(up, row[j - 1])\n            diag = up\n    return row[-1]\n\ndef lps_range(s):\n    @cache\n    def best(i, j):\n        if i > j:\n            return 0\n        if i == j:\n            return 1             # one letter\n        if s[i] == s[j]:\n            return 2 + best(i + 1, j - 1)\n        return max(best(i + 1, j), best(i, j - 1))\n    return best(0, len(s) - 1)\n\nfor s in [\"agbdba\", \"planet\", \"level\"]:\n    print(s, lcs(s, s[::-1]), lps_range(s), len(s) - lps_range(s))",
+   "out": "agbdba 5 5 1\nplanet 1 1 5\nlevel 5 5 0",
+   "cap": "Word, LPS by reversing, LPS by ranges, letters outside the LPS."
+  },
+  {
+   "t": "p",
+   "x": "The last column answers another question: how many letters must be **inserted** to turn `s` into a palindrome? Keep the LPS as it is. Each letter outside it has no partner on the other side, so insert a copy of it at the mirrored position. That takes `n - LPS` insertions. You cannot do better: the letters that do not get an inserted partner form a palindromic subsequence, and there are at most `LPS` of those. For `agbdba` only the `g` has no partner, so one insertion is enough: a second `g` before the final `a` gives `agbdbga`."
+  },
+  {
+   "t": "h",
+   "x": "Insertions, deletions and the shortest supersequence"
+  },
+  {
+   "t": "p",
+   "x": "Suppose you may only insert and delete letters, and you want to turn `a` into `b`. The letters you never touch appear in both strings in the same order, so they form a common subsequence. To do the least work, keep as many as possible: keep the LCS. If its length is `k`:"
+  },
+  {
+   "t": "table",
+   "head": [
+    "Question",
+    "Formula",
+    "`planet` to `lament`, k = 4"
+   ],
+   "rows": [
+    [
+     "Letters to delete from `a`",
+     "`n - k`",
+     "2"
+    ],
+    [
+     "Letters of `b` to insert",
+     "`m - k`",
+     "2"
+    ],
+    [
+     "Total steps",
+     "`n + m - 2k`",
+     "4"
+    ],
+    [
+     "Shortest string containing both",
+     "`n + m - k`",
+     "8"
+    ]
+   ]
+  },
+  {
+   "t": "p",
+   "x": "The last row is the **shortest common supersequence**: the shortest string that has both `a` and `b` as subsequences. Writing one after the other takes `n + m` letters. Every letter of the LCS can serve both strings at once, which saves one letter each time, so the length is `n + m - k`."
+  },
+  {
+   "t": "p",
+   "x": "To build it, walk back through the LCS table as before, but now **write down every letter you pass**, not just the matches. On a diagonal step the shared letter is written once. Going up leaves a letter of `a` behind, so write that letter. Going left leaves a letter of `b` behind, so write that one. At the edge of the table, whatever is left of one string still has to be written."
+  },
+  {
+   "t": "code",
+   "x": "def supersequence(a, b):\n    n, m = len(a), len(b)\n    t = [[0] * (m + 1) for _ in range(n + 1)]\n    for i in range(1, n + 1):\n        for j in range(1, m + 1):\n            if a[i - 1] == b[j - 1]:\n                t[i][j] = t[i - 1][j - 1] + 1\n            else:\n                t[i][j] = max(t[i - 1][j], t[i][j - 1])\n    out, i, j = [], n, m\n    while i > 0 and j > 0:\n        if a[i - 1] == b[j - 1]:\n            out.append(a[i - 1])     # shared, written once\n            i, j = i - 1, j - 1\n        elif t[i - 1][j] >= t[i][j - 1]:\n            out.append(a[i - 1])     # only a needs it\n            i -= 1\n        else:\n            out.append(b[j - 1])     # only b needs it\n            j -= 1\n    rest = a[:i] or b[:j]            # one of them is empty\n    return rest + \"\".join(reversed(out))\n\ns = supersequence(\"planet\", \"lament\")\nprint(s, len(s))",
+   "out": "plamenet 8"
+  },
+  {
+   "t": "p",
+   "x": "Check it by crossing out letters: `planet` and `lament` can both be read from left to right inside the result. Several shortest strings may exist, because ties in the walk can go either way."
+  },
+  {
+   "t": "note",
+   "k": "tip",
+   "x": "`rest` is put in front as it is, while `out` is reversed. That is because `out` was collected from the end backwards, but `a[:i]` and `b[:j]` are already in reading order."
+  },
+  {
+   "t": "h",
+   "x": "Counting matches instead of finding the longest"
+  },
+  {
+   "t": "p",
+   "x": "The same table can **count**. Question: in how many ways can you pick positions in `s` so that the picked letters spell `t`? For `s = babgbag` and `t = bag` the answer is 5. Two picks count as different if they use different positions, even though the letters are the same."
+  },
+  {
+   "t": "p",
+   "x": "Let `c[i][j]` be the number of ways to spell the first `j` letters of `t` using the first `i` letters of `s`. Look at the last letter of `s`:"
+  },
+  {
+   "t": "ul",
+   "x": [
+    "You can always **skip** it. That leaves `c[i - 1][j]` ways.",
+    "If it equals the last letter of `t`, you can also **use** it. That leaves `c[i - 1][j - 1]` ways.",
+    "The two groups do not overlap, since one uses the letter and the other does not. So **add** them."
+   ]
+  },
+  {
+   "t": "p",
+   "x": "Base cases: there is exactly 1 way to spell an empty `t` (pick nothing), so column 0 is all 1. There are 0 ways to spell a non-empty `t` from an empty `s`."
+  },
+  {
+   "t": "code",
+   "x": "s, t = \"babgbag\", \"bag\"\nn, m = len(s), len(t)\nc = [[1] + [0] * m for _ in range(n + 1)]\nfor i in range(1, n + 1):\n    for j in range(1, m + 1):\n        c[i][j] = c[i - 1][j]                # skip s[i-1]\n        if s[i - 1] == t[j - 1]:\n            c[i][j] += c[i - 1][j - 1]       # use s[i-1]\n\nprint(\"    . \" + \" \".join(t))\nfor letter, row in zip(\".\" + s, c):\n    print(letter, \"|\", \" \".join(map(str, row)))",
+   "out": "    . b a g\n. | 1 0 0 0\nb | 1 1 0 0\na | 1 1 1 0\nb | 1 2 1 0\ng | 1 2 1 1\nb | 1 3 1 1\na | 1 3 4 1\ng | 1 3 4 5",
+   "cap": "Column b counts the b letters so far, column a counts the pairs b, a, and so on."
+  },
+  {
+   "t": "p",
+   "x": "Look at the last row of letters: the final `g` adds the 4 ways to spell `ba` before it to the 1 way to spell `bag` that already existed, giving 5."
+  },
+  {
+   "t": "p",
+   "x": "Each cell reads only the row above, at columns `j` and `j - 1`. So one row is enough if you fill it **from right to left**: then `row[j - 1]` has not been overwritten yet and still belongs to the row above. This is the same trick as in the 0/1 knapsack, for the same reason: each letter of `s` may be used at most once in a way."
+  },
+  {
+   "t": "guess",
+   "code": "def count(s, t, backwards):\n    row = [1] + [0] * len(t)\n    for ch in s:\n        cols = range(1, len(t) + 1)\n        if backwards:\n            cols = reversed(cols)\n        for j in cols:\n            if ch == t[j - 1]:\n                row[j] += row[j - 1]\n    return row[-1]\n\nprint(count(\"aa\", \"aa\", True), count(\"aa\", \"aa\", False))",
+   "out": "1 3",
+   "why": "There is one way to pick `aa` from `aa`, so right to left is correct. Going left to right, `row[1]` is updated first and `row[2]` then reads the new value, so the same letter is used twice. The wrong count is 3."
+  },
+  {
+   "t": "note",
+   "k": "perf",
+   "x": "Counts can grow very fast. Python integers never overflow, but adding numbers with hundreds of digits is slower than adding small ones. Costs in this section count one addition as one step. When a problem asks for the answer **modulo** some number such as `1_000_000_007`, take `%` after every addition and the numbers stay small."
+  },
+  {
+   "t": "h",
+   "x": "Edit distance: three moves on the table"
+  },
+  {
+   "t": "p",
+   "x": "**Edit distance** is the smallest number of single-letter changes that turns `a` into `b`, where a change is an **insert**, a **delete** or a **replace**. Spell checkers use it to find words close to a typo."
+  },
+  {
+   "t": "p",
+   "x": "Let `d[i][j]` be the edit distance between the first `i` letters of `a` and the first `j` letters of `b`. If the last letters are equal, nothing needs doing to them: the answer is the diagonal value, with no extra cost. If they differ, the last change must be one of three:"
+  },
+  {
+   "t": "code",
+   "x": "d[i-1][j-1]      d[i-1][j]\n     \\               |\n  replace          delete\n a[i-1] by b[j-1]  a[i-1]\n       \\             |\n        v            v\nd[i][j-1] --insert b[j-1]--> d[i][j]",
+   "cap": "Each move costs 1. The cheapest of the three neighbours, plus 1, is the answer."
+  },
+  {
+   "t": "ul",
+   "x": [
+    "**Delete** the last letter of `a`. The first `i - 1` letters of `a` must then become all `j` letters of `b`: look **up**.",
+    "**Insert** the last letter of `b` at the end. The `i` letters of `a` only have to become the first `j - 1` letters of `b`: look **left**.",
+    "**Replace** the last letter of `a` by the last letter of `b`. Both are done: look at the **diagonal**."
+   ]
+  },
+  {
+   "t": "p",
+   "x": "The edges are not 0 this time. Turning `i` letters into nothing takes `i` deletes, and turning nothing into `j` letters takes `j` inserts."
+  },
+  {
+   "t": "code",
+   "x": "def edit_table(a, b):\n    n, m = len(a), len(b)\n    d = [[0] * (m + 1) for _ in range(n + 1)]\n    for i in range(n + 1):\n        d[i][0] = i                      # delete everything\n    for j in range(m + 1):\n        d[0][j] = j                      # insert everything\n    for i in range(1, n + 1):\n        for j in range(1, m + 1):\n            if a[i - 1] == b[j - 1]:\n                d[i][j] = d[i - 1][j - 1]\n            else:\n                d[i][j] = 1 + min(d[i - 1][j],      # delete\n                                  d[i][j - 1],      # insert\n                                  d[i - 1][j - 1])  # replace\n    return d\n\na, b = \"planet\", \"lament\"\nd = edit_table(a, b)\nprint(\"    . \" + \" \".join(b))\nfor letter, row in zip(\".\" + a, d):\n    print(letter, \"|\", \" \".join(map(str, row)))",
+   "out": "    . l a m e n t\n. | 0 1 2 3 4 5 6\np | 1 1 2 3 4 5 6\nl | 2 1 2 3 4 5 6\na | 3 2 1 2 3 4 5\nn | 4 3 2 2 3 3 4\ne | 5 4 3 3 2 3 4\nt | 6 5 4 4 3 3 3"
+  },
+  {
+   "t": "p",
+   "x": "The answer is 3: delete `p`, replace `n` by `m`, and insert `n` before the final `t`. You can see it on the table: the first column step from 0 to 1 is the delete, the two matches `l` and `a` keep the value at 1, the replace makes it 2, the match `e` keeps it at 2, the insert makes it 3, and the final match `t` keeps it at 3. With inserts and deletes only, the earlier table gave 4, since a replace there costs two steps."
+  },
+  {
+   "t": "note",
+   "k": "why",
+   "x": "Taking the free diagonal when the letters are equal is always at least as good as the other moves. Neighbouring cells differ by at most 1, so `1 + up` and `1 + left` can never be less than the diagonal value.",
+   "title": "Why equal letters need no min"
+  },
+  {
+   "t": "note",
+   "k": "ask",
+   "x": "\"Which table is this?\" is a common interview follow-up. Be ready to say what one cell means in a full sentence, name the base cases, and point to the three neighbours with the move each one stands for."
+  },
+  {
+   "t": "h",
+   "x": "Wildcards: a star is zero letters or one more"
+  },
+  {
+   "t": "p",
+   "x": "In **wildcard matching** a pattern `p` is compared with a whole string `s`. A letter matches itself, `?` matches any single letter, and `*` matches any run of letters, including an empty one. So `a*d` matches `ad` and `abcd`, but not `abc`."
+  },
+  {
+   "t": "p",
+   "x": "The trouble is that `*` could cover 0, 1, 2 or more letters. There is no need to loop over all of those. Let `ok[i][j]` say whether the first `i` letters of `s` match the first `j` characters of `p`. When the last pattern character is `*`, there are only two cases:"
+  },
+  {
+   "t": "ul",
+   "x": [
+    "The star covers **zero** letters. Then the pattern without it must match: `ok[i][j - 1]`.",
+    "The star covers **at least one** letter. Let it swallow the last letter of `s` and **keep the star**, since it may swallow more: `ok[i - 1][j]`."
+   ]
+  },
+  {
+   "t": "p",
+   "x": "For a letter or `?`, the last letter of `s` must fit and the rest must match: `ok[i - 1][j - 1]`. An empty string matches an empty pattern, and also a pattern made only of stars."
+  },
+  {
+   "t": "code",
+   "x": "def match_table(s, p):\n    n, m = len(s), len(p)\n    ok = [[False] * (m + 1) for _ in range(n + 1)]\n    ok[0][0] = True\n    for j in range(1, m + 1):\n        ok[0][j] = ok[0][j - 1] and p[j - 1] == \"*\"\n    for i in range(1, n + 1):\n        for j in range(1, m + 1):\n            if p[j - 1] == \"*\":\n                ok[i][j] = ok[i][j - 1] or ok[i - 1][j]\n            elif p[j - 1] in (\"?\", s[i - 1]):\n                ok[i][j] = ok[i - 1][j - 1]\n    return ok\n\ns, p = \"abcd\", \"a*d\"\nprint(\"    . \" + \" \".join(p))\nfor letter, row in zip(\".\" + s, match_table(s, p)):\n    print(letter, \"|\", \" \".join(\"T\" if x else \"-\" for x in row))",
+   "out": "    . a * d\n. | T - - -\na | - T T -\nb | - - T -\nc | - - T -\nd | - - T T",
+   "cap": "T marks a match. Once a star column becomes T it stays T all the way down."
+  },
+  {
+   "t": "p",
+   "x": "The cell in row `b` and column `*` is true because the cell above it is true: the star swallows the `b`. The last cell is true because `d` equals `d` and the diagonal cell (`abc` against `a*`) is true."
+  },
+  {
+   "t": "p",
+   "x": "**Going below one row.** Wildcards allow something most string tables do not: constant extra space. Walk both strings with two pointers and remember only the **most recent** star. When a mismatch happens, go back to that star, let it cover one more letter, and try again from there. If there is no star to go back to, the answer is false."
+  },
+  {
+   "t": "code",
+   "x": "def is_match(s, p):\n    i = j = 0\n    star, start = -1, 0      # last star, where its text began\n    while i < len(s):\n        if j < len(p) and p[j] == \"*\":\n            star, start = j, i       # cover nothing for now\n            j += 1\n        elif j < len(p) and p[j] in (\"?\", s[i]):\n            i, j = i + 1, j + 1\n        elif star >= 0:\n            start += 1               # star covers one more\n            print(\"mismatch at\", i, \"- star now covers\",\n                  s[:start])\n            i, j = start, star + 1\n        else:\n            return False\n    return all(ch == \"*\" for ch in p[j:])\n\nprint(is_match(\"abcbd\", \"*bd\"))",
+   "out": "mismatch at 0 - star now covers a\nmismatch at 2 - star now covers ab\nmismatch at 2 - star now covers abc\nTrue"
+  },
+  {
+   "t": "note",
+   "k": "why",
+   "x": "Why is it enough to remember only the last star? When we reach a second star, the part of the pattern between the two stars has been matched at the earliest possible place. Making the first star cover more would only push that part further right and leave less text for the rest. Anything gained that way can be gained by the second star covering more. So the older star never needs another look.",
+   "title": "Why the last star is enough"
+  },
+  {
+   "t": "h",
+   "x": "Cut positions: splitting one string into pieces"
+  },
+  {
+   "t": "p",
+   "x": "Some problems have one string and ask whether it can be **cut** into valid pieces. In **word break** every piece must be a word from a given list. A string of `n` letters has `n - 1` gaps, and each gap may be cut or not, so there are `2ⁿ⁻¹` ways to cut."
+  },
+  {
+   "t": "p",
+   "x": "The useful fact: once you know that the first `start` letters can be split, it does not matter **how**. So one index is enough as the state. Let `ok[end]` mean \"the first `end` letters can be split into words\". Then `ok[end]` is true if there is some `start` where `ok[start]` is true and the piece `s[start:end]` is a word. The empty prefix needs no words, so `ok[0]` is true."
+  },
+  {
+   "t": "code",
+   "x": "def split_points(s, words):\n    known = set(words)\n    ok = [True] + [False] * len(s)\n    for end in range(1, len(s) + 1):\n        for start in range(end):\n            if ok[start] and s[start:end] in known:\n                ok[end] = True\n                print(end, \"works:\", s[:start] or \"(empty)\",\n                      \"+\", s[start:end])\n                break\n    return ok\n\nprint(split_points(\"pineapple\", [\"pin\", \"pine\", \"apple\"])[-1])\nprint(split_points(\"cats\", [\"cat\", \"at\"])[-1])",
+   "out": "3 works: (empty) + pin\n4 works: (empty) + pine\n9 works: pine + apple\nTrue\n3 works: (empty) + cat\nFalse"
+  },
+  {
+   "t": "p",
+   "x": "**Cost, carefully.** There are about `n²/2` pairs of `start` and `end`, and `s[start:end]` copies up to `n` letters, so this version is `O(n³)`. No word is longer than `L`, the length of the longest word, so `start` never has to be more than `L` letters back. That gives `n·L` pieces of up to `L` letters each: `O(n·L²)`."
+  },
+  {
+   "t": "p",
+   "x": "The copying can go too. Put the words in a **trie**, a tree of letters in which words with the same beginning share a path. Here it is a dict of dicts, with a special `end` key where a word finishes. From each reachable `start`, walk forward through the string and down the trie at the same time, one letter per step. Each step is one dict lookup, nothing is copied, and the walk stops as soon as no word continues that way."
+  },
+  {
+   "t": "code",
+   "x": "def make_trie(words):\n    root = {}\n    for w in words:\n        node = root\n        for ch in w:\n            node = node.setdefault(ch, {})\n        node[\"end\"] = True\n    return root\n\ntrie = make_trie([\"pin\", \"pine\", \"pie\"])\nprint(trie)\n\nnode, s = trie, \"pineapple\"\nfor i, ch in enumerate(s):\n    if ch not in node:\n        print(\"no word goes on with\", ch)\n        break\n    node = node[ch]\n    if \"end\" in node:\n        print(\"word found:\", s[:i + 1])",
+   "out": "{'p': {'i': {'n': {'end': True, 'e': {'end': True}}, 'e': {'end': True}}}}\nword found: pin\nword found: pine\nno word goes on with a"
+  },
+  {
+   "t": "h",
+   "x": "Ranges: counting palindromic subsequences"
+  },
+  {
+   "t": "p",
+   "x": "The last pattern is the range state from the palindrome topic, used for counting. How many subsequences of `s` are palindromes, if we count by **positions**? In `aa` there are three: the first `a`, the second `a`, and both together. The empty subsequence is not counted."
+  },
+  {
+   "t": "p",
+   "x": "Let `f(i, j)` be the count inside the piece from `i` to `j`. Adding the counts for \"without the last letter\" and \"without the first letter\" covers every palindrome that does not use both ends. But palindromes that use **neither** end are counted in both, so subtract them once:"
+  },
+  {
+   "t": "code",
+   "x": "f(i, j-1)     everything that avoids s[j]\nf(i+1, j)     everything that avoids s[i]\nf(i+1, j-1)   avoids both, so it was counted twice\n\nends differ:  f(i, j) = f(i+1, j) + f(i, j-1) - f(i+1, j-1)\nends equal:   f(i, j) = f(i+1, j) + f(i, j-1) + 1",
+   "cap": "Adding overlapping groups and taking away the overlap is called inclusion-exclusion."
+  },
+  {
+   "t": "p",
+   "x": "Where does the `+ 1` come from? If the ends are equal there are also palindromes that use **both** ends. Each one is a palindrome from the inside wrapped in the two end letters, which gives `f(i + 1, j - 1)` of them, plus one more where the inside is empty. Adding `f(i + 1, j - 1) + 1` cancels the subtraction, and only `+ 1` is left."
+  },
+  {
+   "t": "code",
+   "x": "s = \"abca\"\nn = len(s)\nf = [[0] * n for _ in range(n)]\nfor i in range(n - 1, -1, -1):       # start index, from the end\n    f[i][i] = 1\n    for j in range(i + 1, n):\n        f[i][j] = f[i + 1][j] + f[i][j - 1]\n        if s[i] == s[j]:\n            f[i][j] += 1\n        else:\n            f[i][j] -= f[i + 1][j - 1]\nfor row in f:\n    print(row)",
+   "out": "[1, 2, 3, 7]\n[0, 1, 2, 3]\n[0, 0, 1, 2]\n[0, 0, 0, 1]",
+   "cap": "Row i, column j is the count for s[i] to s[j]. The answer is the top right cell."
+  },
+  {
+   "t": "p",
+   "x": "The 7 palindromes are the four single letters, `aa`, `aba` and `aca`. Below the diagonal the range is empty, so the count is 0, which is exactly what the case `j == i + 1` needs."
+  },
+  {
+   "t": "p",
+   "x": "**Filling order.** A range needs `f(i + 1, ...)`, which is the row **below**, and `f(i, j - 1)`, the cell to the left. So `i` runs from the end to the start, and `j` runs from left to right. There are about `n²/2` cells with fixed work each: `O(n²)` time and space. As row `i` only reads row `i + 1`, one rolling row with a saved diagonal brings space down to `O(n)`."
+  },
+  {
+   "t": "note",
+   "k": "gotcha",
+   "x": "Counting **distinct** palindromes (by text, not by position) is a different problem with a different rule. In `aa` the answers are 3 by position and 2 by text. Read the statement before choosing the formula."
+  },
+  {
+   "t": "h",
+   "x": "Choosing the state"
+  },
+  {
+   "t": "p",
+   "x": "Before writing any code, finish this sentence: \"one cell of my table holds ...\". This list covers the problems below:"
+  },
+  {
+   "t": "table",
+   "head": [
+    "The problem talks about",
+    "State",
+    "Cell reads"
+   ],
+   "rows": [
+    [
+     "two strings, letters in order",
+     "`(i, j)`: two prefixes",
+     "up, left, diagonal"
+    ],
+    [
+     "two strings, letters side by side",
+     "`(i, j)`: run ending here",
+     "diagonal, or reset to 0"
+    ],
+    [
+     "counting ways to spell a word",
+     "`(i, j)`: two prefixes",
+     "skip plus use"
+    ],
+    [
+     "a pattern with stars",
+     "`(i, j)`: text and pattern prefixes",
+     "zero or one more"
+    ],
+    [
+     "cutting one string into pieces",
+     "`end`: one prefix",
+     "every earlier cut"
+    ],
+    [
+     "palindromes in one string",
+     "`(i, j)`: a range, or LCS with the reverse",
+     "shorter ranges"
+    ]
+   ]
+  },
+  {
+   "t": "p",
+   "x": "In the problems below, all strings are made of lowercase English letters unless the statement says otherwise, and any string may be empty."
+  },
+  {
+   "t": "drill",
+   "lvl": "medium",
+   "title": "Longest common subsequence",
+   "tag": "two prefixes",
+   "stmt": "Write `lcs(a, b)` that returns the **length** of the longest common subsequence of the strings `a` and `b`. A subsequence keeps the order of the letters but may skip some. If nothing is shared, or a string is empty, return 0. Below, `n` is the length of `a` and `m` is the length of `b`.",
+   "ex": "a = \"planet\", b = \"lament\"  ->  4   (\"lant\")\na = \"abc\", b = \"abc\"  ->  3\na = \"abc\", b = \"xyz\"  ->  0",
+   "hint": "Compare only the last letters. What smaller question is left if they are equal, and which two if they are not?",
+   "approaches": [
+    {
+     "name": "Plain recursion",
+     "idea": "Let `best(i, j)` be the answer for the first `i` letters of `a` and the first `j` of `b`. If the last letters are equal, pair them. If not, at least one of them is unused, so try dropping each.",
+     "code": "def lcs(a, b):\n    def best(i, j):\n        if i == 0 or j == 0:\n            return 0\n        if a[i - 1] == b[j - 1]:\n            return 1 + best(i - 1, j - 1)\n        return max(best(i - 1, j), best(i, j - 1))\n\n    return best(len(a), len(b))",
+     "time": "O(2ⁿ⁺ᵐ)",
+     "space": "O(n + m)",
+     "why": "In the worst case no letters match, so every call makes two more. Each call removes one letter, so the recursion is at most `n + m` levels deep, and the number of calls is at most about `2ⁿ⁺ᵐ`. Only one path of calls is open at a time, so the stack uses `O(n + m)` space.",
+     "test": "assert lcs(\"planet\", \"lament\") == 4\nassert lcs(\"abc\", \"abc\") == 3\nassert lcs(\"abc\", \"xyz\") == 0\nassert lcs(\"\", \"\") == 0\nassert lcs(\"\", \"abc\") == 0\nassert lcs(\"abc\", \"\") == 0\nassert lcs(\"a\", \"aaa\") == 1\nassert lcs(\"abcba\", \"abcbcba\") == 5\nassert lcs(\"bd\", \"abcd\") == 2\nimport random\n\ndef _subs(s):\n    out = set()\n    for mask in range(1 << len(s)):\n        out.add(\"\".join(c for k, c in enumerate(s) if mask >> k & 1))\n    return out\n\ndef _word(rng, size, letters=\"abc\"):\n    return \"\".join(rng.choice(letters) for _ in range(rng.randint(0, size)))\n\n_rng = random.Random(1)\nfor _ in range(60):\n    _a, _b = _word(_rng, 7), _word(_rng, 7)\n    _want = max(len(x) for x in _subs(_a) & _subs(_b))\n    assert lcs(_a, _b) == _want"
+    },
+    {
+     "name": "Memoised recursion",
+     "idea": "The recursion asks the same `(i, j)` many times. Store each answer the first time.",
+     "code": "from functools import cache\n\ndef lcs(a, b):\n    @cache\n    def best(i, j):\n        if i == 0 or j == 0:\n            return 0\n        if a[i - 1] == b[j - 1]:\n            return 1 + best(i - 1, j - 1)\n        return max(best(i - 1, j), best(i, j - 1))\n\n    return best(len(a), len(b))",
+     "time": "O(n·m)",
+     "space": "O(n·m)",
+     "why": "There are `(n + 1)(m + 1)` different states and each is worked out once with a fixed amount of work. The cache holds one number per state, and the call stack adds `O(n + m)`. The logic has not changed, only the repeated work is gone. On strings of a thousand letters the recursion can be too deep for Python's default limit.",
+     "test": "assert lcs(\"planet\", \"lament\") == 4\nassert lcs(\"abc\", \"abc\") == 3\nassert lcs(\"abc\", \"xyz\") == 0\nassert lcs(\"\", \"\") == 0\nassert lcs(\"\", \"abc\") == 0\nassert lcs(\"abc\", \"\") == 0\nassert lcs(\"a\", \"aaa\") == 1\nassert lcs(\"abcba\", \"abcbcba\") == 5\nassert lcs(\"bd\", \"abcd\") == 2\nimport random\n\ndef _subs(s):\n    out = set()\n    for mask in range(1 << len(s)):\n        out.add(\"\".join(c for k, c in enumerate(s) if mask >> k & 1))\n    return out\n\ndef _word(rng, size, letters=\"abc\"):\n    return \"\".join(rng.choice(letters) for _ in range(rng.randint(0, size)))\n\n_rng = random.Random(1)\nfor _ in range(60):\n    _a, _b = _word(_rng, 7), _word(_rng, 7)\n    _want = max(len(x) for x in _subs(_a) & _subs(_b))\n    assert lcs(_a, _b) == _want"
+    },
+    {
+     "name": "Table",
+     "idea": "Fill the same states with loops, shortest prefixes first. Row 0 and column 0 are the empty prefixes and stay 0.",
+     "code": "def lcs(a, b):\n    n, m = len(a), len(b)\n    t = [[0] * (m + 1) for _ in range(n + 1)]\n    for i in range(1, n + 1):\n        for j in range(1, m + 1):\n            if a[i - 1] == b[j - 1]:\n                t[i][j] = t[i - 1][j - 1] + 1\n            else:\n                t[i][j] = max(t[i - 1][j], t[i][j - 1])\n    return t[n][m]",
+     "time": "O(n·m)",
+     "space": "O(n·m)",
+     "why": "Two nested loops visit `n·m` cells with fixed work in each. The grid has `(n + 1)(m + 1)` numbers. There is no recursion, so no depth limit. Keep this version when you also need the subsequence itself, because the walk back needs the full grid.",
+     "test": "assert lcs(\"planet\", \"lament\") == 4\nassert lcs(\"abc\", \"abc\") == 3\nassert lcs(\"abc\", \"xyz\") == 0\nassert lcs(\"\", \"\") == 0\nassert lcs(\"\", \"abc\") == 0\nassert lcs(\"abc\", \"\") == 0\nassert lcs(\"a\", \"aaa\") == 1\nassert lcs(\"abcba\", \"abcbcba\") == 5\nassert lcs(\"bd\", \"abcd\") == 2\nimport random\n\ndef _subs(s):\n    out = set()\n    for mask in range(1 << len(s)):\n        out.add(\"\".join(c for k, c in enumerate(s) if mask >> k & 1))\n    return out\n\ndef _word(rng, size, letters=\"abc\"):\n    return \"\".join(rng.choice(letters) for _ in range(rng.randint(0, size)))\n\n_rng = random.Random(1)\nfor _ in range(60):\n    _a, _b = _word(_rng, 7), _word(_rng, 7)\n    _want = max(len(x) for x in _subs(_a) & _subs(_b))\n    assert lcs(_a, _b) == _want"
+    },
+    {
+     "name": "Two rolling rows",
+     "idea": "A cell reads only its own row and the row above. Keep those two and throw the rest away.",
+     "code": "def lcs(a, b):\n    prev = [0] * (len(b) + 1)\n    for x in a:\n        cur = [0]\n        for j, y in enumerate(b, 1):\n            if x == y:\n                cur.append(prev[j - 1] + 1)\n            else:\n                cur.append(max(prev[j], cur[j - 1]))\n        prev = cur\n    return prev[-1]",
+     "time": "O(n·m)",
+     "space": "O(m)",
+     "why": "The same `n·m` cells are computed, so time is unchanged. Only two rows of `m + 1` numbers exist at any moment, so space drops from `O(n·m)` to `O(m)`. Swap the strings first if `b` is the longer one.",
+     "test": "assert lcs(\"planet\", \"lament\") == 4\nassert lcs(\"abc\", \"abc\") == 3\nassert lcs(\"abc\", \"xyz\") == 0\nassert lcs(\"\", \"\") == 0\nassert lcs(\"\", \"abc\") == 0\nassert lcs(\"abc\", \"\") == 0\nassert lcs(\"a\", \"aaa\") == 1\nassert lcs(\"abcba\", \"abcbcba\") == 5\nassert lcs(\"bd\", \"abcd\") == 2\nimport random\n\ndef _subs(s):\n    out = set()\n    for mask in range(1 << len(s)):\n        out.add(\"\".join(c for k, c in enumerate(s) if mask >> k & 1))\n    return out\n\ndef _word(rng, size, letters=\"abc\"):\n    return \"\".join(rng.choice(letters) for _ in range(rng.randint(0, size)))\n\n_rng = random.Random(1)\nfor _ in range(60):\n    _a, _b = _word(_rng, 7), _word(_rng, 7)\n    _want = max(len(x) for x in _subs(_a) & _subs(_b))\n    assert lcs(_a, _b) == _want"
+    }
+   ],
+   "takeaway": "For two sequences in order, let a cell stand for two prefixes: equal ends use the diagonal, different ends take the better of up and left.",
+   "bench": "def bench(n, m):\n    \"\"\"n: length of a, m: length of b\"\"\"\n    a, b = \"a\" * n, \"b\" * m\n    return lambda: lcs(a, b)"
+  },
+  {
+   "t": "drill",
+   "lvl": "medium",
+   "title": "Longest common substring",
+   "tag": "reset to zero",
+   "stmt": "Write `common_substring(a, b)` that returns the **length** of the longest string that appears in both `a` and `b` as a substring, that is, with its letters side by side. Return 0 if they share no letter or if one is empty. Below, `n` is the length of `a` and `m` is the length of `b`.",
+   "ex": "a = \"planet\", b = \"lament\"  ->  2   (\"la\")\na = \"abcde\", b = \"xbcdy\"  ->  3   (\"bcd\")\na = \"abc\", b = \"xyz\"  ->  0",
+   "hint": "Let a cell describe the common run that ends exactly at these two letters. What is it worth when the letters differ?",
+   "approaches": [
+    {
+     "name": "Every pair of starts",
+     "idea": "Pick a start in `a` and a start in `b`, then walk forward while the letters agree. Keep the longest walk.",
+     "code": "def common_substring(a, b):\n    best = 0\n    for i in range(len(a)):\n        for j in range(len(b)):\n            k = 0\n            while (i + k < len(a) and j + k < len(b)\n                   and a[i + k] == b[j + k]):\n                k += 1\n            best = max(best, k)\n    return best",
+     "time": "O(n·m·min(n, m))",
+     "space": "O(1)",
+     "why": "There are `n·m` pairs of starts, and a walk can be as long as the shorter string, for example when both strings are all `a`. Only a few counters are kept.",
+     "test": "assert common_substring(\"planet\", \"lament\") == 2\nassert common_substring(\"abcde\", \"xbcdy\") == 3\nassert common_substring(\"abc\", \"xyz\") == 0\nassert common_substring(\"\", \"abc\") == 0\nassert common_substring(\"abc\", \"\") == 0\nassert common_substring(\"aaaa\", \"aa\") == 2\nassert common_substring(\"abab\", \"baba\") == 3\nassert common_substring(\"abcxyz\", \"xyzabc\") == 3\nassert common_substring(\"axbxc\", \"abc\") == 1\nimport random\n\ndef _word(rng, size, letters=\"abc\"):\n    return \"\".join(rng.choice(letters) for _ in range(rng.randint(0, size)))\n\ndef _brute(a, b):\n    return max(j - i for i in range(len(a) + 1)\n               for j in range(i, len(a) + 1) if a[i:j] in b)\n\n_rng = random.Random(1)\nfor _ in range(120):\n    _a, _b = _word(_rng, 12), _word(_rng, 12)\n    assert common_substring(_a, _b) == _brute(_a, _b)"
+    },
+    {
+     "name": "Table of runs",
+     "idea": "The walks repeat work: the run starting one step later is almost the same run. Store the length of the run **ending** at each pair of letters. Equal letters extend the run on the diagonal, different letters leave 0.",
+     "code": "def common_substring(a, b):\n    n, m = len(a), len(b)\n    t = [[0] * (m + 1) for _ in range(n + 1)]\n    best = 0\n    for i in range(1, n + 1):\n        for j in range(1, m + 1):\n            if a[i - 1] == b[j - 1]:\n                t[i][j] = t[i - 1][j - 1] + 1\n                best = max(best, t[i][j])\n    return best",
+     "time": "O(n·m)",
+     "space": "O(n·m)",
+     "why": "Each of the `n·m` cells is filled with one comparison and one addition, so the inner walk is gone. The grid costs `O(n·m)` space.",
+     "test": "assert common_substring(\"planet\", \"lament\") == 2\nassert common_substring(\"abcde\", \"xbcdy\") == 3\nassert common_substring(\"abc\", \"xyz\") == 0\nassert common_substring(\"\", \"abc\") == 0\nassert common_substring(\"abc\", \"\") == 0\nassert common_substring(\"aaaa\", \"aa\") == 2\nassert common_substring(\"abab\", \"baba\") == 3\nassert common_substring(\"abcxyz\", \"xyzabc\") == 3\nassert common_substring(\"axbxc\", \"abc\") == 1\nimport random\n\ndef _word(rng, size, letters=\"abc\"):\n    return \"\".join(rng.choice(letters) for _ in range(rng.randint(0, size)))\n\ndef _brute(a, b):\n    return max(j - i for i in range(len(a) + 1)\n               for j in range(i, len(a) + 1) if a[i:j] in b)\n\n_rng = random.Random(1)\nfor _ in range(120):\n    _a, _b = _word(_rng, 12), _word(_rng, 12)\n    assert common_substring(_a, _b) == _brute(_a, _b)"
+    },
+    {
+     "name": "Two rolling rows",
+     "idea": "A cell reads only the diagonal cell in the row above, so one previous row is enough.",
+     "code": "def common_substring(a, b):\n    prev = [0] * (len(b) + 1)\n    best = 0\n    for x in a:\n        cur = [0] * (len(b) + 1)    # 0 is the reset\n        for j, y in enumerate(b, 1):\n            if x == y:\n                cur[j] = prev[j - 1] + 1\n                best = max(best, cur[j])\n        prev = cur\n    return best",
+     "time": "O(n·m)",
+     "space": "O(m)",
+     "why": "The same cells are computed, so time stays `O(n·m)`. Only two rows of `m + 1` numbers are alive at once, so space falls to `O(m)`. `best` has to be tracked along the way because old rows are gone by the end.",
+     "test": "assert common_substring(\"planet\", \"lament\") == 2\nassert common_substring(\"abcde\", \"xbcdy\") == 3\nassert common_substring(\"abc\", \"xyz\") == 0\nassert common_substring(\"\", \"abc\") == 0\nassert common_substring(\"abc\", \"\") == 0\nassert common_substring(\"aaaa\", \"aa\") == 2\nassert common_substring(\"abab\", \"baba\") == 3\nassert common_substring(\"abcxyz\", \"xyzabc\") == 3\nassert common_substring(\"axbxc\", \"abc\") == 1\nimport random\n\ndef _word(rng, size, letters=\"abc\"):\n    return \"\".join(rng.choice(letters) for _ in range(rng.randint(0, size)))\n\ndef _brute(a, b):\n    return max(j - i for i in range(len(a) + 1)\n               for j in range(i, len(a) + 1) if a[i:j] in b)\n\n_rng = random.Random(1)\nfor _ in range(120):\n    _a, _b = _word(_rng, 12), _word(_rng, 12)\n    assert common_substring(_a, _b) == _brute(_a, _b)"
+    }
+   ],
+   "takeaway": "When the piece must be unbroken, a cell means \"ending exactly here\", a mismatch resets it to 0, and the answer is the largest cell.",
+   "bench": "def bench(n, m):\n    \"\"\"n: length of a, m: length of b\"\"\"\n    a, b = \"a\" * n, \"a\" * m\n    return lambda: common_substring(a, b)"
+  },
+  {
+   "t": "drill",
+   "lvl": "medium",
+   "title": "Longest palindromic subsequence",
+   "tag": "palindrome dp",
+   "stmt": "Write `lps(s)` that returns the **length** of the longest subsequence of `s` that is a palindrome (reads the same forwards and backwards). A single letter is a palindrome. Return 0 for an empty string. Below, `n` is the length of `s`.",
+   "ex": "s = \"agbdba\"  ->  5   (\"abdba\")\ns = \"bbbab\"  ->  4   (\"bbbb\")\ns = \"abc\"  ->  1",
+   "hint": "A palindrome does not change when you reverse it. So which two strings is it a common subsequence of?",
+   "approaches": [
+    {
+     "name": "Plain recursion on both ends",
+     "idea": "Look at the first and last letter of the piece from `i` to `j`. If they are equal they wrap around the best answer inside. If not, drop one end or the other.",
+     "code": "def lps(s):\n    def best(i, j):\n        if i > j:\n            return 0\n        if i == j:\n            return 1\n        if s[i] == s[j]:\n            return 2 + best(i + 1, j - 1)\n        return max(best(i + 1, j), best(i, j - 1))\n\n    return best(0, len(s) - 1)",
+     "time": "O(2ⁿ)",
+     "space": "O(n)",
+     "why": "When the ends never match, each call makes two calls on a piece that is one letter shorter, so the calls double at each of up to `n` levels. The stack is at most `n` deep.",
+     "test": "assert lps(\"agbdba\") == 5\nassert lps(\"bbbab\") == 4\nassert lps(\"abc\") == 1\nassert lps(\"\") == 0\nassert lps(\"a\") == 1\nassert lps(\"aa\") == 2\nassert lps(\"level\") == 5\nassert lps(\"character\") == 5\nimport random\n\ndef _subs(s):\n    out = set()\n    for mask in range(1 << len(s)):\n        out.add(\"\".join(c for k, c in enumerate(s) if mask >> k & 1))\n    return out\n\ndef _word(rng, size, letters=\"abc\"):\n    return \"\".join(rng.choice(letters) for _ in range(rng.randint(0, size)))\n\n_rng = random.Random(1)\nfor _ in range(60):\n    _s = _word(_rng, 9)\n    assert lps(_s) == max(len(x) for x in _subs(_s) if x == x[::-1])"
+    },
+    {
+     "name": "Memoised ranges",
+     "idea": "There are only about `n²/2` different pieces `(i, j)`. Store the answer for each.",
+     "code": "from functools import cache\n\ndef lps(s):\n    @cache\n    def best(i, j):\n        if i > j:\n            return 0\n        if i == j:\n            return 1\n        if s[i] == s[j]:\n            return 2 + best(i + 1, j - 1)\n        return max(best(i + 1, j), best(i, j - 1))\n\n    return best(0, len(s) - 1)",
+     "time": "O(n²)",
+     "space": "O(n²)",
+     "why": "Each piece is solved once with fixed work, and there are `O(n²)` pieces. The cache stores one number for each, and the call stack adds `O(n)`.",
+     "test": "assert lps(\"agbdba\") == 5\nassert lps(\"bbbab\") == 4\nassert lps(\"abc\") == 1\nassert lps(\"\") == 0\nassert lps(\"a\") == 1\nassert lps(\"aa\") == 2\nassert lps(\"level\") == 5\nassert lps(\"character\") == 5\nimport random\n\ndef _subs(s):\n    out = set()\n    for mask in range(1 << len(s)):\n        out.add(\"\".join(c for k, c in enumerate(s) if mask >> k & 1))\n    return out\n\ndef _word(rng, size, letters=\"abc\"):\n    return \"\".join(rng.choice(letters) for _ in range(rng.randint(0, size)))\n\n_rng = random.Random(1)\nfor _ in range(60):\n    _s = _word(_rng, 9)\n    assert lps(_s) == max(len(x) for x in _subs(_s) if x == x[::-1])"
+    },
+    {
+     "name": "LCS with the reverse",
+     "idea": "Run the LCS of `s` and `s` reversed, using a single row and a saved diagonal.",
+     "code": "def lps(s):\n    r = s[::-1]\n    row = [0] * (len(s) + 1)\n    for x in s:\n        diag = 0\n        for j, y in enumerate(r, 1):\n            up = row[j]\n            if x == y:\n                row[j] = diag + 1\n            else:\n                row[j] = max(up, row[j - 1])\n            diag = up\n    return row[-1]",
+     "time": "O(n²)",
+     "space": "O(n)",
+     "why": "Both strings have `n` letters, so the loops visit `n²` cells. The reversed copy and one row are all that is stored, so space falls from `O(n²)` to `O(n)`.",
+     "test": "assert lps(\"agbdba\") == 5\nassert lps(\"bbbab\") == 4\nassert lps(\"abc\") == 1\nassert lps(\"\") == 0\nassert lps(\"a\") == 1\nassert lps(\"aa\") == 2\nassert lps(\"level\") == 5\nassert lps(\"character\") == 5\nimport random\n\ndef _subs(s):\n    out = set()\n    for mask in range(1 << len(s)):\n        out.add(\"\".join(c for k, c in enumerate(s) if mask >> k & 1))\n    return out\n\ndef _word(rng, size, letters=\"abc\"):\n    return \"\".join(rng.choice(letters) for _ in range(rng.randint(0, size)))\n\n_rng = random.Random(1)\nfor _ in range(60):\n    _s = _word(_rng, 9)\n    assert lps(_s) == max(len(x) for x in _subs(_s) if x == x[::-1])"
+    }
+   ],
+   "takeaway": "Longest palindromic subsequence is the LCS of a string and its reverse. Recognising a known problem saves writing a new one.",
+   "bench": "def bench(n):\n    \"\"\"n: length of s\"\"\"\n    s = \"\".join(chr(0x4E00 + i) for i in range(n))  # no repeats\n    return lambda: lps(s)"
+  },
+  {
+   "t": "drill",
+   "lvl": "medium",
+   "title": "Minimum insertions to make a string a palindrome",
+   "tag": "palindrome dp",
+   "stmt": "Write `min_insertions(s)` that returns the smallest number of letters you must insert, at any positions, to turn `s` into a palindrome. An empty string is already a palindrome, so return 0. Below, `n` is the length of `s`.",
+   "ex": "s = \"abcaa\"  ->  2\ns = \"level\"  ->  0\ns = \"abc\"  ->  2   (\"abcba\")",
+   "hint": "Some letters already have a partner on the other side. Which letters need a new one, and how can you make that group as small as possible?",
+   "approaches": [
+    {
+     "name": "Plain recursion on both ends",
+     "idea": "If the two end letters match, they are fine: solve the inside for free. If not, one of them needs a partner inserted on the far side. That costs 1 and removes that letter from the problem. Try both.",
+     "code": "def min_insertions(s):\n    def cost(i, j):\n        if i >= j:\n            return 0\n        if s[i] == s[j]:\n            return cost(i + 1, j - 1)\n        return 1 + min(cost(i + 1, j), cost(i, j - 1))\n\n    return cost(0, len(s) - 1)",
+     "time": "O(2ⁿ)",
+     "space": "O(n)",
+     "why": "With no matching ends every call makes two calls on a piece one letter shorter, so the calls double at each level. The stack holds at most `n` calls.",
+     "test": "assert min_insertions(\"abcaa\") == 2\nassert min_insertions(\"level\") == 0\nassert min_insertions(\"abc\") == 2\nassert min_insertions(\"\") == 0\nassert min_insertions(\"a\") == 0\nassert min_insertions(\"ab\") == 1\nassert min_insertions(\"aab\") == 1\nassert min_insertions(\"abcd\") == 3\nimport random\n\ndef _word(rng, size, letters=\"abc\"):\n    return \"\".join(rng.choice(letters) for _ in range(rng.randint(0, size)))\n\ndef _reachable(s, limit):\n    # Breadth-first: insert one letter at a time.\n    level, steps = {s}, 0\n    while not any(x == x[::-1] for x in level):\n        level = {x[:i] + c + x[i:] for x in level\n                 for i in range(len(x) + 1) for c in set(s)}\n        steps += 1\n    return steps\n\n_rng = random.Random(1)\nfor _ in range(40):\n    _s = _word(_rng, 5)\n    assert min_insertions(_s) == _reachable(_s, 5)"
+    },
+    {
+     "name": "Memoised ranges",
+     "idea": "Same rule, but remember the cost of each piece `(i, j)`.",
+     "code": "from functools import cache\n\ndef min_insertions(s):\n    @cache\n    def cost(i, j):\n        if i >= j:\n            return 0\n        if s[i] == s[j]:\n            return cost(i + 1, j - 1)\n        return 1 + min(cost(i + 1, j), cost(i, j - 1))\n\n    return cost(0, len(s) - 1)",
+     "time": "O(n²)",
+     "space": "O(n²)",
+     "why": "There are `O(n²)` pieces, each solved once with fixed work. The cache keeps one number per piece, plus `O(n)` for the stack.",
+     "test": "assert min_insertions(\"abcaa\") == 2\nassert min_insertions(\"level\") == 0\nassert min_insertions(\"abc\") == 2\nassert min_insertions(\"\") == 0\nassert min_insertions(\"a\") == 0\nassert min_insertions(\"ab\") == 1\nassert min_insertions(\"aab\") == 1\nassert min_insertions(\"abcd\") == 3\nimport random\n\ndef _word(rng, size, letters=\"abc\"):\n    return \"\".join(rng.choice(letters) for _ in range(rng.randint(0, size)))\n\ndef _reachable(s, limit):\n    # Breadth-first: insert one letter at a time.\n    level, steps = {s}, 0\n    while not any(x == x[::-1] for x in level):\n        level = {x[:i] + c + x[i:] for x in level\n                 for i in range(len(x) + 1) for c in set(s)}\n        steps += 1\n    return steps\n\n_rng = random.Random(1)\nfor _ in range(40):\n    _s = _word(_rng, 5)\n    assert min_insertions(_s) == _reachable(_s, 5)"
+    },
+    {
+     "name": "Length minus the LPS",
+     "idea": "Keep the longest palindromic subsequence and give every other letter a mirrored partner. The LPS is the LCS of `s` and its reverse, which needs one row.",
+     "code": "def min_insertions(s):\n    row = [0] * (len(s) + 1)     # LCS of s and its reverse\n    for x in s:\n        diag = 0\n        for j, y in enumerate(reversed(s), 1):\n            up = row[j]\n            if x == y:\n                row[j] = diag + 1\n            else:\n                row[j] = max(up, row[j - 1])\n            diag = up\n    return len(s) - row[-1]",
+     "time": "O(n²)",
+     "space": "O(n)",
+     "why": "The LCS visits `n²` cells. `reversed(s)` reads the string backwards without copying it, so the single row of `n + 1` numbers is the only extra memory. That is the gain over storing every piece.",
+     "test": "assert min_insertions(\"abcaa\") == 2\nassert min_insertions(\"level\") == 0\nassert min_insertions(\"abc\") == 2\nassert min_insertions(\"\") == 0\nassert min_insertions(\"a\") == 0\nassert min_insertions(\"ab\") == 1\nassert min_insertions(\"aab\") == 1\nassert min_insertions(\"abcd\") == 3\nimport random\n\ndef _word(rng, size, letters=\"abc\"):\n    return \"\".join(rng.choice(letters) for _ in range(rng.randint(0, size)))\n\ndef _reachable(s, limit):\n    # Breadth-first: insert one letter at a time.\n    level, steps = {s}, 0\n    while not any(x == x[::-1] for x in level):\n        level = {x[:i] + c + x[i:] for x in level\n                 for i in range(len(x) + 1) for c in set(s)}\n        steps += 1\n    return steps\n\n_rng = random.Random(1)\nfor _ in range(40):\n    _s = _word(_rng, 5)\n    assert min_insertions(_s) == _reachable(_s, 5)"
+    }
+   ],
+   "takeaway": "\"Fewest changes\" often means \"keep the most\": here the answer is the length minus the longest palindromic subsequence.",
+   "bench": "def bench(n):\n    \"\"\"n: length of s\"\"\"\n    s = \"\".join(chr(0x4E00 + i) for i in range(n))  # no repeats\n    return lambda: min_insertions(s)"
+  },
+  {
+   "t": "drill",
+   "lvl": "medium",
+   "title": "Minimum insertions or deletions to convert string A to B",
+   "tag": "lcs formula",
+   "stmt": "Write `min_steps(a, b)` that returns the smallest number of steps needed to turn the string `a` into the string `b`, where one step **deletes one letter** or **inserts one letter** at any position. There is no replace step. Either string may be empty. Below, `n` is the length of `a` and `m` is the length of `b`.",
+   "ex": "a = \"planet\", b = \"lament\"  ->  4   (delete 2, insert 2)\na = \"heap\", b = \"pea\"  ->  3   (delete 2, insert 1)\na = \"abc\", b = \"abc\"  ->  0",
+   "hint": "The letters you never touch stay in the same order in both strings. What do they form?",
+   "approaches": [
+    {
+     "name": "Plain recursion",
+     "idea": "Look at the last letters. If they are equal, leave them alone. If not, either delete the last letter of `a`, or insert the last letter of `b`. Each costs 1.",
+     "code": "def min_steps(a, b):\n    def steps(i, j):\n        if i == 0 or j == 0:\n            return i + j       # insert or delete the rest\n        if a[i - 1] == b[j - 1]:\n            return steps(i - 1, j - 1)\n        return 1 + min(steps(i - 1, j), steps(i, j - 1))\n\n    return steps(len(a), len(b))",
+     "time": "O(2ⁿ⁺ᵐ)",
+     "space": "O(n + m)",
+     "why": "Without matches each call makes two, and each call removes one letter, so there are at most about `2ⁿ⁺ᵐ` calls. The stack is at most `n + m` deep.",
+     "test": "assert min_steps(\"planet\", \"lament\") == 4\nassert min_steps(\"heap\", \"pea\") == 3\nassert min_steps(\"abc\", \"abc\") == 0\nassert min_steps(\"\", \"\") == 0\nassert min_steps(\"\", \"abc\") == 3\nassert min_steps(\"abc\", \"\") == 3\nassert min_steps(\"ab\", \"ba\") == 2\nassert min_steps(\"abc\", \"xyz\") == 6\nimport random\n\ndef _subs(s):\n    out = set()\n    for mask in range(1 << len(s)):\n        out.add(\"\".join(c for k, c in enumerate(s) if mask >> k & 1))\n    return out\n\ndef _word(rng, size, letters=\"abc\"):\n    return \"\".join(rng.choice(letters) for _ in range(rng.randint(0, size)))\n\n_rng = random.Random(1)\nfor _ in range(60):\n    _a, _b = _word(_rng, 6), _word(_rng, 6)\n    _keep = max(len(x) for x in _subs(_a) & _subs(_b))\n    assert min_steps(_a, _b) == len(_a) + len(_b) - 2 * _keep"
+    },
+    {
+     "name": "Table of steps",
+     "idea": "Fill the same rule into a grid. The edges cost `i` deletes or `j` inserts.",
+     "code": "def min_steps(a, b):\n    n, m = len(a), len(b)\n    d = [[i + j for j in range(m + 1)]\n         for i in range(n + 1)]      # edges are right already\n    for i in range(1, n + 1):\n        for j in range(1, m + 1):\n            if a[i - 1] == b[j - 1]:\n                d[i][j] = d[i - 1][j - 1]\n            else:\n                d[i][j] = 1 + min(d[i - 1][j], d[i][j - 1])\n    return d[n][m]",
+     "time": "O(n·m)",
+     "space": "O(n·m)",
+     "why": "Each of the `n·m` states is computed once with fixed work instead of being asked again and again. The grid stores them all.",
+     "test": "assert min_steps(\"planet\", \"lament\") == 4\nassert min_steps(\"heap\", \"pea\") == 3\nassert min_steps(\"abc\", \"abc\") == 0\nassert min_steps(\"\", \"\") == 0\nassert min_steps(\"\", \"abc\") == 3\nassert min_steps(\"abc\", \"\") == 3\nassert min_steps(\"ab\", \"ba\") == 2\nassert min_steps(\"abc\", \"xyz\") == 6\nimport random\n\ndef _subs(s):\n    out = set()\n    for mask in range(1 << len(s)):\n        out.add(\"\".join(c for k, c in enumerate(s) if mask >> k & 1))\n    return out\n\ndef _word(rng, size, letters=\"abc\"):\n    return \"\".join(rng.choice(letters) for _ in range(rng.randint(0, size)))\n\n_rng = random.Random(1)\nfor _ in range(60):\n    _a, _b = _word(_rng, 6), _word(_rng, 6)\n    _keep = max(len(x) for x in _subs(_a) & _subs(_b))\n    assert min_steps(_a, _b) == len(_a) + len(_b) - 2 * _keep"
+    },
+    {
+     "name": "LCS in one row",
+     "idea": "The untouched letters form a common subsequence, so keep the longest one. Everything else in `a` is deleted and everything else in `b` is inserted.",
+     "code": "def min_steps(a, b):\n    row = [0] * (len(b) + 1)\n    for x in a:\n        diag = 0\n        for j, y in enumerate(b, 1):\n            up = row[j]\n            if x == y:\n                row[j] = diag + 1\n            else:\n                row[j] = max(up, row[j - 1])\n            diag = up\n    return len(a) + len(b) - 2 * row[-1]",
+     "time": "O(n·m)",
+     "space": "O(m)",
+     "why": "The LCS visits `n·m` cells, so time matches the table. One row of `m + 1` numbers replaces the grid. `n - LCS` deletions plus `m - LCS` insertions give the formula, and you can report the two parts separately if asked.",
+     "test": "assert min_steps(\"planet\", \"lament\") == 4\nassert min_steps(\"heap\", \"pea\") == 3\nassert min_steps(\"abc\", \"abc\") == 0\nassert min_steps(\"\", \"\") == 0\nassert min_steps(\"\", \"abc\") == 3\nassert min_steps(\"abc\", \"\") == 3\nassert min_steps(\"ab\", \"ba\") == 2\nassert min_steps(\"abc\", \"xyz\") == 6\nimport random\n\ndef _subs(s):\n    out = set()\n    for mask in range(1 << len(s)):\n        out.add(\"\".join(c for k, c in enumerate(s) if mask >> k & 1))\n    return out\n\ndef _word(rng, size, letters=\"abc\"):\n    return \"\".join(rng.choice(letters) for _ in range(rng.randint(0, size)))\n\n_rng = random.Random(1)\nfor _ in range(60):\n    _a, _b = _word(_rng, 6), _word(_rng, 6)\n    _keep = max(len(x) for x in _subs(_a) & _subs(_b))\n    assert min_steps(_a, _b) == len(_a) + len(_b) - 2 * _keep"
+    }
+   ],
+   "takeaway": "With inserts and deletes only, the answer is `n + m - 2 · LCS`: delete what `a` has extra, insert what `b` has extra.",
+   "bench": "def bench(n, m):\n    \"\"\"n: length of a, m: length of b\"\"\"\n    a, b = \"a\" * n, \"b\" * m\n    return lambda: min_steps(a, b)"
+  },
+  {
+   "t": "drill",
+   "lvl": "hard",
+   "title": "Shortest common supersequence",
+   "tag": "walk back",
+   "stmt": "Write `supersequence(a, b)` that returns a **shortest** string that contains both `a` and `b` as subsequences. Several strings can be equally short: return any one of them. The tests check that both strings are subsequences of your result and that its length is the smallest possible. Either string may be empty. Below, `n` is the length of `a` and `m` is the length of `b`.",
+   "ex": "a = \"abac\", b = \"cab\"  ->  \"cabac\"\na = \"ab\", b = \"ab\"  ->  \"ab\"\na = \"ab\", b = \"cd\"  ->  any valid string of length 4, such as \"abcd\"",
+   "hint": "Letters in the LCS can serve both strings at once. Walk back through the LCS table and write down every letter you pass, shared ones once.",
+   "approaches": [
+    {
+     "name": "Plain recursion building strings",
+     "idea": "The result starts with the first letter of `a` or of `b`. If those are equal, write it once and move on in both. If not, try each as the first letter and keep the shorter result.",
+     "code": "def supersequence(a, b):\n    def build(i, j):\n        if i == len(a):\n            return b[j:]\n        if j == len(b):\n            return a[i:]\n        if a[i] == b[j]:\n            return a[i] + build(i + 1, j + 1)\n        x = a[i] + build(i + 1, j)\n        y = b[j] + build(i, j + 1)\n        return x if len(x) <= len(y) else y\n\n    return build(0, 0)",
+     "time": "O(2ⁿ⁺ᵐ)",
+     "space": "O((n + m)²)",
+     "why": "Without matches every call makes two. Copying strings costs more near the top, where there are few calls, and little near the bottom, where there are many, so the copying does not raise the bound above `2ⁿ⁺ᵐ`. The stack is up to `n + m` deep and each waiting call may hold a string of up to `n + m` letters.",
+     "test": "assert len(supersequence(\"abac\", \"cab\")) == 5\nassert supersequence(\"ab\", \"ab\") == \"ab\"\nassert len(supersequence(\"ab\", \"cd\")) == 4\nassert supersequence(\"\", \"\") == \"\"\nassert supersequence(\"\", \"abc\") == \"abc\"\nassert supersequence(\"abc\", \"\") == \"abc\"\nassert supersequence(\"ace\", \"abcde\") == \"abcde\"\nassert supersequence(\"aaa\", \"aa\") == \"aaa\"\nimport random\n\ndef _subs(s):\n    out = set()\n    for mask in range(1 << len(s)):\n        out.add(\"\".join(c for k, c in enumerate(s) if mask >> k & 1))\n    return out\n\ndef _word(rng, size, letters=\"abc\"):\n    return \"\".join(rng.choice(letters) for _ in range(rng.randint(0, size)))\n\ndef _inside(small, big):\n    it = iter(big)\n    return all(ch in it for ch in small)\n\n_rng = random.Random(1)\nfor _ in range(80):\n    _a, _b = _word(_rng, 6), _word(_rng, 6)\n    _s = supersequence(_a, _b)\n    _shared = max(len(x) for x in _subs(_a) & _subs(_b))\n    assert _inside(_a, _s) and _inside(_b, _s), (_a, _b, _s)\n    assert len(_s) == len(_a) + len(_b) - _shared, (_a, _b, _s)"
+    },
+    {
+     "name": "Table of shortest strings",
+     "idea": "Store the shortest supersequence itself for every pair of prefixes, and build each from a neighbour by adding one letter. Two rows of strings are enough.",
+     "code": "def supersequence(a, b):\n    prev = [b[:j] for j in range(len(b) + 1)]\n    for i, x in enumerate(a, 1):\n        cur = [a[:i]]\n        for j, y in enumerate(b, 1):\n            if x == y:\n                cur.append(prev[j - 1] + x)\n            elif len(prev[j]) <= len(cur[j - 1]):\n                cur.append(prev[j] + x)\n            else:\n                cur.append(cur[j - 1] + y)\n        prev = cur\n    return prev[-1]",
+     "time": "O(n·m·(n + m))",
+     "space": "O(m·(n + m))",
+     "why": "There are `n·m` cells, but each one copies a string of up to `n + m` letters. Two rows of `m + 1` such strings are kept. This is no longer exponential, but the copying adds a factor of `n + m`.",
+     "test": "assert len(supersequence(\"abac\", \"cab\")) == 5\nassert supersequence(\"ab\", \"ab\") == \"ab\"\nassert len(supersequence(\"ab\", \"cd\")) == 4\nassert supersequence(\"\", \"\") == \"\"\nassert supersequence(\"\", \"abc\") == \"abc\"\nassert supersequence(\"abc\", \"\") == \"abc\"\nassert supersequence(\"ace\", \"abcde\") == \"abcde\"\nassert supersequence(\"aaa\", \"aa\") == \"aaa\"\nimport random\n\ndef _subs(s):\n    out = set()\n    for mask in range(1 << len(s)):\n        out.add(\"\".join(c for k, c in enumerate(s) if mask >> k & 1))\n    return out\n\ndef _word(rng, size, letters=\"abc\"):\n    return \"\".join(rng.choice(letters) for _ in range(rng.randint(0, size)))\n\ndef _inside(small, big):\n    it = iter(big)\n    return all(ch in it for ch in small)\n\n_rng = random.Random(1)\nfor _ in range(80):\n    _a, _b = _word(_rng, 6), _word(_rng, 6)\n    _s = supersequence(_a, _b)\n    _shared = max(len(x) for x in _subs(_a) & _subs(_b))\n    assert _inside(_a, _s) and _inside(_b, _s), (_a, _b, _s)\n    assert len(_s) == len(_a) + len(_b) - _shared, (_a, _b, _s)"
+    },
+    {
+     "name": "LCS table and walk back",
+     "idea": "Store only lengths. Then walk back from the bottom right corner. A match is written once, a step up writes a letter of `a`, a step left writes a letter of `b`. Add whatever remains at the edge.",
+     "code": "def supersequence(a, b):\n    n, m = len(a), len(b)\n    t = [[0] * (m + 1) for _ in range(n + 1)]\n    for i in range(1, n + 1):\n        for j in range(1, m + 1):\n            if a[i - 1] == b[j - 1]:\n                t[i][j] = t[i - 1][j - 1] + 1\n            else:\n                t[i][j] = max(t[i - 1][j], t[i][j - 1])\n    out, i, j = [], n, m\n    while i > 0 and j > 0:\n        if a[i - 1] == b[j - 1]:\n            out.append(a[i - 1])     # shared letter\n            i, j = i - 1, j - 1\n        elif t[i - 1][j] >= t[i][j - 1]:\n            out.append(a[i - 1])\n            i -= 1\n        else:\n            out.append(b[j - 1])\n            j -= 1\n    rest = a[:i] or b[:j]        # at most one is left\n    return rest + \"\".join(reversed(out))",
+     "time": "O(n·m)",
+     "space": "O(n·m)",
+     "why": "Filling the grid is `n·m` fixed-cost steps. The walk takes at most `n + m` steps and the string is joined once at the end, so no repeated copying. The grid of numbers is the main memory cost. It cannot be rolled into one row here, because the walk needs all of it.",
+     "test": "assert len(supersequence(\"abac\", \"cab\")) == 5\nassert supersequence(\"ab\", \"ab\") == \"ab\"\nassert len(supersequence(\"ab\", \"cd\")) == 4\nassert supersequence(\"\", \"\") == \"\"\nassert supersequence(\"\", \"abc\") == \"abc\"\nassert supersequence(\"abc\", \"\") == \"abc\"\nassert supersequence(\"ace\", \"abcde\") == \"abcde\"\nassert supersequence(\"aaa\", \"aa\") == \"aaa\"\nimport random\n\ndef _subs(s):\n    out = set()\n    for mask in range(1 << len(s)):\n        out.add(\"\".join(c for k, c in enumerate(s) if mask >> k & 1))\n    return out\n\ndef _word(rng, size, letters=\"abc\"):\n    return \"\".join(rng.choice(letters) for _ in range(rng.randint(0, size)))\n\ndef _inside(small, big):\n    it = iter(big)\n    return all(ch in it for ch in small)\n\n_rng = random.Random(1)\nfor _ in range(80):\n    _a, _b = _word(_rng, 6), _word(_rng, 6)\n    _s = supersequence(_a, _b)\n    _shared = max(len(x) for x in _subs(_a) & _subs(_b))\n    assert _inside(_a, _s) and _inside(_b, _s), (_a, _b, _s)\n    assert len(_s) == len(_a) + len(_b) - _shared, (_a, _b, _s)"
+    }
+   ],
+   "takeaway": "A DP table records decisions as well as values: walk from the answer back to the start and each step tells you what to write.",
+   "bench": "def bench(n, m):\n    \"\"\"n: length of a, m: length of b\"\"\"\n    a, b = \"a\" * n, \"b\" * m\n    return lambda: supersequence(a, b)"
+  },
+  {
+   "t": "drill",
+   "lvl": "medium",
+   "title": "Distinct subsequences",
+   "tag": "counting",
+   "stmt": "Write `count_ways(s, t)` that returns in how many ways you can choose positions in `s`, from left to right, so that the chosen letters spell `t` exactly. Choices that use different positions are different, even if the letters look the same. If `t` is empty the answer is 1 (choose nothing). If `t` cannot be formed the answer is 0. Return the exact number. Below, `n` is the length of `s` and `m` is the length of `t`.",
+   "ex": "s = \"babgbag\", t = \"bag\"  ->  5\ns = \"rabbbit\", t = \"rabbit\"  ->  3\ns = \"abc\", t = \"d\"  ->  0",
+   "hint": "Take one letter of `s` at a time. You may always skip it. When may you also use it? Add the two counts.",
+   "approaches": [
+    {
+     "name": "Plain recursion",
+     "idea": "Walk through `s` from the left. At each letter, count the ways that skip it, and if it equals the next needed letter of `t`, add the ways that use it.",
+     "code": "def count_ways(s, t):\n    def ways(i, j):\n        if j == len(t):\n            return 1         # all of t is spelled\n        if i == len(s):\n            return 0         # letters ran out\n        total = ways(i + 1, j)\n        if s[i] == t[j]:\n            total += ways(i + 1, j + 1)\n        return total\n\n    return ways(0, 0)",
+     "time": "O(2ⁿ)",
+     "space": "O(n)",
+     "why": "Each letter of `s` can cause two calls (skip and use), and every call moves one letter forward in `s`, so there are up to about `2ⁿ` calls. The stack is at most `n + 1` deep.",
+     "test": "assert count_ways(\"babgbag\", \"bag\") == 5\nassert count_ways(\"rabbbit\", \"rabbit\") == 3\nassert count_ways(\"abc\", \"d\") == 0\nassert count_ways(\"\", \"\") == 1\nassert count_ways(\"abc\", \"\") == 1\nassert count_ways(\"\", \"a\") == 0\nassert count_ways(\"ab\", \"abc\") == 0\nassert count_ways(\"aaaa\", \"aa\") == 6\nassert count_ways(\"aaaaaaaaaaaa\", \"aaaaaa\") == 924\nimport random\nfrom itertools import combinations\n\ndef _word(rng, size, letters=\"abc\"):\n    return \"\".join(rng.choice(letters) for _ in range(rng.randint(0, size)))\n\ndef _brute(s, t):\n    return sum(\"\".join(c) == t for c in combinations(s, len(t)))\n\n_rng = random.Random(1)\nfor _ in range(120):\n    _s, _t = _word(_rng, 9, \"ab\"), _word(_rng, 4, \"ab\")\n    assert count_ways(_s, _t) == _brute(_s, _t)"
+    },
+    {
+     "name": "Memoised recursion",
+     "idea": "The count depends only on `(i, j)`: where we are in `s` and how much of `t` is done. Cache it.",
+     "code": "from functools import cache\n\ndef count_ways(s, t):\n    @cache\n    def ways(i, j):\n        if j == len(t):\n            return 1\n        if i == len(s):\n            return 0\n        total = ways(i + 1, j)\n        if s[i] == t[j]:\n            total += ways(i + 1, j + 1)\n        return total\n\n    return ways(0, 0)",
+     "time": "O(n·m)",
+     "space": "O(n·m)",
+     "why": "There are `(n + 1)(m + 1)` states and each does one comparison and at most one addition. The cache keeps all of them, and the stack adds `O(n)`.",
+     "test": "assert count_ways(\"babgbag\", \"bag\") == 5\nassert count_ways(\"rabbbit\", \"rabbit\") == 3\nassert count_ways(\"abc\", \"d\") == 0\nassert count_ways(\"\", \"\") == 1\nassert count_ways(\"abc\", \"\") == 1\nassert count_ways(\"\", \"a\") == 0\nassert count_ways(\"ab\", \"abc\") == 0\nassert count_ways(\"aaaa\", \"aa\") == 6\nassert count_ways(\"aaaaaaaaaaaa\", \"aaaaaa\") == 924\nimport random\nfrom itertools import combinations\n\ndef _word(rng, size, letters=\"abc\"):\n    return \"\".join(rng.choice(letters) for _ in range(rng.randint(0, size)))\n\ndef _brute(s, t):\n    return sum(\"\".join(c) == t for c in combinations(s, len(t)))\n\n_rng = random.Random(1)\nfor _ in range(120):\n    _s, _t = _word(_rng, 9, \"ab\"), _word(_rng, 4, \"ab\")\n    assert count_ways(_s, _t) == _brute(_s, _t)"
+    },
+    {
+     "name": "One row, right to left",
+     "idea": "Let `row[j]` be the number of ways to spell the first `j` letters of `t` with the letters of `s` seen so far. Each new letter of `s` adds `row[j - 1]` to `row[j]` wherever it equals `t[j - 1]`. Go from right to left so that a letter is not used twice.",
+     "code": "def count_ways(s, t):\n    row = [1] + [0] * len(t)     # one way to spell nothing\n    for ch in s:\n        for j in range(len(t), 0, -1):\n            if t[j - 1] == ch:\n                row[j] += row[j - 1]\n    return row[-1]",
+     "time": "O(n·m)",
+     "space": "O(m)",
+     "why": "For each of the `n` letters of `s` the loop passes over the `m` letters of `t`. Skipping a letter needs no work, because `row[j]` simply keeps its old value. One row of `m + 1` counts replaces the full set of states. Each addition is counted as one step, although very large counts take longer to add.",
+     "test": "assert count_ways(\"babgbag\", \"bag\") == 5\nassert count_ways(\"rabbbit\", \"rabbit\") == 3\nassert count_ways(\"abc\", \"d\") == 0\nassert count_ways(\"\", \"\") == 1\nassert count_ways(\"abc\", \"\") == 1\nassert count_ways(\"\", \"a\") == 0\nassert count_ways(\"ab\", \"abc\") == 0\nassert count_ways(\"aaaa\", \"aa\") == 6\nassert count_ways(\"aaaaaaaaaaaa\", \"aaaaaa\") == 924\nimport random\nfrom itertools import combinations\n\ndef _word(rng, size, letters=\"abc\"):\n    return \"\".join(rng.choice(letters) for _ in range(rng.randint(0, size)))\n\ndef _brute(s, t):\n    return sum(\"\".join(c) == t for c in combinations(s, len(t)))\n\n_rng = random.Random(1)\nfor _ in range(120):\n    _s, _t = _word(_rng, 9, \"ab\"), _word(_rng, 4, \"ab\")\n    assert count_ways(_s, _t) == _brute(_s, _t)"
+    }
+   ],
+   "takeaway": "For counting, replace max with plus, and make sure the choices you add cannot overlap.",
+   "bench": "def bench(n, m):\n    \"\"\"n: length of s, m: length of t\"\"\"\n    if m > n: return None\n    s, t = \"a\" * n, \"a\" * (m - 1) + \"b\"\n    return lambda: count_ways(s, t)"
+  },
+  {
+   "t": "drill",
+   "lvl": "hard",
+   "title": "Edit distance",
+   "tag": "three moves",
+   "stmt": "Write `edit_distance(a, b)` that returns the smallest number of operations that turn the string `a` into the string `b`. One operation **inserts** a letter, **deletes** a letter or **replaces** a letter by another, at any position. Either string may be empty. Below, `n` is the length of `a` and `m` is the length of `b`.",
+   "ex": "a = \"planet\", b = \"lament\"  ->  3\na = \"horse\", b = \"ros\"  ->  3\na = \"\", b = \"abc\"  ->  3",
+   "hint": "Compare the last letters. If they differ, the final operation is one of three, and each leaves a smaller pair of prefixes.",
+   "approaches": [
+    {
+     "name": "Plain recursion",
+     "idea": "If the last letters are equal, move on for free. Otherwise try all three operations on the last letter and keep the cheapest, plus 1.",
+     "code": "def edit_distance(a, b):\n    def cost(i, j):\n        if i == 0 or j == 0:\n            return i + j         # insert or delete the rest\n        if a[i - 1] == b[j - 1]:\n            return cost(i - 1, j - 1)\n        return 1 + min(cost(i - 1, j),        # delete\n                       cost(i, j - 1),        # insert\n                       cost(i - 1, j - 1))    # replace\n\n    return cost(len(a), len(b))",
+     "time": "O(3ⁿ⁺ᵐ)",
+     "space": "O(n + m)",
+     "why": "Each call can make three more, and each removes at least one letter, so there are at most `n + m` levels and at most about `3ⁿ⁺ᵐ` calls. This is an upper bound, since a replace removes two letters at once. The stack is at most `n + m` deep.",
+     "test": "assert edit_distance(\"planet\", \"lament\") == 3\nassert edit_distance(\"horse\", \"ros\") == 3\nassert edit_distance(\"\", \"abc\") == 3\nassert edit_distance(\"\", \"\") == 0\nassert edit_distance(\"abc\", \"\") == 3\nassert edit_distance(\"abc\", \"abc\") == 0\nassert edit_distance(\"a\", \"b\") == 1\nassert edit_distance(\"ab\", \"ba\") == 2\nassert edit_distance(\"sunday\", \"saturday\") == 3\nimport random\n\ndef _word(rng, size, letters=\"abc\"):\n    return \"\".join(rng.choice(letters) for _ in range(rng.randint(0, size)))\n\ndef _bfs(a, b):\n    # Shortest path over real strings, one operation at a time.\n    size = max(len(a), len(b))\n    seen, level, steps = {a}, [a], 0\n    while b not in seen:\n        nxt = []\n        for x in level:\n            near = [x[:i] + x[i + 1:] for i in range(len(x))]\n            for c in \"ab\":\n                near += [x[:i] + c + x[i + 1:] for i in range(len(x))]\n                if len(x) < size:\n                    near += [x[:i] + c + x[i:] for i in range(len(x) + 1)]\n            for y in near:\n                if y not in seen:\n                    seen.add(y)\n                    nxt.append(y)\n        level, steps = nxt, steps + 1\n    return steps\n\n_rng = random.Random(1)\nfor _ in range(80):\n    _a, _b = _word(_rng, 5, \"ab\"), _word(_rng, 5, \"ab\")\n    assert edit_distance(_a, _b) == _bfs(_a, _b)"
+    },
+    {
+     "name": "Table",
+     "idea": "There are only `(n + 1)(m + 1)` pairs of prefixes. Fill them row by row, with the edges set to the number of deletes or inserts.",
+     "code": "def edit_distance(a, b):\n    n, m = len(a), len(b)\n    d = [[i + j for j in range(m + 1)]\n         for i in range(n + 1)]      # edges are right already\n    for i in range(1, n + 1):\n        for j in range(1, m + 1):\n            if a[i - 1] == b[j - 1]:\n                d[i][j] = d[i - 1][j - 1]\n            else:\n                d[i][j] = 1 + min(d[i - 1][j],\n                                  d[i][j - 1],\n                                  d[i - 1][j - 1])\n    return d[n][m]",
+     "time": "O(n·m)",
+     "space": "O(n·m)",
+     "why": "Every cell is computed once from three finished neighbours, so the work is `n·m` fixed-cost steps. The whole grid is stored. Keep it if you must also list the operations, by walking back.",
+     "test": "assert edit_distance(\"planet\", \"lament\") == 3\nassert edit_distance(\"horse\", \"ros\") == 3\nassert edit_distance(\"\", \"abc\") == 3\nassert edit_distance(\"\", \"\") == 0\nassert edit_distance(\"abc\", \"\") == 3\nassert edit_distance(\"abc\", \"abc\") == 0\nassert edit_distance(\"a\", \"b\") == 1\nassert edit_distance(\"ab\", \"ba\") == 2\nassert edit_distance(\"sunday\", \"saturday\") == 3\nimport random\n\ndef _word(rng, size, letters=\"abc\"):\n    return \"\".join(rng.choice(letters) for _ in range(rng.randint(0, size)))\n\ndef _bfs(a, b):\n    # Shortest path over real strings, one operation at a time.\n    size = max(len(a), len(b))\n    seen, level, steps = {a}, [a], 0\n    while b not in seen:\n        nxt = []\n        for x in level:\n            near = [x[:i] + x[i + 1:] for i in range(len(x))]\n            for c in \"ab\":\n                near += [x[:i] + c + x[i + 1:] for i in range(len(x))]\n                if len(x) < size:\n                    near += [x[:i] + c + x[i:] for i in range(len(x) + 1)]\n            for y in near:\n                if y not in seen:\n                    seen.add(y)\n                    nxt.append(y)\n        level, steps = nxt, steps + 1\n    return steps\n\n_rng = random.Random(1)\nfor _ in range(80):\n    _a, _b = _word(_rng, 5, \"ab\"), _word(_rng, 5, \"ab\")\n    assert edit_distance(_a, _b) == _bfs(_a, _b)"
+    },
+    {
+     "name": "Two rolling rows",
+     "idea": "A cell reads only its own row and the one above, so keep two rows. The first cell of row `i` is `i`, the cost of deleting `i` letters.",
+     "code": "def edit_distance(a, b):\n    prev = list(range(len(b) + 1))\n    for i, x in enumerate(a, 1):\n        cur = [i]\n        for j, y in enumerate(b, 1):\n            if x == y:\n                cur.append(prev[j - 1])\n            else:\n                cur.append(1 + min(prev[j], cur[j - 1],\n                                   prev[j - 1]))\n        prev = cur\n    return prev[-1]",
+     "time": "O(n·m)",
+     "space": "O(m)",
+     "why": "The same `n·m` cells are computed. Two rows of `m + 1` numbers replace the grid, so space falls to `O(m)`. The distance is the same in both directions, so you can swap the strings to run the rows along the shorter one.",
+     "test": "assert edit_distance(\"planet\", \"lament\") == 3\nassert edit_distance(\"horse\", \"ros\") == 3\nassert edit_distance(\"\", \"abc\") == 3\nassert edit_distance(\"\", \"\") == 0\nassert edit_distance(\"abc\", \"\") == 3\nassert edit_distance(\"abc\", \"abc\") == 0\nassert edit_distance(\"a\", \"b\") == 1\nassert edit_distance(\"ab\", \"ba\") == 2\nassert edit_distance(\"sunday\", \"saturday\") == 3\nimport random\n\ndef _word(rng, size, letters=\"abc\"):\n    return \"\".join(rng.choice(letters) for _ in range(rng.randint(0, size)))\n\ndef _bfs(a, b):\n    # Shortest path over real strings, one operation at a time.\n    size = max(len(a), len(b))\n    seen, level, steps = {a}, [a], 0\n    while b not in seen:\n        nxt = []\n        for x in level:\n            near = [x[:i] + x[i + 1:] for i in range(len(x))]\n            for c in \"ab\":\n                near += [x[:i] + c + x[i + 1:] for i in range(len(x))]\n                if len(x) < size:\n                    near += [x[:i] + c + x[i:] for i in range(len(x) + 1)]\n            for y in near:\n                if y not in seen:\n                    seen.add(y)\n                    nxt.append(y)\n        level, steps = nxt, steps + 1\n    return steps\n\n_rng = random.Random(1)\nfor _ in range(80):\n    _a, _b = _word(_rng, 5, \"ab\"), _word(_rng, 5, \"ab\")\n    assert edit_distance(_a, _b) == _bfs(_a, _b)"
+    }
+   ],
+   "takeaway": "Name each neighbour by its move: up is delete, left is insert, diagonal is replace (or free when the letters match).",
+   "bench": "def bench(n, m):\n    \"\"\"n: length of a, m: length of b\"\"\"\n    # mostly different letters, with a shared start\n    a = \"c\" * (n // 3) + \"a\" * (n - n // 3)\n    b = \"c\" * (m // 3) + \"b\" * (m - m // 3)\n    return lambda: edit_distance(a, b)"
+  },
+  {
+   "t": "drill",
+   "lvl": "hard",
+   "title": "Wildcard matching",
+   "tag": "star choices",
+   "stmt": "Write `is_match(s, p)` that returns `True` if the pattern `p` matches the **whole** string `s`, and `False` otherwise. `s` has only lowercase letters. In `p`, a letter matches itself, `?` matches exactly one letter, and `*` matches any run of letters, including an empty one. Either may be empty. Below, `n` is the length of `s` and `m` is the length of `p`.",
+   "ex": "s = \"abcd\", p = \"a*d\"  ->  True\ns = \"abc\", p = \"a?\"  ->  False\ns = \"\", p = \"**\"  ->  True",
+   "hint": "A star either covers nothing and disappears, or covers one letter and stays. That is only two cases.",
+   "approaches": [
+    {
+     "name": "Plain recursion",
+     "idea": "Compare the last characters. A letter or `?` must fit and removes one from each side. A star is either dropped (covers nothing) or kept while it swallows the last letter of `s`.",
+     "code": "def is_match(s, p):\n    def ok(i, j):\n        if j == 0:\n            return i == 0\n        if p[j - 1] == \"*\":\n            # cover nothing, or swallow one letter and stay\n            return ok(i, j - 1) or (i > 0 and ok(i - 1, j))\n        if i == 0 or p[j - 1] not in (\"?\", s[i - 1]):\n            return False\n        return ok(i - 1, j - 1)\n\n    return ok(len(s), len(p))",
+     "time": "O(2ⁿ⁺ᵐ)",
+     "space": "O(n + m)",
+     "why": "Each star can split a call in two, and each call removes at least one character from one side, which gives at most about `2ⁿ⁺ᵐ` calls. A pattern with many stars and no match comes close to trying every way to share the letters among the stars. The stack is at most `n + m` deep.",
+     "test": "assert is_match(\"abcd\", \"a*d\") == True\nassert is_match(\"abc\", \"a?\") == False\nassert is_match(\"\", \"**\") == True\nassert is_match(\"\", \"\") == True\nassert is_match(\"\", \"?\") == False\nassert is_match(\"a\", \"\") == False\nassert is_match(\"abc\", \"*\") == True\nassert is_match(\"abc\", \"abc\") == True\nassert is_match(\"abcbd\", \"*bd\") == True\nassert is_match(\"acdcb\", \"a*c?b\") == False\nassert is_match(\"abcabczzzde\", \"*abc???de*\") == True\nassert is_match(\"aab\", \"c*a*b\") == False\nassert is_match(\"abefcdgiescdfimde\", \"ab*cd?i*de\") == True\nimport random, re\n\ndef _word(rng, size, letters=\"abc\"):\n    return \"\".join(rng.choice(letters) for _ in range(rng.randint(0, size)))\n\ndef _regex(s, p):\n    body = \"\".join({\"*\": \"[a-z]*\", \"?\": \"[a-z]\"}.get(c, c) for c in p)\n    return re.fullmatch(body, s) is not None\n\n_rng = random.Random(1)\nfor _ in range(400):\n    _s, _p = _word(_rng, 7, \"ab\"), _word(_rng, 6, \"ab?**\")\n    assert is_match(_s, _p) == _regex(_s, _p), (_s, _p)"
+    },
+    {
+     "name": "Table",
+     "idea": "Store the answer for each pair of prefixes. Row 0 is true only while the pattern is all stars.",
+     "code": "def is_match(s, p):\n    n, m = len(s), len(p)\n    ok = [[False] * (m + 1) for _ in range(n + 1)]\n    ok[0][0] = True\n    for j in range(1, m + 1):\n        ok[0][j] = ok[0][j - 1] and p[j - 1] == \"*\"\n    for i in range(1, n + 1):\n        for j in range(1, m + 1):\n            if p[j - 1] == \"*\":\n                ok[i][j] = ok[i][j - 1] or ok[i - 1][j]\n            elif p[j - 1] in (\"?\", s[i - 1]):\n                ok[i][j] = ok[i - 1][j - 1]\n    return ok[n][m]",
+     "time": "O(n·m)",
+     "space": "O(n·m)",
+     "why": "Each cell is one or two lookups, so the total is `n·m` fixed-cost steps no matter how many stars there are. The grid holds one true or false value per pair of prefixes.",
+     "test": "assert is_match(\"abcd\", \"a*d\") == True\nassert is_match(\"abc\", \"a?\") == False\nassert is_match(\"\", \"**\") == True\nassert is_match(\"\", \"\") == True\nassert is_match(\"\", \"?\") == False\nassert is_match(\"a\", \"\") == False\nassert is_match(\"abc\", \"*\") == True\nassert is_match(\"abc\", \"abc\") == True\nassert is_match(\"abcbd\", \"*bd\") == True\nassert is_match(\"acdcb\", \"a*c?b\") == False\nassert is_match(\"abcabczzzde\", \"*abc???de*\") == True\nassert is_match(\"aab\", \"c*a*b\") == False\nassert is_match(\"abefcdgiescdfimde\", \"ab*cd?i*de\") == True\nimport random, re\n\ndef _word(rng, size, letters=\"abc\"):\n    return \"\".join(rng.choice(letters) for _ in range(rng.randint(0, size)))\n\ndef _regex(s, p):\n    body = \"\".join({\"*\": \"[a-z]*\", \"?\": \"[a-z]\"}.get(c, c) for c in p)\n    return re.fullmatch(body, s) is not None\n\n_rng = random.Random(1)\nfor _ in range(400):\n    _s, _p = _word(_rng, 7, \"ab\"), _word(_rng, 6, \"ab?**\")\n    assert is_match(_s, _p) == _regex(_s, _p), (_s, _p)"
+    },
+    {
+     "name": "One row",
+     "idea": "Each cell reads left, up and diagonal. Keep one row and save the diagonal before it is overwritten.",
+     "code": "def is_match(s, p):\n    m = len(p)\n    row = [True] + [False] * m\n    for j in range(1, m + 1):\n        row[j] = row[j - 1] and p[j - 1] == \"*\"\n    for ch in s:\n        diag, row[0] = row[0], False\n        for j in range(1, m + 1):\n            up = row[j]\n            if p[j - 1] == \"*\":\n                row[j] = row[j - 1] or up\n            else:\n                row[j] = diag and p[j - 1] in (\"?\", ch)\n            diag = up\n    return row[m]",
+     "time": "O(n·m)",
+     "space": "O(m)",
+     "why": "The same `n·m` cells are computed in the same order. Only one row of `m + 1` values is stored instead of `n + 1` rows.",
+     "test": "assert is_match(\"abcd\", \"a*d\") == True\nassert is_match(\"abc\", \"a?\") == False\nassert is_match(\"\", \"**\") == True\nassert is_match(\"\", \"\") == True\nassert is_match(\"\", \"?\") == False\nassert is_match(\"a\", \"\") == False\nassert is_match(\"abc\", \"*\") == True\nassert is_match(\"abc\", \"abc\") == True\nassert is_match(\"abcbd\", \"*bd\") == True\nassert is_match(\"acdcb\", \"a*c?b\") == False\nassert is_match(\"abcabczzzde\", \"*abc???de*\") == True\nassert is_match(\"aab\", \"c*a*b\") == False\nassert is_match(\"abefcdgiescdfimde\", \"ab*cd?i*de\") == True\nimport random, re\n\ndef _word(rng, size, letters=\"abc\"):\n    return \"\".join(rng.choice(letters) for _ in range(rng.randint(0, size)))\n\ndef _regex(s, p):\n    body = \"\".join({\"*\": \"[a-z]*\", \"?\": \"[a-z]\"}.get(c, c) for c in p)\n    return re.fullmatch(body, s) is not None\n\n_rng = random.Random(1)\nfor _ in range(400):\n    _s, _p = _word(_rng, 7, \"ab\"), _word(_rng, 6, \"ab?**\")\n    assert is_match(_s, _p) == _regex(_s, _p), (_s, _p)"
+    },
+    {
+     "name": "Return to the last star",
+     "idea": "Walk both strings with two pointers. On a star, note its position and assume it covers nothing. On a mismatch, go back to the last star and let it cover one more letter. No star to go back to means no match.",
+     "code": "def is_match(s, p):\n    i = j = 0\n    star, start = -1, 0\n    while i < len(s):\n        if j < len(p) and p[j] == \"*\":\n            star, start = j, i       # cover nothing yet\n            j += 1\n        elif j < len(p) and p[j] in (\"?\", s[i]):\n            i, j = i + 1, j + 1\n        elif star >= 0:\n            start += 1               # cover one more letter\n            i, j = start, star + 1\n        else:\n            return False\n    while j < len(p) and p[j] == \"*\":\n        j += 1                   # leftover stars are empty\n    return j == len(p)",
+     "time": "O(n·m)",
+     "space": "O(1)",
+     "why": "Each mismatch moves `start` one letter forward, so there are at most `n` retries, and each retry compares at most `m` characters before it fails or meets another star. Only four integers are kept, so the row is gone as well. On typical inputs, where mismatches show up early, it runs in close to `n + m` steps.",
+     "test": "assert is_match(\"abcd\", \"a*d\") == True\nassert is_match(\"abc\", \"a?\") == False\nassert is_match(\"\", \"**\") == True\nassert is_match(\"\", \"\") == True\nassert is_match(\"\", \"?\") == False\nassert is_match(\"a\", \"\") == False\nassert is_match(\"abc\", \"*\") == True\nassert is_match(\"abc\", \"abc\") == True\nassert is_match(\"abcbd\", \"*bd\") == True\nassert is_match(\"acdcb\", \"a*c?b\") == False\nassert is_match(\"abcabczzzde\", \"*abc???de*\") == True\nassert is_match(\"aab\", \"c*a*b\") == False\nassert is_match(\"abefcdgiescdfimde\", \"ab*cd?i*de\") == True\nimport random, re\n\ndef _word(rng, size, letters=\"abc\"):\n    return \"\".join(rng.choice(letters) for _ in range(rng.randint(0, size)))\n\ndef _regex(s, p):\n    body = \"\".join({\"*\": \"[a-z]*\", \"?\": \"[a-z]\"}.get(c, c) for c in p)\n    return re.fullmatch(body, s) is not None\n\n_rng = random.Random(1)\nfor _ in range(400):\n    _s, _p = _word(_rng, 7, \"ab\"), _word(_rng, 6, \"ab?**\")\n    assert is_match(_s, _p) == _regex(_s, _p), (_s, _p)"
+    }
+   ],
+   "takeaway": "Turn \"zero or more\" into \"zero, or one and stay\": an unlimited choice becomes two neighbours in the table.",
+   "bench": "def bench(n, m):\n    \"\"\"n: length of s, m: length of p\"\"\"\n    if m > n: return None\n    k = (m - 1) // 2\n    one = \"*\" + \"a\" * k + \"b\" + \"*\" * (m - 2 - k)  # long retries\n    two = (\"*a\" * m)[:m - 1] + \"b\"                 # many stars\n    s = \"a\" * n\n    return [lambda: is_match(s, one), lambda: is_match(s, two)]"
+  },
+  {
+   "t": "drill",
+   "lvl": "medium",
+   "title": "Word break",
+   "tag": "cut positions",
+   "stmt": "Write `word_break(s, words)` that returns `True` if `s` can be cut into pieces that are all in the list `words`, and `False` otherwise. A word may be used any number of times, and not every word has to be used. All words are non-empty; `words` may be an empty list. An empty `s` needs no pieces, so it gives `True`. Below, `n` is the length of `s`, `L` is the length of the longest word and `T` is the total number of letters in `words`.",
+   "ex": "s = \"pineapple\", words = [\"pin\", \"pine\", \"apple\"]  ->  True\ns = \"cats\", words = [\"cat\", \"at\"]  ->  False\ns = \"aaaa\", words = [\"aa\"]  ->  True",
+   "hint": "If you know which earlier positions can be reached by whole words, how do you decide whether the current one can?",
+   "approaches": [
+    {
+     "name": "Plain recursion",
+     "idea": "From position `i`, try every next piece that is a word, and see whether the rest can be cut.",
+     "code": "def word_break(s, words):\n    known = set(words)\n\n    def can(i):\n        if i == len(s):\n            return True\n        for j in range(i + 1, len(s) + 1):\n            if s[i:j] in known and can(j):\n                return True\n        return False\n\n    return can(0)",
+     "time": "O(2ⁿ + T)",
+     "space": "O(n + T)",
+     "why": "Each gap between letters may be a cut or not, so with a string like `aaa...b` and words made of `a` the search goes through up to `2ⁿ⁻¹` ways. Copying the pieces does not change the bound, because the long copies happen in the few calls near the start. Building the set reads `T` letters. The stack is at most `n` deep and the set keeps the words.",
+     "test": "assert word_break(\"pineapple\", [\"pin\", \"pine\", \"apple\"]) == True\nassert word_break(\"cats\", [\"cat\", \"at\"]) == False\nassert word_break(\"aaaa\", [\"aa\"]) == True\nassert word_break(\"\", [\"a\"]) == True\nassert word_break(\"\", []) == True\nassert word_break(\"a\", []) == False\nassert word_break(\"aaa\", [\"aa\"]) == False\nassert word_break(\"catsandog\", [\"cats\", \"dog\", \"sand\", \"and\", \"cat\"]) == False\nassert word_break(\"aaaaaaaaaaaab\", [\"a\", \"aa\", \"aaa\"]) == False\nassert word_break(\"abcd\", [\"a\", \"abc\", \"b\", \"cd\"]) == True\nimport random, re\n\ndef _word(rng, size, letters=\"abc\"):\n    return \"\".join(rng.choice(letters) for _ in range(rng.randint(0, size)))\n\ndef _regex(s, words):\n    return re.fullmatch(\"(?:\" + \"|\".join(words) + \")*\", s) is not None\n\n_rng = random.Random(1)\nfor _ in range(200):\n    _s = _word(_rng, 10, \"ab\")\n    _words = [w for w in (_word(_rng, 4, \"ab\") for _ in range(4)) if w]\n    if _words:\n        assert word_break(_s, _words) == _regex(_s, _words)"
+    },
+    {
+     "name": "Reachable cuts",
+     "idea": "Let `ok[end]` say whether the first `end` letters can be cut into words. It is true if some reachable `start` before it is followed by a word that ends here. No word is longer than `L`, so look back at most `L` letters.",
+     "code": "def word_break(s, words):\n    known = set(words)\n    longest = max(map(len, words), default=0)\n    ok = [True] + [False] * len(s)\n    for end in range(1, len(s) + 1):\n        for start in range(max(0, end - longest), end):\n            if ok[start] and s[start:end] in known:\n                ok[end] = True\n                break\n    return ok[-1]",
+     "time": "O(n·L² + T)",
+     "space": "O(n + T)",
+     "why": "Each of the `n` ends tries at most `L` starts, and each try copies and hashes a piece of up to `L` letters. Reading the words costs `T`. The list has `n + 1` entries and the set keeps the words. Every position is settled once, so the exponential search is gone.",
+     "test": "assert word_break(\"pineapple\", [\"pin\", \"pine\", \"apple\"]) == True\nassert word_break(\"cats\", [\"cat\", \"at\"]) == False\nassert word_break(\"aaaa\", [\"aa\"]) == True\nassert word_break(\"\", [\"a\"]) == True\nassert word_break(\"\", []) == True\nassert word_break(\"a\", []) == False\nassert word_break(\"aaa\", [\"aa\"]) == False\nassert word_break(\"catsandog\", [\"cats\", \"dog\", \"sand\", \"and\", \"cat\"]) == False\nassert word_break(\"aaaaaaaaaaaab\", [\"a\", \"aa\", \"aaa\"]) == False\nassert word_break(\"abcd\", [\"a\", \"abc\", \"b\", \"cd\"]) == True\nimport random, re\n\ndef _word(rng, size, letters=\"abc\"):\n    return \"\".join(rng.choice(letters) for _ in range(rng.randint(0, size)))\n\ndef _regex(s, words):\n    return re.fullmatch(\"(?:\" + \"|\".join(words) + \")*\", s) is not None\n\n_rng = random.Random(1)\nfor _ in range(200):\n    _s = _word(_rng, 10, \"ab\")\n    _words = [w for w in (_word(_rng, 4, \"ab\") for _ in range(4)) if w]\n    if _words:\n        assert word_break(_s, _words) == _regex(_s, _words)"
+    },
+    {
+     "name": "Reachable cuts with a trie",
+     "idea": "Store the words in a trie. From every reachable start, walk forward through `s` and down the trie together, one letter at a time. Each time the trie says a word ends, mark that position as reachable.",
+     "code": "def word_break(s, words):\n    trie = {}\n    for w in words:\n        node = trie\n        for ch in w:\n            node = node.setdefault(ch, {})\n        node[\"end\"] = True\n    n = len(s)\n    ok = [True] + [False] * n\n    for i in range(n):\n        if not ok[i]:\n            continue             # no words end here\n        node = trie\n        for j in range(i, n):\n            node = node.get(s[j])\n            if node is None:\n                break            # no word goes on like this\n            if \"end\" in node:\n                ok[j + 1] = True\n    return ok[n]",
+     "time": "O(n·L + T)",
+     "space": "O(n + T)",
+     "why": "Building the trie takes one step per letter of the words, `T` in total. From each of the `n` starts the walk goes at most `L` letters deep, with one dict lookup per letter and no copying, which removes one factor of `L`. The trie has at most `T` nodes and `ok` has `n + 1` entries.",
+     "test": "assert word_break(\"pineapple\", [\"pin\", \"pine\", \"apple\"]) == True\nassert word_break(\"cats\", [\"cat\", \"at\"]) == False\nassert word_break(\"aaaa\", [\"aa\"]) == True\nassert word_break(\"\", [\"a\"]) == True\nassert word_break(\"\", []) == True\nassert word_break(\"a\", []) == False\nassert word_break(\"aaa\", [\"aa\"]) == False\nassert word_break(\"catsandog\", [\"cats\", \"dog\", \"sand\", \"and\", \"cat\"]) == False\nassert word_break(\"aaaaaaaaaaaab\", [\"a\", \"aa\", \"aaa\"]) == False\nassert word_break(\"abcd\", [\"a\", \"abc\", \"b\", \"cd\"]) == True\nimport random, re\n\ndef _word(rng, size, letters=\"abc\"):\n    return \"\".join(rng.choice(letters) for _ in range(rng.randint(0, size)))\n\ndef _regex(s, words):\n    return re.fullmatch(\"(?:\" + \"|\".join(words) + \")*\", s) is not None\n\n_rng = random.Random(1)\nfor _ in range(200):\n    _s = _word(_rng, 10, \"ab\")\n    _words = [w for w in (_word(_rng, 4, \"ab\") for _ in range(4)) if w]\n    if _words:\n        assert word_break(_s, _words) == _regex(_s, _words)"
+    }
+   ],
+   "takeaway": "For cutting a sequence into pieces, a single index is the state: what happened before a reachable cut no longer matters.",
+   "bench": "def bench(n, L):\n    \"\"\"n: length of s, L: length of the longest word\"\"\"\n    if L > n: return None\n    s = \"a\" * (n - 1) + \"b\"\n    one = [\"a\" * L, \"a\", \"aa\"]   # long walks through a trie\n    two = [\"b\" * L, \"a\", \"aa\"]   # long pieces that never fit\n    return [lambda: word_break(s, one), lambda: word_break(s, two)]"
+  },
+  {
+   "t": "drill",
+   "lvl": "hard",
+   "title": "Count palindromic subsequences",
+   "tag": "range counting",
+   "stmt": "Write `count_palindromes(s)` that returns how many non-empty subsequences of `s` are palindromes, **counted by position**: two choices of different positions count separately even if they spell the same text. Return the exact number (no modulus). Return 0 for an empty string. Below, `n` is the length of `s`.",
+   "ex": "s = \"abca\"  ->  7   (a, b, c, a, aa, aba, aca)\ns = \"aaa\"  ->  7   (every non-empty choice)\ns = \"abc\"  ->  3",
+   "hint": "Count those that avoid the last letter, and those that avoid the first letter. Which were counted twice, and what is new when the two ends are equal?",
+   "approaches": [
+    {
+     "name": "Plain recursion",
+     "idea": "Let `f(i, j)` be the count inside the piece from `i` to `j`. Add the counts without the first and without the last letter. If the ends differ, subtract the overlap. If they are equal, the overlap cancels against the new palindromes and only `+ 1` is left.",
+     "code": "def count_palindromes(s):\n    def f(i, j):\n        if i > j:\n            return 0\n        if i == j:\n            return 1\n        total = f(i + 1, j) + f(i, j - 1)\n        if s[i] == s[j]:\n            return total + 1\n        return total - f(i + 1, j - 1)\n\n    return f(0, len(s) - 1)",
+     "time": "O(2.42ⁿ)",
+     "space": "O(n)",
+     "why": "With different ends a call on `k` letters makes two calls on `k - 1` letters and one on `k - 2`. That multiplies the number of calls by about 2.42 for each extra letter (the solution of `x² = 2x + 1`). The stack is at most `n` deep.",
+     "test": "assert count_palindromes(\"abca\") == 7\nassert count_palindromes(\"aaa\") == 7\nassert count_palindromes(\"abc\") == 3\nassert count_palindromes(\"\") == 0\nassert count_palindromes(\"a\") == 1\nassert count_palindromes(\"aa\") == 3\nassert count_palindromes(\"ab\") == 2\nassert count_palindromes(\"aaaaaaaaaa\") == 1023\nimport random\n\ndef _word(rng, size, letters=\"abc\"):\n    return \"\".join(rng.choice(letters) for _ in range(rng.randint(0, size)))\n\ndef _brute(s):\n    total = 0\n    for mask in range(1, 1 << len(s)):\n        x = [c for k, c in enumerate(s) if mask >> k & 1]\n        total += x == x[::-1]\n    return total\n\n_rng = random.Random(1)\nfor _ in range(60):\n    _s = _word(_rng, 9)\n    assert count_palindromes(_s) == _brute(_s)"
+    },
+    {
+     "name": "Table of ranges",
+     "idea": "Store the count for every piece. Row `i` needs row `i + 1`, so fill `i` from the end. Cells below the diagonal are empty pieces and stay 0.",
+     "code": "def count_palindromes(s):\n    n = len(s)\n    if n == 0:\n        return 0\n    f = [[0] * n for _ in range(n)]\n    for i in range(n - 1, -1, -1):\n        f[i][i] = 1\n        for j in range(i + 1, n):\n            f[i][j] = f[i + 1][j] + f[i][j - 1]\n            if s[i] == s[j]:\n                f[i][j] += 1\n            else:\n                f[i][j] -= f[i + 1][j - 1]\n    return f[0][n - 1]",
+     "time": "O(n²)",
+     "space": "O(n²)",
+     "why": "There are about `n²/2` pieces and each is worked out once from three finished cells. The grid stores `n²` numbers. One addition is counted as one step.",
+     "test": "assert count_palindromes(\"abca\") == 7\nassert count_palindromes(\"aaa\") == 7\nassert count_palindromes(\"abc\") == 3\nassert count_palindromes(\"\") == 0\nassert count_palindromes(\"a\") == 1\nassert count_palindromes(\"aa\") == 3\nassert count_palindromes(\"ab\") == 2\nassert count_palindromes(\"aaaaaaaaaa\") == 1023\nimport random\n\ndef _word(rng, size, letters=\"abc\"):\n    return \"\".join(rng.choice(letters) for _ in range(rng.randint(0, size)))\n\ndef _brute(s):\n    total = 0\n    for mask in range(1, 1 << len(s)):\n        x = [c for k, c in enumerate(s) if mask >> k & 1]\n        total += x == x[::-1]\n    return total\n\n_rng = random.Random(1)\nfor _ in range(60):\n    _s = _word(_rng, 9)\n    assert count_palindromes(_s) == _brute(_s)"
+    },
+    {
+     "name": "One rolling row",
+     "idea": "Row `i` reads only row `i + 1`. Keep one row: before it is overwritten, `row[j]` is the count for `(i + 1, j)`. Save it as the overlap for the next column.",
+     "code": "def count_palindromes(s):\n    n = len(s)\n    if n == 0:\n        return 0\n    row = [0] * n\n    for i in range(n - 1, -1, -1):\n        row[i] = 1\n        inner = 0                # count for (i + 1, j - 1)\n        for j in range(i + 1, n):\n            below = row[j]       # count for (i + 1, j)\n            if s[i] == s[j]:\n                row[j] = below + row[j - 1] + 1\n            else:\n                row[j] = below + row[j - 1] - inner\n            inner = below\n    return row[n - 1]",
+     "time": "O(n²)",
+     "space": "O(n)",
+     "why": "The same pieces are computed in the same order, so time is unchanged. A single row of `n` counts replaces the grid.",
+     "test": "assert count_palindromes(\"abca\") == 7\nassert count_palindromes(\"aaa\") == 7\nassert count_palindromes(\"abc\") == 3\nassert count_palindromes(\"\") == 0\nassert count_palindromes(\"a\") == 1\nassert count_palindromes(\"aa\") == 3\nassert count_palindromes(\"ab\") == 2\nassert count_palindromes(\"aaaaaaaaaa\") == 1023\nimport random\n\ndef _word(rng, size, letters=\"abc\"):\n    return \"\".join(rng.choice(letters) for _ in range(rng.randint(0, size)))\n\ndef _brute(s):\n    total = 0\n    for mask in range(1, 1 << len(s)):\n        x = [c for k, c in enumerate(s) if mask >> k & 1]\n        total += x == x[::-1]\n    return total\n\n_rng = random.Random(1)\nfor _ in range(60):\n    _s = _word(_rng, 9)\n    assert count_palindromes(_s) == _brute(_s)"
+    }
+   ],
+   "takeaway": "When two smaller ranges overlap, add them and take away the shared part. Equal ends add the new palindromes that use both.",
+   "bench": "def bench(n):\n    \"\"\"n: length of s\"\"\"\n    s = \"\".join(chr(0x4E00 + i) for i in range(n))  # no repeats\n    return lambda: count_palindromes(s)"
+  }
+ ]
+}

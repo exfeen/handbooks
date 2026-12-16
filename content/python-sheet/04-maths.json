@@ -229,7 +229,8 @@
           "test": "assert count_digits(472) == 3\nassert count_digits(0) == 1\nassert count_digits(-9050) == 4"
         }
       ],
-      "takeaway": "`// 10` removes one digit, so counting removals counts digits."
+      "takeaway": "`// 10` removes one digit, so counting removals counts digits.",
+      "bench": "def bench(d):\n    \"\"\"d: number of digits\"\"\"\n    n = int(\"\".join(random.choice(\"123456789\") for _ in range(d)))\n    return lambda: count_digits(n)"
     },
     {
       "t": "drill",
@@ -250,7 +251,8 @@
           "test": "assert count_odd_digits(12345) == 3\nassert count_odd_digits(2468) == 0\nassert count_odd_digits(-77) == 2\nassert count_odd_digits(0) == 0\nassert count_odd_digits(9) == 1"
         }
       ],
-      "takeaway": "Peel digits with `% 10`, then test each one however you like."
+      "takeaway": "Peel digits with `% 10`, then test each one however you like.",
+      "bench": "def bench(d):\n    \"\"\"d: number of digits\"\"\"\n    n = int(\"\".join(random.choice(\"123456789\") for _ in range(d)))\n    return lambda: count_odd_digits(n)"
     },
     {
       "t": "drill",
@@ -280,7 +282,8 @@
           "test": "assert reverse_number(1234) == 4321\nassert reverse_number(1200) == 21\nassert reverse_number(-56) == -65\nassert reverse_number(0) == 0\nassert reverse_number(7) == 7"
         }
       ],
-      "takeaway": "`rev * 10 + digit` is the standard way to build a number from digits."
+      "takeaway": "`rev * 10 + digit` is the standard way to build a number from digits.",
+      "bench": "def bench(d):\n    \"\"\"d: number of digits\"\"\"\n    n = int(\"\".join(random.choice(\"123456789\") for _ in range(d)))\n    return lambda: reverse_number(n)"
     },
     {
       "t": "drill",
@@ -310,7 +313,8 @@
           "test": "assert is_palindrome(121) is True\nassert is_palindrome(123) is False\nassert is_palindrome(-121) is False\nassert is_palindrome(0) is True\nassert is_palindrome(10) is False\nassert is_palindrome(1221) is True"
         }
       ],
-      "takeaway": "Save a copy before the loop, because the loop destroys `n`."
+      "takeaway": "Save a copy before the loop, because the loop destroys `n`.",
+      "bench": "def bench(d):\n    \"\"\"d: number of digits of a palindrome\"\"\"\n    half = \"\".join(random.choice(\"123456789\") for _ in range(d // 2))\n    n = int(half + \"5\" * (d % 2) + half[::-1])\n    return lambda: is_palindrome(n)"
     },
     {
       "t": "drill",
@@ -331,7 +335,8 @@
           "test": "assert largest_digit(2735) == 7\nassert largest_digit(0) == 0\nassert largest_digit(-48) == 8\nassert largest_digit(5) == 5\nassert largest_digit(1009) == 9"
         }
       ],
-      "takeaway": "A running maximum starts at the smallest possible value, here 0."
+      "takeaway": "A running maximum starts at the smallest possible value, here 0.",
+      "bench": "def bench(d):\n    \"\"\"d: number of digits\"\"\"\n    n = int(\"\".join(random.choice(\"123456789\") for _ in range(d)))\n    return lambda: largest_digit(n)"
     },
     {
       "t": "drill",
@@ -352,7 +357,8 @@
           "test": "assert factorial(5) == 120\nassert factorial(0) == 1\nassert factorial(1) == 1\nassert factorial(10) == 3628800\nassert factorial(25) == 15511210043330985984000000"
         }
       ],
-      "takeaway": "Products start at 1 and sums start at 0."
+      "takeaway": "Products start at 1 and sums start at 0.",
+      "bench": "def bench(n):\n    \"\"\"n: the number whose factorial is wanted\"\"\"\n    return lambda: factorial(n)"
     },
     {
       "t": "drill",
@@ -368,12 +374,13 @@
           "idea": "Count the digits as `k`. Then walk through the digits again, adding `digit ** k` to a total. Compare the total with the original number.",
           "code": "def is_armstrong(n):\n    k = len(str(n))\n    total = 0\n    m = n\n    while m > 0:\n        total += (m % 10) ** k\n        m //= 10\n    return total == n",
           "time": "O(d)",
-          "space": "O(1)",
-          "why": "Two passes over `d` digits is still a number of steps that grows with `d`.",
+          "space": "O(d)",
+          "why": "One pass to count the `d` digits and one to add up their powers, so the number of steps grows with `d`. `str(n)` writes all `d` digits out as text just to count them, which is O(d) extra space; counting them with a division loop would avoid that.",
           "test": "assert is_armstrong(153) is True\nassert is_armstrong(9474) is True\nassert is_armstrong(123) is False\nassert is_armstrong(0) is True\nassert is_armstrong(7) is True\nassert is_armstrong(10) is False"
         }
       ],
-      "takeaway": "Some problems need one pass to learn a fact (the digit count) and a second to use it."
+      "takeaway": "Some problems need one pass to learn a fact (the digit count) and a second to use it.",
+      "bench": "def bench(d):\n    \"\"\"d: number of digits\"\"\"\n    n = int(\"\".join(random.choice(\"123456789\") for _ in range(d)))\n    return lambda: is_armstrong(n)"
     },
     {
       "t": "drill",
@@ -403,7 +410,8 @@
           "test": "assert is_perfect(6) is True\nassert is_perfect(28) is True\nassert is_perfect(496) is True\nassert is_perfect(8128) is True\nassert is_perfect(12) is False\nassert is_perfect(1) is False\nassert is_perfect(0) is False\nassert is_perfect(36) is False"
         }
       ],
-      "takeaway": "Divisor pairs let you stop at the square root."
+      "takeaway": "Divisor pairs let you stop at the square root.",
+      "bench": "def bench(n):\n    \"\"\"n: the number to check\"\"\"\n    return lambda: is_perfect(n)"
     },
     {
       "t": "drill",
@@ -433,7 +441,8 @@
           "test": "assert is_prime(7) is True\nassert is_prime(1) is False\nassert is_prime(0) is False\nassert is_prime(-7) is False\nassert is_prime(9) is False\nassert is_prime(2) is True\nassert is_prime(97) is True\nassert is_prime(1000003) is True"
         }
       ],
-      "takeaway": "A composite number always has a divisor no bigger than its square root."
+      "takeaway": "A composite number always has a divisor no bigger than its square root.",
+      "bench": "def bench(n):\n    \"\"\"n: the number to check, taken down to the nearest prime\"\"\"\n    p = n\n    while any(p % d == 0 for d in range(2, int(p ** 0.5) + 1)):\n        p -= 1\n    return lambda: is_prime(p)"
     },
     {
       "t": "drill",
@@ -463,7 +472,8 @@
           "test": "assert count_primes(10) == 4\nassert count_primes(30) == 10\nassert count_primes(1) == 0\nassert count_primes(0) == 0\nassert count_primes(-5) == 0\nassert count_primes(2) == 1\nassert count_primes(100000) == 9592"
         }
       ],
-      "takeaway": "When you need many primes, sieve once instead of testing each number."
+      "takeaway": "When you need many primes, sieve once instead of testing each number.",
+      "bench": "def bench(n):\n    \"\"\"n: the limit\"\"\"\n    return lambda: count_primes(n)"
     },
     {
       "t": "drill",
@@ -493,7 +503,8 @@
           "test": "assert gcd(12, 18) == 6\nassert gcd(7, 13) == 1\nassert gcd(0, 5) == 5\nassert gcd(5, 0) == 5\nassert gcd(-8, 12) == 4\nassert gcd(9, 9) == 9\nassert gcd(10 ** 18, 10 ** 12) == 10 ** 12"
         }
       ],
-      "takeaway": "Euclid's algorithm turns a slow search into a handful of steps."
+      "takeaway": "Euclid's algorithm turns a slow search into a handful of steps.",
+      "bench": "def bench(n):\n    \"\"\"n: the smaller of a and b\"\"\"\n    x, y = 1, 2               # neighbours in the Fibonacci numbers\n    while y <= n:\n        x, y = y, x + y\n    return [lambda: gcd(y, x), lambda: gcd(n + 1, n)]"
     },
     {
       "t": "drill",
@@ -523,7 +534,8 @@
           "test": "assert lcm(4, 6) == 12\nassert lcm(5, 7) == 35\nassert lcm(3, 3) == 3\nassert lcm(0, 9) == 0\nassert lcm(1, 8) == 8\nassert lcm(10 ** 9, 10 ** 9 + 7) == 10 ** 9 * (10 ** 9 + 7)"
         }
       ],
-      "takeaway": "LCM and GCD are linked: `a * b == gcd(a, b) * lcm(a, b)`."
+      "takeaway": "LCM and GCD are linked: `a * b == gcd(a, b) * lcm(a, b)`.",
+      "bench": "def bench(n):\n    \"\"\"n: the smaller of a and b\"\"\"\n    x, y = 1, 2               # neighbours in the Fibonacci numbers\n    while y <= n:\n        x, y = y, x + y\n    return [lambda: lcm(y, x), lambda: lcm(n + 1, n)]"
     },
     {
       "t": "drill",
@@ -553,7 +565,8 @@
           "test": "assert divisors(12) == [1, 2, 3, 4, 6, 12]\nassert divisors(1) == [1]\nassert divisors(13) == [1, 13]\nassert divisors(36) == [1, 2, 3, 4, 6, 9, 12, 18, 36]\nassert divisors(100) == [1, 2, 4, 5, 10, 20, 25, 50, 100]"
         }
       ],
-      "takeaway": "Small divisors come out in order and their partners come out in reverse."
+      "takeaway": "Small divisors come out in order and their partners come out in reverse.",
+      "bench": "def bench(n):\n    \"\"\"n: the number whose divisors are listed\"\"\"\n    return lambda: divisors(n)"
     }
   ]
 }

@@ -756,7 +756,8 @@
           "test": "assert selection_sort([]) == []\nassert selection_sort([7]) == [7]\nassert selection_sort([3, -1, 3]) == [-1, 3, 3]\nassert selection_sort([5, 4, 3, 2, 1]) == [1, 2, 3, 4, 5]\nassert selection_sort([1, 2, 3, 4, 5]) == [1, 2, 3, 4, 5]\ncases = [[], [7], [3, 1, 2], [4, 1, 4, 2, 1],\n         [-2, 5, -9, 0, 3], [1, 2, 3, 4, 5],\n         [5, 4, 3, 2, 1], [2, 2, 2], [0, -1]]\nimport random as _r\n_r.seed(11)\nfor _ in range(40):\n    k = _r.randint(0, 60)\n    cases.append([_r.randint(-20, 20) for _ in range(k)])\nfor c in cases:\n    a = list(c)\n    out = selection_sort(a)\n    assert out == sorted(c), c\n    assert a == sorted(c), c"
         }
       ],
-      "takeaway": "Selection sort always makes about n²/2 comparisons, but never more than n - 1 swaps."
+      "takeaway": "Selection sort always makes about n²/2 comparisons, but never more than n - 1 swaps.",
+      "bench": "def bench(n):\n    \"\"\"n: length of the list\"\"\"\n    up = list(range(n))\n    down = up[::-1]\n    mixed = random.sample(up, n)\n    return [lambda: selection_sort(down), lambda: selection_sort(up),\n            lambda: selection_sort(mixed)]"
     },
     {
       "t": "drill",
@@ -786,7 +787,8 @@
           "test": "assert bubble_sort([]) == []\nassert bubble_sort([7]) == [7]\nassert bubble_sort([3, -1, 3]) == [-1, 3, 3]\nassert bubble_sort([5, 4, 3, 2, 1]) == [1, 2, 3, 4, 5]\nassert bubble_sort([1, 2, 3, 4, 5]) == [1, 2, 3, 4, 5]\ncases = [[], [7], [3, 1, 2], [4, 1, 4, 2, 1],\n         [-2, 5, -9, 0, 3], [1, 2, 3, 4, 5],\n         [5, 4, 3, 2, 1], [2, 2, 2], [0, -1]]\nimport random as _r\n_r.seed(11)\nfor _ in range(40):\n    k = _r.randint(0, 60)\n    cases.append([_r.randint(-20, 20) for _ in range(k)])\nfor c in cases:\n    a = list(c)\n    out = bubble_sort(a)\n    assert out == sorted(c), c\n    assert a == sorted(c), c"
         }
       ],
-      "takeaway": "A pass with no swaps proves the list is sorted, which turns the best case into O(n)."
+      "takeaway": "A pass with no swaps proves the list is sorted, which turns the best case into O(n).",
+      "bench": "def bench(n):\n    \"\"\"n: length of the list\"\"\"\n    up = list(range(n))\n    down = up[::-1]\n    mixed = random.sample(up, n)\n    return [lambda: bubble_sort(down), lambda: bubble_sort(up),\n            lambda: bubble_sort(mixed)]"
     },
     {
       "t": "drill",
@@ -825,7 +827,8 @@
           "test": "assert insertion_sort([]) == []\nassert insertion_sort([7]) == [7]\nassert insertion_sort([3, -1, 3]) == [-1, 3, 3]\nassert insertion_sort([5, 4, 3, 2, 1]) == [1, 2, 3, 4, 5]\nassert insertion_sort([1, 2, 3, 4, 5]) == [1, 2, 3, 4, 5]\ncases = [[], [7], [3, 1, 2], [4, 1, 4, 2, 1],\n         [-2, 5, -9, 0, 3], [1, 2, 3, 4, 5],\n         [5, 4, 3, 2, 1], [2, 2, 2], [0, -1]]\nimport random as _r\n_r.seed(11)\nfor _ in range(40):\n    k = _r.randint(0, 60)\n    cases.append([_r.randint(-20, 20) for _ in range(k)])\nfor c in cases:\n    a = list(c)\n    out = insertion_sort(a)\n    assert out == sorted(c), c\n    assert a == sorted(c), c"
         }
       ],
-      "takeaway": "Insertion sort is fast on nearly sorted data; binary search reduces comparisons but not the shifting."
+      "takeaway": "Insertion sort is fast on nearly sorted data; binary search reduces comparisons but not the shifting.",
+      "bench": "def bench(n):\n    \"\"\"n: length of the list\"\"\"\n    up = list(range(n))\n    down = up[::-1]\n    mixed = random.sample(up, n)\n    return [lambda: insertion_sort(down), lambda: insertion_sort(up),\n            lambda: insertion_sort(mixed)]"
     },
     {
       "t": "drill",
@@ -855,7 +858,8 @@
           "test": "assert merge_sort([]) == []\nassert merge_sort([7]) == [7]\nassert merge_sort([3, -1, 3]) == [-1, 3, 3]\nassert merge_sort([5, 4, 3, 2, 1]) == [1, 2, 3, 4, 5]\nassert merge_sort([1, 2, 3, 4, 5]) == [1, 2, 3, 4, 5]\ncases = [[], [7], [3, 1, 2], [4, 1, 4, 2, 1],\n         [-2, 5, -9, 0, 3], [1, 2, 3, 4, 5],\n         [5, 4, 3, 2, 1], [2, 2, 2], [0, -1]]\nimport random as _r\n_r.seed(11)\nfor _ in range(40):\n    k = _r.randint(0, 120)\n    cases.append([_r.randint(-20, 20) for _ in range(k)])\nfor c in cases:\n    a = list(c)\n    out = merge_sort(a)\n    assert out == sorted(c), c\n    assert a == sorted(c), c"
         }
       ],
-      "takeaway": "Merge sort is O(n log n) in every case because the split never depends on the values; the cost is O(n) extra memory."
+      "takeaway": "Merge sort is O(n log n) in every case because the split never depends on the values; the cost is O(n) extra memory.",
+      "bench": "def bench(n):\n    \"\"\"n: length of the list\"\"\"\n    up = list(range(n))\n    down = up[::-1]\n    mixed = random.sample(up, n)\n    return [lambda: merge_sort(down), lambda: merge_sort(up),\n            lambda: merge_sort(mixed)]"
     },
     {
       "t": "drill",
@@ -894,7 +898,8 @@
           "test": "assert quick_sort([]) == []\nassert quick_sort([7]) == [7]\nassert quick_sort([3, -1, 3]) == [-1, 3, 3]\nassert quick_sort([5, 4, 3, 2, 1]) == [1, 2, 3, 4, 5]\nassert quick_sort([1, 2, 3, 4, 5]) == [1, 2, 3, 4, 5]\ncases = [[], [7], [3, 1, 2], [4, 1, 4, 2, 1],\n         [-2, 5, -9, 0, 3], [1, 2, 3, 4, 5],\n         [5, 4, 3, 2, 1], [2, 2, 2], [0, -1]]\nimport random as _r\n_r.seed(11)\nfor _ in range(40):\n    k = _r.randint(0, 120)\n    cases.append([_r.randint(-20, 20) for _ in range(k)])\nfor c in cases:\n    a = list(c)\n    out = quick_sort(a)\n    assert out == sorted(c), c\n    assert a == sorted(c), c\nbig = list(range(500))\nassert quick_sort(big[:]) == big\nassert quick_sort(big[::-1]) == big\n\nassert quick_sort([4] * 300) == [4] * 300"
         }
       ],
-      "takeaway": "Quick sort's speed depends on the pivot: a random or middle pivot avoids the O(n²) trap on sorted input."
+      "takeaway": "Quick sort's speed depends on the pivot: a random or middle pivot avoids the O(n²) trap on sorted input.",
+      "bench": "def bench(n):\n    \"\"\"n: length of the list, all values different\"\"\"\n    up = list(range(n))\n    down = up[::-1]\n    mixed = random.sample(up, n)\n    return [lambda: quick_sort(down), lambda: quick_sort(up),\n            lambda: quick_sort(mixed)]"
     },
     {
       "t": "drill",
@@ -924,7 +929,8 @@
           "test": "assert bubble_sort_rec([]) == []\nassert bubble_sort_rec([7]) == [7]\nassert bubble_sort_rec([3, -1, 3]) == [-1, 3, 3]\nassert bubble_sort_rec([5, 4, 3, 2, 1]) == [1, 2, 3, 4, 5]\nassert bubble_sort_rec([1, 2, 3, 4, 5]) == [1, 2, 3, 4, 5]\ncases = [[], [7], [3, 1, 2], [4, 1, 4, 2, 1],\n         [-2, 5, -9, 0, 3], [1, 2, 3, 4, 5],\n         [5, 4, 3, 2, 1], [2, 2, 2], [0, -1]]\nimport random as _r\n_r.seed(11)\nfor _ in range(40):\n    k = _r.randint(0, 80)\n    cases.append([_r.randint(-20, 20) for _ in range(k)])\nfor c in cases:\n    a = list(c)\n    out = bubble_sort_rec(a)\n    assert out == sorted(c), c\n    assert a == sorted(c), c"
         }
       ],
-      "takeaway": "Replacing the outer loop with recursion keeps the time the same but costs one stack frame per pass."
+      "takeaway": "Replacing the outer loop with recursion keeps the time the same but costs one stack frame per pass.",
+      "bench": "def bench(n):\n    \"\"\"n: length of the list\"\"\"\n    up = list(range(n))\n    down = up[::-1]\n    mixed = random.sample(up, n)\n    return [lambda: bubble_sort_rec(down), lambda: bubble_sort_rec(up),\n            lambda: bubble_sort_rec(mixed)]"
     },
     {
       "t": "drill",
@@ -954,7 +960,8 @@
           "test": "assert insertion_sort_rec([]) == []\nassert insertion_sort_rec([7]) == [7]\nassert insertion_sort_rec([3, -1, 3]) == [-1, 3, 3]\nassert insertion_sort_rec([5, 4, 3, 2, 1]) == [1, 2, 3, 4, 5]\nassert insertion_sort_rec([1, 2, 3, 4, 5]) == [1, 2, 3, 4, 5]\ncases = [[], [7], [3, 1, 2], [4, 1, 4, 2, 1],\n         [-2, 5, -9, 0, 3], [1, 2, 3, 4, 5],\n         [5, 4, 3, 2, 1], [2, 2, 2], [0, -1]]\nimport random as _r\n_r.seed(11)\nfor _ in range(40):\n    k = _r.randint(0, 80)\n    cases.append([_r.randint(-20, 20) for _ in range(k)])\nfor c in cases:\n    a = list(c)\n    out = insertion_sort_rec(a)\n    assert out == sorted(c), c\n    assert a == sorted(c), c"
         }
       ],
-      "takeaway": "Recursive insertion sort trusts the call to sort the prefix, then does one insert: the same work as the loop plus O(n) stack."
+      "takeaway": "Recursive insertion sort trusts the call to sort the prefix, then does one insert: the same work as the loop plus O(n) stack.",
+      "bench": "def bench(n):\n    \"\"\"n: length of the list\"\"\"\n    up = list(range(n))\n    down = up[::-1]\n    mixed = random.sample(up, n)\n    return [lambda: insertion_sort_rec(down), lambda: insertion_sort_rec(up),\n            lambda: insertion_sort_rec(mixed)]"
     }
   ]
 }

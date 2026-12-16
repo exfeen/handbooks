@@ -1,0 +1,849 @@
+{
+ "id": "sheet-dp-subsequences",
+ "title": "Dynamic programming: subsequences and knapsack",
+ "blurb": "Take or skip with a target, one-row tables and loop direction, counting with zeros, splits, coins and knapsacks.",
+ "blocks": [
+  {
+   "t": "p",
+   "x": "A whole family of problems gives you a list of numbers and asks about the **subsets** you can pick from it: can some of them add up to a target, in how many ways, or what is the most valuable set that fits in a bag? Trying every subset takes `2ⁿ` steps. Dynamic programming brings that down to about one step per item and per possible sum. This section assumes you have met the basics of dynamic programming in the section before: a **state** names a smaller version of the problem, **memoisation** stores answers of a recursion, and **tabulation** fills the same answers in with loops."
+  },
+  {
+   "t": "p",
+   "x": "Throughout, `n` is the number of items and `t` is the target sum. Unless a topic says otherwise, the items are whole numbers that are zero or more. Order does not matter and items are told apart by position, so two equal numbers are still two different items."
+  },
+  {
+   "t": "h",
+   "x": "Take or skip with a target"
+  },
+  {
+   "t": "p",
+   "x": "Take the numbers `[3, 4, 2]` and the target 6. Can some of them add up to exactly 6? Look at the last number, 2. There are only two things you can do with it:"
+  },
+  {
+   "t": "ul",
+   "x": [
+    "**Skip it.** Then the numbers before it, `[3, 4]`, have to make 6 on their own.",
+    "**Take it.** Then the numbers before it only have to make 6 - 2 = 4."
+   ]
+  },
+  {
+   "t": "p",
+   "x": "Both are the same question again with fewer numbers, so this is a recursion. To describe a smaller question you need exactly two facts: how many numbers are still available, and how much is still needed. That pair is the state. Let `go(i, rem)` mean: can some of the first `i` numbers add up to exactly `rem`?"
+  },
+  {
+   "t": "ul",
+   "x": [
+    "If `rem == 0`, yes: take nothing more.",
+    "If `i == 0` and `rem` is not 0, no: there is nothing left to take.",
+    "Otherwise the answer is `go(i - 1, rem)` (skip), or `go(i - 1, rem - x)` (take), where `x = nums[i - 1]` is the last of the first `i` numbers. Taking is only allowed when `x <= rem`."
+   ]
+  },
+  {
+   "t": "code",
+   "x": "def subset_sum(nums, target, memo):\n    calls = 0\n\n    def go(i, rem):\n        nonlocal calls\n        calls += 1\n        if rem == 0:\n            return True\n        if i == 0:\n            return False\n        if memo is not None and (i, rem) in memo:\n            return memo[i, rem]\n        x = nums[i - 1]\n        ans = go(i - 1, rem)                  # skip x\n        if not ans and x <= rem:\n            ans = go(i - 1, rem - x)          # take x\n        if memo is not None:\n            memo[i, rem] = ans\n        return ans\n\n    return go(len(nums), target), calls\n\nprint(subset_sum([3, 4, 2], 6, None))\nevens = list(range(2, 42, 2))      # 2, 4, ..., 40\nprint(subset_sum(evens, 101, None))\nprint(subset_sum(evens, 101, {}))",
+   "out": "(True, 12)\n(False, 47002)\n(False, 1100)",
+   "cap": "Each line shows the answer and the number of calls. The last two solve the same problem, first without and then with a memo."
+  },
+  {
+   "t": "p",
+   "x": "Even numbers can never make the odd target 101, so the second search has to try everything. The memo cuts about 47,000 calls to 1,100, because different choices keep arriving at the same state. Taking 10 or taking 4 and 6 leaves the same amount to find, and what happens next depends only on that amount, not on how you got there."
+  },
+  {
+   "t": "p",
+   "x": "**Cost.** `i` runs from 0 to `n` and `rem` from 0 to `t`, so there are at most `(n + 1) · (t + 1)` states. Each does a fixed amount of work, so the time is `O(n·t)`. The memo holds up to that many answers, so the space is `O(n·t)` too. Plain recursion can make two calls for every item: `O(2ⁿ)` time."
+  },
+  {
+   "t": "note",
+   "k": "tip",
+   "x": "How to recognise this pattern: each item is either in or out, the order of the items does not matter, and the choices are tied together by one total (a sum, a weight, an amount of money). The state is then the number of items considered and the total still to fill."
+  },
+  {
+   "t": "h",
+   "x": "Filling the table"
+  },
+  {
+   "t": "p",
+   "x": "The same answers can be filled in without recursion. Make a table with one row for each `i` from 0 to `n` and one column for each sum `s` from 0 to `t`. Box `dp[i][s]` says whether some of the first `i` numbers add up to `s`. Row 0 has no numbers, so it can only make the sum 0. Every other box looks at two boxes in the row above:"
+  },
+  {
+   "t": "code",
+   "x": "nums = [3, 4, 2], target = 6\n\n sum s        0  1  2  3  4  5  6\n no numbers   T  .  .  .  .  .  .\n add 3        T  .  .  T  .  .  .\n add 4        T  .  .  T  T  .  .\n                          |     |\n                     take +-----+ skip\n                                v\n add 2        T  .  T  T  T  T  T\n\n The last box (sum 6) looks straight up for skip: no.\n It looks up and 2 to the left for take: yes, 4 works.",
+   "cap": "T means the sum can be made. The last row says 6 = 4 + 2 works."
+  },
+  {
+   "t": "p",
+   "x": "As a rule: `dp[i][s] = dp[i-1][s] or dp[i-1][s-x]`, where `x` is the number this row adds, and the second part only counts when `s >= x`. A row only needs the row above it, so filling the rows from top to bottom means every box you read is already finished."
+  },
+  {
+   "t": "code",
+   "x": "def table(nums, t):\n    dp = [[False] * (t + 1) for _ in range(len(nums) + 1)]\n    dp[0][0] = True                   # no numbers make 0\n    for i, x in enumerate(nums, 1):\n        for s in range(t + 1):\n            dp[i][s] = dp[i - 1][s]                  # skip\n            if s >= x and dp[i - 1][s - x]:\n                dp[i][s] = True                      # take\n    return dp\n\nfor row in table([3, 4, 2], 6):\n    print(\"\".join(\"T\" if ok else \".\" for ok in row))",
+   "out": "T......\nT..T...\nT..TT..\nT.TTTTT",
+   "cap": "The answer to the original question is the last box of the last row."
+  },
+  {
+   "t": "p",
+   "x": "The last row holds more than the one answer you asked for: it tells you **every** sum up to `t` that the whole list can make. Here that is 0, 2, 3, 4, 5 and 6, and only 1 is missing. Some of the problems below use the whole row."
+  },
+  {
+   "t": "p",
+   "x": "To find out **which** numbers were used, walk back up from the last box. If the box straight above is also true, the number of this row was not needed, so move up. Otherwise it was taken, so move up and left by its value. This needs the full table, which is a reason to keep it even when a shorter version exists."
+  },
+  {
+   "t": "note",
+   "k": "gotcha",
+   "x": "The table is indexed by a sum, so it does not work for negative numbers as it stands: `s - x` would be larger than `s`, and sums below 0 have no column. If negatives are allowed, keep a set of reachable sums instead and grow it with `sums |= {s + x for s in sums}` for each number. It holds at most `2ⁿ` sums, and never more than one per whole number between the smallest and the largest possible sum.",
+   "title": "Negative numbers"
+  },
+  {
+   "t": "h",
+   "x": "One row, and which way to loop"
+  },
+  {
+   "t": "p",
+   "x": "Each row reads only the row above, so you can keep a single row and update it in place: for every number `x`, set `dp[s] = dp[s] or dp[s - x]`. The space drops from `O(n·t)` to `O(t)`. Now the **direction** of the inner loop matters, because the row holds a mix of old boxes (from before this number) and new ones."
+  },
+  {
+   "t": "p",
+   "x": "Start with a row where only the sum 0 is possible and add the single number 2, looping **forwards** and then **backwards**:"
+  },
+  {
+   "t": "code",
+   "x": "def add_number(dp, x, sums):\n    dp = dp[:]\n    for s in sums:\n        if dp[s - x]:\n            dp[s] = True\n        row = \"\".join(\"T\" if ok else \".\" for ok in dp)\n        print(\" s =\", s, \" reads\", s - x, \" row\", row)\n\nstart = [True] + [False] * 6\nprint(\"forwards\")\nadd_number(start, 2, range(2, 7))\nprint(\"backwards\")\nadd_number(start, 2, range(6, 1, -1))",
+   "out": "forwards\n s = 2  reads 0  row T.T....\n s = 3  reads 1  row T.T....\n s = 4  reads 2  row T.T.T..\n s = 5  reads 3  row T.T.T..\n s = 6  reads 4  row T.T.T.T\nbackwards\n s = 6  reads 4  row T......\n s = 5  reads 3  row T......\n s = 4  reads 2  row T......\n s = 3  reads 1  row T......\n s = 2  reads 0  row T.T....",
+   "cap": "One number, 2, added to an empty row with sums 0 to 6."
+  },
+  {
+   "t": "ul",
+   "x": [
+    "**Forwards**, 2 becomes possible first. Then `s = 4` reads box 2, which this same number has just changed, so it uses 2 a second time. Then 6 uses it a third time. The result says what you can make with an **unlimited** supply of 2s.",
+    "**Backwards**, every box reads a smaller sum that has not been touched yet in this pass, so it still holds the answer from before this number. The number is used at most once, and only 2 becomes possible."
+   ]
+  },
+  {
+   "t": "table",
+   "head": [
+    "Each item can be used",
+    "Inner loop",
+    "Because box `s - x` should hold"
+   ],
+   "rows": [
+    [
+     "once (called **0/1**, as you take 0 or 1 of it)",
+     "`for s in range(t, x - 1, -1)`",
+     "the answer **without** this item"
+    ],
+    [
+     "any number of times (**unbounded**)",
+     "`for s in range(x, t + 1)`",
+     "the answer where this item may **already** be used"
+    ]
+   ]
+  },
+  {
+   "t": "p",
+   "x": "Both loops stop at `x`, because a sum smaller than `x` cannot contain it and simply keeps its old value. That is the skip choice, which now happens by doing nothing."
+  },
+  {
+   "t": "guess",
+   "code": "def can_make(nums, target):\n    dp = [True] + [False] * target\n    for x in nums:\n        for s in range(x, target + 1):\n            dp[s] = dp[s] or dp[s - x]\n    return dp[target]\n\nprint(can_make([5, 3], 9), can_make([5, 3], 7))",
+   "out": "True False",
+   "why": "The list has one 5 and one 3, so neither 9 nor 7 can really be made. But the loop runs forwards, so each number can be reused, and 3 + 3 + 3 = 9 is accepted. 7 stays False because no mix of 5s and 3s reaches it. A wrong direction does not crash; it just answers a different question."
+  },
+  {
+   "t": "h",
+   "x": "Yes or no, how many, and the best"
+  },
+  {
+   "t": "p",
+   "x": "The same loops answer three kinds of question. Only three things change: what a box stores, how skip and take are combined, and the value a box starts with."
+  },
+  {
+   "t": "table",
+   "head": [
+    "Question",
+    "A box stores",
+    "Combine skip and take",
+    "Start"
+   ],
+   "rows": [
+    [
+     "Is it possible?",
+     "True or False",
+     "`skip or take`",
+     "box 0 True, the rest False"
+    ],
+    [
+     "In how many ways?",
+     "a count",
+     "`skip + take`",
+     "box 0 is 1, the rest 0"
+    ],
+    [
+     "With the fewest items?",
+     "a number of items",
+     "`min(skip, take + 1)`",
+     "box 0 is 0, the rest infinity"
+    ],
+    [
+     "For the best value?",
+     "a total value",
+     "`max(skip, take + value)`",
+     "all 0, if up to `s` is allowed"
+    ]
+   ]
+  },
+  {
+   "t": "p",
+   "x": "Counting uses `+` because every subset either skips the item or takes it, never both, so the two groups do not overlap and together cover everything. Box 0 starts at 1 because there is exactly one way to make the sum 0 with no items: pick nothing."
+  },
+  {
+   "t": "code",
+   "x": "INF = float(\"inf\")\nnums, t = [2, 3, 5, 6], 8\n\ncan = [True] + [False] * t\nways = [1] + [0] * t\nfewest = [0] + [INF] * t\nfor x in nums:\n    for s in range(t, x - 1, -1):          # each item once\n        can[s] = can[s] or can[s - x]\n        ways[s] = ways[s] + ways[s - x]\n        fewest[s] = min(fewest[s], fewest[s - x] + 1)\n\nprint(can[t], ways[t], fewest[t])\nprint(fewest)",
+   "out": "True 2 2\n[0, inf, 1, 1, inf, 1, 1, 2, 2]",
+   "cap": "8 is 2 + 6 or 3 + 5. The second line shows that 1 and 4 cannot be made at all."
+  },
+  {
+   "t": "p",
+   "x": "Infinity is a handy marker for **not possible**: `inf + 1` is still infinity and `min` ignores it as soon as a real answer turns up. At the end, turn it into whatever the problem wants, often -1."
+  },
+  {
+   "t": "p",
+   "x": "The fourth kind is the **knapsack** problem: each item has a weight and a value, and you want the most value whose total weight is at most the capacity `W`. The sum in the state is now the weight, and the thing you maximise is the value. Trace it with weights `[1, 3, 4]`, values `[2, 5, 6]` and capacity 5:"
+  },
+  {
+   "t": "code",
+   "x": "weights, values, W = [1, 3, 4], [2, 5, 6], 5\nbest = [0] * (W + 1)\nfor w, v in zip(weights, values):\n    for c in range(W, w - 1, -1):\n        best[c] = max(best[c], best[c - w] + v)\n    print(\"after weight\", w, best)",
+   "out": "after weight 1 [0, 2, 2, 2, 2, 2]\nafter weight 3 [0, 2, 2, 5, 7, 7]\nafter weight 4 [0, 2, 2, 5, 7, 8]",
+   "cap": "best[c] is the most value that fits in a bag of capacity c."
+  },
+  {
+   "t": "p",
+   "x": "In the last row, capacity 5 has the choice between skipping the last item (7, from weights 1 and 3) and taking it (6, plus the 2 that fits in the remaining capacity of 1). 8 wins."
+  },
+  {
+   "t": "note",
+   "k": "gotcha",
+   "x": "Starting every box at 0 means **at most** `c`: an empty bag is fine for any capacity. If the bag must be filled to **exactly** `c`, start box 0 at 0 and all others at minus infinity, so that a value can only grow from a weight that can really be made."
+  },
+  {
+   "t": "note",
+   "k": "perf",
+   "x": "Counts can become huge: `n` zeros already have `2ⁿ` subsets. Python integers never overflow, but very long ones take longer to add. The costs in this section treat one addition as one step, which is fair while counts fit in 64 bits. Some versions of these problems ask for the count modulo a number such as `1_000_000_007`, which keeps them short."
+  },
+  {
+   "t": "h",
+   "x": "Zeros in counting problems"
+  },
+  {
+   "t": "p",
+   "x": "A zero never changes a sum, so for a yes or no question you can ignore it. For counting you cannot: taking it and skipping it are two **different** subsets with the same sum. Each zero therefore doubles the count. For `[0, 0, 1]` and target 1 the 1 must be in, and each zero is free to be in or out, so there are 4 subsets."
+  },
+  {
+   "t": "p",
+   "x": "This breaks a habit from the yes or no version. There you could stop as soon as `rem == 0`. When counting with zeros, reaching 0 early is not the end, because zeros may still be waiting to be decided. Only stop when there are no items left:"
+  },
+  {
+   "t": "code",
+   "x": "def stops_early(nums, i, rem):\n    if rem == 0:\n        return 1                  # wrong if zeros are left\n    if i == 0:\n        return 0\n    x = nums[i - 1]\n    total = stops_early(nums, i - 1, rem)\n    if x <= rem:\n        total += stops_early(nums, i - 1, rem - x)\n    return total\n\ndef correct(nums, i, rem):\n    if i == 0:\n        return 1 if rem == 0 else 0\n    x = nums[i - 1]\n    total = correct(nums, i - 1, rem)\n    if x <= rem:\n        total += correct(nums, i - 1, rem - x)\n    return total\n\ndef one_row(nums, t):\n    dp = [1] + [0] * t\n    for x in nums:\n        for s in range(t, x - 1, -1):\n            dp[s] += dp[s - x]\n    return dp[t]\n\nnums = [0, 0, 1]\nprint(stops_early(nums, 3, 1), correct(nums, 3, 1),\n      one_row(nums, 1))",
+   "out": "1 4 4"
+  },
+  {
+   "t": "p",
+   "x": "The one-row version needs no special case. For `x = 0` the line becomes `dp[s] += dp[s]`, which doubles every box, including box 0. Just make sure the inner loop goes all the way down to `x`, so that `s = 0` is included when `x` is 0."
+  },
+  {
+   "t": "h",
+   "x": "Turning a split into a subset sum"
+  },
+  {
+   "t": "p",
+   "x": "Many problems do not mention a target but hide one. If you split a list into two groups, the groups cannot vary freely: whatever is not in the first is in the second. Call the total of the whole list `S` and the group sums `A` and `B`, so `A + B = S`. A little algebra then gives a plain subset sum."
+  },
+  {
+   "t": "ul",
+   "x": [
+    "**Two equal groups.** `A = B` means `A = S / 2`. If `S` is odd the answer is no; otherwise ask whether a subset can make `S / 2`.",
+    "**Two groups as close as possible.** Let `A` be the smaller sum, so the difference is `B - A = S - 2A`. Find every possible `A` up to `S // 2` (the last row of the table) and take the largest.",
+    "**Groups with difference** `d`. `A - B = d` and `A + B = S`. Subtract the first from the second: `2B = S - d`, so `B = (S - d) / 2`. Count the subsets with that sum.",
+    "**Plus or minus in front of each number, to reach** `T`. The numbers with a plus form one group and the ones with a minus the other, so this is the previous case with `d = T`."
+   ]
+  },
+  {
+   "t": "p",
+   "x": "For the last two, `S - d` must not be negative and must be even, otherwise there are no ways at all. If `T` is negative, flip every sign: each way to reach `T` becomes a way to reach `-T`, so the counts are equal and you can use the positive one."
+  },
+  {
+   "t": "p",
+   "x": "An example with `[1, 1, 2, 3]` and difference 1: `S = 7`, so `B = (7 - 1) / 2 = 3`. The subsets with sum 3 are the first 1 with the 2, the second 1 with the 2, and the 3 alone. That is 3 ways, and trying all 16 sign patterns agrees:"
+  },
+  {
+   "t": "code",
+   "x": "from itertools import product\n\ndef count_subsets(nums, t):\n    dp = [1] + [0] * t\n    for x in nums:\n        for s in range(t, x - 1, -1):\n            dp[s] += dp[s - x]\n    return dp[t]\n\nnums, d = [1, 1, 2, 3], 1\nS = sum(nums)\nprint(\"smaller group must sum to\", (S - d) // 2)\nprint(\"by subset sum:\", count_subsets(nums, (S - d) // 2))\n\nways = 0\nfor signs in product([1, -1], repeat=len(nums)):\n    if sum(s * x for s, x in zip(signs, nums)) == d:\n        ways += 1\nprint(\"by trying all signs:\", ways)",
+   "out": "smaller group must sum to 3\nby subset sum: 3\nby trying all signs: 3"
+  },
+  {
+   "t": "note",
+   "k": "why",
+   "x": "Why aim for the smaller group, `(S - d) / 2`, and not the larger one, `(S + d) / 2`? Each subset with the larger sum leaves behind one with the smaller sum, so the counts are the same. The smaller target just means a shorter row and less work.",
+   "title": "Pick the smaller side"
+  },
+  {
+   "t": "h",
+   "x": "Unlimited items"
+  },
+  {
+   "t": "p",
+   "x": "In the **unbounded** version you may use each item as often as you like: coins of each kind never run out, or a metal rod can be cut into many pieces of the same length. The choice is still skip or take, with one difference: after taking an item, you may take it again. In the recursion, skip moves to `i - 1` but take **stays** at `i`:"
+  },
+  {
+   "t": "code",
+   "x": "0/1:        skip -> go(i - 1, rem)  take -> go(i - 1, rem - x)\nunbounded:  skip -> go(i - 1, rem)  take -> go(i,     rem - x)"
+  },
+  {
+   "t": "p",
+   "x": "The items must now be at least 1. A 0 could be taken for ever without getting anywhere. In the table, take reads the **same** row further to the left, and in the one-row version that is exactly what the forwards loop does. Here is the unbounded knapsack with weights `[2, 3]`, values `[3, 5]` and capacity 7:"
+  },
+  {
+   "t": "code",
+   "x": "weights, values, W = [2, 3], [3, 5], 7\nbest = [0] * (W + 1)\nprint(\"capacity     \", list(range(W + 1)))\nfor w, v in zip(weights, values):\n    for c in range(w, W + 1):              # forwards: reuse\n        best[c] = max(best[c], best[c - w] + v)\n    print(\"with weight\", w, best)",
+   "out": "capacity      [0, 1, 2, 3, 4, 5, 6, 7]\nwith weight 2 [0, 0, 3, 3, 6, 6, 9, 9]\nwith weight 3 [0, 0, 3, 5, 6, 8, 10, 11]"
+  },
+  {
+   "t": "p",
+   "x": "After the first item, capacity 6 holds three copies of it, worth 9. The second item then improves several boxes. The last box is 11: two of weight 2 and one of weight 3. The box gets it as `best[4] + 5`, and `best[4]` is 6, two copies of the first item."
+  },
+  {
+   "t": "p",
+   "x": "**Cost.** The table has the same `(n + 1) · (t + 1)` boxes and each still compares two values, so unlimited use costs nothing extra: `O(n·t)` time and `O(t)` space with one row. Plain recursion gets worse, though. A path can now take up to `t` steps of 1 as well as `n` skips, so the only simple limit on the number of calls is `2ⁿ⁺ᵗ`."
+  },
+  {
+   "t": "p",
+   "x": "**Cutting a rod** is the same problem in other words. A rod of length `n` has a price for every piece length from 1 to `n`. The piece lengths are the weights, the prices are the values, and the rod length is the capacity."
+  },
+  {
+   "t": "note",
+   "k": "tip",
+   "x": "Greedy is tempting here: always take the biggest coin or the item with the best value per unit of weight. It can fail, because a good first choice may leave an amount that the other items fill badly. With coins 1, 3 and 4, amount 6 needs two coins (3 + 3), while greedy uses three (4 + 1 + 1). The table compares all choices."
+  },
+  {
+   "t": "h",
+   "x": "Combinations or permutations"
+  },
+  {
+   "t": "p",
+   "x": "When you **count** with unlimited coins, decide whether order matters. A **combination** ignores order, so 1 + 2 and 2 + 1 are the same. A **permutation** here means an ordered sequence of coins, so they count as two. The code for the two differs only in which loop is outside."
+  },
+  {
+   "t": "ul",
+   "x": [
+    "**Coins outside, amounts inside: combinations.** All uses of the first coin are decided before the second coin is looked at. So every combination is built in one fixed order of coins and is counted once.",
+    "**Amounts outside, coins inside: permutations.** For every amount you ask which coin came **last**, and any coin may follow any other. So 1 + 2 and 2 + 1 are reached separately."
+   ]
+  },
+  {
+   "t": "code",
+   "x": "def combinations(coins, t):\n    dp = [1] + [0] * t\n    for c in coins:\n        for s in range(c, t + 1):\n            dp[s] += dp[s - c]\n        print(\"  after coin\", c, dp)\n    return dp[t]\n\ndef permutations(coins, t):\n    dp = [1] + [0] * t\n    for s in range(1, t + 1):\n        for c in coins:\n            if c <= s:\n                dp[s] += dp[s - c]\n        print(\"  amount\", s, \"done\", dp)\n    return dp[t]\n\nprint(\"combinations\", combinations([1, 2], 3))\nprint(\"permutations\", permutations([1, 2], 3))",
+   "out": "  after coin 1 [1, 1, 1, 1]\n  after coin 2 [1, 1, 2, 2]\ncombinations 2\n  amount 1 done [1, 1, 0, 0]\n  amount 2 done [1, 1, 2, 0]\n  amount 3 done [1, 1, 2, 3]\npermutations 3",
+   "cap": "Amount 3 from coins 1 and 2: two combinations, three ordered sequences."
+  },
+  {
+   "t": "p",
+   "x": "The two combinations are 1 + 1 + 1 and 1 + 2. The three sequences are 1 + 1 + 1, 1 + 2 and 2 + 1. For questions about the fewest coins or the best value the order of the loops makes no difference, because `min` and `max` do not mind seeing the same set of coins more than once."
+  },
+  {
+   "t": "guess",
+   "code": "coins, t = [2, 3], 5\n\na = [1] + [0] * t\nfor c in coins:\n    for s in range(c, t + 1):\n        a[s] += a[s - c]\n\nb = [1] + [0] * t\nfor s in range(1, t + 1):\n    for c in coins:\n        if c <= s:\n            b[s] += b[s - c]\n\nprint(a[t], b[t])",
+   "out": "1 2",
+   "why": "The only way to make 5 is one 2 and one 3. With coins in the outer loop that is one combination. With amounts in the outer loop, 2 + 3 and 3 + 2 are counted separately."
+  },
+  {
+   "t": "h",
+   "x": "What pseudo-polynomial means"
+  },
+  {
+   "t": "p",
+   "x": "`O(n·t)` looks friendly, but `n` and `t` are different kinds of number. `n` counts things in the input: a list twice as long takes twice as long to read. `t` is a **value**. Writing a target ten times as large takes just one more digit, yet the row becomes ten times as long."
+  },
+  {
+   "t": "code",
+   "x": "def steps(nums, t):\n    count = 0\n    for x in nums:\n        for s in range(t, x - 1, -1):\n            count += 1\n    return count\n\nnums = [3, 5, 7, 9]\nfor t in [100, 1000, 10000, 100000]:\n    print(t, \"digits:\", len(str(t)), \"steps:\", steps(nums, t))",
+   "out": "100 digits: 3 steps: 380\n1000 digits: 4 steps: 3980\n10000 digits: 5 steps: 39980\n100000 digits: 6 steps: 399980",
+   "cap": "The input grows by one character each time; the work grows about tenfold."
+  },
+  {
+   "t": "p",
+   "x": "A **polynomial** algorithm is one whose time is limited by a fixed power of the size of the input, such as `n²` or `n³`. An algorithm like this one, which is only polynomial when you measure by the **value** of a number and not by its length, is called **pseudo-polynomial**. In practice:"
+  },
+  {
+   "t": "ul",
+   "x": [
+    "If the target is in the thousands, the table is excellent, even for hundreds of items.",
+    "If the target is around a billion, the table is out of reach even for ten items. Trying all subsets of ten items takes only 1,024 tries.",
+    "So look at the limits first, and compare `n·t` with `2ⁿ`."
+   ]
+  },
+  {
+   "t": "p",
+   "x": "**An aside: the whole row in one integer.** For yes or no questions, a Python integer can act as the row: bit `s` is 1 when the sum `s` is possible. Adding `x` to every possible sum is a shift to the left by `x`, and keeping the old sums as well is an `|` (or):"
+  },
+  {
+   "t": "code",
+   "x": "nums, t = [3, 4, 2], 6\nbits = 1                           # only the sum 0\nfor x in nums:\n    bits |= bits << x\n    print(x, bin(bits))\nprint((bits >> t) & 1 == 1)        # is bit 6 set?",
+   "out": "3 0b1001\n4 0b10011001\n2 0b1011111101\nTrue",
+   "cap": "Read the bits from the right: the rightmost bit stands for sum 0."
+  },
+  {
+   "t": "p",
+   "x": "The shift builds a new number from the old one, so no number is used twice. The work is still proportional to `n·t`, but Python handles about 30 bits in one go, so it is many times faster than a loop. It cannot count or find a best value, because one bit only holds yes or no. To stop the integer from growing past `t`, cut it with `bits &= (1 << (t + 1)) - 1`."
+  },
+  {
+   "t": "note",
+   "k": "ask",
+   "x": "Interviewers like to ask whether `O(n·t)` is polynomial. A good answer: it is pseudo-polynomial, because `t` is a value and its written length is only about `log t`. Then say when you would prefer trying subsets: few items and a huge target."
+  },
+  {
+   "t": "p",
+   "x": "Now the problems. For each one, answer four questions before you write code. What is the total that ties the choices together? Can each item be used once or many times (backwards or forwards)? Is the question yes or no, a count, or a best value? And can the numbers be zero? The drills start from the plain recursion, then fill the table, then shrink it to one row."
+  },
+  {
+   "t": "drill",
+   "lvl": "medium",
+   "title": "Subset sum equal to target",
+   "tag": "take or skip",
+   "stmt": "Write `subset_sum(nums, target)` that returns `True` if some of the numbers in `nums` add up to exactly `target`, and `False` otherwise. Each number can be used at most once. The numbers and the target are whole numbers, zero or more (never negative). The empty subset is allowed and has sum 0, so the answer for `target = 0` is always `True`, even for an empty list.",
+   "ex": "nums = [3, 4, 2], target = 6  ->  True   (4 + 2)\nnums = [3, 4, 2], target = 8  ->  False\nnums = [], target = 0  ->  True",
+   "hint": "For the last number there are two choices. What does each choice leave for the other numbers to do?",
+   "approaches": [
+    {
+     "name": "Plain recursion",
+     "idea": "Let `go(i, rem)` say whether some of the first `i` numbers make `rem`. Either skip the last of them, or take it if it fits.",
+     "code": "def subset_sum(nums, target):\n    def go(i, rem):\n        if rem == 0:\n            return True\n        if i == 0:\n            return False\n        if go(i - 1, rem):                # skip\n            return True\n        x = nums[i - 1]\n        return x <= rem and go(i - 1, rem - x)   # take\n\n    return go(len(nums), target)",
+     "time": "O(2ⁿ)",
+     "space": "O(n)",
+     "why": "Each call can start two more, and `i` drops by 1 every time, so there are up to about `2ⁿ` calls when the answer is False. The space is the recursion stack, at most `n` deep.",
+     "test": "import itertools\nimport random\n\nassert subset_sum([3, 4, 2], 6) == True\nassert subset_sum([3, 4, 2], 8) == False\nassert subset_sum([], 0) == True\nassert subset_sum([], 3) == False\nassert subset_sum([0, 0], 0) == True\nassert subset_sum([0, 0], 1) == False\nassert subset_sum([5], 5) == True\nassert subset_sum([5, 3], 10) == False\nassert subset_sum([5, 5], 10) == True\nassert subset_sum([7, 9, 12], 6) == False\nassert subset_sum(list(range(2, 30, 2)), 101) == False\nassert subset_sum(list(range(2, 30, 2)), 100) == True\n\ndef _brute(nums, target):\n    return any(sum(c) == target\n               for r in range(len(nums) + 1)\n               for c in itertools.combinations(nums, r))\n\n_rng = random.Random(1)\nfor _ in range(200):\n    _nums = [_rng.randint(0, 12) for _ in range(_rng.randint(0, 8))]\n    _t = _rng.randint(0, 40)\n    assert subset_sum(_nums[:], _t) == _brute(_nums, _t)"
+    },
+    {
+     "name": "Table of items and sums",
+     "idea": "There are only `(n + 1) · (t + 1)` different pairs `(i, rem)`, yet the recursion meets the same ones again and again. Fill a table of all of them, row by row.",
+     "code": "def subset_sum(nums, target):\n    n = len(nums)\n    dp = [[False] * (target + 1) for _ in range(n + 1)]\n    dp[0][0] = True                # no numbers make 0\n    for i in range(1, n + 1):\n        x = nums[i - 1]\n        for s in range(target + 1):\n            dp[i][s] = dp[i - 1][s]              # skip\n            if s >= x and dp[i - 1][s - x]:\n                dp[i][s] = True                  # take\n    return dp[n][target]",
+     "time": "O(n·t)",
+     "space": "O(n·t)",
+     "why": "With `t` as the target, there are `(n + 1) · (t + 1)` boxes and each is filled in a fixed number of steps. The whole table is kept, so the space has the same size. The repeated work of the recursion is gone, at the price of memory.",
+     "test": "import itertools\nimport random\n\nassert subset_sum([3, 4, 2], 6) == True\nassert subset_sum([3, 4, 2], 8) == False\nassert subset_sum([], 0) == True\nassert subset_sum([], 3) == False\nassert subset_sum([0, 0], 0) == True\nassert subset_sum([0, 0], 1) == False\nassert subset_sum([5], 5) == True\nassert subset_sum([5, 3], 10) == False\nassert subset_sum([5, 5], 10) == True\nassert subset_sum([7, 9, 12], 6) == False\nassert subset_sum(list(range(2, 30, 2)), 101) == False\nassert subset_sum(list(range(2, 30, 2)), 100) == True\n\ndef _brute(nums, target):\n    return any(sum(c) == target\n               for r in range(len(nums) + 1)\n               for c in itertools.combinations(nums, r))\n\n_rng = random.Random(1)\nfor _ in range(200):\n    _nums = [_rng.randint(0, 12) for _ in range(_rng.randint(0, 8))]\n    _t = _rng.randint(0, 40)\n    assert subset_sum(_nums[:], _t) == _brute(_nums, _t)"
+    },
+    {
+     "name": "One row, looping backwards",
+     "idea": "A row only reads the row above, so keep one row and update it in place. Go from large sums to small ones, so that `dp[s - x]` still describes the numbers before `x`.",
+     "code": "def subset_sum(nums, target):\n    dp = [False] * (target + 1)\n    dp[0] = True\n    for x in nums:\n        for s in range(target, x - 1, -1):\n            if dp[s - x]:\n                dp[s] = True\n    return dp[target]",
+     "time": "O(n·t)",
+     "space": "O(t)",
+     "why": "For each of the `n` numbers the inner loop runs over at most `t + 1` sums, so the time is still `O(n·t)`. Only one row of `t + 1` boxes is stored, so `n` disappears from the space.",
+     "test": "import itertools\nimport random\n\nassert subset_sum([3, 4, 2], 6) == True\nassert subset_sum([3, 4, 2], 8) == False\nassert subset_sum([], 0) == True\nassert subset_sum([], 3) == False\nassert subset_sum([0, 0], 0) == True\nassert subset_sum([0, 0], 1) == False\nassert subset_sum([5], 5) == True\nassert subset_sum([5, 3], 10) == False\nassert subset_sum([5, 5], 10) == True\nassert subset_sum([7, 9, 12], 6) == False\nassert subset_sum(list(range(2, 30, 2)), 101) == False\nassert subset_sum(list(range(2, 30, 2)), 100) == True\n\ndef _brute(nums, target):\n    return any(sum(c) == target\n               for r in range(len(nums) + 1)\n               for c in itertools.combinations(nums, r))\n\n_rng = random.Random(1)\nfor _ in range(200):\n    _nums = [_rng.randint(0, 12) for _ in range(_rng.randint(0, 8))]\n    _t = _rng.randint(0, 40)\n    assert subset_sum(_nums[:], _t) == _brute(_nums, _t)"
+    }
+   ],
+   "takeaway": "When choices are tied together by one total, the state is the number of items considered and the amount still to fill.",
+   "bench": "def bench(n, t):\n    \"\"\"n: length of nums, t: the target (made odd, with even numbers only, so the answer is False)\"\"\"\n    t = t + 1 - t % 2\n    nums = [random.randrange(2, t + 1, 2) for _ in range(n)]\n    zeros = [0] * n\n    return [lambda: subset_sum(nums, t), lambda: subset_sum(zeros, t)]"
+  },
+  {
+   "t": "drill",
+   "lvl": "medium",
+   "title": "Partition equal subset sum",
+   "tag": "subset sum",
+   "stmt": "Write `can_partition(nums)` that returns `True` if the list can be split into two groups with equal sums, where every number goes into exactly one group, and `False` otherwise. `nums` has at least one number and all numbers are positive whole numbers (no zeros, no negatives).",
+   "ex": "nums = [1, 5, 11, 5]  ->  True   (11 and 1 + 5 + 5)\nnums = [1, 2, 3, 5]  ->  False\nnums = [4]  ->  False",
+   "hint": "If both groups have the same sum, what must that sum be? You then only need to find one of the groups.",
+   "approaches": [
+    {
+     "name": "Plain recursion",
+     "idea": "With total `S`, each group must sum to `S / 2`. An odd `S` is hopeless. Otherwise search for a subset that makes `S / 2` by taking or skipping each number.",
+     "code": "def can_partition(nums):\n    total = sum(nums)\n    if total % 2 == 1:\n        return False\n\n    def go(i, rem):\n        if rem == 0:\n            return True\n        if i == 0:\n            return False\n        if go(i - 1, rem):\n            return True\n        x = nums[i - 1]\n        return x <= rem and go(i - 1, rem - x)\n\n    return go(len(nums), total // 2)",
+     "time": "O(2ⁿ)",
+     "space": "O(n)",
+     "why": "Two choices per number give up to about `2ⁿ` calls. The recursion is at most `n` deep. Adding up the list is only `O(n)`.",
+     "test": "import itertools\nimport random\n\nassert can_partition([1, 5, 11, 5]) == True\nassert can_partition([1, 2, 3, 5]) == False\nassert can_partition([4]) == False\nassert can_partition([2, 2]) == True\nassert can_partition([1, 2]) == False\nassert can_partition([1, 1, 4]) == False\nassert can_partition([3, 3, 3, 4, 5]) == True\nassert can_partition([2, 2, 2]) == False\nassert can_partition([2] * 13) == False\nassert can_partition([1, 2, 3, 4, 5, 6, 7]) == True\n\ndef _brute(nums):\n    total = sum(nums)\n    return any(2 * sum(c) == total\n               for r in range(len(nums) + 1)\n               for c in itertools.combinations(nums, r))\n\n_rng = random.Random(1)\nfor _ in range(200):\n    _nums = [_rng.randint(1, 12) for _ in range(_rng.randint(1, 8))]\n    assert can_partition(_nums[:]) == _brute(_nums)"
+    },
+    {
+     "name": "Table of items and sums",
+     "idea": "This is the subset sum problem with target `S / 2`, so fill the same table.",
+     "code": "def can_partition(nums):\n    total = sum(nums)\n    if total % 2 == 1:\n        return False\n    half, n = total // 2, len(nums)\n    dp = [[False] * (half + 1) for _ in range(n + 1)]\n    dp[0][0] = True\n    for i in range(1, n + 1):\n        x = nums[i - 1]\n        for s in range(half + 1):\n            dp[i][s] = dp[i - 1][s]\n            if s >= x and dp[i - 1][s - x]:\n                dp[i][s] = True\n    return dp[n][half]",
+     "time": "O(n·S)",
+     "space": "O(n·S)",
+     "why": "`S` is the sum of the list. The table has `n + 1` rows of `S / 2 + 1` boxes with a fixed amount of work each. The factor of one half is dropped in O notation.",
+     "test": "import itertools\nimport random\n\nassert can_partition([1, 5, 11, 5]) == True\nassert can_partition([1, 2, 3, 5]) == False\nassert can_partition([4]) == False\nassert can_partition([2, 2]) == True\nassert can_partition([1, 2]) == False\nassert can_partition([1, 1, 4]) == False\nassert can_partition([3, 3, 3, 4, 5]) == True\nassert can_partition([2, 2, 2]) == False\nassert can_partition([2] * 13) == False\nassert can_partition([1, 2, 3, 4, 5, 6, 7]) == True\n\ndef _brute(nums):\n    total = sum(nums)\n    return any(2 * sum(c) == total\n               for r in range(len(nums) + 1)\n               for c in itertools.combinations(nums, r))\n\n_rng = random.Random(1)\nfor _ in range(200):\n    _nums = [_rng.randint(1, 12) for _ in range(_rng.randint(1, 8))]\n    assert can_partition(_nums[:]) == _brute(_nums)"
+    },
+    {
+     "name": "One row, looping backwards",
+     "idea": "Keep one row of reachable sums up to `S / 2`. Loop backwards so that each number is used at most once.",
+     "code": "def can_partition(nums):\n    total = sum(nums)\n    if total % 2 == 1:\n        return False\n    half = total // 2\n    dp = [False] * (half + 1)\n    dp[0] = True\n    for x in nums:\n        for s in range(half, x - 1, -1):\n            if dp[s - x]:\n                dp[s] = True\n        if dp[half]:\n            return True            # no need to go on\n    return dp[half]",
+     "time": "O(n·S)",
+     "space": "O(S)",
+     "why": "At most `S / 2 + 1` steps for each of the `n` numbers, so the time does not change. One row replaces the table, so the space drops to `O(S)`. The early return helps on easy inputs but not in the worst case, when the answer is False.",
+     "test": "import itertools\nimport random\n\nassert can_partition([1, 5, 11, 5]) == True\nassert can_partition([1, 2, 3, 5]) == False\nassert can_partition([4]) == False\nassert can_partition([2, 2]) == True\nassert can_partition([1, 2]) == False\nassert can_partition([1, 1, 4]) == False\nassert can_partition([3, 3, 3, 4, 5]) == True\nassert can_partition([2, 2, 2]) == False\nassert can_partition([2] * 13) == False\nassert can_partition([1, 2, 3, 4, 5, 6, 7]) == True\n\ndef _brute(nums):\n    total = sum(nums)\n    return any(2 * sum(c) == total\n               for r in range(len(nums) + 1)\n               for c in itertools.combinations(nums, r))\n\n_rng = random.Random(1)\nfor _ in range(200):\n    _nums = [_rng.randint(1, 12) for _ in range(_rng.randint(1, 8))]\n    assert can_partition(_nums[:]) == _brute(_nums)"
+    }
+   ],
+   "takeaway": "A question about two groups is often a question about one group, because the other is whatever is left.",
+   "bench": "def bench(n, S):\n    \"\"\"n: length of nums, S: sum of nums, at least 2n (adjusted slightly, so that no equal split exists)\"\"\"\n    if S < 2 * n:\n        if n > 20:\n            return None\n        S = 2 * n\n    half = S // 4 * 2 + 1                # odd, with all numbers even\n    nums = [half // n + (i < half % n) for i in range(n)]\n    for i in range(0, n - 1, 2):\n        d = random.randint(0, nums[i + 1] - 1)\n        nums[i] += d\n        nums[i + 1] -= d\n    nums = [2 * x for x in nums]\n    return lambda: can_partition(nums)"
+  },
+  {
+   "t": "drill",
+   "lvl": "hard",
+   "title": "Partition a set into two subsets with minimum absolute sum difference",
+   "tag": "subset sum",
+   "stmt": "Write `min_difference(nums)` that splits the numbers into two groups, every number in exactly one group, so that the absolute difference between the two group sums is as small as possible, and returns that difference. A group may be empty. The numbers are whole numbers, zero or more (no negatives). An empty list gives 0.",
+   "ex": "nums = [1, 6, 11, 5]  ->  1   (12 and 11)\nnums = [10]  ->  10\nnums = [4, 4, 8]  ->  0",
+   "hint": "If the smaller group has sum `A` and the whole list has sum `S`, what is the difference? Which values of `A` are possible?",
+   "approaches": [
+    {
+     "name": "Try every split",
+     "idea": "Send each number to the first or the second group and compare the two sums at the end. It is enough to carry the sum of the first group.",
+     "code": "def min_difference(nums):\n    total = sum(nums)\n\n    def go(i, first):\n        if i == len(nums):\n            return abs(total - 2 * first)\n        return min(go(i + 1, first + nums[i]),\n                   go(i + 1, first))\n\n    return go(0, 0)",
+     "time": "O(2ⁿ)",
+     "space": "O(n)",
+     "why": "There are exactly `2ⁿ` ways to place `n` numbers in two groups and each is tried. The recursion stack holds `n` levels.",
+     "test": "import itertools\nimport random\n\nassert min_difference([1, 6, 11, 5]) == 1\nassert min_difference([10]) == 10\nassert min_difference([4, 4, 8]) == 0\nassert min_difference([]) == 0\nassert min_difference([0]) == 0\nassert min_difference([0, 0, 3]) == 3\nassert min_difference([1, 2, 7]) == 4\nassert min_difference([5, 5]) == 0\nassert min_difference([3, 9, 7, 3]) == 2\nassert min_difference([20, 1, 1, 1]) == 17\nassert min_difference([8, 7, 6, 5, 4]) == 0\n\ndef _brute(nums):\n    total = sum(nums)\n    return min(abs(total - 2 * sum(c))\n               for r in range(len(nums) + 1)\n               for c in itertools.combinations(nums, r))\n\n_rng = random.Random(1)\nfor _ in range(200):\n    _nums = [_rng.randint(0, 20) for _ in range(_rng.randint(0, 8))]\n    assert min_difference(_nums[:]) == _brute(_nums)"
+    },
+    {
+     "name": "Table of items and sums",
+     "idea": "The difference is `S - 2A`, where `A` is the smaller group's sum. Fill the subset sum table up to `S // 2`, then look along its last row for the largest reachable `A`.",
+     "code": "def min_difference(nums):\n    total, n = sum(nums), len(nums)\n    half = total // 2\n    dp = [[False] * (half + 1) for _ in range(n + 1)]\n    dp[0][0] = True\n    for i in range(1, n + 1):\n        x = nums[i - 1]\n        for s in range(half + 1):\n            dp[i][s] = dp[i - 1][s]\n            if s >= x and dp[i - 1][s - x]:\n                dp[i][s] = True\n    for a in range(half, -1, -1):\n        if dp[n][a]:\n            return total - 2 * a",
+     "time": "O(n·S)",
+     "space": "O(n·S)",
+     "why": "The table has `n + 1` rows of `S // 2 + 1` boxes, where `S` is the sum of the list. The last scan is one more pass of `O(S)`. It always finds an answer, because `a = 0` is reachable with an empty group.",
+     "test": "import itertools\nimport random\n\nassert min_difference([1, 6, 11, 5]) == 1\nassert min_difference([10]) == 10\nassert min_difference([4, 4, 8]) == 0\nassert min_difference([]) == 0\nassert min_difference([0]) == 0\nassert min_difference([0, 0, 3]) == 3\nassert min_difference([1, 2, 7]) == 4\nassert min_difference([5, 5]) == 0\nassert min_difference([3, 9, 7, 3]) == 2\nassert min_difference([20, 1, 1, 1]) == 17\nassert min_difference([8, 7, 6, 5, 4]) == 0\n\ndef _brute(nums):\n    total = sum(nums)\n    return min(abs(total - 2 * sum(c))\n               for r in range(len(nums) + 1)\n               for c in itertools.combinations(nums, r))\n\n_rng = random.Random(1)\nfor _ in range(200):\n    _nums = [_rng.randint(0, 20) for _ in range(_rng.randint(0, 8))]\n    assert min_difference(_nums[:]) == _brute(_nums)"
+    },
+    {
+     "name": "One row, looping backwards",
+     "idea": "Only the last row is needed at the end, so keep just one row and update it in place from large sums to small.",
+     "code": "def min_difference(nums):\n    total = sum(nums)\n    half = total // 2\n    dp = [False] * (half + 1)\n    dp[0] = True\n    for x in nums:\n        for s in range(half, x - 1, -1):\n            if dp[s - x]:\n                dp[s] = True\n    a = half\n    while not dp[a]:               # largest reachable sum\n        a -= 1\n    return total - 2 * a",
+     "time": "O(n·S)",
+     "space": "O(S)",
+     "why": "The loops do the same `O(n·S)` work as the table. Storing one row of `S // 2 + 1` boxes instead of `n + 1` rows brings the space down to `O(S)`.",
+     "test": "import itertools\nimport random\n\nassert min_difference([1, 6, 11, 5]) == 1\nassert min_difference([10]) == 10\nassert min_difference([4, 4, 8]) == 0\nassert min_difference([]) == 0\nassert min_difference([0]) == 0\nassert min_difference([0, 0, 3]) == 3\nassert min_difference([1, 2, 7]) == 4\nassert min_difference([5, 5]) == 0\nassert min_difference([3, 9, 7, 3]) == 2\nassert min_difference([20, 1, 1, 1]) == 17\nassert min_difference([8, 7, 6, 5, 4]) == 0\n\ndef _brute(nums):\n    total = sum(nums)\n    return min(abs(total - 2 * sum(c))\n               for r in range(len(nums) + 1)\n               for c in itertools.combinations(nums, r))\n\n_rng = random.Random(1)\nfor _ in range(200):\n    _nums = [_rng.randint(0, 20) for _ in range(_rng.randint(0, 8))]\n    assert min_difference(_nums[:]) == _brute(_nums)"
+    }
+   ],
+   "takeaway": "The last row of a subset sum table lists every reachable sum, so it can answer 'which reachable sum is best?' as well as 'is this one reachable?'.",
+   "bench": "def bench(n, S):\n    \"\"\"n: length of nums, S: sum of nums\"\"\"\n    nums = [S // n + (i < S % n) for i in range(n)]\n    for i in range(0, n - 1, 2):\n        d = random.randint(0, nums[i + 1])\n        nums[i] += d\n        nums[i + 1] -= d\n    return lambda: min_difference(nums)"
+  },
+  {
+   "t": "drill",
+   "lvl": "medium",
+   "title": "Count subsets with sum k",
+   "tag": "counting",
+   "stmt": "Write `count_subsets(nums, k)` that returns how many subsets of `nums` have a sum of exactly `k`. Subsets are told apart by position, so equal numbers in different places count as different. The numbers and `k` are whole numbers, zero or more: **zeros are allowed**, negatives are not. The empty subset has sum 0 and counts when `k = 0`.",
+   "ex": "nums = [1, 2, 2, 3], k = 3  ->  3   (1 + first 2, 1 + second 2, 3)\nnums = [0, 0, 1], k = 1  ->  4\nnums = [5, 6], k = 4  ->  0",
+   "hint": "A subset either skips the last number or takes it. How do the two counts combine, and is it safe to stop as soon as nothing is left to find?",
+   "approaches": [
+    {
+     "name": "Plain recursion",
+     "idea": "Let `go(i, rem)` be the number of subsets of the first `i` numbers with sum `rem`. Add the subsets that skip the last number to those that take it. Only stop when no numbers are left, so that zeros are counted both ways.",
+     "code": "def count_subsets(nums, k):\n    def go(i, rem):\n        if i == 0:\n            return 1 if rem == 0 else 0\n        x = nums[i - 1]\n        ways = go(i - 1, rem)              # skip\n        if x <= rem:\n            ways += go(i - 1, rem - x)     # take\n        return ways\n\n    return go(len(nums), k)",
+     "time": "O(2ⁿ)",
+     "space": "O(n)",
+     "why": "Up to two calls per number, so up to about `2ⁿ` in total. The stack is `n` deep.",
+     "test": "import itertools\nimport random\n\nassert count_subsets([1, 2, 2, 3], 3) == 3\nassert count_subsets([0, 0, 1], 1) == 4\nassert count_subsets([5, 6], 4) == 0\nassert count_subsets([], 0) == 1\nassert count_subsets([], 2) == 0\nassert count_subsets([0], 0) == 2\nassert count_subsets([1, 0], 0) == 2\nassert count_subsets([0, 0, 0], 0) == 8\nassert count_subsets([1, 1, 1, 1], 2) == 6\nassert count_subsets([3, 0, 3], 3) == 4\nassert count_subsets([1] * 14, 7) == 3432\n\ndef _brute(nums, k):\n    return sum(sum(c) == k\n               for r in range(len(nums) + 1)\n               for c in itertools.combinations(nums, r))\n\n_rng = random.Random(1)\nfor _ in range(200):\n    _nums = [_rng.randint(0, 6) for _ in range(_rng.randint(0, 8))]\n    _k = _rng.randint(0, 20)\n    assert count_subsets(_nums[:], _k) == _brute(_nums, _k)"
+    },
+    {
+     "name": "Table of items and sums",
+     "idea": "Store the count for every pair of `i` and sum. Row 0 has one way to make 0, the empty subset, and no way to make anything else.",
+     "code": "def count_subsets(nums, k):\n    n = len(nums)\n    dp = [[0] * (k + 1) for _ in range(n + 1)]\n    dp[0][0] = 1                   # the empty subset\n    for i in range(1, n + 1):\n        x = nums[i - 1]\n        for s in range(k + 1):\n            dp[i][s] = dp[i - 1][s]              # skip\n            if s >= x:\n                dp[i][s] += dp[i - 1][s - x]     # take\n    return dp[n][k]",
+     "time": "O(n·k)",
+     "space": "O(n·k)",
+     "why": "`(n + 1) · (k + 1)` boxes with at most one addition each, counting an addition as one step. The whole table is stored. Every state is now worked out once instead of many times.",
+     "test": "import itertools\nimport random\n\nassert count_subsets([1, 2, 2, 3], 3) == 3\nassert count_subsets([0, 0, 1], 1) == 4\nassert count_subsets([5, 6], 4) == 0\nassert count_subsets([], 0) == 1\nassert count_subsets([], 2) == 0\nassert count_subsets([0], 0) == 2\nassert count_subsets([1, 0], 0) == 2\nassert count_subsets([0, 0, 0], 0) == 8\nassert count_subsets([1, 1, 1, 1], 2) == 6\nassert count_subsets([3, 0, 3], 3) == 4\nassert count_subsets([1] * 14, 7) == 3432\n\ndef _brute(nums, k):\n    return sum(sum(c) == k\n               for r in range(len(nums) + 1)\n               for c in itertools.combinations(nums, r))\n\n_rng = random.Random(1)\nfor _ in range(200):\n    _nums = [_rng.randint(0, 6) for _ in range(_rng.randint(0, 8))]\n    _k = _rng.randint(0, 20)\n    assert count_subsets(_nums[:], _k) == _brute(_nums, _k)"
+    },
+    {
+     "name": "One row, looping backwards",
+     "idea": "Keep one row of counts. Going backwards, `dp[s - x]` still counts subsets without `x`. The loop stops at `s = x`, so for `x = 0` it reaches box 0 and doubles every count, as it should.",
+     "code": "def count_subsets(nums, k):\n    dp = [0] * (k + 1)\n    dp[0] = 1                      # the empty subset\n    for x in nums:\n        for s in range(k, x - 1, -1):\n            dp[s] += dp[s - x]\n    return dp[k]",
+     "time": "O(n·k)",
+     "space": "O(k)",
+     "why": "At most `k + 1` additions for each of the `n` numbers. One row of `k + 1` counts replaces the table, so the space no longer depends on `n`.",
+     "test": "import itertools\nimport random\n\nassert count_subsets([1, 2, 2, 3], 3) == 3\nassert count_subsets([0, 0, 1], 1) == 4\nassert count_subsets([5, 6], 4) == 0\nassert count_subsets([], 0) == 1\nassert count_subsets([], 2) == 0\nassert count_subsets([0], 0) == 2\nassert count_subsets([1, 0], 0) == 2\nassert count_subsets([0, 0, 0], 0) == 8\nassert count_subsets([1, 1, 1, 1], 2) == 6\nassert count_subsets([3, 0, 3], 3) == 4\nassert count_subsets([1] * 14, 7) == 3432\n\ndef _brute(nums, k):\n    return sum(sum(c) == k\n               for r in range(len(nums) + 1)\n               for c in itertools.combinations(nums, r))\n\n_rng = random.Random(1)\nfor _ in range(200):\n    _nums = [_rng.randint(0, 6) for _ in range(_rng.randint(0, 8))]\n    _k = _rng.randint(0, 20)\n    assert count_subsets(_nums[:], _k) == _brute(_nums, _k)"
+    }
+   ],
+   "takeaway": "To count instead of deciding, replace `or` by `+`, start box 0 at 1, and let zeros be decided like any other number.",
+   "bench": "def bench(n, k):\n    \"\"\"n: length of nums, k: the sum to count (up to 20 ones, the rest at least k/4, which keeps the counts short)\"\"\"\n    ones = min(n, 20)\n    nums = [random.randint(max(1, k // 4), k) for _ in range(n - ones)]\n    nums += [1] * ones\n    return lambda: count_subsets(nums, k)"
+  },
+  {
+   "t": "drill",
+   "lvl": "medium",
+   "title": "Count partitions with a given difference",
+   "tag": "counting",
+   "stmt": "Write `count_partitions(nums, d)` that counts the ways to split `nums` into a first group and a second group, every number in exactly one of them, so that the first sum minus the second sum is exactly `d`. A group may be empty. The numbers and `d` are whole numbers, zero or more (zeros allowed, no negatives). Numbers are told apart by position, and when `d = 0` swapping the two groups counts as a different way.",
+   "ex": "nums = [5, 2, 6, 4], d = 3  ->  1   (6 + 4 and 5 + 2)\nnums = [1, 1, 1, 1], d = 0  ->  6\nnums = [1, 2], d = 2  ->  0",
+   "hint": "You know the difference of the two sums and also their total. Work out what the smaller group must add up to.",
+   "approaches": [
+    {
+     "name": "Try every split",
+     "idea": "Put each number in the first group (the difference goes up) or in the second (the difference goes down), and count the splits that end at `d`.",
+     "code": "def count_partitions(nums, d):\n    def go(i, diff):\n        if i == len(nums):\n            return 1 if diff == d else 0\n        return (go(i + 1, diff + nums[i])\n                + go(i + 1, diff - nums[i]))\n\n    return go(0, 0)",
+     "time": "O(2ⁿ)",
+     "space": "O(n)",
+     "why": "Every one of the `2ⁿ` splits is tried. The stack is `n` deep.",
+     "test": "import itertools\nimport random\n\nassert count_partitions([5, 2, 6, 4], 3) == 1\nassert count_partitions([1, 1, 1, 1], 0) == 6\nassert count_partitions([1, 2], 2) == 0\nassert count_partitions([], 0) == 1\nassert count_partitions([], 1) == 0\nassert count_partitions([7], 7) == 1\nassert count_partitions([7], 9) == 0\nassert count_partitions([0], 0) == 2\nassert count_partitions([0, 0, 3], 3) == 4\nassert count_partitions([1, 1, 2, 3], 1) == 3\nassert count_partitions([2, 2], 0) == 2\nassert count_partitions([1] * 12, 2) == 792\n\ndef _brute(nums, d):\n    total = sum(nums)\n    return sum(2 * sum(c) - total == d\n               for r in range(len(nums) + 1)\n               for c in itertools.combinations(nums, r))\n\n_rng = random.Random(1)\nfor _ in range(200):\n    _nums = [_rng.randint(0, 6) for _ in range(_rng.randint(0, 8))]\n    _d = _rng.randint(0, 15)\n    assert count_partitions(_nums[:], _d) == _brute(_nums, _d)"
+    },
+    {
+     "name": "Subset count with a table",
+     "idea": "Let the second, smaller group have sum `t`. The whole list has sum `S`, so the first group has `S - t`, and `S - t - t = d` gives `t = (S - d) / 2`. If that is negative or not whole, there is no way. Otherwise count the subsets with sum `t`.",
+     "code": "def count_partitions(nums, d):\n    spare = sum(nums) - d\n    if spare < 0 or spare % 2 == 1:\n        return 0\n    t, n = spare // 2, len(nums)\n    dp = [[0] * (t + 1) for _ in range(n + 1)]\n    dp[0][0] = 1\n    for i in range(1, n + 1):\n        x = nums[i - 1]\n        for s in range(t + 1):\n            dp[i][s] = dp[i - 1][s]\n            if s >= x:\n                dp[i][s] += dp[i - 1][s - x]\n    return dp[n][t]",
+     "time": "O(n·t)",
+     "space": "O(n·t)",
+     "why": "Here `t = (S - d) / 2`, which is at most half the sum of the list. The table has `(n + 1) · (t + 1)` boxes with one addition each. The algebra removed the need to follow two sums at once.",
+     "test": "import itertools\nimport random\n\nassert count_partitions([5, 2, 6, 4], 3) == 1\nassert count_partitions([1, 1, 1, 1], 0) == 6\nassert count_partitions([1, 2], 2) == 0\nassert count_partitions([], 0) == 1\nassert count_partitions([], 1) == 0\nassert count_partitions([7], 7) == 1\nassert count_partitions([7], 9) == 0\nassert count_partitions([0], 0) == 2\nassert count_partitions([0, 0, 3], 3) == 4\nassert count_partitions([1, 1, 2, 3], 1) == 3\nassert count_partitions([2, 2], 0) == 2\nassert count_partitions([1] * 12, 2) == 792\n\ndef _brute(nums, d):\n    total = sum(nums)\n    return sum(2 * sum(c) - total == d\n               for r in range(len(nums) + 1)\n               for c in itertools.combinations(nums, r))\n\n_rng = random.Random(1)\nfor _ in range(200):\n    _nums = [_rng.randint(0, 6) for _ in range(_rng.randint(0, 8))]\n    _d = _rng.randint(0, 15)\n    assert count_partitions(_nums[:], _d) == _brute(_nums, _d)"
+    },
+    {
+     "name": "Subset count with one row",
+     "idea": "The same count with a single row, updated backwards so that each number is placed once.",
+     "code": "def count_partitions(nums, d):\n    spare = sum(nums) - d\n    if spare < 0 or spare % 2 == 1:\n        return 0\n    t = spare // 2\n    dp = [0] * (t + 1)\n    dp[0] = 1\n    for x in nums:\n        for s in range(t, x - 1, -1):\n            dp[s] += dp[s - x]\n    return dp[t]",
+     "time": "O(n·t)",
+     "space": "O(t)",
+     "why": "At most `t + 1` additions per number, with `t = (S - d) / 2`. Only one row is kept, so the space falls from `O(n·t)` to `O(t)`. In terms of the sum `S` of the list, that is at most `O(n·S)` time and `O(S)` space.",
+     "test": "import itertools\nimport random\n\nassert count_partitions([5, 2, 6, 4], 3) == 1\nassert count_partitions([1, 1, 1, 1], 0) == 6\nassert count_partitions([1, 2], 2) == 0\nassert count_partitions([], 0) == 1\nassert count_partitions([], 1) == 0\nassert count_partitions([7], 7) == 1\nassert count_partitions([7], 9) == 0\nassert count_partitions([0], 0) == 2\nassert count_partitions([0, 0, 3], 3) == 4\nassert count_partitions([1, 1, 2, 3], 1) == 3\nassert count_partitions([2, 2], 0) == 2\nassert count_partitions([1] * 12, 2) == 792\n\ndef _brute(nums, d):\n    total = sum(nums)\n    return sum(2 * sum(c) - total == d\n               for r in range(len(nums) + 1)\n               for c in itertools.combinations(nums, r))\n\n_rng = random.Random(1)\nfor _ in range(200):\n    _nums = [_rng.randint(0, 6) for _ in range(_rng.randint(0, 8))]\n    _d = _rng.randint(0, 15)\n    assert count_partitions(_nums[:], _d) == _brute(_nums, _d)"
+    }
+   ],
+   "takeaway": "Two facts about two unknown sums fix them both, which turns a question about splitting into a plain subset count.",
+   "bench": "def bench(n, t):\n    \"\"\"n: length of nums, t: what the smaller group must sum to, (sum of nums - d) / 2\"\"\"\n    nums = [random.randint(max(1, t // 4), t) for _ in range(n)]\n    i = 0\n    while sum(nums) < 2 * t:             # d must not be negative\n        nums[i] = t\n        i += 1\n    d = sum(nums) - 2 * t\n    return lambda: count_partitions(nums, d)"
+  },
+  {
+   "t": "drill",
+   "lvl": "medium",
+   "title": "0 and 1 knapsack",
+   "tag": "knapsack",
+   "stmt": "Write `knapsack(weights, values, W)` that returns the largest total value of items whose total weight is at most `W`. Item `i` weighs `weights[i]` and is worth `values[i]`, and each item can be taken at most once and only whole. The two lists have the same length and may be empty. Weights are positive whole numbers; values and `W` are whole numbers, zero or more. If nothing fits, return 0.",
+   "ex": "weights = [1, 3, 4], values = [2, 5, 6], W = 5  ->  8   (weights 1 and 4)\nweights = [4, 5], values = [10, 20], W = 3  ->  0\nweights = [2, 2, 3], values = [3, 4, 5], W = 4  ->  7",
+   "hint": "For the last item, compare the best you can do without it and the best you can do after making room for it.",
+   "approaches": [
+    {
+     "name": "Plain recursion",
+     "idea": "Let `go(i, cap)` be the best value from the first `i` items with capacity `cap`. Skip the last item, or take it if it fits and add its value.",
+     "code": "def knapsack(weights, values, W):\n    def go(i, cap):\n        if i == 0:\n            return 0\n        best = go(i - 1, cap)                    # skip\n        w = weights[i - 1]\n        if w <= cap:                             # take\n            best = max(best,\n                       values[i - 1] + go(i - 1, cap - w))\n        return best\n\n    return go(len(weights), W)",
+     "time": "O(2ⁿ)",
+     "space": "O(n)",
+     "why": "Each item can double the number of calls, so there are up to about `2ⁿ`. The recursion is `n` levels deep.",
+     "test": "import itertools\nimport random\n\nassert knapsack([1, 3, 4], [2, 5, 6], 5) == 8\nassert knapsack([4, 5], [10, 20], 3) == 0\nassert knapsack([2, 2, 3], [3, 4, 5], 4) == 7\nassert knapsack([], [], 10) == 0\nassert knapsack([1], [5], 0) == 0\nassert knapsack([3], [7], 3) == 7\nassert knapsack([1], [5], 10) == 5\nassert knapsack([1, 2], [0, 0], 3) == 0\nassert knapsack([5, 4, 6, 3], [10, 40, 30, 50], 10) == 90\nassert knapsack([1] * 12, [1] * 12, 6) == 6\n\ndef _brute(weights, values, W):\n    best = 0\n    for picks in itertools.product([0, 1], repeat=len(weights)):\n        if sum(w for w, p in zip(weights, picks) if p) <= W:\n            best = max(best, sum(v for v, p in zip(values, picks) if p))\n    return best\n\n_rng = random.Random(1)\nfor _ in range(150):\n    _n = _rng.randint(0, 8)\n    _w = [_rng.randint(1, 10) for _ in range(_n)]\n    _v = [_rng.randint(0, 20) for _ in range(_n)]\n    _cap = _rng.randint(0, 30)\n    assert knapsack(_w[:], _v[:], _cap) == _brute(_w, _v, _cap)"
+    },
+    {
+     "name": "Table of items and capacities",
+     "idea": "There are only `(n + 1) · (W + 1)` different states. Fill them row by row: each box is the better of skipping and taking.",
+     "code": "def knapsack(weights, values, W):\n    n = len(weights)\n    dp = [[0] * (W + 1) for _ in range(n + 1)]\n    for i in range(1, n + 1):\n        w, v = weights[i - 1], values[i - 1]\n        for cap in range(W + 1):\n            dp[i][cap] = dp[i - 1][cap]          # skip\n            if w <= cap:                         # take\n                dp[i][cap] = max(dp[i][cap],\n                                 v + dp[i - 1][cap - w])\n    return dp[n][W]",
+     "time": "O(n·W)",
+     "space": "O(n·W)",
+     "why": "Every box takes a fixed number of steps, so the time is the size of the table, and so is the space. This beats `2ⁿ` whenever `W` is not enormous. With the full table you can also walk back and list the chosen items.",
+     "test": "import itertools\nimport random\n\nassert knapsack([1, 3, 4], [2, 5, 6], 5) == 8\nassert knapsack([4, 5], [10, 20], 3) == 0\nassert knapsack([2, 2, 3], [3, 4, 5], 4) == 7\nassert knapsack([], [], 10) == 0\nassert knapsack([1], [5], 0) == 0\nassert knapsack([3], [7], 3) == 7\nassert knapsack([1], [5], 10) == 5\nassert knapsack([1, 2], [0, 0], 3) == 0\nassert knapsack([5, 4, 6, 3], [10, 40, 30, 50], 10) == 90\nassert knapsack([1] * 12, [1] * 12, 6) == 6\n\ndef _brute(weights, values, W):\n    best = 0\n    for picks in itertools.product([0, 1], repeat=len(weights)):\n        if sum(w for w, p in zip(weights, picks) if p) <= W:\n            best = max(best, sum(v for v, p in zip(values, picks) if p))\n    return best\n\n_rng = random.Random(1)\nfor _ in range(150):\n    _n = _rng.randint(0, 8)\n    _w = [_rng.randint(1, 10) for _ in range(_n)]\n    _v = [_rng.randint(0, 20) for _ in range(_n)]\n    _cap = _rng.randint(0, 30)\n    assert knapsack(_w[:], _v[:], _cap) == _brute(_w, _v, _cap)"
+    },
+    {
+     "name": "One row, looping backwards",
+     "idea": "Each row reads only the row above. Keep one row and go from the full capacity down, so that `dp[cap - w]` does not yet include this item.",
+     "code": "def knapsack(weights, values, W):\n    dp = [0] * (W + 1)\n    for w, v in zip(weights, values):\n        for cap in range(W, w - 1, -1):\n            dp[cap] = max(dp[cap], v + dp[cap - w])\n    return dp[W]",
+     "time": "O(n·W)",
+     "space": "O(W)",
+     "why": "The inner loop makes at most `W` steps for each of the `n` items, the same time as before. The space is one row of `W + 1` numbers.",
+     "test": "import itertools\nimport random\n\nassert knapsack([1, 3, 4], [2, 5, 6], 5) == 8\nassert knapsack([4, 5], [10, 20], 3) == 0\nassert knapsack([2, 2, 3], [3, 4, 5], 4) == 7\nassert knapsack([], [], 10) == 0\nassert knapsack([1], [5], 0) == 0\nassert knapsack([3], [7], 3) == 7\nassert knapsack([1], [5], 10) == 5\nassert knapsack([1, 2], [0, 0], 3) == 0\nassert knapsack([5, 4, 6, 3], [10, 40, 30, 50], 10) == 90\nassert knapsack([1] * 12, [1] * 12, 6) == 6\n\ndef _brute(weights, values, W):\n    best = 0\n    for picks in itertools.product([0, 1], repeat=len(weights)):\n        if sum(w for w, p in zip(weights, picks) if p) <= W:\n            best = max(best, sum(v for v, p in zip(values, picks) if p))\n    return best\n\n_rng = random.Random(1)\nfor _ in range(150):\n    _n = _rng.randint(0, 8)\n    _w = [_rng.randint(1, 10) for _ in range(_n)]\n    _v = [_rng.randint(0, 20) for _ in range(_n)]\n    _cap = _rng.randint(0, 30)\n    assert knapsack(_w[:], _v[:], _cap) == _brute(_w, _v, _cap)"
+    }
+   ],
+   "takeaway": "The limit (weight) belongs in the state and the goal (value) goes in the box.",
+   "bench": "def bench(n, W):\n    \"\"\"n: number of items, W: capacity of the bag\"\"\"\n    weights = [random.randint(1, max(1, W // 2)) for _ in range(n)]\n    values = [random.randint(1, 1000) for _ in range(n)]\n    ones = [1] * n\n    return [lambda: knapsack(weights, values, W), lambda: knapsack(ones, values, W)]"
+  },
+  {
+   "t": "drill",
+   "lvl": "medium",
+   "title": "Minimum coins",
+   "tag": "unbounded items",
+   "stmt": "Write `min_coins(coins, t)` that returns the fewest coins needed to make exactly the amount `t`, with an unlimited supply of every coin value in `coins`. Return -1 if it cannot be done. The coin values are positive whole numbers in any order, and `t` is zero or more. The amount 0 needs 0 coins. `coins` may be empty.",
+   "ex": "coins = [1, 3, 4], t = 6  ->  2   (3 + 3)\ncoins = [2], t = 3  ->  -1\ncoins = [5, 2], t = 11  ->  4   (5 + 2 + 2 + 2)",
+   "hint": "After you use a coin you may use it again. Which part of the state stays the same when you take one?",
+   "approaches": [
+    {
+     "name": "Plain recursion",
+     "idea": "Let `go(i, rem)` be the fewest coins for `rem` using only the first `i` coin values. Skip the last value for good, or use one coin of it and stay on it. Infinity stands for impossible.",
+     "code": "def min_coins(coins, t):\n    INF = float(\"inf\")\n\n    def go(i, rem):\n        if rem == 0:\n            return 0\n        if i == 0:\n            return INF\n        best = go(i - 1, rem)                    # skip\n        c = coins[i - 1]\n        if c <= rem:                             # take, stay\n            best = min(best, 1 + go(i, rem - c))\n        return best\n\n    ans = go(len(coins), t)\n    return -1 if ans == INF else ans",
+     "time": "O(2ⁿ⁺ᵗ)",
+     "space": "O(n + t)",
+     "why": "With `n` coin values and amount `t`, every call lowers `i` by 1 or `rem` by at least 1, so a path has at most `n + t` calls. Two choices at each step give at most about `2ⁿ⁺ᵗ` calls; this is an upper limit, reached roughly when the coins are small. The longest path is also the depth of the stack.",
+     "test": "import random\n\nassert min_coins([1, 3, 4], 6) == 2\nassert min_coins([2], 3) == -1\nassert min_coins([5, 2], 11) == 4\nassert min_coins([1], 0) == 0\nassert min_coins([], 0) == 0\nassert min_coins([], 4) == -1\nassert min_coins([7], 7) == 1\nassert min_coins([9, 10], 8) == -1\nassert min_coins([4, 4], 12) == 3\nassert min_coins([1, 2, 5], 11) == 3\nassert min_coins([6, 10, 15], 29) == -1\nassert min_coins([3, 5], 7) == -1\n\ndef _brute(coins, t):\n    # level by level: amounts reachable with 0, 1, 2, ... coins\n    reach, used = {0}, 0\n    while reach:\n        if t in reach:\n            return used\n        reach = {a + c for a in reach for c in coins if a + c <= t}\n        used += 1\n    return -1\n\n_rng = random.Random(1)\nfor _ in range(150):\n    _coins = [_rng.randint(1, 9) for _ in range(_rng.randint(0, 4))]\n    _t = _rng.randint(0, 18)\n    assert min_coins(_coins[:], _t) == _brute(_coins, _t)"
+    },
+    {
+     "name": "Table of coins and amounts",
+     "idea": "Store the answer for every pair of `i` and amount. Skip reads the row above; take reads the **same** row, because the coin can be used again.",
+     "code": "def min_coins(coins, t):\n    INF = float(\"inf\")\n    n = len(coins)\n    dp = [[INF] * (t + 1) for _ in range(n + 1)]\n    dp[0][0] = 0\n    for i in range(1, n + 1):\n        c = coins[i - 1]\n        for a in range(t + 1):\n            dp[i][a] = dp[i - 1][a]              # skip\n            if c <= a:                           # take\n                dp[i][a] = min(dp[i][a],\n                               1 + dp[i][a - c])\n    return -1 if dp[n][t] == INF else dp[n][t]",
+     "time": "O(n·t)",
+     "space": "O(n·t)",
+     "why": "There are `(n + 1) · (t + 1)` boxes with a fixed amount of work each, and all are kept. Repeated states are no longer recomputed.",
+     "test": "import random\n\nassert min_coins([1, 3, 4], 6) == 2\nassert min_coins([2], 3) == -1\nassert min_coins([5, 2], 11) == 4\nassert min_coins([1], 0) == 0\nassert min_coins([], 0) == 0\nassert min_coins([], 4) == -1\nassert min_coins([7], 7) == 1\nassert min_coins([9, 10], 8) == -1\nassert min_coins([4, 4], 12) == 3\nassert min_coins([1, 2, 5], 11) == 3\nassert min_coins([6, 10, 15], 29) == -1\nassert min_coins([3, 5], 7) == -1\n\ndef _brute(coins, t):\n    # level by level: amounts reachable with 0, 1, 2, ... coins\n    reach, used = {0}, 0\n    while reach:\n        if t in reach:\n            return used\n        reach = {a + c for a in reach for c in coins if a + c <= t}\n        used += 1\n    return -1\n\n_rng = random.Random(1)\nfor _ in range(150):\n    _coins = [_rng.randint(1, 9) for _ in range(_rng.randint(0, 4))]\n    _t = _rng.randint(0, 18)\n    assert min_coins(_coins[:], _t) == _brute(_coins, _t)"
+    },
+    {
+     "name": "One row, looping forwards",
+     "idea": "Keep one row of fewest coins per amount. Going forwards, `dp[a - c]` may already use this coin, which is exactly what unlimited coins allow.",
+     "code": "def min_coins(coins, t):\n    INF = float(\"inf\")\n    dp = [0] + [INF] * t\n    for c in coins:\n        for a in range(c, t + 1):\n            dp[a] = min(dp[a], 1 + dp[a - c])\n    return -1 if dp[t] == INF else dp[t]",
+     "time": "O(n·t)",
+     "space": "O(t)",
+     "why": "At most `t` steps for each of the `n` coin values, so the time is the same as for the table. A single row of `t + 1` numbers is stored.",
+     "test": "import random\n\nassert min_coins([1, 3, 4], 6) == 2\nassert min_coins([2], 3) == -1\nassert min_coins([5, 2], 11) == 4\nassert min_coins([1], 0) == 0\nassert min_coins([], 0) == 0\nassert min_coins([], 4) == -1\nassert min_coins([7], 7) == 1\nassert min_coins([9, 10], 8) == -1\nassert min_coins([4, 4], 12) == 3\nassert min_coins([1, 2, 5], 11) == 3\nassert min_coins([6, 10, 15], 29) == -1\nassert min_coins([3, 5], 7) == -1\n\ndef _brute(coins, t):\n    # level by level: amounts reachable with 0, 1, 2, ... coins\n    reach, used = {0}, 0\n    while reach:\n        if t in reach:\n            return used\n        reach = {a + c for a in reach for c in coins if a + c <= t}\n        used += 1\n    return -1\n\n_rng = random.Random(1)\nfor _ in range(150):\n    _coins = [_rng.randint(1, 9) for _ in range(_rng.randint(0, 4))]\n    _t = _rng.randint(0, 18)\n    assert min_coins(_coins[:], _t) == _brute(_coins, _t)"
+    }
+   ],
+   "takeaway": "For unlimited items, take stays on the same item; in one row that means looping forwards.",
+   "bench": "def bench(n, t):\n    \"\"\"n: number of coin values, t: the amount\"\"\"\n    coins = [random.randint(1, max(1, t // 2)) for _ in range(n)]\n    small = ([256, 16] + [1] * n)[:n]    # many ones, yet short answers\n    return [lambda: min_coins(coins, t), lambda: min_coins(small, t)]"
+  },
+  {
+   "t": "drill",
+   "lvl": "medium",
+   "title": "Target sum",
+   "tag": "counting",
+   "stmt": "Write `target_sum(nums, target)` that puts a plus or a minus sign in front of every number in `nums` and returns how many of these choices give the total `target`. The numbers are whole numbers, zero or more (zeros allowed, no negatives), but `target` may be negative. A zero with a plus and a zero with a minus count as two different choices. An empty list has one choice, with total 0.",
+   "ex": "nums = [1, 1, 1, 1, 1], target = 3  ->  5\nnums = [1, 2], target = -3  ->  1   (-1 - 2)\nnums = [0, 1], target = 1  ->  2",
+   "hint": "The numbers with a minus sign form a group. How is the sum of that group linked to the total of the list and to the target?",
+   "approaches": [
+    {
+     "name": "Try every sign",
+     "idea": "For each number branch into plus and minus, and count the paths that end at the target.",
+     "code": "def target_sum(nums, target):\n    def go(i, total):\n        if i == len(nums):\n            return 1 if total == target else 0\n        return (go(i + 1, total + nums[i])\n                + go(i + 1, total - nums[i]))\n\n    return go(0, 0)",
+     "time": "O(2ⁿ)",
+     "space": "O(n)",
+     "why": "All `2ⁿ` sign choices are followed to the end. The stack is `n` deep.",
+     "test": "import itertools\nimport random\n\nassert target_sum([1, 1, 1, 1, 1], 3) == 5\nassert target_sum([1, 2], -3) == 1\nassert target_sum([0, 1], 1) == 2\nassert target_sum([], 0) == 1\nassert target_sum([], 5) == 0\nassert target_sum([1], 2) == 0\nassert target_sum([100], -200) == 0\nassert target_sum([2, 2], 1) == 0\nassert target_sum([0, 0, 0], 0) == 8\nassert target_sum([1, 2, 3], 0) == 2\nassert target_sum([1, 2, 3], -4) == 1\nassert target_sum([1] * 12, -2) == 792\n\ndef _brute(nums, target):\n    return sum(sum(s * x for s, x in zip(signs, nums)) == target\n               for signs in itertools.product([1, -1], repeat=len(nums)))\n\n_rng = random.Random(1)\nfor _ in range(150):\n    _nums = [_rng.randint(0, 5) for _ in range(_rng.randint(0, 8))]\n    _t = _rng.randint(-15, 15)\n    assert target_sum(_nums[:], _t) == _brute(_nums, _t)"
+    },
+    {
+     "name": "Subset count with a table",
+     "idea": "Let the numbers with a minus sum to `t`. The rest sum to `S - t`, where `S` is the sum of the list, so `S - 2t = target` and `t = (S - target) / 2`. Flipping all signs shows that `target` and `-target` have the same count, so use `abs(target)` to get the smaller `t`. Then count the subsets with sum `t`.",
+     "code": "def target_sum(nums, target):\n    spare = sum(nums) - abs(target)\n    if spare < 0 or spare % 2 == 1:\n        return 0\n    t, n = spare // 2, len(nums)\n    dp = [[0] * (t + 1) for _ in range(n + 1)]\n    dp[0][0] = 1\n    for i in range(1, n + 1):\n        x = nums[i - 1]\n        for s in range(t + 1):\n            dp[i][s] = dp[i - 1][s]\n            if s >= x:\n                dp[i][s] += dp[i - 1][s - x]\n    return dp[n][t]",
+     "time": "O(n·t)",
+     "space": "O(n·t)",
+     "why": "Here `t = (S - |target|) / 2`, at most half the sum of the list. The table has `(n + 1) · (t + 1)` boxes and needs one addition for each. The exponential search has become a small grid.",
+     "test": "import itertools\nimport random\n\nassert target_sum([1, 1, 1, 1, 1], 3) == 5\nassert target_sum([1, 2], -3) == 1\nassert target_sum([0, 1], 1) == 2\nassert target_sum([], 0) == 1\nassert target_sum([], 5) == 0\nassert target_sum([1], 2) == 0\nassert target_sum([100], -200) == 0\nassert target_sum([2, 2], 1) == 0\nassert target_sum([0, 0, 0], 0) == 8\nassert target_sum([1, 2, 3], 0) == 2\nassert target_sum([1, 2, 3], -4) == 1\nassert target_sum([1] * 12, -2) == 792\n\ndef _brute(nums, target):\n    return sum(sum(s * x for s, x in zip(signs, nums)) == target\n               for signs in itertools.product([1, -1], repeat=len(nums)))\n\n_rng = random.Random(1)\nfor _ in range(150):\n    _nums = [_rng.randint(0, 5) for _ in range(_rng.randint(0, 8))]\n    _t = _rng.randint(-15, 15)\n    assert target_sum(_nums[:], _t) == _brute(_nums, _t)"
+    },
+    {
+     "name": "Subset count with one row",
+     "idea": "The same count in a single row, going backwards because each number gets exactly one sign.",
+     "code": "def target_sum(nums, target):\n    spare = sum(nums) - abs(target)\n    if spare < 0 or spare % 2 == 1:\n        return 0                   # out of reach, or odd\n    t = spare // 2\n    dp = [0] * (t + 1)\n    dp[0] = 1\n    for x in nums:\n        for s in range(t, x - 1, -1):\n            dp[s] += dp[s - x]\n    return dp[t]",
+     "time": "O(n·t)",
+     "space": "O(t)",
+     "why": "At most `t + 1` additions per number, with `t = (S - |target|) / 2`, and one row instead of `n + 1`. A dictionary of running totals also works and even allows negative numbers, but it can hold up to `2S + 1` totals, so it is usually slower.",
+     "test": "import itertools\nimport random\n\nassert target_sum([1, 1, 1, 1, 1], 3) == 5\nassert target_sum([1, 2], -3) == 1\nassert target_sum([0, 1], 1) == 2\nassert target_sum([], 0) == 1\nassert target_sum([], 5) == 0\nassert target_sum([1], 2) == 0\nassert target_sum([100], -200) == 0\nassert target_sum([2, 2], 1) == 0\nassert target_sum([0, 0, 0], 0) == 8\nassert target_sum([1, 2, 3], 0) == 2\nassert target_sum([1, 2, 3], -4) == 1\nassert target_sum([1] * 12, -2) == 792\n\ndef _brute(nums, target):\n    return sum(sum(s * x for s, x in zip(signs, nums)) == target\n               for signs in itertools.product([1, -1], repeat=len(nums)))\n\n_rng = random.Random(1)\nfor _ in range(150):\n    _nums = [_rng.randint(0, 5) for _ in range(_rng.randint(0, 8))]\n    _t = _rng.randint(-15, 15)\n    assert target_sum(_nums[:], _t) == _brute(_nums, _t)"
+    }
+   ],
+   "takeaway": "Choosing signs is the same as splitting into two groups, so it becomes a subset count.",
+   "bench": "def bench(n, t):\n    \"\"\"n: length of nums, t: what the minus group must sum to, (sum of nums - |target|) / 2\"\"\"\n    nums = [random.randint(max(1, t // 4), t) for _ in range(n)]\n    i = 0\n    while sum(nums) < 2 * t:\n        nums[i] = t\n        i += 1\n    target = sum(nums) - 2 * t\n    return lambda: target_sum(nums, target)"
+  },
+  {
+   "t": "drill",
+   "lvl": "medium",
+   "title": "Coin change II",
+   "tag": "combinations",
+   "stmt": "Write `count_change(coins, t)` that returns the number of different combinations of coins that add up to exactly `t`, with an unlimited supply of each coin. Order does not matter: 1 + 2 and 2 + 1 are the same combination. The values in `coins` are distinct positive whole numbers in any order, and `t` is zero or more. There is one way to make 0: use no coins.",
+   "ex": "coins = [1, 2, 5], t = 5  ->  4   (5, 2+2+1, 2+1+1+1, 1+1+1+1+1)\ncoins = [2], t = 3  ->  0\ncoins = [7], t = 0  ->  1",
+   "hint": "To count each combination once, finish with one coin value completely before you move to the next.",
+   "approaches": [
+    {
+     "name": "Plain recursion",
+     "idea": "Let `go(i, rem)` count the combinations for `rem` that use only the first `i` coins. Either use no more of the last coin, or use one and stay on it. Because you never return to a coin you have left, each combination is built once.",
+     "code": "def count_change(coins, t):\n    def go(i, rem):\n        if rem == 0:\n            return 1\n        if i == 0:\n            return 0\n        ways = go(i - 1, rem)              # leave this coin\n        c = coins[i - 1]\n        if c <= rem:\n            ways += go(i, rem - c)         # use one, stay\n        return ways\n\n    return go(len(coins), t)",
+     "time": "O(2ⁿ⁺ᵗ)",
+     "space": "O(n + t)",
+     "why": "With `n` coins and amount `t`, each call lowers `i` by 1 or `rem` by at least 1, so paths are at most `n + t` long and there are at most about `2ⁿ⁺ᵗ` calls. With distinct coins the real number is much smaller than this limit, but it still grows faster than any fixed power. The stack can be as deep as the longest path. Stopping at `rem == 0` is safe here because every coin is at least 1.",
+     "test": "import random\n\nassert count_change([1, 2, 5], 5) == 4\nassert count_change([2], 3) == 0\nassert count_change([7], 0) == 1\nassert count_change([], 0) == 1\nassert count_change([], 5) == 0\nassert count_change([10], 10) == 1\nassert count_change([5, 2, 1], 5) == 4\nassert count_change([2, 3], 5) == 1\nassert count_change([3, 5, 7], 4) == 0\nassert count_change([1, 2, 3, 4], 10) == 23\nassert count_change([1, 5, 10, 25], 50) == 49\n\ndef _brute(coins, t):\n    # choose how many of the first coin, then solve the rest\n    if not coins:\n        return 1 if t == 0 else 0\n    return sum(_brute(coins[1:], t - k * coins[0])\n               for k in range(t // coins[0] + 1))\n\n_rng = random.Random(1)\nfor _ in range(150):\n    _coins = _rng.sample(range(1, 10), _rng.randint(0, 5))\n    _t = _rng.randint(0, 20)\n    assert count_change(_coins[:], _t) == _brute(_coins, _t)"
+    },
+    {
+     "name": "Table of coins and amounts",
+     "idea": "Store the count for each pair. Skip reads the row above, take reads the same row further left.",
+     "code": "def count_change(coins, t):\n    n = len(coins)\n    dp = [[0] * (t + 1) for _ in range(n + 1)]\n    dp[0][0] = 1\n    for i in range(1, n + 1):\n        c = coins[i - 1]\n        for a in range(t + 1):\n            dp[i][a] = dp[i - 1][a]\n            if c <= a:\n                dp[i][a] += dp[i][a - c]   # same row\n    return dp[n][t]",
+     "time": "O(n·t)",
+     "space": "O(n·t)",
+     "why": "`(n + 1) · (t + 1)` boxes with at most one addition each, all kept in memory. Each state is worked out once.",
+     "test": "import random\n\nassert count_change([1, 2, 5], 5) == 4\nassert count_change([2], 3) == 0\nassert count_change([7], 0) == 1\nassert count_change([], 0) == 1\nassert count_change([], 5) == 0\nassert count_change([10], 10) == 1\nassert count_change([5, 2, 1], 5) == 4\nassert count_change([2, 3], 5) == 1\nassert count_change([3, 5, 7], 4) == 0\nassert count_change([1, 2, 3, 4], 10) == 23\nassert count_change([1, 5, 10, 25], 50) == 49\n\ndef _brute(coins, t):\n    # choose how many of the first coin, then solve the rest\n    if not coins:\n        return 1 if t == 0 else 0\n    return sum(_brute(coins[1:], t - k * coins[0])\n               for k in range(t // coins[0] + 1))\n\n_rng = random.Random(1)\nfor _ in range(150):\n    _coins = _rng.sample(range(1, 10), _rng.randint(0, 5))\n    _t = _rng.randint(0, 20)\n    assert count_change(_coins[:], _t) == _brute(_coins, _t)"
+    },
+    {
+     "name": "One row, coins outside",
+     "idea": "Use a single row and loop forwards, so a coin can be used again. Keep the coins in the **outer** loop, otherwise you would count ordered sequences.",
+     "code": "def count_change(coins, t):\n    dp = [1] + [0] * t\n    for c in coins:\n        for a in range(c, t + 1):\n            dp[a] += dp[a - c]\n    return dp[t]",
+     "time": "O(n·t)",
+     "space": "O(t)",
+     "why": "Each of the `n` coins makes one pass over at most `t` amounts. One row of `t + 1` counts is enough, so the space does not depend on the number of coins.",
+     "test": "import random\n\nassert count_change([1, 2, 5], 5) == 4\nassert count_change([2], 3) == 0\nassert count_change([7], 0) == 1\nassert count_change([], 0) == 1\nassert count_change([], 5) == 0\nassert count_change([10], 10) == 1\nassert count_change([5, 2, 1], 5) == 4\nassert count_change([2, 3], 5) == 1\nassert count_change([3, 5, 7], 4) == 0\nassert count_change([1, 2, 3, 4], 10) == 23\nassert count_change([1, 5, 10, 25], 50) == 49\n\ndef _brute(coins, t):\n    # choose how many of the first coin, then solve the rest\n    if not coins:\n        return 1 if t == 0 else 0\n    return sum(_brute(coins[1:], t - k * coins[0])\n               for k in range(t // coins[0] + 1))\n\n_rng = random.Random(1)\nfor _ in range(150):\n    _coins = _rng.sample(range(1, 10), _rng.randint(0, 5))\n    _t = _rng.randint(0, 20)\n    assert count_change(_coins[:], _t) == _brute(_coins, _t)"
+    }
+   ],
+   "takeaway": "When counting, items in the outer loop give combinations and amounts in the outer loop give ordered sequences.",
+   "bench": "def bench(n, t):\n    \"\"\"n: number of coin values, t: the amount (coins 1 to 5, the rest at least t/4, which keeps the counts short)\"\"\"\n    small = list(range(1, min(n, 5) + 1))\n    values = range(max(6, t // 4), t + 1)\n    if n > t or n - len(small) > len(values):    # coins are distinct\n        return None\n    coins = random.sample(values, n - len(small)) + small\n    return lambda: count_change(coins, t)"
+  },
+  {
+   "t": "drill",
+   "lvl": "medium",
+   "title": "Unbounded knapsack",
+   "tag": "knapsack",
+   "stmt": "Write `unbounded_knapsack(weights, values, W)` that returns the largest total value you can pack with a total weight of at most `W`, when every item can be used any number of times. Item `i` weighs `weights[i]` and is worth `values[i]`. The lists have the same length and may be empty. Weights are positive whole numbers (a weight of 0 could be packed for ever); values and `W` are whole numbers, zero or more.",
+   "ex": "weights = [2, 3], values = [3, 5], W = 7  ->  11   (2 + 2 + 3)\nweights = [5], values = [9], W = 4  ->  0\nweights = [2, 4, 6], values = [5, 11, 13], W = 10  ->  27   (4 + 4 + 2)",
+   "hint": "Compare this with the 0 and 1 knapsack. What changes after you take an item, and what does that do to the direction of the loop?",
+   "approaches": [
+    {
+     "name": "Plain recursion",
+     "idea": "Let `go(i, cap)` be the best value from the first `i` items with capacity `cap`. Skip the last item for good, or pack one copy and stay on it.",
+     "code": "def unbounded_knapsack(weights, values, W):\n    def go(i, cap):\n        if i == 0:\n            return 0\n        best = go(i - 1, cap)                    # skip\n        w = weights[i - 1]\n        if w <= cap:                             # take, stay\n            best = max(best,\n                       values[i - 1] + go(i, cap - w))\n        return best\n\n    return go(len(weights), W)",
+     "time": "O(2ⁿ⁺ᵂ)",
+     "space": "O(n + W)",
+     "why": "For `n` items, each call lowers `i` by 1 or the capacity by at least 1, so a path has at most `n + W` calls, and two choices per call give at most about `2ⁿ⁺ᵂ` of them. The stack is as deep as the longest path.",
+     "test": "import random\n\nassert unbounded_knapsack([2, 3], [3, 5], 7) == 11\nassert unbounded_knapsack([5], [9], 4) == 0\nassert unbounded_knapsack([2, 4, 6], [5, 11, 13], 10) == 27\nassert unbounded_knapsack([], [], 5) == 0\nassert unbounded_knapsack([1], [4], 0) == 0\nassert unbounded_knapsack([1], [4], 9) == 36\nassert unbounded_knapsack([3], [10], 10) == 30\nassert unbounded_knapsack([3, 4], [0, 0], 12) == 0\nassert unbounded_knapsack([4, 3, 5], [40, 29, 51], 8) == 80\nassert unbounded_knapsack([6, 5], [12, 11], 11) == 23\n\ndef _brute(weights, values, W):\n    # choose how many copies of the first item, then the rest\n    if not weights:\n        return 0\n    return max(k * values[0]\n               + _brute(weights[1:], values[1:], W - k * weights[0])\n               for k in range(W // weights[0] + 1))\n\n_rng = random.Random(1)\nfor _ in range(150):\n    _n = _rng.randint(0, 4)\n    _w = [_rng.randint(1, 9) for _ in range(_n)]\n    _v = [_rng.randint(0, 20) for _ in range(_n)]\n    _cap = _rng.randint(0, 18)\n    assert unbounded_knapsack(_w[:], _v[:], _cap) == _brute(_w, _v, _cap)"
+    },
+    {
+     "name": "Table of items and capacities",
+     "idea": "Fill one box per pair of `i` and capacity. Take reads `dp[i]`, the same row, so the item is still available.",
+     "code": "def unbounded_knapsack(weights, values, W):\n    n = len(weights)\n    dp = [[0] * (W + 1) for _ in range(n + 1)]\n    for i in range(1, n + 1):\n        w, v = weights[i - 1], values[i - 1]\n        for cap in range(W + 1):\n            dp[i][cap] = dp[i - 1][cap]          # skip\n            if w <= cap:                         # take\n                dp[i][cap] = max(dp[i][cap],\n                                 v + dp[i][cap - w])\n    return dp[n][W]",
+     "time": "O(n·W)",
+     "space": "O(n·W)",
+     "why": "The table has `(n + 1) · (W + 1)` boxes and each compares two numbers. No loop over the number of copies is needed, because `dp[i][cap - w]` has already considered more copies.",
+     "test": "import random\n\nassert unbounded_knapsack([2, 3], [3, 5], 7) == 11\nassert unbounded_knapsack([5], [9], 4) == 0\nassert unbounded_knapsack([2, 4, 6], [5, 11, 13], 10) == 27\nassert unbounded_knapsack([], [], 5) == 0\nassert unbounded_knapsack([1], [4], 0) == 0\nassert unbounded_knapsack([1], [4], 9) == 36\nassert unbounded_knapsack([3], [10], 10) == 30\nassert unbounded_knapsack([3, 4], [0, 0], 12) == 0\nassert unbounded_knapsack([4, 3, 5], [40, 29, 51], 8) == 80\nassert unbounded_knapsack([6, 5], [12, 11], 11) == 23\n\ndef _brute(weights, values, W):\n    # choose how many copies of the first item, then the rest\n    if not weights:\n        return 0\n    return max(k * values[0]\n               + _brute(weights[1:], values[1:], W - k * weights[0])\n               for k in range(W // weights[0] + 1))\n\n_rng = random.Random(1)\nfor _ in range(150):\n    _n = _rng.randint(0, 4)\n    _w = [_rng.randint(1, 9) for _ in range(_n)]\n    _v = [_rng.randint(0, 20) for _ in range(_n)]\n    _cap = _rng.randint(0, 18)\n    assert unbounded_knapsack(_w[:], _v[:], _cap) == _brute(_w, _v, _cap)"
+    },
+    {
+     "name": "One row, looping forwards",
+     "idea": "Keep one row and go from small capacities to large, so that `dp[cap - w]` may already contain this item.",
+     "code": "def unbounded_knapsack(weights, values, W):\n    dp = [0] * (W + 1)\n    for w, v in zip(weights, values):\n        for cap in range(w, W + 1):\n            dp[cap] = max(dp[cap], v + dp[cap - w])\n    return dp[W]",
+     "time": "O(n·W)",
+     "space": "O(W)",
+     "why": "At most `W` steps for each of the `n` items, as before, but with one row of `W + 1` numbers in memory. Only the direction of the inner loop differs from the 0 and 1 version.",
+     "test": "import random\n\nassert unbounded_knapsack([2, 3], [3, 5], 7) == 11\nassert unbounded_knapsack([5], [9], 4) == 0\nassert unbounded_knapsack([2, 4, 6], [5, 11, 13], 10) == 27\nassert unbounded_knapsack([], [], 5) == 0\nassert unbounded_knapsack([1], [4], 0) == 0\nassert unbounded_knapsack([1], [4], 9) == 36\nassert unbounded_knapsack([3], [10], 10) == 30\nassert unbounded_knapsack([3, 4], [0, 0], 12) == 0\nassert unbounded_knapsack([4, 3, 5], [40, 29, 51], 8) == 80\nassert unbounded_knapsack([6, 5], [12, 11], 11) == 23\n\ndef _brute(weights, values, W):\n    # choose how many copies of the first item, then the rest\n    if not weights:\n        return 0\n    return max(k * values[0]\n               + _brute(weights[1:], values[1:], W - k * weights[0])\n               for k in range(W // weights[0] + 1))\n\n_rng = random.Random(1)\nfor _ in range(150):\n    _n = _rng.randint(0, 4)\n    _w = [_rng.randint(1, 9) for _ in range(_n)]\n    _v = [_rng.randint(0, 20) for _ in range(_n)]\n    _cap = _rng.randint(0, 18)\n    assert unbounded_knapsack(_w[:], _v[:], _cap) == _brute(_w, _v, _cap)"
+    }
+   ],
+   "takeaway": "The only difference between one copy and unlimited copies is which row take reads from, so in one row it is the loop direction.",
+   "bench": "def bench(n, W):\n    \"\"\"n: number of items, W: capacity of the bag\"\"\"\n    weights = [random.randint(1, max(1, W // 2)) for _ in range(n)]\n    values = [random.randint(1, 1000) for _ in range(n)]\n    ones = [1] * n\n    return [lambda: unbounded_knapsack(weights, values, W),\n            lambda: unbounded_knapsack(ones, values, W)]"
+  },
+  {
+   "t": "drill",
+   "lvl": "medium",
+   "title": "Rod cutting problem",
+   "tag": "unbounded items",
+   "stmt": "You have a rod of length `n` and a list `prices` of length `n`, where `prices[i]` is the price of a piece of length `i + 1`. Write `cut_rod(prices)` that returns the most money you can get by cutting the whole rod into pieces of whole lengths and selling them all. Selling the rod in one piece is allowed, and several pieces may have the same length. Prices are whole numbers, zero or more. An empty list means a rod of length 0, which is worth 0.",
+   "ex": "prices = [1, 5, 8, 9]  ->  10   (2 + 2)\nprices = [3, 5, 6]  ->  9   (1 + 1 + 1)\nprices = [1, 2, 10]  ->  10   (one piece)",
+   "hint": "Think about the first piece you cut off. Whatever is left is a shorter rod, and you want the best price for that too.",
+   "approaches": [
+    {
+     "name": "Try every first piece",
+     "idea": "Cut off a first piece of every possible length and solve the rest of the rod the same way. Keep the best total.",
+     "code": "def cut_rod(prices):\n    def go(length):\n        best = 0\n        for piece in range(1, length + 1):\n            best = max(best, prices[piece - 1]\n                       + go(length - piece))\n        return best\n\n    return go(len(prices))",
+     "time": "O(2ⁿ)",
+     "space": "O(n)",
+     "why": "A rod of length `n` has `n - 1` places where you may or may not cut, and the recursion visits every combination, about `2ⁿ` calls in all. The deepest chain cuts off pieces of length 1, so the stack is `n` deep.",
+     "test": "import random\n\nassert cut_rod([1, 5, 8, 9]) == 10\nassert cut_rod([3, 5, 6]) == 9\nassert cut_rod([1, 2, 10]) == 10\nassert cut_rod([]) == 0\nassert cut_rod([7]) == 7\nassert cut_rod([0, 0, 0]) == 0\nassert cut_rod([2, 1]) == 4\nassert cut_rod([0, 5, 0, 0, 0]) == 10\nassert cut_rod([1, 5, 8, 9, 10, 17, 17, 20]) == 22\nassert cut_rod([3, 5, 8, 9, 10, 17, 17, 20]) == 24\n\ndef _brute(prices):\n    # every set of cut marks between neighbouring units\n    n, best = len(prices), 0\n    for mask in range(1 << max(n - 1, 0)):\n        money, size = 0, 1\n        for i in range(n - 1):\n            if mask >> i & 1:\n                money += prices[size - 1]\n                size = 0\n            size += 1\n        if n:\n            money += prices[size - 1]\n        best = max(best, money)\n    return best\n\n_rng = random.Random(1)\nfor _ in range(150):\n    _p = [_rng.randint(0, 30) for _ in range(_rng.randint(0, 8))]\n    assert cut_rod(_p[:]) == _brute(_p)"
+    },
+    {
+     "name": "Knapsack table",
+     "idea": "Treat it as an unbounded knapsack: the piece lengths 1 to `n` are the weights, the prices are the values, and the capacity is `n`. Because there is a piece of length 1 and prices are never negative, filling the rod completely loses nothing.",
+     "code": "def cut_rod(prices):\n    n = len(prices)\n    dp = [[0] * (n + 1) for _ in range(n + 1)]\n    for piece in range(1, n + 1):\n        price = prices[piece - 1]\n        for length in range(n + 1):\n            best = dp[piece - 1][length]         # skip\n            if piece <= length:                  # take\n                best = max(best, price\n                           + dp[piece][length - piece])\n            dp[piece][length] = best\n    return dp[n][n]",
+     "time": "O(n²)",
+     "space": "O(n²)",
+     "why": "The table has `(n + 1) · (n + 1)` boxes, because both the number of items and the capacity are `n`. Each box compares two numbers. Exponential work became quadratic, but the table is large.",
+     "test": "import random\n\nassert cut_rod([1, 5, 8, 9]) == 10\nassert cut_rod([3, 5, 6]) == 9\nassert cut_rod([1, 2, 10]) == 10\nassert cut_rod([]) == 0\nassert cut_rod([7]) == 7\nassert cut_rod([0, 0, 0]) == 0\nassert cut_rod([2, 1]) == 4\nassert cut_rod([0, 5, 0, 0, 0]) == 10\nassert cut_rod([1, 5, 8, 9, 10, 17, 17, 20]) == 22\nassert cut_rod([3, 5, 8, 9, 10, 17, 17, 20]) == 24\n\ndef _brute(prices):\n    # every set of cut marks between neighbouring units\n    n, best = len(prices), 0\n    for mask in range(1 << max(n - 1, 0)):\n        money, size = 0, 1\n        for i in range(n - 1):\n            if mask >> i & 1:\n                money += prices[size - 1]\n                size = 0\n            size += 1\n        if n:\n            money += prices[size - 1]\n        best = max(best, money)\n    return best\n\n_rng = random.Random(1)\nfor _ in range(150):\n    _p = [_rng.randint(0, 30) for _ in range(_rng.randint(0, 8))]\n    assert cut_rod(_p[:]) == _brute(_p)"
+    },
+    {
+     "name": "One row, looping forwards",
+     "idea": "The unbounded knapsack needs only one row. After the pass for a piece length, `dp[length]` is the best price using pieces up to that length.",
+     "code": "def cut_rod(prices):\n    n = len(prices)\n    dp = [0] * (n + 1)\n    for piece in range(1, n + 1):\n        price = prices[piece - 1]\n        for length in range(piece, n + 1):\n            dp[length] = max(dp[length],\n                             price + dp[length - piece])\n    return dp[n]",
+     "time": "O(n²)",
+     "space": "O(n)",
+     "why": "The inner loop makes `n`, then `n - 1`, down to 1 steps, about `n² / 2` in total, so the time is still `O(n²)`. The space is one row of `n + 1` numbers.",
+     "test": "import random\n\nassert cut_rod([1, 5, 8, 9]) == 10\nassert cut_rod([3, 5, 6]) == 9\nassert cut_rod([1, 2, 10]) == 10\nassert cut_rod([]) == 0\nassert cut_rod([7]) == 7\nassert cut_rod([0, 0, 0]) == 0\nassert cut_rod([2, 1]) == 4\nassert cut_rod([0, 5, 0, 0, 0]) == 10\nassert cut_rod([1, 5, 8, 9, 10, 17, 17, 20]) == 22\nassert cut_rod([3, 5, 8, 9, 10, 17, 17, 20]) == 24\n\ndef _brute(prices):\n    # every set of cut marks between neighbouring units\n    n, best = len(prices), 0\n    for mask in range(1 << max(n - 1, 0)):\n        money, size = 0, 1\n        for i in range(n - 1):\n            if mask >> i & 1:\n                money += prices[size - 1]\n                size = 0\n            size += 1\n        if n:\n            money += prices[size - 1]\n        best = max(best, money)\n    return best\n\n_rng = random.Random(1)\nfor _ in range(150):\n    _p = [_rng.randint(0, 30) for _ in range(_rng.randint(0, 8))]\n    assert cut_rod(_p[:]) == _brute(_p)"
+    }
+   ],
+   "takeaway": "A problem about cutting is an unbounded knapsack whose weights are the piece lengths 1 to `n`.",
+   "bench": "def bench(n):\n    \"\"\"n: length of the rod, which is also the length of prices\"\"\"\n    prices = [2 ** 31 * (i + 1) + random.randint(0, 2 ** 32) for i in range(n)]\n    return lambda: cut_rod(prices)"
+  }
+ ]
+}
