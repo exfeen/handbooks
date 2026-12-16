@@ -1120,6 +1120,7 @@ body{background:var(--nb-paper)}
       html:not(.rn-open) #root>.h-screen{height:calc(100dvh + 96px)}
       #root main>div{padding-bottom:calc(var(--line,32px)*3 + 96px)!important}
       #root aside:not(.callout) nav{padding-bottom:96px}
+      @media (max-width:767px){#root aside:not(.callout){bottom:-96px}}   /* the open contents drawer covers that strip too */
     }
     .rn-dlg{position:fixed;right:20px;bottom:20px;z-index:1001;width:min(760px,calc(100vw - 40px));height:min(88vh,780px);
       display:flex;flex-direction:column;background:#F7F2E5;border:1.5px solid #2B2A27;border-radius:6px;
