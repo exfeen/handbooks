@@ -6,10 +6,13 @@
   const PYODIDE = "https://cdn.jsdelivr.net/pyodide/v0.27.2/full/";
   const CORE = __JUDGE_CORE__;
   const GROWTH = __COMPLEXITY_CORE__;
+  // Code boxes that are diagrams, output or notes rather than a program (worked out by the build).
+  const NO_TRY = new Set(__NO_TRY__);
   const dataEl = document.getElementById("sheet-judge");
   const DATA = dataEl ? JSON.parse(dataEl.textContent) : {};
   const STORE = "dsa-python-handbook:code:";
   const RUN_LIMIT = 10000, SUBMIT_LIMIT = 20000, GROWTH_LIMIT = 30000, LOAD_LIMIT = 120000;
+  const PHONE = "(max-width:640px),(max-height:480px)";
   const SCRATCH = { key: "scratch", title: "Scratchpad", starter: "# Write any Python here and press Run.\nprint(\"hello\")\n" };
 
   // ---------- Python in a worker, so a stuck program never freezes the page
@@ -198,8 +201,8 @@
   let ui = null, current = null, busy = false, measuring = null;
 
   function build() {
-    const fab = h("button", { class: "rn-fab", type: "button", "aria-label": "Open the Python runner", onclick: () => open(SCRATCH) },
-      h("span", { class: "rn-fab-ico", "aria-hidden": "true" }, ">_"), " Python");
+    const fab = h("button", { class: "rn-fab", type: "button", onclick: () => open(SCRATCH) },
+      h("span", { class: "rn-fab-ico", "aria-hidden": "true" }, ">_"), " Run Python");
     const title = h("div", { class: "rn-title" });
     const status = h("div", { class: "rn-status", role: "status" });
     const code = editor("rn-main", (v) => current && save(current.key, v));
@@ -211,17 +214,18 @@
       tabbar.append(tabs[id]);
     };
     addTab("cases", "Test cases"); addTab("input", "Input"); addTab("result", "Result");
-    const setup = h("textarea", { class: "rn-field rn-setup", spellcheck: "false", wrap: "off", rows: 1,
+    const setup = h("textarea", { class: "rn-field rn-setup", spellcheck: "false", autocapitalize: "off", autocorrect: "off", wrap: "off", rows: 1,
       "aria-label": "Setup code", placeholder: "Optional code that runs before the cases, like  nums = [3, 1, 2]" });
     const caseList = h("div", { class: "rn-caselist" });
     const addBtn = h("button", { class: "rn-link", type: "button", onclick: () => { addCase({ call: "", exp: "" }, true); saveCases(); } }, "+ add case");
     const resetCasesBtn = h("button", { class: "rn-link", type: "button", onclick: resetCases }, "reset cases");
     setup.addEventListener("input", () => { grow(setup); saveCases(); });
-    const stdin = h("textarea", { class: "rn-stdin", spellcheck: "false", wrap: "off", "aria-label": "Input lines",
+    const stdin = h("textarea", { class: "rn-stdin", spellcheck: "false", autocapitalize: "off", autocorrect: "off", wrap: "off", "aria-label": "Input lines",
       placeholder: "Lines here are what input() reads, one per call." });
     const result = h("div", { class: "rn-result" });
     panes.cases = h("div", { class: "rn-pane" },
-      h("p", { class: "rn-hint" }, "Run tries your code on these. Write a call and, if you like, the answer you expect: a value such as 5 or [1, 2], or the lines a printing problem should print. Leave Expected empty to just see the result."),
+      h("p", { class: "rn-hint" }, "Run tries your code on these. ", h("span", { class: "rn-more" }, "Write a call and, if you like, the answer you expect: a value such as 5 or [1, 2], or the lines a printing problem should print. "),
+        "Leave Expected empty to just see the result."),
       h("div", { class: "rn-label" }, "Before the cases"), setup, caseList,
       h("div", { class: "rn-caseacts" }, addBtn, resetCasesBtn));
     panes.input = h("div", { class: "rn-pane" }, stdin);
@@ -232,7 +236,7 @@
     const runBtn = h("button", { class: "rn-btn rn-run", type: "button", onclick: () => go("run") }, "Run");
     const subBtn = h("button", { class: "rn-btn rn-submit", type: "button", onclick: () => go("judge") }, "Submit");
     const stopBtn = h("button", { class: "rn-btn rn-stop", type: "button", hidden: true, onclick: () => { py.restart(); } }, "Stop");
-    const resetBtn = h("button", { class: "rn-link", type: "button", onclick: reset }, "reset code");
+    const resetBtn = h("button", { class: "rn-link", type: "button", onclick: reset }, "reset", h("span", { class: "rn-more" }, " code"));
     const closeBtn = h("button", { class: "rn-close", type: "button", "aria-label": "Close the runner", onclick: close }, "×");
     const dlg = h("div", { class: "rn-dlg", role: "dialog", "aria-label": "Python runner", hidden: true },
       h("div", { class: "rn-head", title: "Drag to move. Double-click to put it back." }, title, closeBtn),
@@ -243,6 +247,8 @@
       if (e.key === "Escape") close();
       if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); go(e.shiftKey && current.key !== "scratch" ? "judge" : "run"); }
     });
+    // On phones a tap on a button must not close the keyboard first: the layout would move and the tap would miss.
+    dlg.addEventListener("mousedown", (e) => { if (phone.matches && e.target.closest("button")) e.preventDefault(); });
     document.body.append(fab, dlg);
     draggable(dlg, dlg.querySelector(".rn-head"));
     ui = { fab, dlg, title, status, code, setup, caseList, stdin, result, tabs, panes, show, runBtn, subBtn, stopBtn, tabbar };
@@ -253,9 +259,9 @@
 
   function addCase(c, focus) {
     const n = ui.caseList.childElementCount + 1;
-    const call = h("textarea", { class: "rn-field rn-call", spellcheck: "false", wrap: "off", rows: 1,
+    const call = h("textarea", { class: "rn-field rn-call", spellcheck: "false", autocapitalize: "off", autocorrect: "off", wrap: "off", rows: 1,
       "aria-label": "Call", placeholder: "candy([1, 0, 2])" });
-    const exp = h("textarea", { class: "rn-field rn-exp", spellcheck: "false", wrap: "off", rows: 1,
+    const exp = h("textarea", { class: "rn-field rn-exp", spellcheck: "false", autocapitalize: "off", autocorrect: "off", wrap: "off", rows: 1,
       "aria-label": "Expected", placeholder: "leave empty to just see it" });
     call.value = c.call || ""; exp.value = c.exp || "";
     if (current && current.starter) {
@@ -291,14 +297,32 @@
   function defaultCases(p) { return p.sample ? JSON.parse(JSON.stringify(p.sample)) : { setup: "", cases: [] }; }
   function resetCases() { if (!current) return; fillCases(defaultCases(current)); saveCases(); }
 
-  // ---------- move the dialog by its header (not on phones, where it fills the screen)
+  // ---------- move the dialog by its header; on phones it is a sheet at the bottom and
+  // dragging the header changes its height
   const POS = "dsa-python-handbook:runner-pos";
-  const phone = matchMedia("(max-width:640px)");
-  let pos = null;
+  const phone = matchMedia(PHONE);
+  const viewportTag = document.querySelector('meta[name="viewport"]');
+  const viewportText = viewportTag ? viewportTag.content : "";
+  const iOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  let pos = null, sheetHeight = 0;
   try { pos = JSON.parse(localStorage.getItem(POS)); } catch {}
 
   function place(dlg) {
-    if (!pos || phone.matches) { dlg.style.left = dlg.style.top = dlg.style.right = dlg.style.bottom = ""; return; }
+    Object.assign(dlg.style, { left: "", top: "", right: "", bottom: "", height: "", maxHeight: "" });
+    dlg.classList.remove("rn-typing");
+    if (phone.matches) {
+      // Keep the sheet above the on-screen keyboard, which covers the page without resizing it.
+      // clientHeight, not innerHeight: iPhones shrink innerHeight while the keyboard is up.
+      const v = window.visualViewport, full = document.documentElement.clientHeight;
+      const typing = !!v && v.scale < 1.05 && full - v.height > 120;
+      if (sheetHeight) dlg.style.height = sheetHeight + "px";
+      if (typing) {
+        dlg.classList.add("rn-typing");
+        Object.assign(dlg.style, { top: "auto", bottom: Math.max(0, full - v.offsetTop - v.height) + "px", height: v.height + "px" });
+      }
+      return;
+    }
+    if (!pos) return;
     // Keep the whole dialog inside the window, whatever its size is now.
     const w = dlg.offsetWidth || 760, hgt = dlg.offsetHeight || 600, m = 8;
     const x = Math.max(m, Math.min(pos.x, innerWidth - w - m));
@@ -309,7 +333,7 @@
   function draggable(dlg, head) {
     let start = null;
     head.addEventListener("pointerdown", (e) => {
-      if (phone.matches || e.button !== 0 || e.target.closest("button")) return;
+      if (e.button !== 0 || e.target.closest("button")) return;
       const r = dlg.getBoundingClientRect();
       start = { dx: e.clientX - r.left, dy: e.clientY - r.top, id: e.pointerId };
       head.setPointerCapture(e.pointerId);
@@ -318,6 +342,11 @@
     });
     head.addEventListener("pointermove", (e) => {
       if (!start || e.pointerId !== start.id) return;
+      if (phone.matches) {
+        sheetHeight = Math.round(Math.max(260, Math.min(innerHeight, innerHeight - (e.clientY - start.dy))));
+        place(dlg);
+        return;
+      }
       pos = { x: e.clientX - start.dx, y: e.clientY - start.dy };
       place(dlg);
     });
@@ -331,12 +360,13 @@
     head.addEventListener("pointercancel", end);
     head.addEventListener("dblclick", (e) => {
       if (e.target.closest("button")) return;
-      pos = null;
+      pos = null; sheetHeight = 0;
       try { localStorage.removeItem(POS); } catch {}
       place(dlg);
     });
     addEventListener("resize", () => place(dlg));
-    phone.addEventListener("change", () => place(dlg));
+    phone.addEventListener("change", () => { sheetHeight = 0; place(dlg); });
+    for (const type of ["resize", "scroll"]) window.visualViewport?.addEventListener(type, () => { if (phone.matches && !dlg.hidden) place(dlg); });
   }
 
   function open(problem, code) {
@@ -359,14 +389,19 @@
     ui.fab.hidden = true;
     document.documentElement.classList.add("rn-open");
     if (!py.ready) {
-      setStatus("Loading Python… the first time takes a few seconds.");
+      setStatus("Loading Python… a few seconds.");
       py.start().then(() => setStatus("Python ready."), () => setStatus("Couldn't load Python. Check your connection and reopen the runner."));
     }
-    setTimeout(() => ui.code.ta.focus(), 0);
+    // Safari zooms the page into any text field under 16px; hold the zoom while the runner is open.
+    if (iOS && viewportTag) viewportTag.content = viewportText + ", maximum-scale=1";
+    // On phones leave the keyboard down, so the whole runner is in view first.
+    if (!phone.matches) setTimeout(() => ui.code.ta.focus(), 0);
   }
 
   function close() {
     if (!ui) return;
+    if (ui.dlg.contains(document.activeElement)) document.activeElement.blur();
+    if (iOS && viewportTag) viewportTag.content = viewportText;
     ui.dlg.hidden = true;
     ui.fab.hidden = false;
     document.documentElement.classList.remove("rn-open");
@@ -384,6 +419,7 @@
   async function go(mode) {
     if (busy || !current) return;
     busy = true;
+    if (phone.matches) document.activeElement?.blur();   // put the keyboard away to show the result
     ui.runBtn.disabled = ui.subBtn.disabled = true;
     ui.stopBtn.hidden = false;
     setStatus(py.ready ? (mode === "run" ? "Running…" : "Checking every test case…") : "Loading Python…");
@@ -547,6 +583,13 @@
     return d && { key, title, starter: d.starter, sample: d.sample, prelude: d.prelude, tests: d.tests, bench: d.bench, best: d.best };
   }
 
+  // FNV-1a over the characters; build_python_sheet.py makes the same number.
+  function hash(text) {
+    let x = 2166136261;
+    for (const ch of text) x = Math.imul(x ^ ch.codePointAt(0), 16777619) >>> 0;
+    return x;
+  }
+
   function decorate() {
     const main = document.querySelector("#root main") || document.querySelector("main");
     if (!main) return;
@@ -571,7 +614,10 @@
     }
     for (const copy of main.querySelectorAll('.slab > button[aria-label="Copy code"]')) {
       const slab = copy.parentElement;
-      if (slab.querySelector(":scope > .rn-try")) continue;
+      const old = slab.querySelector(":scope > .rn-try");
+      // The app can reuse a box for other code when the page changes, so look every time.
+      if (NO_TRY.has(hash(slab.querySelector("pre")?.textContent || ""))) { old?.remove(); continue; }
+      if (old) continue;
       const b = h("button", { class: "rn-try", type: "button", "aria-label": "Try this code in the runner" }, "try");
       b.addEventListener("click", () => {
         const src = slab.querySelector("pre code")?.textContent || slab.querySelector("pre")?.textContent || "";
@@ -593,6 +639,9 @@
     .rn-fab[hidden],.rn-dlg[hidden],.rn-pane[hidden],.rn-btn[hidden],.rn-tab[hidden]{display:none!important}
     /* Room under the last line of every page (3 ruled lines), so the floating button never covers previous/next. */
     #root main>div{padding-bottom:calc(var(--line,32px)*3)!important}
+    /* The app fills the part of the screen the browser leaves free. At 100vh it was taller than that on
+       iPhones, so the whole page could slide, and stayed pushed up after the keyboard closed. */
+    #root>.h-screen{height:100dvh}
     .rn-dlg{position:fixed;right:20px;bottom:20px;z-index:1001;width:min(760px,calc(100vw - 40px));height:min(88vh,780px);
       display:flex;flex-direction:column;background:#F7F2E5;border:1.5px solid #2B2A27;border-radius:6px;
       box-shadow:3px 4px 0 rgba(43,42,39,.16);font:16px/1.5 var(--hand,"Architects Daughter",system-ui);color:#2B2A27;overflow:hidden}
@@ -673,13 +722,58 @@
     /* Phones and small tablets: keep the floating button off the open contents drawer
        (the drawer is the aside that is not a tip box). */
     @media (max-width:767px){ body:has(#root aside:not(.hidden,.callout)) .rn-fab{display:none!important} }
-    @media (max-width:640px){
-      .rn-dlg{inset:0;width:100vw;height:100dvh;border:0;border-radius:0;box-shadow:none}
-      .rn-head{cursor:auto;touch-action:auto}
-      .rn-ed,.rn-stdin,.rn-field{font-size:16px}
-      .rn-casegrid{grid-template-columns:1fr}
-      .rn-fab{right:14px;bottom:14px}
-      html.rn-open,html.rn-open body{overflow:hidden}
+    /* Phones: smaller text and controls, so the code, the buttons and the cases fit together. */
+    @media ${PHONE}{
+      .rn-dlg{inset:auto 0 0;width:100%;height:min(76vh,640px);height:min(76dvh,640px);max-height:100%;border-width:1.5px 0 0;border-radius:12px 12px 0 0;
+        box-shadow:0 -4px 18px rgba(43,42,39,.18);font-size:14px;line-height:1.4}
+      .rn-more{display:none}
+      .rn-head{position:relative;padding:9px 6px 1px 12px;cursor:ns-resize}
+      .rn-head::before{content:"";position:absolute;top:5px;left:50%;width:36px;height:3px;margin-left:-18px;border-radius:2px;background:rgba(43,42,39,.22)}
+      .rn-title{font-size:15px}
+      .rn-close{width:36px;height:30px;font-size:22px!important}
+      .rn-ed{font-size:13px;line-height:1.55}
+      .rn-main{flex-basis:50%;min-height:90px}
+      .rn-gutter{width:30px;padding:8px 6px 8px 0}
+      .rn-hl,.rn-ta{padding:8px 10px}
+      .rn-bar{flex-wrap:nowrap;gap:8px;padding:6px 12px}
+      .rn-btn{flex:none;height:32px;padding:0 13px}
+      .rn-link{flex:none;min-height:32px}
+      .rn-status{min-width:0;font-size:12px;line-height:1.2}
+      .rn-tabs{gap:16px;padding:0 12px}
+      .rn-tab{padding:5px 0 3px}
+      .rn-pane{flex-basis:50%;padding:6px 12px 10px}
+      .rn-hint,.rn-growth summary,.rn-mark{font-size:13px}
+      .rn-hint{margin-bottom:2px}
+      .rn-label,.rn-casehead{font-size:13px}
+      .rn-label{margin-top:2px}
+      .rn-field,.rn-stdin{padding:4px 8px;font-size:13px;line-height:1.5}
+      .rn-caselist{gap:4px;margin-top:4px}
+      .rn-del{height:24px;font-size:18px!important}
+      .rn-casegrid{grid-template-columns:1fr;gap:4px}
+      .rn-col{display:grid;grid-template-columns:64px minmax(0,1fr);align-items:center}
+      .rn-caseacts{margin-top:4px}
+      .rn-verdict{font-size:19px}
+      .rn-bigo{font-size:15px;gap:0 18px}.rn-bigo b{font-size:17px}
+      .rn-growth table,.rn-pre{font-size:12px}
+      .rn-growth :is(th,td){padding-right:14px}
+      .rn-pre{padding:6px 10px;max-height:160px}
+      .rn-chip{font-size:12px}
+      .rn-fab{right:12px;bottom:12px;height:38px;padding:0 13px;font-size:14px}
+      .rn-fab-ico{font-size:12px}
+      /* Keyboard up: give the room to the part being typed in. */
+      .rn-typing{border-radius:0}
+      .rn-typing:has(.rn-main :focus) :is(.rn-tabs,.rn-pane){display:none}
+      .rn-typing:has(.rn-pane :focus) .rn-main{display:none}
+    }
+    /* A phone on its side: code on the left, cases and result on the right. */
+    @media (max-height:480px) and (min-width:560px){
+      .rn-dlg{height:100%;border:0;border-radius:0;display:grid;grid-template:"head head" auto "code tabs" auto "code pane" minmax(0,1fr) "bar pane" auto/minmax(0,1.2fr) minmax(0,1fr)}
+      .rn-head{grid-area:head;padding-top:1px;cursor:auto}.rn-head::before{display:none}
+      .rn-main{grid-area:code}.rn-bar{grid-area:bar}
+      .rn-tabs{grid-area:tabs;border-top:0}.rn-pane{grid-area:pane}
+      .rn-typing:has(.rn-main :focus){grid-template-columns:1fr 0}
+      .rn-typing:has(.rn-pane :focus){grid-template-columns:0 1fr}
+      .rn-typing:has(.rn-pane :focus) .rn-bar{display:none}
     }
   `;
   document.head.append(h("style", { id: "sheet-runner-style" }, css));

@@ -18,11 +18,14 @@ Usage:
     python3 .github/scripts/build_python_sheet.py           # check, then write docs/dsa-and-python.html
 """
 
+import ast
 import json
 import re
 import subprocess
 import sys
 import tempfile
+import warnings
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 BRACKET_WORDS = re.compile(r"\s\([A-Za-z0-9 ,/.']+\)")
@@ -317,12 +320,64 @@ def build(sections, judge_json):
     runner = (CONTENT / "runner.js").read_text(encoding="utf-8")
     core = (SCRIPTS / "judge_core.py").read_text(encoding="utf-8")
     growth = (SCRIPTS / "complexity_core.py").read_text(encoding="utf-8")
-    for mark, source in (("__JUDGE_CORE__", core), ("__COMPLEXITY_CORE__", growth)):
+    for mark, source in (("__JUDGE_CORE__", core), ("__COMPLEXITY_CORE__", growth), ("__NO_TRY__", boxes_without_try(sections, html))):
         if runner.count(mark) != 1:
             sys.exit(f"runner.js must contain {mark} once")
         runner = runner.replace(mark, json.dumps(source, ensure_ascii=False))
     html = put_script(html, '<script id="sheet-runner">', no_script_end(runner))
     HANDBOOK.write_text(html, encoding="utf-8")
+
+
+def code_boxes(sections, html):
+    """Every piece of code shown with a copy button: the sheet's and the rest of the book's."""
+    book = re.sub(r"/\*sheet:start\*/.*?/\*sheet:end\*/", "", html, count=1, flags=re.S)
+    found = [m[1].replace("\\`", "`").replace("\\${", "${").replace("\\\\", "\\")
+             for m in re.finditer(r"(?:\{t:`code`,x|\bcode):`((?:[^`\\]|\\.)*)`", book, re.S)]
+    if not found:
+        sys.exit("found no code in the book's own chapters; has the bundle changed?")
+    # Solutions are left out: their tests have already run them.
+    return dict.fromkeys(found + [b["x"] for _, sec in sections for b in sec["blocks"] if b["t"] == "code"])
+
+
+def runs_alone(source):
+    """False for a diagram, output or a note: not Python, or Python that can't start without code from elsewhere."""
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            compile(source, "<box>", "exec")
+            tree = ast.parse(source)
+    except SyntaxError:
+        return False
+    if not tree.body:
+        return False
+    code, out = run_python(source, timeout=10)
+    if code in (0, None):
+        return True
+    last = (out[1].strip().splitlines() or [""])[-1]
+    missing = re.match(r"NameError: name '(\w+)' is not defined", last)
+    if missing:
+        # A name the code does define somewhere is a lesson about scope, and worth running.
+        bound = {n.id for n in ast.walk(tree) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)}
+        return missing[1] in bound
+    # An empty last line means the code ended itself with sys.exit().
+    return bool(last) and not last.startswith(("FileNotFoundError", "ModuleNotFoundError", "ImportError"))
+
+
+def text_hash(text):
+    """FNV-1a over the characters, the same as hash() in runner.js."""
+    x = 2166136261
+    for ch in text:
+        x = ((x ^ ord(ch)) * 16777619) & 0xFFFFFFFF
+    return x
+
+
+def boxes_without_try(sections, html):
+    boxes = list(code_boxes(sections, html))
+    with ThreadPoolExecutor(8) as pool:
+        ok = list(pool.map(runs_alone, boxes))
+    plain = [b for b, good in zip(boxes, ok) if not good]
+    print(f"code boxes: {len(boxes)} checked, {len(plain)} are diagrams, output or notes and get no try button")
+    return sorted(text_hash(b) for b in plain)
 
 
 def main():

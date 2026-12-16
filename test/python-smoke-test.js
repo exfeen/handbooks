@@ -211,7 +211,7 @@
   check("every problem has a practice button", practiceBtns.length === 13, practiceBtns.length);
   check("practice sits with hint and solutions", /solutions/.test(practiceBtns[0]?.parentElement.textContent || ""));
   check("code examples have a try button", $$("main .slab > .rn-try").length > 0);
-  check("floating runner button", !!$(".rn-fab") && !$(".rn-fab").hidden);
+  check("floating runner button", !!$(".rn-fab") && !$(".rn-fab").hidden && /Run Python/.test($(".rn-fab").textContent), $(".rn-fab")?.textContent);
   practiceBtns[0].click(); await tick();
   const dlg = $(".rn-dlg");
   const firstTitle = practiceBtns[0].closest(".drill").querySelector("h4").textContent.trim();
@@ -223,8 +223,25 @@
   const judged = Object.values(JSON.parse($("#sheet-judge").textContent));
   const unmeasured = judged.filter((d) => !/def bench\(/.test(d.bench || "") || d.best?.length !== 2);
   check("every problem can have its time and space measured", judged.length > 0 && unmeasured.length === 0, `${judged.length - unmeasured.length} of ${judged.length}`);
+  if (innerWidth <= 640) {
+    const box = dlg.getBoundingClientRect();
+    check("runner is a sheet that leaves the page in view", box.top > 60 && box.right <= innerWidth && Math.abs(box.bottom - innerHeight) < 2, `${Math.round(box.top)} to ${Math.round(box.bottom)}`);
+    const run = $(".rn-run").getBoundingClientRect(), status = $(".rn-status").getBoundingClientRect();
+    check("runner buttons and status share one row", status.top < run.bottom && status.bottom > run.top);
+    check("a test case is in view", $(".rn-caserow").getBoundingClientRect().bottom <= innerHeight);
+  }
   dlg.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); await tick();
   check("Escape closes the runner", dlg.hidden && !$(".rn-fab").hidden);
+
+  // --- "try" only on code that can run: not on tree drawings, tables or program output
+  if (isPhone && !drawerOpen()) { toggle.click(); await tick(); }
+  $$("aside nav button").find((b) => /^Binary trees/i.test(b.textContent.trim()))?.click(); await tick(); await tick();
+  const boxes = $$("main .slab").filter((s) => s.querySelector('[aria-label="Copy code"]'));
+  const source = (s) => s.querySelector("pre").textContent;
+  const drawings = boxes.filter((s) => /^[ /\\]*\/[ /\\]*\\[ /\\]*$/m.test(source(s)));
+  const programs = boxes.filter((s) => /^(def|class|from|import) /m.test(source(s)));
+  check("tree drawings have no try button", drawings.length > 0 && drawings.every((s) => !s.querySelector(".rn-try")), `${drawings.length} drawings`);
+  check("programs have a try button", programs.length > 0 && programs.every((s) => s.querySelector(".rn-try")), `${programs.length} programs`);
 
   // --- the floating Python button never covers previous/next at the end of a page
   main.scrollTop = main.scrollHeight; await tick();
