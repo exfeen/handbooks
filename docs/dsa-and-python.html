@@ -574,13 +574,41 @@ body{background:var(--nb-paper)}
     const hl = h("pre", { class: "rn-hl", "aria-hidden": "true" });
     const ta = h("textarea", { class: "rn-ta", spellcheck: "false", autocapitalize: "off", autocomplete: "off",
       autocorrect: "off", wrap: "off", "aria-label": "Code" });
-    const wrap = h("div", { class: "rn-ed " + cls }, gutter, h("div", { class: "rn-code" }, hl, ta));
-    const sync = () => { hl.scrollTop = ta.scrollTop; hl.scrollLeft = ta.scrollLeft; gutter.scrollTop = ta.scrollTop; };
+    // One scroller holds the numbers, the colours and the text field, so the cursor always sits on the code it edits.
+    const wrap = h("div", { class: "rn-ed " + cls }, h("div", { class: "rn-sheet" }, gutter, h("div", { class: "rn-code" }, hl, ta)));
+    // Where the cursor is, measured on the coloured copy: { left, top, bottom } inside the scroller.
+    const caret = () => {
+      const at = ta.selectionDirection === "backward" ? ta.selectionStart : ta.selectionEnd;
+      const lineStart = ta.value.lastIndexOf("\n", at - 1) + 1;
+      const cs = getComputedStyle(hl), lh = parseFloat(cs.lineHeight);
+      const top = parseFloat(cs.paddingTop) + (ta.value.slice(0, at).split("\n").length - 1) * lh;
+      let left = gutter.offsetWidth + parseFloat(cs.paddingLeft);
+      if (at > lineStart) {
+        const walk = document.createTreeWalker(hl, NodeFilter.SHOW_TEXT);
+        for (let n, seen = 0; (n = walk.nextNode()); seen += n.length) {
+          if (seen + n.length < at) continue;
+          const last = document.createRange();
+          last.setStart(n, at - seen - 1);
+          last.setEnd(n, at - seen);
+          left = last.getBoundingClientRect().right - wrap.getBoundingClientRect().left + wrap.scrollLeft;
+          break;
+        }
+      }
+      return { left, top, bottom: top + lh };
+    };
+    // Scroll just enough to show the cursor.
+    const reveal = () => {
+      if (document.activeElement !== ta || !wrap.clientHeight) return;
+      const c = caret(), pad = 8, side = gutter.offsetWidth + pad;
+      if (c.top - pad < wrap.scrollTop) wrap.scrollTop = c.top - pad;
+      else if (c.bottom + pad > wrap.scrollTop + wrap.clientHeight) wrap.scrollTop = c.bottom + pad - wrap.clientHeight;
+      if (c.left - side < wrap.scrollLeft) wrap.scrollLeft = c.left - side - 24;
+      else if (c.left + pad > wrap.scrollLeft + wrap.clientWidth) wrap.scrollLeft = c.left + 24 - wrap.clientWidth;
+    };
     const lines = () => {
       const n = ta.value.split("\n").length;
       if (gutter.childElementCount !== n) gutter.textContent = Array.from({ length: n }, (_, i) => i + 1).join("\n") + "\n";
       hl.innerHTML = highlight(ta.value) + "\n ";
-      sync();
     };
     const insert = (text) => {
       ta.focus();
@@ -589,8 +617,8 @@ body{background:var(--nb-paper)}
       }
       ta.dispatchEvent(new Event("input"));
     };
-    ta.addEventListener("input", () => { lines(); onChange && onChange(ta.value); });
-    ta.addEventListener("scroll", sync);
+    ta.addEventListener("input", () => { lines(); reveal(); onChange && onChange(ta.value); });
+    ta.addEventListener("scroll", () => { ta.scrollTop = ta.scrollLeft = 0; });
     ta.addEventListener("keydown", (e) => {
       const { selectionStart: s, selectionEnd: t, value: v } = ta;
       if (e.key === "Tab") {
@@ -622,9 +650,9 @@ body{background:var(--nb-paper)}
       }
     });
     return {
-      el: wrap, ta,
+      el: wrap, ta, caret, reveal,
       get value() { return ta.value; },
-      set value(x) { ta.value = x; lines(); },
+      set value(x) { ta.value = x; lines(); wrap.scrollTop = wrap.scrollLeft = 0; },
     };
   }
 
@@ -738,7 +766,17 @@ body{background:var(--nb-paper)}
   let pos = null, sheetHeight = 0;
   try { pos = JSON.parse(localStorage.getItem(POS)); } catch {}
 
+  // Resizing the dialog must not move the code: keep its scroll, and the cursor in view when the keyboard takes room.
   function place(dlg) {
+    const ed = ui && ui.code.el, was = ed && { top: ed.scrollTop, left: ed.scrollLeft, height: ed.clientHeight };
+    layout(dlg);
+    if (!was) return;
+    if (ed.scrollTop !== was.top) ed.scrollTop = was.top;
+    if (ed.scrollLeft !== was.left) ed.scrollLeft = was.left;
+    if (ed.clientHeight !== was.height) ui.code.reveal();
+  }
+
+  function layout(dlg) {
     Object.assign(dlg.style, { left: "", top: "", right: "", bottom: "", height: "", maxHeight: "" });
     dlg.classList.remove("rn-typing", "rn-part");
     if (phone.matches) {
@@ -1093,21 +1131,22 @@ body{background:var(--nb-paper)}
     .rn-dragging{user-select:none}
     .rn-title{flex:1;min-width:0;font-size:18px;color:#1F4E8C;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
     .rn-close{width:36px;height:36px;border:0;background:none;font-size:26px!important;line-height:1;color:#5E5A51}
-    .rn-ed{position:relative;display:flex;background:#1E2227;color:#D9DEE3;font:14px/1.6 var(--code,ui-monospace,"SF Mono",Menlo,monospace)}
+    .rn-ed{position:relative;overflow:auto;overscroll-behavior:contain;background:#1E2227;color:#D9DEE3;font:14px/1.6 var(--code,ui-monospace,"SF Mono",Menlo,monospace)}
     .rn-main{flex:1 1 55%;min-height:140px}
-    .rn-gutter{flex:none;width:40px;padding:10px 8px 10px 0;text-align:right;color:#6B7883;white-space:pre;overflow:hidden;user-select:none;
-      border-right:1px solid #2C3238}
-    .rn-code{position:relative;flex:1;min-width:0}
-    .rn-hl,.rn-ta{position:absolute;inset:0;margin:0;padding:10px 12px;border:0;font:inherit;line-height:inherit;letter-spacing:0;
+    .rn-sheet{display:flex;width:max-content;min-width:100%;min-height:100%}
+    .rn-gutter{flex:none;width:40px;padding:10px 8px 10px 0;text-align:right;color:#6B7883;white-space:pre;user-select:none;-webkit-user-select:none;
+      position:sticky;left:0;z-index:2;background:#1E2227;border-right:1px solid #2C3238}
+    .rn-code{position:relative;flex:1 0 auto}
+    .rn-hl,.rn-ta{margin:0;padding:10px 12px;border:0;font:inherit;line-height:inherit;letter-spacing:0;
       white-space:pre;tab-size:4;word-wrap:normal;overflow-wrap:normal}
     /* The coloured copy sits above the textarea, so the selection is painted
        behind the colours and selected code stays readable. */
-    .rn-hl{z-index:1;pointer-events:none;overflow:hidden;color:#D9DEE3;background:none}
-    .rn-ta{z-index:0;outline:none;resize:none;background:transparent;color:transparent;-webkit-text-fill-color:transparent;overflow:auto;caret-color:#F7F2E5}
+    .rn-hl{position:relative;z-index:1;pointer-events:none;overflow:visible;color:#D9DEE3;background:none}
+    .rn-ta{position:absolute;inset:0;width:100%;height:100%;z-index:0;outline:none;resize:none;background:transparent;color:transparent;-webkit-text-fill-color:transparent;overflow:hidden;caret-color:#F7F2E5}
     .rn-ta::selection{background:#36506A;color:transparent;-webkit-text-fill-color:transparent}
-    .rn-t-kw{color:#ff8fb0}.rn-t-str{color:#b9d97e}.rn-t-num{color:#f0b45e}.rn-t-com{color:#9AA8B4;font-style:italic}
+    .rn-t-kw{color:#ff8fb0}.rn-t-str{color:#b9d97e}.rn-t-num{color:#f0b45e}.rn-t-com{color:#9AA8B4}
     .rn-t-fn{color:#6fc0f0}.rn-t-cls{color:#ffd479}.rn-t-bi{color:#7fd4c1}.rn-t-dec{color:#c9a0ff}
-    .rn-t-self{color:#e08b6a;font-style:italic}.rn-t-op{color:#b6c2cd}.rn-t-pun{color:#8a99a6}
+    .rn-t-self{color:#e08b6a}.rn-t-op{color:#b6c2cd}.rn-t-pun{color:#8a99a6}
     .rn-bar{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:8px 12px;border-top:1px solid rgba(43,42,39,.10)}
     .rn-btn{height:34px;padding:0 16px;border-radius:4px;border:1.5px solid #2B2A27;background:#F7F2E5;color:#2B2A27}
     .rn-submit{background:#2E6B3F;border-color:#2E6B3F;color:#F7F2E5}
@@ -5397,9 +5436,9 @@ STORE_NAME    total`,note:`The tree is flattened into instructions for a stack m
                                rounded-sm hover:border-[var(--blue)]`,children:[(0,b.jsxs)(`div`,{className:`mono text-[10.5px] text-[var(--slate)] mb-0.5`,children:[e.chapterNum,` · `,e.chapterTitle]}),(0,b.jsx)(`div`,{className:`text-[14.8px] font-medium leading-snug`,children:e.sectionTitle})]},e.chapterId+e.sectionId))]}):f?(0,b.jsx)(`article`,{className:`fade-in`,children:(0,b.jsxs)(`div`,{className:`prose-col`,children:[(0,b.jsxs)(`div`,{className:`mono text-[11px] text-[var(--slate)] mb-1.5`,children:[u.num,` · `,u.title]}),(0,b.jsx)(`h2`,{className:`serif text-[27px] md:text-[31px] font-semibold leading-[1.15] mb-2 tracking-tight`,children:f.title}),f.blurb&&(0,b.jsx)(`p`,{className:`text-[15.5px] text-[var(--slate)] leading-[1.55] mb-6 pb-4 border-b border-[var(--rule)]`,children:f.blurb}),!f.blurb&&(0,b.jsx)(`div`,{className:`mb-5 border-b border-[var(--rule)]`}),(0,b.jsx)(ie,{blocks:f.blocks})]})}):(0,b.jsx)(`div`,{className:`fade-in`,children:e.home?(0,b.jsxs)(`div`,{className:`max-w-[880px]`,children:[(0,b.jsxs)(`div`,{className:`mb-8`,children:[(0,b.jsxs)(`h1`,{className:`serif text-[34px] md:text-[46px] font-bold leading-[1.05] tracking-tight mb-3`,children:[`Python, from the tokenizer`,(0,b.jsx)(`br`,{}),`to the contest submission`]}),(0,b.jsx)(`p`,{className:`text-[16.5px] leading-[1.6] text-[#33404a] max-w-[62ch] mb-6`,children:`Twenty-one chapters: a beginner sheet that builds problem solving one topic at a time, how CPython compiles and runs your code, every language construct with worked examples, then a practice track that takes each problem from brute force to optimal and explains where every term in the complexity comes from.`}),(0,b.jsxs)(`div`,{className:`flex flex-wrap gap-x-6 gap-y-1.5 mono text-[11.5px] text-[var(--slate)] tabular-nums mb-8`,children:[(0,b.jsxs)(`span`,{children:[m.chapters,` chapters`]}),(0,b.jsxs)(`span`,{children:[m.sections,` sections`]}),(0,b.jsxs)(`span`,{children:[m.code,` code examples`]}),(0,b.jsxs)(`span`,{children:[m.qa,` interview questions`]}),(0,b.jsxs)(`span`,{children:[m.guess,` output puzzles`]}),(0,b.jsxs)(`span`,{children:[m.drill+m.prob,` practice problems`]}),(0,b.jsxs)(`span`,{children:[m.solutions,` worked approaches`]})]})]}),(0,b.jsxs)(`div`,{className:`mb-9`,children:[(0,b.jsx)(`h3`,{className:`serif text-[19px] font-semibold mb-2.5`,children:`Start where most explanations skip`}),(0,b.jsx)(oe,{})]}),(0,b.jsx)(`div`,{className:`mb-9 grid sm:grid-cols-2 gap-x-7 gap-y-4`,children:[{n:`DSA Sheet`,c:`00`,d:`Beginner topics, each with practice problems and worked solutions. Tick off what you finish.`},{n:`Reference`,c:`01 – 13`,d:`Language internals and every construct, with runnable examples and the interview questions attached to each.`},{n:`Practice`,c:`14 – 19`,d:`Problems from beginner to hard. Each opens with brute force, then the optimisation, and explains why each complexity term exists.`},{n:`Companies`,c:`20`,d:`What gets asked where, from service-company output prediction to FAANG follow-ups and machine coding.`}].map(e=>(0,b.jsxs)(`div`,{className:`indent-guide`,children:[(0,b.jsx)(`div`,{className:`mono text-[10.5px] text-[var(--blue)] tabular-nums mb-0.5`,children:e.c}),(0,b.jsx)(`div`,{className:`serif text-[16px] font-semibold mb-1`,children:e.n}),(0,b.jsx)(`p`,{className:`text-[13.4px] leading-[1.5] text-[var(--slate)]`,children:e.d})]},e.n))}),(0,b.jsx)(`h3`,{className:`serif text-[19px] font-semibold mb-3 pb-1.5 border-b border-[var(--rule)]`,children:`Contents`}),(0,b.jsx)(`div`,{className:`grid sm:grid-cols-2 gap-x-8`,children:d.map((e,t)=>(0,b.jsxs)(`div`,{className:`mb-4 indent-guide`,children:[(0,b.jsxs)(`button`,{onClick:()=>g(t,-1),className:`text-left mb-1 block`,children:[(0,b.jsx)(`span`,{className:`mono text-[10.5px] text-[var(--blue)] mr-2 tabular-nums`,children:e.num}),(0,b.jsx)(`span`,{className:`serif text-[15.5px] font-semibold hover:underline`,children:e.title})]}),(0,b.jsx)(`div`,{className:`text-[13.2px] text-[var(--slate)] leading-[1.5] pl-[26px]`,children:e.sections.map((e,n)=>(0,b.jsx)(`button`,{onClick:()=>g(t,n),className:`block text-left hover:text-[var(--ink)] hover:underline`,children:e.title},e.id))})]},e.id))})]}):(0,b.jsxs)(`div`,{className:`prose-col`,children:[(0,b.jsxs)(`div`,{className:`mono text-[11px] text-[var(--blue)] mb-2 tabular-nums`,children:[`Chapter `,u.num]}),(0,b.jsx)(`h2`,{className:`serif text-[30px] md:text-[36px] font-semibold leading-[1.1] tracking-tight mb-2`,children:u.title}),(0,b.jsx)(`p`,{className:`text-[16px] text-[var(--slate)] leading-[1.55] mb-7 pb-5 border-b border-[var(--rule)]`,children:u.kicker}),(0,b.jsx)(`div`,{className:`indent-guide`,children:u.sections.map((t,n)=>(0,b.jsxs)(`button`,{onClick:()=>g(e.chapter,n),className:`block w-full text-left mb-3 group`,children:[(0,b.jsx)(`div`,{className:`serif text-[17px] font-semibold leading-snug group-hover:text-[var(--blue-deep)]`,children:t.title}),t.blurb&&(0,b.jsx)(`div`,{className:`text-[13.8px] text-[var(--slate)] leading-[1.5]`,children:t.blurb})]},t.id))})]})}),!h&&(0,b.jsxs)(`div`,{className:`prose-col mt-12 pt-4 border-t border-[var(--rule)] flex gap-3 justify-between`,children:[S?(0,b.jsxs)(`button`,{onClick:()=>g(S.c,S.s),className:`text-left max-w-[46%] group`,children:[(0,b.jsx)(`div`,{className:`mono text-[10.5px] text-[var(--slate)]`,children:`previous`}),(0,b.jsx)(`div`,{className:`text-[13.8px] leading-snug group-hover:text-[var(--blue-deep)]`,children:w(S)})]}):(0,b.jsx)(`span`,{}),C&&(0,b.jsxs)(`button`,{onClick:()=>g(C.c,C.s),className:`text-right max-w-[46%] ml-auto group`,children:[(0,b.jsx)(`div`,{className:`mono text-[10.5px] text-[var(--slate)]`,children:`next`}),(0,b.jsx)(`div`,{className:`text-[13.8px] leading-snug group-hover:text-[var(--blue-deep)]`,children:w(C)})]})]})]})})]})]})}(0,u.createRoot)(document.getElementById(`root`)).render((0,b.jsx)(l.StrictMode,{children:(0,b.jsx)(se,{})}));</script>
 <!--margin-link--><style>
   /* A pencilled "star on GitHub" in the page's left margin. It stays in place while the page scrolls.
-     Desktop: between the sidebar's red line and the text. Phones: left of the red margin line. */
+     Desktop: at the top, between the sidebar's red line and the text. Phones: halfway down, left of the red margin line. */
   .gh-margin{display:none}
-  body:has(#root main) .gh-margin{position:fixed;z-index:5;left:var(--side);width:34px;top:calc(50% + 42px);transform:translateY(-50%);
+  body:has(#root main) .gh-margin{position:fixed;z-index:5;left:var(--side);width:34px;top:calc(var(--margin) + var(--line,32px) - 8px);
     display:flex;flex-direction:column;align-items:center;gap:9px;padding:8px 0;color:#5E5A51;text-decoration:none;
     font:15px/1 var(--hand,"Architects Daughter",system-ui);outline:none;-webkit-tap-highlight-color:transparent;transition:color .15s}
   .gh-margin span{writing-mode:vertical-rl;transform:rotate(180deg);white-space:nowrap;letter-spacing:.3px}
@@ -5408,7 +5447,7 @@ STORE_NAME    total`,note:`The tree is flattened into instructions for a stack m
   .gh-margin:is(:hover,:focus-visible){color:#1F4E8C}
   .gh-margin:is(:hover,:focus-visible) .gh-fill{opacity:1}
   @media (max-width:767px){
-    body:has(#root main) .gh-margin{left:0;width:var(--margin);font-size:16px}
+    body:has(#root main) .gh-margin{left:0;width:var(--margin);top:calc(50% + 42px);transform:translateY(-50%);font-size:16px}
     .gh-margin svg{width:25px;height:25px}
     body:has(#root aside:not(.hidden,.callout)) .gh-margin{display:none}
   }

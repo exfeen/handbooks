@@ -1,8 +1,8 @@
 <style>
   /* A pencilled "star on GitHub" in the page's left margin. It stays in place while the page scrolls.
-     Desktop: between the sidebar's red line and the text. Phones: left of the red margin line. */
+     Desktop: at the top, between the sidebar's red line and the text. Phones: halfway down, left of the red margin line. */
   .gh-margin{display:none}
-  body:has(#root main) .gh-margin{position:fixed;z-index:5;left:var(--side);width:34px;top:calc(50% + 42px);transform:translateY(-50%);
+  body:has(#root main) .gh-margin{position:fixed;z-index:5;left:var(--side);width:34px;top:calc(var(--margin) + var(--line,32px) - 8px);
     display:flex;flex-direction:column;align-items:center;gap:9px;padding:8px 0;color:#5E5A51;text-decoration:none;
     font:15px/1 var(--hand,"Architects Daughter",system-ui);outline:none;-webkit-tap-highlight-color:transparent;transition:color .15s}
   .gh-margin span{writing-mode:vertical-rl;transform:rotate(180deg);white-space:nowrap;letter-spacing:.3px}
@@ -11,7 +11,7 @@
   .gh-margin:is(:hover,:focus-visible){color:#1F4E8C}
   .gh-margin:is(:hover,:focus-visible) .gh-fill{opacity:1}
   @media (max-width:767px){
-    body:has(#root main) .gh-margin{left:0;width:var(--margin);font-size:16px}
+    body:has(#root main) .gh-margin{left:0;width:var(--margin);top:calc(50% + 42px);transform:translateY(-50%);font-size:16px}
     .gh-margin svg{width:25px;height:25px}
     body:has(#root aside:not(.hidden,.callout)) .gh-margin{display:none}
   }

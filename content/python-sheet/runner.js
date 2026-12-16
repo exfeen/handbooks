@@ -143,13 +143,41 @@
     const hl = h("pre", { class: "rn-hl", "aria-hidden": "true" });
     const ta = h("textarea", { class: "rn-ta", spellcheck: "false", autocapitalize: "off", autocomplete: "off",
       autocorrect: "off", wrap: "off", "aria-label": "Code" });
-    const wrap = h("div", { class: "rn-ed " + cls }, gutter, h("div", { class: "rn-code" }, hl, ta));
-    const sync = () => { hl.scrollTop = ta.scrollTop; hl.scrollLeft = ta.scrollLeft; gutter.scrollTop = ta.scrollTop; };
+    // One scroller holds the numbers, the colours and the text field, so the cursor always sits on the code it edits.
+    const wrap = h("div", { class: "rn-ed " + cls }, h("div", { class: "rn-sheet" }, gutter, h("div", { class: "rn-code" }, hl, ta)));
+    // Where the cursor is, measured on the coloured copy: { left, top, bottom } inside the scroller.
+    const caret = () => {
+      const at = ta.selectionDirection === "backward" ? ta.selectionStart : ta.selectionEnd;
+      const lineStart = ta.value.lastIndexOf("\n", at - 1) + 1;
+      const cs = getComputedStyle(hl), lh = parseFloat(cs.lineHeight);
+      const top = parseFloat(cs.paddingTop) + (ta.value.slice(0, at).split("\n").length - 1) * lh;
+      let left = gutter.offsetWidth + parseFloat(cs.paddingLeft);
+      if (at > lineStart) {
+        const walk = document.createTreeWalker(hl, NodeFilter.SHOW_TEXT);
+        for (let n, seen = 0; (n = walk.nextNode()); seen += n.length) {
+          if (seen + n.length < at) continue;
+          const last = document.createRange();
+          last.setStart(n, at - seen - 1);
+          last.setEnd(n, at - seen);
+          left = last.getBoundingClientRect().right - wrap.getBoundingClientRect().left + wrap.scrollLeft;
+          break;
+        }
+      }
+      return { left, top, bottom: top + lh };
+    };
+    // Scroll just enough to show the cursor.
+    const reveal = () => {
+      if (document.activeElement !== ta || !wrap.clientHeight) return;
+      const c = caret(), pad = 8, side = gutter.offsetWidth + pad;
+      if (c.top - pad < wrap.scrollTop) wrap.scrollTop = c.top - pad;
+      else if (c.bottom + pad > wrap.scrollTop + wrap.clientHeight) wrap.scrollTop = c.bottom + pad - wrap.clientHeight;
+      if (c.left - side < wrap.scrollLeft) wrap.scrollLeft = c.left - side - 24;
+      else if (c.left + pad > wrap.scrollLeft + wrap.clientWidth) wrap.scrollLeft = c.left + 24 - wrap.clientWidth;
+    };
     const lines = () => {
       const n = ta.value.split("\n").length;
       if (gutter.childElementCount !== n) gutter.textContent = Array.from({ length: n }, (_, i) => i + 1).join("\n") + "\n";
       hl.innerHTML = highlight(ta.value) + "\n ";
-      sync();
     };
     const insert = (text) => {
       ta.focus();
@@ -158,8 +186,8 @@
       }
       ta.dispatchEvent(new Event("input"));
     };
-    ta.addEventListener("input", () => { lines(); onChange && onChange(ta.value); });
-    ta.addEventListener("scroll", sync);
+    ta.addEventListener("input", () => { lines(); reveal(); onChange && onChange(ta.value); });
+    ta.addEventListener("scroll", () => { ta.scrollTop = ta.scrollLeft = 0; });
     ta.addEventListener("keydown", (e) => {
       const { selectionStart: s, selectionEnd: t, value: v } = ta;
       if (e.key === "Tab") {
@@ -191,9 +219,9 @@
       }
     });
     return {
-      el: wrap, ta,
+      el: wrap, ta, caret, reveal,
       get value() { return ta.value; },
-      set value(x) { ta.value = x; lines(); },
+      set value(x) { ta.value = x; lines(); wrap.scrollTop = wrap.scrollLeft = 0; },
     };
   }
 
@@ -307,7 +335,17 @@
   let pos = null, sheetHeight = 0;
   try { pos = JSON.parse(localStorage.getItem(POS)); } catch {}
 
+  // Resizing the dialog must not move the code: keep its scroll, and the cursor in view when the keyboard takes room.
   function place(dlg) {
+    const ed = ui && ui.code.el, was = ed && { top: ed.scrollTop, left: ed.scrollLeft, height: ed.clientHeight };
+    layout(dlg);
+    if (!was) return;
+    if (ed.scrollTop !== was.top) ed.scrollTop = was.top;
+    if (ed.scrollLeft !== was.left) ed.scrollLeft = was.left;
+    if (ed.clientHeight !== was.height) ui.code.reveal();
+  }
+
+  function layout(dlg) {
     Object.assign(dlg.style, { left: "", top: "", right: "", bottom: "", height: "", maxHeight: "" });
     dlg.classList.remove("rn-typing", "rn-part");
     if (phone.matches) {
@@ -662,21 +700,22 @@
     .rn-dragging{user-select:none}
     .rn-title{flex:1;min-width:0;font-size:18px;color:#1F4E8C;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
     .rn-close{width:36px;height:36px;border:0;background:none;font-size:26px!important;line-height:1;color:#5E5A51}
-    .rn-ed{position:relative;display:flex;background:#1E2227;color:#D9DEE3;font:14px/1.6 var(--code,ui-monospace,"SF Mono",Menlo,monospace)}
+    .rn-ed{position:relative;overflow:auto;overscroll-behavior:contain;background:#1E2227;color:#D9DEE3;font:14px/1.6 var(--code,ui-monospace,"SF Mono",Menlo,monospace)}
     .rn-main{flex:1 1 55%;min-height:140px}
-    .rn-gutter{flex:none;width:40px;padding:10px 8px 10px 0;text-align:right;color:#6B7883;white-space:pre;overflow:hidden;user-select:none;
-      border-right:1px solid #2C3238}
-    .rn-code{position:relative;flex:1;min-width:0}
-    .rn-hl,.rn-ta{position:absolute;inset:0;margin:0;padding:10px 12px;border:0;font:inherit;line-height:inherit;letter-spacing:0;
+    .rn-sheet{display:flex;width:max-content;min-width:100%;min-height:100%}
+    .rn-gutter{flex:none;width:40px;padding:10px 8px 10px 0;text-align:right;color:#6B7883;white-space:pre;user-select:none;-webkit-user-select:none;
+      position:sticky;left:0;z-index:2;background:#1E2227;border-right:1px solid #2C3238}
+    .rn-code{position:relative;flex:1 0 auto}
+    .rn-hl,.rn-ta{margin:0;padding:10px 12px;border:0;font:inherit;line-height:inherit;letter-spacing:0;
       white-space:pre;tab-size:4;word-wrap:normal;overflow-wrap:normal}
     /* The coloured copy sits above the textarea, so the selection is painted
        behind the colours and selected code stays readable. */
-    .rn-hl{z-index:1;pointer-events:none;overflow:hidden;color:#D9DEE3;background:none}
-    .rn-ta{z-index:0;outline:none;resize:none;background:transparent;color:transparent;-webkit-text-fill-color:transparent;overflow:auto;caret-color:#F7F2E5}
+    .rn-hl{position:relative;z-index:1;pointer-events:none;overflow:visible;color:#D9DEE3;background:none}
+    .rn-ta{position:absolute;inset:0;width:100%;height:100%;z-index:0;outline:none;resize:none;background:transparent;color:transparent;-webkit-text-fill-color:transparent;overflow:hidden;caret-color:#F7F2E5}
     .rn-ta::selection{background:#36506A;color:transparent;-webkit-text-fill-color:transparent}
-    .rn-t-kw{color:#ff8fb0}.rn-t-str{color:#b9d97e}.rn-t-num{color:#f0b45e}.rn-t-com{color:#9AA8B4;font-style:italic}
+    .rn-t-kw{color:#ff8fb0}.rn-t-str{color:#b9d97e}.rn-t-num{color:#f0b45e}.rn-t-com{color:#9AA8B4}
     .rn-t-fn{color:#6fc0f0}.rn-t-cls{color:#ffd479}.rn-t-bi{color:#7fd4c1}.rn-t-dec{color:#c9a0ff}
-    .rn-t-self{color:#e08b6a;font-style:italic}.rn-t-op{color:#b6c2cd}.rn-t-pun{color:#8a99a6}
+    .rn-t-self{color:#e08b6a}.rn-t-op{color:#b6c2cd}.rn-t-pun{color:#8a99a6}
     .rn-bar{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:8px 12px;border-top:1px solid rgba(43,42,39,.10)}
     .rn-btn{height:34px;padding:0 16px;border-radius:4px;border:1.5px solid #2B2A27;background:#F7F2E5;color:#2B2A27}
     .rn-submit{background:#2E6B3F;border-color:#2E6B3F;color:#F7F2E5}

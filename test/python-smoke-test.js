@@ -220,6 +220,23 @@
   check("editor colours the code", $$(".rn-hl .rn-t-kw").length > 0);
   check("problem comes with test cases", $$(".rn-caserow").length >= 2, $$(".rn-caserow").length);
   check("run and submit buttons", !!$(".rn-run") && !$(".rn-submit").hidden);
+  {
+    // Long code, then Enter on its last line: the new line must be in view, and the text field must sit on its coloured copy.
+    const ed = $(".rn-main"), ta = $(".rn-main .rn-ta"), copy = $(".rn-main .rn-hl"), before = ta.value;
+    const type = (text) => { ta.value = text; ta.dispatchEvent(new Event("input")); };
+    ta.focus();
+    type(Array.from({ length: 60 }, (_, i) => `    total_${i} = value`).join("\n") + "\n" + "long_name ".repeat(30));
+    check("a long line scrolls to the cursor", ed.scrollLeft > 100 && ed.scrollTop > 100, `${ed.scrollLeft}, ${ed.scrollTop}`);
+    ta.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    await tick();
+    const a = ta.getBoundingClientRect(), b = copy.getBoundingClientRect(), box = ed.getBoundingClientRect();
+    const line = b.top + parseFloat(getComputedStyle(copy).paddingTop) + 61 * parseFloat(getComputedStyle(copy).lineHeight);
+    check("Enter keeps the new line in view", line >= box.top && line + 14 <= box.bottom && ed.scrollLeft === 0, `line at ${Math.round(line)}, editor ${Math.round(box.top)}-${Math.round(box.bottom)}`);
+    check("the cursor layer matches the code", Math.abs(a.left - b.left) < 1 && Math.abs(a.top - b.top) < 1 && ta.scrollTop === 0 && ta.scrollHeight <= ta.clientHeight + 1);
+    check("line numbers match the code", $(".rn-main .rn-gutter").textContent.trim().split("\n").length === 62 && Math.abs($(".rn-main .rn-gutter").getBoundingClientRect().top - b.top) < 1);
+    type(before);
+    ta.blur();
+  }
   const judged = Object.values(JSON.parse($("#sheet-judge").textContent));
   const unmeasured = judged.filter((d) => !/def bench\(/.test(d.bench || "") || d.best?.length !== 2);
   check("every problem can have its time and space measured", judged.length > 0 && unmeasured.length === 0, `${judged.length - unmeasured.length} of ${judged.length}`);
@@ -255,6 +272,7 @@
   const star = $(".gh-margin"), starBox = star.getBoundingClientRect();
   const textLeft = Math.min(...$$("main p, main h2, main h3, main .slab, main .sheet-tick").map((e) => e.getBoundingClientRect()).filter((r) => r.width).map((r) => r.left));
   check("GitHub link shows in the margin", starBox.height > 100 && starBox.top > 0 && starBox.bottom < innerHeight && star.href === "https://github.com/exfeen/handbooks", `${Math.round(starBox.height)}px tall`);
+  if (!isPhone) check("GitHub link starts at the top of the margin", starBox.top - main.getBoundingClientRect().top < 64, `${Math.round(starBox.top - main.getBoundingClientRect().top)}px down`);
   check("GitHub link clears the text", starBox.left >= main.getBoundingClientRect().left && starBox.right <= textLeft, `${Math.round(starBox.right)} vs ${Math.round(textLeft)}`);
 
   // --- layout
