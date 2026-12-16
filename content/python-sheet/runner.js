@@ -676,21 +676,6 @@
       box-shadow:2px 3px 0 rgba(43,42,39,.18);cursor:pointer;outline:none;-webkit-tap-highlight-color:transparent}
     .rn-fab-ico{font:600 14px var(--code,ui-monospace,monospace);color:#1F4E8C}
     .rn-fab[hidden],.rn-dlg[hidden],.rn-pane[hidden],.rn-btn[hidden],.rn-tab[hidden]{display:none!important}
-    /* Room under the last line of every page (3 ruled lines), so the floating button never covers previous/next. */
-    #root main>div{padding-bottom:calc(var(--line,32px)*3)!important}
-    /* The app fills the part of the screen the browser leaves free. At 100vh it was taller than that on
-       iPhones, so the whole page could slide, and stayed pushed up after the keyboard closed. */
-    #root>.h-screen{height:100dvh}
-    /* iPhones show the page behind the floating address bar too, below what they count as the screen.
-       Run the ruled paper down there, with the same room added at the end of everything that scrolls.
-       Not while the runner is open: its keyboard would push the taller page up. */
-    @supports (-webkit-touch-callout:none){
-      html{overflow:hidden}
-      html:not(.rn-open) #root>.h-screen{height:calc(100dvh + 96px)}
-      #root main>div{padding-bottom:calc(var(--line,32px)*3 + 96px)!important}
-      #root aside:not(.callout) nav{padding-bottom:96px}
-      @media (max-width:767px){#root aside:not(.callout){bottom:-96px}}   /* the open contents drawer covers that strip too */
-    }
     .rn-dlg{position:fixed;right:20px;bottom:20px;z-index:1001;width:min(760px,calc(100vw - 40px));height:min(88vh,780px);
       display:flex;flex-direction:column;background:#F7F2E5;border:1.5px solid #2B2A27;border-radius:6px;
       box-shadow:3px 4px 0 rgba(43,42,39,.16);font:16px/1.5 var(--hand,"Architects Daughter",system-ui);color:#2B2A27;overflow:hidden}

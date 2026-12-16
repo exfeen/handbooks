@@ -55,7 +55,7 @@ The DSA & Python Handbook (`docs/dsa-and-python.html`) follows the same look, wi
 
 ### SQL & Systems Question Book
 
-`docs/db-sql.html` has the same look. Its `<style id="notebook-theme">` is a copy of the DSA & Python Handbook's, followed by an "SQL & Systems: its own blocks" section: problem cards (`.card`) get the problem title style and a blank line after them, "solution" is a blue text link, "copy" on SQL code is always visible, the question bank's search field and topic menus sit on the lines, and on phones the long book title shrinks to stay on one line. Chapter pages list their sections like the Python book (`.row-guide`, its name for `.indent-guide`): blue titles on the orange stroke, with no blank line under a title that has no summary. As in the Python book, chapter 01 has its own page: a `home` flag in the app's state shows the start page on first load and from the header title. It also has the same sidebar fold buttons, loading page, late app script and non-blocking fonts. When the shared part of the theme changes in one handbook, copy it to the other.
+`docs/db-sql.html` has the same look. The theme is shared with the other app books (see "The other handbooks"); `content/notebook/app-cards.css` holds its own blocks: problem cards (`.card`) get the problem title style and a blank line after them, "solution" is a blue text link, "copy" on SQL code is always visible, the question bank's search field and topic menus sit on the lines, and on phones the long book title shrinks to stay on one line. Chapter pages list their sections like the Python book (`.row-guide`, its name for `.indent-guide`): blue titles on the orange stroke, with no blank line under a title that has no summary. As in the Python book, chapter 01 has its own page: a `home` flag in the app's state shows the start page on first load and from the header title. It also has the same sidebar fold buttons, loading page, late app script and non-blocking fonts.
 
 ### DSA Sheet (chapter 00)
 
@@ -69,11 +69,22 @@ A beginner-to-intermediate sheet: time & space complexity, dry runs, pattern pri
 - **Start page:** the app used to show its start page for "chapter 0, no section". The build adds a `home` flag so chapter 00 has its own overview page; the start page opens on first load and from the header title.
 - **First page:** the handbook opens on chapter 00 (the DSA Sheet overview). The header title "DSA & Python Handbook" leads to the original start page.
 - **Titles:** no bracketed labels in section, topic or problem titles (write "Recursive factorial", not "Factorial (recursive)"). The check rejects them; code such as `print()` is fine.
-- **Practice runner:** `content/python-sheet/runner.js`, inlined by the build with `.github/scripts/judge_core.py` and the judge data from `.github/scripts/make_judge_data.py`. Every problem gets a "practice" button; code examples get "try"; a floating "Run Python" button opens a free scratchpad. The build runs every code box in the book and leaves "try" off the ones that are not a program: tree drawings, tables, tracebacks, and notes that use names defined nowhere (`runs_alone` in the build script). On phones the runner fills the screen with smaller text; dragging its header down shows the page behind it, and it stays above the keyboard while you type.
+- **Practice runner:** `content/python-sheet/runner.js`, inlined by the build with `.github/scripts/judge_core.py` and the judge data from `.github/scripts/make_judge_data.py`. Every problem gets a "practice" button; code examples get "try"; a floating "Run Python" button opens a free scratchpad. The build runs every code box in the book and leaves "try" off the ones that are not a program: tree drawings, tables, tracebacks, and notes that use names defined nowhere (`runs_alone` in the build script). On phones the runner fills the screen with smaller text; dragging its header down shows the page behind it, and it stays above the keyboard while you type. Python runs in the browser (Pyodide from the jsDelivr CDN, loaded the first time the runner opens, in a Web Worker so Stop and the 10 s / 20 s time limits can end it). Run uses the learner's own test cases (call plus optional expected, saved per problem); Submit runs the problem's hidden tests (the last approach's `test`) and an Accepted answer ticks the problem done. The build fails if a reference solution is not Accepted, a starter does not compile, or a problem ends up without a sample case that passes. Code and cases are saved under `dsa-python-handbook:code:<key>` and `<key>:cases`.
 - **The runner's editor:** the line numbers, the coloured copy and the see-through text field share one scroller, `.rn-main`; the text field never scrolls by itself, so the cursor can't drift from the code. After typing, and when the phone keyboard opens, `reveal()` scrolls just enough to show the cursor. No slanted text in the editor: the font has no italic, and a faked one leans away from the cursor.
-- **GitHub link in the margin:** `content/python-sheet/margin-link.html`, added before `</body>` by the build. A hand-drawn GitHub mark, "star on GitHub" written upwards and a star, fixed in the left margin: at the top between the sidebar line and the text on desktop, halfway down left of the red line on phones. It hides while the phone's contents drawer is open. Python runs in the browser (Pyodide from the jsDelivr CDN, loaded the first time the runner opens, in a Web Worker so Stop and the 10 s / 20 s time limits can end it). Run uses the learner's own test cases (call plus optional expected, saved per problem); Submit runs the problem's hidden tests (the last approach's `test`) and an Accepted answer ticks the problem done. The build fails if a reference solution is not Accepted, a starter does not compile, or a problem ends up without a sample case that passes. Code and cases are saved under `dsa-python-handbook:code:<key>` and `<key>:cases`.
 - **Time and space in the runner:** after a Run that works and after every Accepted answer, the runner shows the code's own time and space, such as `Time O(n log n)  Space O(n)`. `.github/scripts/complexity_core.py` does this, also in the browser. It rewrites the learner's code so that every loop turn, call and item touched by a built-in counts as a step, runs it on growing inputs, records the steps, the deepest recursion and the most memory held, and picks the growth that fits. It counts steps and not seconds, so a slow phone gives the same answer. Problems use their `bench`; in the scratchpad it finds the data in the program (a list, a number, typed input) and grows that. Limits to know about: it reports what happened on the inputs tried, so a worst case that the `bench` doesn't build is not seen, and sizes hidden in a fixed alphabet or a fixed number of digits count as constants.
 - **Adding a topic:** add the next numbered file, e.g. `46-<name>.json`, with an id starting `sheet-`, run the build, then run the smoke test.
+
+### The other handbooks
+
+Every book wears the same notebook look. The shared parts live in `content/notebook/`, and `python3 .github/scripts/build_books.py` puts them into all nine files in `docs/`. It never changes a book's text, and running it again replaces what it added. Change the look there, not in `docs/`.
+
+- **App books** (Python, SQL, JavaScript) are compiled apps. `app.css` is their theme, `app-cards.css` adds the problem cards and question bank of SQL and JavaScript, and `app-phone.css` holds the iPhone rules.
+- **Static books** (system design, DevOps, Go, React, Express, Flutter) share `book.css` and `book.js`. The script shows one chapter per page, builds the contents and the start page from the chapters, and runs search, the question bank, copy buttons and code colours. Old links such as `#ch3` or `#q12` still work.
+- **Ruled lines:** diagrams keep closer lines so their drawn boxes join up; `snap()` in `book.js` rounds each box up to a whole number of ruled lines.
+- **Colours mean something:** blue on an orange stroke is a topic, a red double stroke is a chapter, orange is a number, green dashes are a problem, yellow marker is a key word or the chapter you are in. Tip titles say their kind: red for trouble, brown for care, green for advice, blue for interviews. Tables have blue column names and brown row names.
+- **Interview questions** (system design, parts IV and V): six files in `content/system-design/`, HLD and LLD at easy, medium and hard, 397 questions. `interview.py` turns them into chapters when `build_books.py` runs; its first lines explain the format. A question ending in ` *` is marked "must know". The build stops on a repeated question, a very short answer, a broken table or an em dash. Every `js` block needs a `test` block, which is run but never printed: `node test/interview-code-test.js`.
+- **Contents on phones:** in the static books the open contents take the page's place instead of lying over it. iPhones cut off anything fixed at their floating address bar, and the page showed through below it.
+- **GitHub link:** `github-link.html`, in every book. A hand-drawn GitHub mark, "star on GitHub" and a star: at the right end of the header on desktop, written upwards in the left margin, halfway down, on phones. It hides while the phone's contents are open.
 
 ## Rebuild and test
 
@@ -86,6 +97,10 @@ python3 .github/scripts/build_python_sheet.py
 ```
 
 ```bash
+python3 .github/scripts/build_books.py
+```
+
+```bash
 python3 -m http.server 8000
 ```
 
@@ -93,10 +108,12 @@ Then open http://localhost:8000/index.html and paste `test/smoke-test.js` into t
 
 For the SQL handbook, open http://localhost:8000/docs/db-sql.html and paste `test/sql-smoke-test.js`, at desktop and phone width.
 
+For the JavaScript handbook, paste `test/javascript-smoke-test.js` the same way. For the six static books, open each one and paste `test/books-smoke-test.js`; it opens every chapter and checks that nothing is wider than the screen and every block sits on the ruled lines. Run it at 375, 780 and 1280 wide. For the code in the interview answers run `node test/interview-code-test.js`.
+
 For the Python handbook, open http://localhost:8000/docs/dsa-and-python.html and paste `test/python-smoke-test.js`. Run it at desktop and phone width. The Copy button needs a real click (the clipboard ignores scripted clicks), so check by hand that "copy" changes to "copied". The test ticks and unticks one problem and puts any saved progress back afterwards. It opens and closes the practice runner but does not run code; to check that, open a problem's "practice", press Run, then Submit a correct answer and see "Accepted" with its time and space. Use the local server rather than opening the file directly, because browsers turn off saved progress for pages opened from disk in some viewers.
 
 ## Status
 
 - Landing page: done.
 - DSA & Python Handbook (`docs/dsa-and-python.html`): done, including the DSA Sheet (46 sections, 382 concept topics, 447 problems).
-- Other handbooks in `docs/`: not redesigned.
+- The other eight handbooks: done (notebook look, phone layout, GitHub link). Only the Python book has a code runner.

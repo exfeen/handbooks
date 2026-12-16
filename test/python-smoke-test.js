@@ -268,12 +268,19 @@
     return r.right > fabBox.left && r.left < fabBox.right && r.bottom > fabBox.top && r.top < fabBox.bottom; });
   check("Python button clears previous/next at the page end", pager.length > 0 && overlaps.length === 0, `${overlaps.length} of ${pager.length} covered`);
 
-  // --- the "star on GitHub" link stays in the left margin, clear of the text
-  const star = $(".gh-margin"), starBox = star.getBoundingClientRect();
+  // --- the "star on GitHub" link: in the header on desktop, in the left margin on phones
+  const star = $(".gh-link"), starBox = star.getBoundingClientRect();
   const textLeft = Math.min(...$$("main p, main h2, main h3, main .slab, main .sheet-tick").map((e) => e.getBoundingClientRect()).filter((r) => r.width).map((r) => r.left));
-  check("GitHub link shows in the margin", starBox.height > 100 && starBox.top > 0 && starBox.bottom < innerHeight && star.href === "https://github.com/exfeen/handbooks", `${Math.round(starBox.height)}px tall`);
-  if (!isPhone) check("GitHub link starts at the top of the margin", starBox.top - main.getBoundingClientRect().top < 64, `${Math.round(starBox.top - main.getBoundingClientRect().top)}px down`);
-  check("GitHub link clears the text", starBox.left >= main.getBoundingClientRect().left && starBox.right <= textLeft, `${Math.round(starBox.right)} vs ${Math.round(textLeft)}`);
+  check("GitHub link is not covered", notCovered(star));
+  check("GitHub link goes to the repository", star.href === "https://github.com/exfeen/handbooks");
+  if (isPhone) {
+    check("GitHub link shows in the margin", starBox.height > 100 && starBox.top > 0 && starBox.bottom < innerHeight, `${Math.round(starBox.height)}px tall`);
+    check("GitHub link clears the text", starBox.left >= main.getBoundingClientRect().left && starBox.right <= textLeft, `${Math.round(starBox.right)} vs ${Math.round(textLeft)}`);
+  } else {
+    const head = $("header").getBoundingClientRect(), name = $("header button:not([aria-label]) .serif").getBoundingClientRect();
+    check("GitHub link sits in the header", starBox.width > starBox.height && starBox.top >= head.top && starBox.bottom <= head.bottom && starBox.right <= innerWidth, `${Math.round(starBox.width)}px wide`);
+    check("GitHub link clears the book's name", starBox.left > name.right + 8, `${Math.round(starBox.left)} vs ${Math.round(name.right)}`);
+  }
 
   // --- layout
   check("no horizontal overflow", document.documentElement.scrollWidth <= innerWidth, `${document.documentElement.scrollWidth} vs ${innerWidth}`);

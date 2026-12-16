@@ -138,6 +138,17 @@
   check("search lists results", /result/.test($("main").textContent.slice(0, 200)));
   await typeSearch("");
 
+  // --- the "star on GitHub" link: in the header on desktop, in the left margin on phones
+  const star = document.querySelector(".gh-link"), starBox = star.getBoundingClientRect();
+  check("GitHub link is not covered", star.contains(document.elementFromPoint(starBox.left + starBox.width / 2, starBox.top + starBox.height / 2)));
+  if (innerWidth < 768) {
+    const textLeft = Math.min(...[...document.querySelectorAll("main p, main h2")].map((e) => e.getBoundingClientRect()).filter((r) => r.width).map((r) => r.left));
+    check("GitHub link is in the margin, clear of the text", starBox.height > 100 && starBox.right <= textLeft, `${starBox.right} vs ${textLeft}`);
+  } else {
+    const name = document.querySelector("header button:not([aria-label]) .serif").getBoundingClientRect();
+    check("GitHub link is in the header, clear of the name", starBox.width > starBox.height && starBox.left > name.right + 8, `${starBox.left} vs ${name.right}`);
+  }
+
   // --- layout
   check("no horizontal overflow", document.documentElement.scrollWidth <= innerWidth, `${document.documentElement.scrollWidth} vs ${innerWidth}`);
 

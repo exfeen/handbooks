@@ -88,14 +88,14 @@ body{background:var(--nb-paper)}
 #root main :where(p,li,td,th,figcaption,.p-body,.qa-body,h1,h2,h3,h4) :where(code,strong,em,b,i,a,mark,.mark){line-height:0!important}
 #root main :where(span:not(pre *)){vertical-align:top}
 #root main .grid{row-gap:var(--line)!important}
-#root main .indent-guide{padding-left:0!important}
-#root main .indent-guide::before{display:none}
+#root main :is(.indent-guide,.row-guide,.frame-guide){padding-left:0!important}
+#root main :is(.indent-guide,.row-guide,.frame-guide)::before{display:none}
 #root main strong{color:var(--nb-ink)}
 
 /* text colours */
 #root main :where(p,li,td,.p-body,.qa-body,div,span):not(.slab *){color:var(--nb-ink-2)}
 #root main :is(h1,h2,h3,h4,.serif){color:var(--nb-ink)!important}
-#root main :is(.mono:not(code,pre,pre *,.slab-out,.slab-out *),figcaption,.lvl,.cx-chip,th){font-size:15px!important;color:var(--nb-muted)!important}
+#root main :is(.mono:not(code,pre,pre *,.slab-out,.slab-out *,.lvl),figcaption,.cx-chip,th){font-size:15px!important;color:var(--nb-muted)!important}
 #root main :is(.co-title,div.mono.font-semibold){color:var(--nb-accent)!important}
 
 /* headings */
@@ -138,7 +138,7 @@ body{background:var(--nb-paper)}
 #root main :is(.appr-tab,button[data-on]){padding:0!important;color:var(--nb-muted)!important;font-size:17px!important}
 #root main :is(.appr-tab,button)[data-on=true]{color:var(--nb-ink)!important;background:var(--scribble) 0 7px/100% 22px no-repeat!important}
 #root main button.block.w-full.px-3{padding-left:0!important;padding-right:0!important}
-#root main .lvl{padding:0!important;text-transform:lowercase;color:var(--nb-muted)!important}
+#root main .lvl{padding:0!important;font-size:15px!important;text-transform:lowercase}   /* keeps its own colour: easy, medium, hard */
 #root main .cx-chip{padding:0!important;background:none!important}
 #root main [class*="border-l-2"]{padding-left:0!important}
 
@@ -187,6 +187,8 @@ body{background:var(--nb-paper)}
   --u-topic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 32' preserveAspectRatio='none'%3E%3Cpath d='M1 30 C 20 28.6, 45 31.4, 70 29.6 S 95 30.2, 99 29' fill='none' stroke='%23E0662F' stroke-width='2.4' stroke-linecap='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E");
   --u-problem:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 32' preserveAspectRatio='none'%3E%3Cpath d='M1 30 C 30 29, 60 31, 99 29.4' fill='none' stroke='%232E6B3F' stroke-width='1.6' stroke-linecap='round' vector-effect='non-scaling-stroke' stroke-dasharray='5 3'/%3E%3C/svg%3E");
   --nb-topic:#1F4E8C; --nb-problem:#2E6B3F; --nb-pencil:#E0662F; --nb-marker:rgba(255,214,64,.55);
+  --nb-number:#A8430F; --nb-brown:#8A4B08; --nb-plum:#8A2D5C;
+  --highlight:linear-gradient(100deg,transparent 0 1%,var(--nb-marker) 2% 98%,transparent 99%);
 }
 #root main h2{width:fit-content;max-width:100%;background:var(--u-title) 0 0/100% var(--line) repeat-y!important}
 #root main :is(h3,h3.serif){width:fit-content;max-width:100%;color:var(--nb-topic)!important;background:var(--u-topic) 0 0/100% var(--line) repeat-y!important}
@@ -201,7 +203,7 @@ body{background:var(--nb-paper)}
 #root main li.li-body>span.select-none:first-child::before{content:"\270E";position:absolute;left:0;top:0;color:var(--nb-pencil);font-family:var(--hand);font-size:15px}
 
 /* ---------- chapter contents lists: blue titles on the orange pencil stroke, in every chapter ---------- */
-#root main .indent-guide>button.group>div:first-child{width:fit-content;max-width:100%;
+#root main :is(.indent-guide,.row-guide,.frame-guide)>button.group>div:first-child{width:fit-content;max-width:100%;
   color:var(--nb-topic)!important;font-weight:400!important;font-size:18.5px!important;
   background:var(--u-topic) 0 0/100% var(--line) repeat-y!important}
 /* ---------- sidebar: a fold button beside each chapter shows or hides its sections ---------- */
@@ -222,18 +224,32 @@ body{background:var(--nb-paper)}
   background:linear-gradient(var(--nb-red),var(--nb-red)) 0 100%/100% 1px no-repeat var(--nb-paper)}
 #root .boot-note{margin:0;padding:var(--line) 24px 0;font:17px/var(--line) var(--hand);color:var(--nb-muted);text-align:center}
 
-/* ---------- SQL & Systems: its own blocks ---------- */
+/* ---------- colour ----------
+   Chapters: orange numbers, the open one highlighted. Topics: blue on the orange stroke.
+   Tips: the colour says what kind it is. Tables: blue column names, brown row names. */
+#root main .grid :is(.indent-guide,.row-guide,.frame-guide)>button:first-child{display:flex!important;align-items:baseline;max-width:100%}
+#root main .grid :is(.indent-guide,.row-guide,.frame-guide)>button:first-child>span:last-child{min-width:0;
+  color:var(--nb-ink)!important;font-size:18.5px!important;background:var(--u-title) 0 0/100% var(--line) repeat-y!important}
+#root main .grid :is(.indent-guide,.row-guide,.frame-guide)>button:first-child>span:first-child{color:var(--nb-number)!important}
+#root main .grid :is(.indent-guide,.row-guide,.frame-guide)>div>button{color:var(--nb-topic)!important}
+#root aside nav>div>button>span:first-child{color:var(--nb-number)!important}
+#root aside nav>div>button>span[style*="600"]{color:var(--nb-ink)!important;background:var(--highlight) 0 0/100% 22px repeat-y}
+#root aside .nav-sec{color:var(--nb-topic)}
+#root main :is(.prose-col,article)>.mono:first-child{color:var(--nb-number)!important}
+#root main h4:not(.drill *,.card *){width:fit-content;max-width:100%;background:var(--highlight) 0 8px/100% var(--line) repeat-y!important;background-size:100% 16px!important;background-repeat:no-repeat!important}
+#root main .co-title{width:fit-content;background:var(--scribble) 0 5px/100% 24px no-repeat!important}
+#root#root main .co-title:is([style*="--teal)"],[style*="--green)"]){color:var(--nb-problem)!important}
+#root#root main .co-title:is([style*="--blue)"],[style*="--cyan)"],[style*="--teal-deep)"]){color:var(--nb-topic)!important}
+#root#root main .co-title:is([style*="--ochre)"],[style*="--amber)"]){color:var(--nb-brown)!important}
+#root#root main .co-title[style*="--plum)"]{color:var(--nb-plum)!important}
+#root#root main .tbl th,#root#root main .tbl th *{color:var(--nb-topic)!important}
+#root main .tbl td:first-child:not(:only-child),#root main .tbl td:first-child:not(:only-child) span{color:var(--nb-brown)}
+
+/* ---------- SQL & Systems and JavaScript: problem cards and the question bank ---------- */
 /* problem cards: like the DSA problems, a blank line after each, title in problem ink on the pencil stroke */
 #root main .card{margin-bottom:var(--line)!important}
 #root main :is(.card h4,.card h4.serif){width:fit-content;max-width:100%;color:var(--nb-problem)!important;background:var(--u-problem) 0 0/100% var(--line) repeat-y!important}
 #root main .card button.mono:not([aria-label]){color:var(--nb-link)!important;padding:0!important;font-size:17px!important}
-/* copy button on SQL code: always shown, so it works on phones too */
-/* section lists (the app calls them row-guide, the Python book indent-guide): blue titles on the orange pencil stroke */
-#root main .row-guide{padding-left:0!important}
-#root main .row-guide::before{display:none}
-#root main .row-guide>button.group>div:first-child{width:fit-content;max-width:100%;
-  color:var(--nb-topic)!important;font-weight:400!important;font-size:18.5px!important;
-  background:var(--u-topic) 0 0/100% var(--line) repeat-y!important}
 #root main .prose-col .row-guide>button.group.mb-3:not(:has(>div+div)){margin-bottom:0!important}
 /* phones: the long book title stays on one line in the header */
 @media (max-width:767px){#root header>div>button:not([aria-label])>.serif{white-space:nowrap;font-size:clamp(15px,4.6vw,24px)!important}}
@@ -245,8 +261,23 @@ body{background:var(--nb-paper)}
 #root main div.flex-wrap>select{-webkit-appearance:none;appearance:none;height:var(--line)!important;padding:0 20px 0 0!important;border:0!important;border-radius:0!important;
   font:15px/var(--line) var(--hand)!important;color:var(--nb-ink-2)!important;outline:none;
   background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235E5A51' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9.5c2 2 4 4 6 5.8 2-1.8 4-3.8 6-5.8'/%3E%3C/svg%3E") right 2px center/12px no-repeat transparent!important}
+/* copy button on SQL code: always shown, so it works on phones too */
 #root main .slab>button[aria-label="Copy SQL"]{opacity:1!important;top:0!important;right:12px!important;height:var(--line);padding:0!important;
   background:none!important;color:#8D99A3!important;font:14px/var(--line) var(--hand)!important}
+
+/* The app fills the part of the screen the browser leaves free. At 100vh it was taller than that on
+   iPhones, so the whole page could slide, and stayed pushed up after the keyboard closed. */
+#root>.h-screen{height:100dvh}
+/* iPhones show the page behind the floating address bar too, below what they count as the screen.
+   Run the ruled paper down there, with the same room added at the end of everything that scrolls.
+   Not while the Python runner is open: its keyboard would push the taller page up. */
+@supports (-webkit-touch-callout:none){
+  html{overflow:hidden}
+  html:not(.rn-open) #root>.h-screen{height:calc(100dvh + 96px)}
+  #root main>div{padding-bottom:calc(var(--line)*3 + 96px)!important}
+  #root aside:not(.callout) nav{padding-bottom:96px}
+  @media (max-width:767px){#root aside:not(.callout){bottom:-96px}}   /* the open contents drawer covers that strip too */
+}
 </style>
   </head>
   <body>
@@ -3650,5 +3681,38 @@ NL         88`,note:`One row per group that survived HAVING, sorted, capped at f
                            border-r border-[var(--rule)] overflow-y-auto thin-scroll px-2.5 pt-3
                            bg-[var(--paper)] absolute md:relative inset-0 top-[52px] md:top-0 z-20`,children:x}),(0,O.jsx)(`main`,{ref:c,className:`flex-1 overflow-y-auto thin-scroll`,children:(0,O.jsxs)(`div`,{className:`px-4 md:px-10 lg:px-14 py-7 pb-24`,children:[f?(0,O.jsxs)(`div`,{className:`prose-col fade-in`,children:[(0,O.jsxs)(`p`,{className:`mono text-[11.5px] text-[var(--slate)] mb-3`,children:[f.length,` result`,f.length===1?``:`s`,` for “`,n,`”`]}),f.length===0&&(0,O.jsx)(`p`,{className:`text-[15px] text-[var(--slate)]`,children:`Nothing matched. Try “window”, “deadlock”, “normalization”, “index”.`}),f.map(({e})=>(0,O.jsxs)(`button`,{onClick:()=>m(e.chapterId,e.sectionId),className:`block w-full text-left mb-1.5 px-3 py-2 bg-white border border-[var(--rule)]
                                rounded-sm hover:border-[var(--teal)]`,children:[(0,O.jsxs)(`div`,{className:`mono text-[10.5px] text-[var(--slate)] mb-0.5`,children:[e.chapterNum,` · `,e.chapterTitle]}),(0,O.jsx)(`div`,{className:`text-[14.8px] font-medium leading-snug`,children:e.sectionTitle})]},e.chapterId+e.sectionId))]}):d?(0,O.jsx)(`article`,{className:`fade-in`,children:(0,O.jsxs)(`div`,{className:`prose-col`,children:[(0,O.jsxs)(`div`,{className:`mono text-[11px] text-[var(--slate)] mb-1.5`,children:[u.num,` · `,u.title]}),(0,O.jsx)(`h2`,{className:`serif text-[27px] md:text-[31px] font-semibold leading-[1.15] mb-2 tracking-tight`,children:d.title}),d.blurb?(0,O.jsx)(`p`,{className:`text-[15.5px] text-[var(--slate)] leading-[1.55] mb-6 pb-4 border-b border-[var(--rule)]`,children:d.blurb}):(0,O.jsx)(`div`,{className:`mb-5 border-b border-[var(--rule)]`}),(0,O.jsx)(Je,{blocks:d.blocks})]})}):(0,O.jsx)(`div`,{className:`fade-in`,children:e.home?(0,O.jsxs)(`div`,{className:`max-w-[880px]`,children:[(0,O.jsxs)(`h1`,{className:`serif text-[34px] md:text-[46px] font-bold leading-[1.05] tracking-tight mb-3`,children:[`SQL and data systems,`,(0,O.jsx)(`br`,{}),`by the question`]}),(0,O.jsxs)(`p`,{className:`text-[16.5px] leading-[1.6] text-[#2b3a35] max-w-[64ch] mb-6`,children:[je.questions.toLocaleString(),` questions on relational databases, MySQL, SQL and database system design — every one with a worked answer. No theory chapters: the theory lives in the explanations, from a first`,` `,(0,O.jsx)(`code`,{className:`mono text-[14px]`,children:`SELECT`}),` through isolation levels and index design to sharding, load balancing, Redis and full system design case studies.`]}),(0,O.jsxs)(`div`,{className:`flex flex-wrap gap-x-6 gap-y-1.5 mono text-[11.5px] text-[var(--slate)] tabular-nums mb-8`,children:[(0,O.jsxs)(`span`,{children:[je.chapters,` chapters`]}),(0,O.jsxs)(`span`,{children:[je.sections,` sections`]}),(0,O.jsxs)(`span`,{children:[je.problems,` worked problems`]}),(0,O.jsxs)(`span`,{children:[je.approaches,` solution variants`]}),(0,O.jsxs)(`span`,{children:[je.guess,` output puzzles`]}),(0,O.jsxs)(`span`,{children:[je.designs,` design case studies`]}),(0,O.jsxs)(`span`,{children:[je.bank,` in the question bank`]})]}),(0,O.jsxs)(`div`,{className:`mb-9`,children:[(0,O.jsx)(`h3`,{className:`serif text-[19px] font-semibold mb-2.5`,children:`Start with the thing that unlocks everything else`}),(0,O.jsx)(Xe,{})]}),(0,O.jsx)(`div`,{className:`mb-9 grid sm:grid-cols-2 lg:grid-cols-4 gap-x-7 gap-y-4`,children:[{n:`Query`,c:`01 – 06`,d:`SELECT, NULLs, aggregation, joins, subqueries, windows and built-in functions — every concept as a problem with worked solutions.`},{n:`Engine`,c:`07 – 11`,d:`Schema, constraints, transactions, isolation, locking, indexing, normalization, views and procedures.`},{n:`Interview SQL`,c:`12 – 14`,d:`Predict-the-output drills, advanced analytics queries, and company-wise question sets.`},{n:`Systems`,c:`15 – 20`,d:`Scaling and sharding, load balancing and failover, Redis and Memcached, datastore choice, queues and CDC, and twelve design case studies.`}].map(e=>(0,O.jsxs)(`div`,{className:`row-guide`,children:[(0,O.jsx)(`div`,{className:`mono text-[10.5px] text-[var(--teal)] tabular-nums mb-0.5`,children:e.c}),(0,O.jsx)(`div`,{className:`serif text-[16px] font-semibold mb-1`,children:e.n}),(0,O.jsx)(`p`,{className:`text-[13.4px] leading-[1.5] text-[var(--slate)]`,children:e.d})]},e.n))}),(0,O.jsx)(`h3`,{className:`serif text-[19px] font-semibold mb-3 pb-1.5 border-b border-[var(--rule)]`,children:`Contents`}),(0,O.jsx)(`div`,{className:`grid sm:grid-cols-2 gap-x-8`,children:Oe.map((e,t)=>(0,O.jsxs)(`div`,{className:`mb-4 row-guide`,children:[(0,O.jsxs)(`button`,{onClick:()=>p(t,-1),className:`text-left mb-1 block`,children:[(0,O.jsx)(`span`,{className:`mono text-[10.5px] text-[var(--teal)] mr-2 tabular-nums`,children:e.num}),(0,O.jsx)(`span`,{className:`serif text-[15.5px] font-semibold hover:underline`,children:e.title})]}),(0,O.jsx)(`div`,{className:`text-[13.2px] text-[var(--slate)] leading-[1.5] pl-[26px]`,children:e.sections.map((e,n)=>(0,O.jsx)(`button`,{onClick:()=>p(t,n),className:`block text-left hover:text-[var(--ink)] hover:underline`,children:e.title},e.id))})]},e.id))})]}):(0,O.jsxs)(`div`,{className:`prose-col`,children:[(0,O.jsxs)(`div`,{className:`mono text-[11px] text-[var(--teal)] mb-2 tabular-nums`,children:[`Chapter `,u.num]}),(0,O.jsx)(`h2`,{className:`serif text-[30px] md:text-[36px] font-semibold leading-[1.1] tracking-tight mb-2`,children:u.title}),(0,O.jsx)(`p`,{className:`text-[16px] text-[var(--slate)] leading-[1.55] mb-7 pb-5 border-b border-[var(--rule)]`,children:u.kicker}),(0,O.jsx)(`div`,{className:`row-guide`,children:u.sections.map((t,n)=>(0,O.jsxs)(`button`,{onClick:()=>p(e.chapter,n),className:`block w-full text-left mb-3 group`,children:[(0,O.jsx)(`div`,{className:`serif text-[17px] font-semibold leading-snug group-hover:text-[var(--teal-deep)]`,children:t.title}),t.blurb&&(0,O.jsx)(`div`,{className:`text-[13.8px] text-[var(--slate)] leading-[1.5]`,children:t.blurb})]},t.id))})]})}),!f&&(0,O.jsxs)(`div`,{className:`prose-col mt-12 pt-4 border-t border-[var(--rule)] flex gap-3 justify-between`,children:[v?(0,O.jsxs)(`button`,{onClick:()=>p(v.c,v.s),className:`text-left max-w-[46%] group`,children:[(0,O.jsx)(`div`,{className:`mono text-[10.5px] text-[var(--slate)]`,children:`previous`}),(0,O.jsx)(`div`,{className:`text-[13.8px] leading-snug group-hover:text-[var(--teal-deep)]`,children:b(v)})]}):(0,O.jsx)(`span`,{}),y&&(0,O.jsxs)(`button`,{onClick:()=>p(y.c,y.s),className:`text-right max-w-[46%] ml-auto group`,children:[(0,O.jsx)(`div`,{className:`mono text-[10.5px] text-[var(--slate)]`,children:`next`}),(0,O.jsx)(`div`,{className:`text-[13.8px] leading-snug group-hover:text-[var(--teal-deep)]`,children:b(y)})]})]})]})})]})]})}(0,u.createRoot)(document.getElementById(`root`)).render((0,O.jsx)(l.StrictMode,{children:(0,O.jsx)(Ze,{})}));</script>
+<!--github-link--><style>
+  /* A pencilled "star on GitHub" that stays in place while the page scrolls.
+     Desktop: at the right end of the header. Phones: written upwards in the left margin, halfway down. */
+  .gh-link{display:none}
+  body:has(main) .gh-link{position:fixed;z-index:50;right:24px;top:0;height:calc(var(--margin) - 2px);
+    display:flex;align-items:center;gap:9px;padding:0 4px;color:#5E5A51;text-decoration:none;
+    font:17px/1 var(--hand,"Architects Daughter",system-ui);outline:none;-webkit-tap-highlight-color:transparent;transition:color .15s}
+  .gh-link span{white-space:nowrap;letter-spacing:.3px}
+  .gh-link svg{display:block;width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;overflow:visible}
+  .gh-link .gh-fill{stroke:none;fill:#FFD640;opacity:.45;transition:opacity .15s}
+  .gh-link:is(:hover,:focus-visible){color:#1F4E8C}
+  .gh-link:is(:hover,:focus-visible) .gh-fill{opacity:1}
+  @media (max-width:767px){
+    body:has(main) .gh-link{z-index:5;left:0;right:auto;width:var(--margin);height:auto;top:calc(50% + 42px);transform:translateY(-50%);flex-direction:column;padding:8px 0;font-size:16px}
+    .gh-link span{writing-mode:vertical-rl;transform:rotate(180deg)}
+    .gh-link svg{width:25px;height:25px}
+    body:has(#root aside:not(.hidden,.callout),#nav.open) .gh-link{display:none}
+  }
+  @media (max-width:767px) and (max-height:330px){body:has(main) .gh-link{display:none}}
+  @media print{body:has(main) .gh-link{display:none}}
+</style>
+<a class="gh-link" href="https://github.com/exfeen/handbooks" target="_blank" rel="noopener" aria-label="Star this handbook on GitHub">
+  <svg viewBox="0 0 32 32" aria-hidden="true">
+    <path d="M16.6 2.5C8.7 2 2.5 8.3 2.7 16.2c.2 7.5 6.1 13.4 13.6 13.2 7.4-.2 13.3-6.2 13.1-13.8C29.2 8.2 23.5 2.6 14.9 3"/>
+    <path d="M12.3 28.7c.2-1.700-.2-3.300.1-4.700.1-1.200.4-2 .9-2.600-3.500-.5-6.100-2-6-6.500 0-1.600.5-2.900 1.500-4-.4-1.100-.4-2.300.1-3.600 1.400-.1 2.700.6 3.900 1.500 2.100-.7 4.400-.6 6.500 0 1.200-.9 2.500-1.600 3.900-1.500.5 1.300.6 2.500.2 3.600 1 1.100 1.500 2.400 1.400 4 0 4.500-2.500 6-6 6.500.6.6.9 1.500.9 2.800.1 1.500-.1 2.900.1 4.500"/>
+    <path d="M12.200 25.300c-2.900.7-3.600-1.200-4.900-2.600"/>
+  </svg>
+  <span>star on GitHub</span>
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    <path class="gh-fill" d="M13 4.100l2.600 5.700 6.200.9-4.600 4.300 1.300 6.200-5.500-3.100-5.600 3 1.200-6.100-4.500-4.400 6.300-.7z"/>
+    <path d="M12.200 2.600c.9 2 1.700 4.100 2.700 6.200 2.200.4 4.400.500 6.700.9-1.700 1.500-3.400 3-4.900 4.600.4 2.200 1 4.400 1.300 6.600-2-1.100-3.900-2.300-5.900-3.300-2 1-3.900 2.200-5.900 3.200.4-2.200.9-4.300 1.300-6.500-1.600-1.600-3.300-3-4.900-4.600 2.200-.4 4.500-.500 6.700-.8 1-2.100 1.900-4.200 3.100-6.500"/>
+  </svg>
+</a><!--/github-link-->
 </body>
 </html>

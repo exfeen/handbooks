@@ -1,0 +1,13 @@
+/* The app fills the part of the screen the browser leaves free. At 100vh it was taller than that on
+   iPhones, so the whole page could slide, and stayed pushed up after the keyboard closed. */
+#root>.h-screen{height:100dvh}
+/* iPhones show the page behind the floating address bar too, below what they count as the screen.
+   Run the ruled paper down there, with the same room added at the end of everything that scrolls.
+   Not while the Python runner is open: its keyboard would push the taller page up. */
+@supports (-webkit-touch-callout:none){
+  html{overflow:hidden}
+  html:not(.rn-open) #root>.h-screen{height:calc(100dvh + 96px)}
+  #root main>div{padding-bottom:calc(var(--line)*3 + 96px)!important}
+  #root aside:not(.callout) nav{padding-bottom:96px}
+  @media (max-width:767px){#root aside:not(.callout){bottom:-96px}}   /* the open contents drawer covers that strip too */
+}

@@ -326,12 +326,6 @@ def build(sections, judge_json):
         runner = runner.replace(mark, json.dumps(source, ensure_ascii=False))
     html = put_script(html, '<script id="sheet-runner">', no_script_end(runner))
 
-    # The "star on GitHub" link in the left margin.
-    link = "<!--margin-link-->" + (CONTENT / "margin-link.html").read_text(encoding="utf-8").strip() + "<!--/margin-link-->"
-    if "<!--margin-link-->" in html:
-        html = re.sub(r"<!--margin-link-->.*?<!--/margin-link-->", lambda _: link, html, count=1, flags=re.S)
-    else:
-        html = html.replace("</body>", link + "\n</body>", 1)
     HANDBOOK.write_text(html, encoding="utf-8")
 
 

@@ -1,0 +1,19 @@
+/* ---------- SQL & Systems and JavaScript: problem cards and the question bank ---------- */
+/* problem cards: like the DSA problems, a blank line after each, title in problem ink on the pencil stroke */
+#root main .card{margin-bottom:var(--line)!important}
+#root main :is(.card h4,.card h4.serif){width:fit-content;max-width:100%;color:var(--nb-problem)!important;background:var(--u-problem) 0 0/100% var(--line) repeat-y!important}
+#root main .card button.mono:not([aria-label]){color:var(--nb-link)!important;padding:0!important;font-size:17px!important}
+#root main .prose-col .row-guide>button.group.mb-3:not(:has(>div+div)){margin-bottom:0!important}
+/* phones: the long book title stays on one line in the header */
+@media (max-width:767px){#root header>div>button:not([aria-label])>.serif{white-space:nowrap;font-size:clamp(15px,4.6vw,24px)!important}}
+/* question bank filters: search and topic menus written on the lines, one line each */
+#root main div.border:has(>input+div.flex-wrap){padding-left:0!important;padding-right:0!important}
+#root main div.border>input{display:block;height:var(--line)!important;padding:0!important;border:0!important;background:transparent!important;
+  font:17px/var(--line) var(--hand)!important;color:var(--nb-ink)!important;outline:none}
+#root main div.border>input::placeholder{color:var(--nb-muted)!important}
+#root main div.flex-wrap>select{-webkit-appearance:none;appearance:none;height:var(--line)!important;padding:0 20px 0 0!important;border:0!important;border-radius:0!important;
+  font:15px/var(--line) var(--hand)!important;color:var(--nb-ink-2)!important;outline:none;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235E5A51' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9.5c2 2 4 4 6 5.8 2-1.8 4-3.8 6-5.8'/%3E%3C/svg%3E") right 2px center/12px no-repeat transparent!important}
+/* copy button on SQL code: always shown, so it works on phones too */
+#root main .slab>button[aria-label="Copy SQL"]{opacity:1!important;top:0!important;right:12px!important;height:var(--line);padding:0!important;
+  background:none!important;color:#8D99A3!important;font:14px/var(--line) var(--hand)!important}
