@@ -765,6 +765,14 @@
     /* Phones and small tablets: keep the floating button off the open contents drawer
        (the drawer is the aside that is not a tip box). */
     @media (max-width:767px){ body:has(#root aside:not(.hidden,.callout)) .rn-fab{display:none!important} }
+    /* iPhones draw the page behind their floating address bar, below what they count as the screen, so the
+       window ended in a hard edge with bare paper under it. Run it 96px further down: the box keeps its size
+       and the last pane takes all of the extra room, scrolling on under the bar with room to bring its end above it.
+       Not while typing. */
+    @supports (-webkit-touch-callout:none){ @media ${PHONE}{
+      .rn-dlg:not(.rn-typing){box-sizing:content-box;bottom:-96px;padding-bottom:96px;max-height:none}
+      .rn-dlg:not(.rn-typing) .rn-pane{flex-basis:calc(50% + 96px);margin-bottom:-96px;padding-bottom:106px}
+    }}
     /* Phones: smaller text and controls, so the code, the buttons and the cases fit on one screen. */
     @media ${PHONE}{
       .rn-dlg{inset:auto 0 0;width:100%;height:100vh;height:100dvh;max-height:100%;border:0;border-radius:0;
