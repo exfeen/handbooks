@@ -340,25 +340,36 @@ svg {
   opacity: 1;
 }
 
+/* One row, whatever the width: on a narrow screen it scrolls sideways (no scrollbar drawn). */
 .category-filters {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   column-gap: 28px;
   margin-top: var(--line);
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.category-filters::-webkit-scrollbar {
+  display: none;
 }
 
 /* Each filter writes in its own ink; the active one gets a pencil underline in that ink. */
 .filter-btn {
   position: relative;
+  flex: none;
   font-weight: 600;
   color: var(--filter-ink, var(--color-ink));
   white-space: nowrap;
 }
 
-.filter-btn[data-filter="systems"]   { --filter-ink: var(--color-filter-systems); }
-.filter-btn[data-filter="backend"]   { --filter-ink: var(--color-filter-backend); }
-.filter-btn[data-filter="frontend"]  { --filter-ink: var(--color-filter-frontend); }
-.filter-btn[data-filter="languages"] { --filter-ink: var(--color-filter-languages); }
+:is(.filter-btn, .card-badge)[data-filter="systems"]   { --filter-ink: var(--color-filter-systems); }
+:is(.filter-btn, .card-badge)[data-filter="backend"]   { --filter-ink: var(--color-filter-backend); }
+:is(.filter-btn, .card-badge)[data-filter="frontend"]  { --filter-ink: var(--color-filter-frontend); }
+:is(.filter-btn, .card-badge)[data-filter="languages"] { --filter-ink: var(--color-filter-languages); }
 
 .filter-btn.active::after {
   content: "";
@@ -415,9 +426,11 @@ svg {
   grid-row: 1 / span 4;
 }
 
-/* Category: yellow highlighter swipe */
+/* Category: in its filter's ink on a yellow highlighter swipe. It links to that category. */
 .card-badge {
-  color: var(--color-ink);
+  color: var(--filter-ink, var(--color-ink));
+  font-weight: 600;
+  text-decoration: none;
   padding: 0 3px;
   margin-left: -3px;
   background: linear-gradient(100deg, transparent 0 2%, var(--color-marker) 3% 96%, transparent 98%)
@@ -442,11 +455,6 @@ svg {
 .card-title a {
   color: inherit;
   text-decoration: none;
-}
-
-/* Book name: green ink */
-.card-subtitle {
-  color: var(--color-book);
 }
 
 .card-description {

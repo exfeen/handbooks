@@ -93,7 +93,7 @@ def prepare_javascript(html):
         # Show a page at once: a loading note first, and the app's script after it.
         found = re.search(r'<script type="module"[^>]*>.*?</script>\s*', html, re.S)
         html = html[:found.start()] + html[found.end():]
-        boot = ('<div id="root"><div class="boot"><div class="boot-head">The JavaScript &amp; Node.js Handbook</div>'
+        boot = ('<div id="root"><div class="boot"><div class="boot-head">JavaScript &amp; Node.js Handbook</div>'
                 '<p class="boot-note">Opening the book…</p></div></div>\n' + found[0].strip())
         html = html.replace('<div id="root"></div>', boot, 1)
     return html

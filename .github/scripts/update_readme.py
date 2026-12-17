@@ -32,60 +32,59 @@ BOOK_ORDER = [
     "flutter.html",
 ]
 
+# Each book belongs to exactly one category. Its name is the filter's label and the label on the book's card.
+CATEGORIES = {
+    "systems": "System Design & DevOps",
+    "backend": "Backend & Databases",
+    "frontend": "Frontend & Mobile",
+    "languages": "Languages & DSA",
+}
+
 # Curated metadata highlights and categories
 CURATED_METADATA = {
     "db-sql.html": {
-        "name": "SQL & Systems",
-        "category": "backend data",
-        "badge": "Databases & Scale",
+        "name": "SQL & Systems Handbook",
+        "category": "backend",
         "description": "1000+ problems with solutions, 91 of them to practise in a Run SQL editor inside the page, with every term explained. Covers SELECT, Joins, Aggregation, Subqueries & CTEs, Window functions, DDL/DML, Transactions & Locking, Indexing & Query Plans, Database internals, Replication, Sharding, Caching, and Datastore tradeoffs."
     },
     "devops-and-git.html": {
         "name": "DevOps & Git",
-        "category": "systems devops",
-        "badge": "Infra & Pipelines",
+        "category": "systems",
         "description": "Git object database internals, Linux systems & networking, Containers & Docker, Kubernetes orchestration, CI/CD pipelines, Infrastructure as Code, Observability, Incident response, and Production safety."
     },
     "express-mongo.html": {
         "name": "Express & MongoDB",
-        "category": "backend web",
-        "badge": "Backend Runtime",
+        "category": "backend",
         "description": "Node.js runtime, Event loop, HTTP/TCP sockets, Express middleware pipeline, Routing, Authentication & JWT, Security hardening, MongoDB schema design, Aggregation pipeline, Mongoose internals, and API performance."
     },
     "flutter.html": {
         "name": "Flutter & Dart",
-        "category": "frontend mobile",
-        "badge": "Cross-Platform UI",
+        "category": "frontend",
         "description": "Dart type system & runtime, Widget tree architecture, Element & RenderObject lifecycle, Layout constraints & hit testing, State management paradigms, Animations, Platform channels, and Performance profiling."
     },
     "go.html": {
-        "name": "Go",
-        "category": "backend systems languages",
-        "badge": "Systems & Concurrency",
+        "name": "Go: Compile, Schedule, Serve",
+        "category": "languages",
         "description": "Go compiler & type system, Memory layout & escape analysis, Goroutine scheduler internals (M:N), Channels & concurrency primitives, Sync package, Memory management & GC, HTTP services, Profiling (pprof), and Production patterns."
     },
     "javascript.html": {
-        "name": "JavaScript & Node.js",
-        "category": "languages frontend backend",
-        "badge": "Language Internals",
+        "name": "JavaScript & Node.js Handbook",
+        "category": "languages",
         "description": "ECMAScript specifications, V8 engine internals, Memory management, Prototypes & inheritance, Scope & Closures, Async/Await & Promises, Microtasks vs Macrotasks, Node.js libuv event loop, and 2000+ drill questions."
     },
     "dsa-and-python.html": {
-        "name": "Python",
-        "category": "languages algorithms",
-        "badge": "Core & Algorithms",
+        "name": "DSA & Python Handbook",
+        "category": "languages",
         "description": "Beginner DSA sheet with an in-browser Python practice runner that measures the time and space complexity of your code, pattern printing, maths, arrays, hashing, sorting, binary search, strings, recursion and backtracking, bit manipulation, greedy, sliding window, stacks and queues, trees and BSTs, heaps, graphs, dynamic programming, tries, advanced string algorithms, the sieve of Eratosthenes, Python 3 data structures & algorithms, CPython internals, Bytecode execution, Memory & GIL, Generators & Iterators, Decorators, Concurrency (asyncio, threading, multiprocessing), and Contest-level drills."
     },
     "react-nextjs.html": {
         "name": "React & Next.js",
-        "category": "frontend web",
-        "badge": "Frontend Architecture",
+        "category": "frontend",
         "description": "JSX compilation, Virtual DOM & Reconciliation, Fiber architecture & work loops, Concurrent React, Hooks deep-dive, Server Components (RSC), Streaming SSR, Next.js App Router, Caching strategies, and Hydration."
     },
     "system-design.html": {
-        "name": "System Design",
-        "category": "systems backend",
-        "badge": "Distributed Architecture",
+        "name": "System Design Handbook",
+        "category": "systems",
         "description": "Large-scale distributed architectures, Horizontal scalability, Data partitioning & consistent hashing, High availability & failover, Caching tiers (Redis/Memcached), Message queues & streaming (Kafka/RabbitMQ), complete end-to-end system designs, and 397 HLD and LLD interview questions (easy, medium, hard) with worked answers and tested code."
     }
 }
@@ -116,8 +115,8 @@ def extract_metadata(file_path):
     slug = os.path.splitext(basename)[0]
     default_name = " ".join(word.capitalize() for word in re.split(r"[-_]", slug))
     name = curated.get("name", default_name)
-    badge = curated.get("badge", "Handbook")
-    category = curated.get("category", "general")
+    category = curated["category"]
+    assert category in CATEGORIES, f"{basename}: unknown category {category!r}"
 
     # Determine Title & Subtitle (Avoid em dashes in UI copy)
     if raw_title:
@@ -149,7 +148,6 @@ def extract_metadata(file_path):
     return {
         "filename": basename,
         "name": name,
-        "badge": badge,
         "category": category,
         "title": display_title,
         "subtitle": display_subtitle,
@@ -161,18 +159,13 @@ def extract_metadata(file_path):
 
 def generate_table(handbooks):
     lines = [
-        "| Handbook | Title & Description | 🌐 Read Live (GitHub Pages) | 📄 Source |",
+        "| Handbook | Description | 🌐 Read Live (GitHub Pages) | 📄 Source |",
         "| :--- | :--- | :--- | :--- |",
     ]
     for h in handbooks:
-        title_part = f"**{h['title']}**"
-        if h['subtitle'] and h['subtitle'] != h['title']:
-            title_part += f"<br>_{h['subtitle']}_"
-        desc_part = f"<br>{h['description']}"
-        title_and_desc = f"{title_part}{desc_part}"
         live_link = f"[**Open Handbook ↗**]({h['pages_url']})"
         source_link = f"[`{h['source_url']}`]({h['source_url']})"
-        lines.append(f"| **{h['name']}** | {title_and_desc} | {live_link} | {source_link} |")
+        lines.append(f"| **{h['name']}** | {h['description']} | {live_link} | {source_link} |")
     return "\n".join(lines)
 
 
@@ -284,19 +277,16 @@ def generate_index_html(handbooks):
     cards_html = []
 
     def category_count(name):
-        return sum(1 for h in handbooks if name in h["category"].split())
+        return sum(1 for h in handbooks if h["category"] == name)
     
     for h in handbooks:
-        search_data = f"{h['name']} {h['title']} {h['subtitle']} {h['description']} {h['filename']}".lower()
-        # Subject first (e.g. "Go"), then the book's own name (e.g. "Compile, Schedule, Serve")
-        book_name_block = f'<p class="card-subtitle">{html.escape(h["title"])}</p>' if h["title"] and h["title"] != h["name"] else ""
+        search_data = f"{h['name']} {CATEGORIES[h['category']]} {h['title']} {h['subtitle']} {h['description']} {h['filename']}".lower()
         
         cards_html.append(f"""        <article class="handbook-card" data-category="{html.escape(h['category'])}" data-search="{html.escape(search_data)}">
           <div class="card-top">
-            <span class="card-badge">{html.escape(h['badge'])}</span>
+            <a class="card-badge" href="#{h['category']}" data-filter="{h['category']}">{html.escape(CATEGORIES[h['category']])}</a>
           </div>
           <h2 class="card-title"><a href="{html.escape(h['pages_url'])}">{html.escape(h['name'])}</a></h2>
-          {book_name_block}
           <p class="card-description">{html.escape(h['description'])}</p>
           <div class="card-footer">
             <a href="{html.escape(h['pages_url'])}" class="card-read-link">Read handbook &rarr;</a>
@@ -305,6 +295,9 @@ def generate_index_html(handbooks):
         </article>""")
 
     cards_joined = "\n".join(cards_html)
+    filter_buttons = "\n".join(
+        f'        <button class="filter-btn" data-filter="{key}">{html.escape(label)} <span class="filter-count">{category_count(key)}</span></button>'
+        for key, label in CATEGORIES.items())
 
     html_content = f"""<!DOCTYPE html>
 <html lang="en">
@@ -353,10 +346,7 @@ def generate_index_html(handbooks):
 
       <nav class="category-filters" aria-label="Filter handbooks by category">
         <button class="filter-btn active" data-filter="all">All <span class="filter-count">{total_count}</span></button>
-        <button class="filter-btn" data-filter="systems">Systems &amp; Infra <span class="filter-count">{category_count("systems")}</span></button>
-        <button class="filter-btn" data-filter="backend">Backend &amp; Databases <span class="filter-count">{category_count("backend")}</span></button>
-        <button class="filter-btn" data-filter="frontend">Frontend &amp; UI <span class="filter-count">{category_count("frontend")}</span></button>
-        <button class="filter-btn" data-filter="languages">Languages &amp; Core <span class="filter-count">{category_count("languages")}</span></button>
+{filter_buttons}
       </nav>
 
       <div class="toolbar-status">
@@ -444,21 +434,31 @@ def generate_index_html(handbooks):
       resetFiltersBtn.addEventListener('click', () => {{
         searchInput.value = '';
         currentQuery = '';
-        currentCategory = 'all';
-        filterButtons.forEach(btn => btn.classList.toggle('active', btn.getAttribute('data-filter') === 'all'));
-        filterCards();
+        pick('all');
         searchInput.focus();
       }});
 
-      // Category filter buttons
-      filterButtons.forEach(btn => {{
-        btn.addEventListener('click', () => {{
-          filterButtons.forEach(b => b.classList.remove('active'));
-          btn.classList.add('active');
-          currentCategory = btn.getAttribute('data-filter');
-          filterCards();
-        }});
-      }});
+      // Category filters. The address keeps the choice (index.html#backend), so a category can be linked to.
+      const filterRow = document.querySelector('.category-filters');
+      function pick(category, fromLink) {{
+        const btn = Array.from(filterButtons).find(b => b.getAttribute('data-filter') === category);
+        if (!btn) return;
+        filterButtons.forEach(b => b.classList.toggle('active', b === btn));
+        currentCategory = category;
+        filterCards();
+        history.replaceState(null, '', category === 'all' ? location.pathname + location.search : '#' + category);
+        // In the one-line row, centre the chosen filter (its neighbours show there is more) without moving the page.
+        filterRow.scrollTo({{ left: btn.offsetLeft - filterRow.offsetLeft - (filterRow.clientWidth - btn.offsetWidth) / 2, behavior: fromLink ? 'auto' : 'smooth' }});
+        if (fromLink) filterRow.scrollIntoView({{ block: 'start' }});
+      }}
+      filterButtons.forEach(btn => btn.addEventListener('click', () => pick(btn.getAttribute('data-filter'))));
+      // The label on each card is a link to its category.
+      document.querySelectorAll('.card-badge').forEach(link => link.addEventListener('click', (e) => {{
+        e.preventDefault();
+        pick(link.getAttribute('data-filter'), true);
+      }}));
+      const linked = location.hash.slice(1);
+      if (linked) pick(linked, false);
 
       // Keyboard shortcut: '/' to focus search input
       window.addEventListener('keydown', (e) => {{

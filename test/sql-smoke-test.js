@@ -84,7 +84,7 @@
   check("section titles in blue ink on the pencil stroke", itemTitle && itemTitle.color === "rgb(31, 78, 140)" && /url\(/.test(itemTitle.backgroundImage), itemTitle?.color);
   const bare = items.find((b) => b.children.length === 1);
   check("no blank line under a title without a summary", !bare || getComputedStyle(bare).marginBottom === "0px");
-  $$("header button").find((b) => b.textContent.includes("Question Book"))?.click(); await tick();
+  $$("header button").find((b) => b.textContent.includes("SQL & Systems Handbook"))?.click(); await tick();
   check("header title leads to the start page", /by the question/i.test(heading()), heading());
   await openDrawer();
   const part = () => $$("aside nav > div")[1].querySelector(".nav-sec");

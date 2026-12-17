@@ -28,7 +28,7 @@
   const shown = (el) => el && !el.classList.contains("hidden") && el.offsetParent !== null;
   const type = async (v) => { input.value = v; input.dispatchEvent(new Event("input", { bubbles: true })); await tick(); };
   const filter = async (f) => { $(`.filter-btn[data-filter="${f}"]`).click(); await tick(); };
-  const countFor = (f) => f === "all" ? total : cards.filter((c) => c.dataset.category.split(" ").includes(f)).length;
+  const countFor = (f) => f === "all" ? total : cards.filter((c) => c.dataset.category === f).length;
   const notCovered = (el) => {
     el.scrollIntoView({ block: "center", behavior: "instant" });   // the page scrolls smoothly; don't measure mid-animation
     const r = el.getBoundingClientRect();
@@ -64,6 +64,22 @@
   }
   reset.click(); await tick();
 
+  // --- categories: one per book, one row of filters, card labels link to their category
+  const kinds = $$(".filter-btn").map((b) => b.dataset.filter).filter((f) => f !== "all");
+  check("every book is in exactly one category", cards.every((c) => kinds.includes(c.dataset.category)), cards.map((c) => c.dataset.category).join(" | "));
+  check("category counts add up to the total", kinds.reduce((n, f) => n + countFor(f), 0) === total);
+  const row = $(".category-filters"), btns = $$(".filter-btn");
+  check("filters in one row", new Set(btns.map((b) => Math.round(b.getBoundingClientRect().top))).size === 1 && row.getBoundingClientRect().height <= 33, row.getBoundingClientRect().height);
+  check("the row scrolls when it is too wide", row.scrollWidth <= row.clientWidth || getComputedStyle(row).overflowX === "auto", `${row.scrollWidth} vs ${row.clientWidth}`);
+  const badge = cards.at(-1).querySelector(".card-badge");
+  check("card label names its category", badge.textContent.trim() === $(`.filter-btn[data-filter="${badge.dataset.filter}"]`).firstChild.textContent.trim(), badge.textContent);
+  badge.click(); await tick();
+  check("card label picks its category", visible() === countFor(badge.dataset.filter) && $(".filter-btn.active").dataset.filter === badge.dataset.filter && location.hash === "#" + badge.dataset.filter, location.hash);
+  const chosen = $(".filter-btn.active").getBoundingClientRect(), box = row.getBoundingClientRect();
+  check("the chosen filter is in view in its row", chosen.left >= box.left - 1 && chosen.right <= box.right + 1, `${chosen.left}-${chosen.right} in ${box.left}-${box.right}`);
+  reset.click(); await tick();
+  check("All clears the address", !location.hash, location.hash);
+
   input.blur();
   window.dispatchEvent(new KeyboardEvent("keydown", { key: "/", bubbles: true }));
   await tick();
@@ -96,7 +112,7 @@
     m.remove();
     return Math.round(y * 2) / 2;
   };
-  const textEls = $$(".hero-meta, .hero-description, .filter-btn, .status-counter, .card-badge, .card-title, .card-subtitle, .card-description, .card-read-link, .card-source-link, .footer-credits, .footer-links a");
+  const textEls = $$(".hero-meta, .hero-description, .filter-btn, .status-counter, .card-badge, .card-title, .card-description, .card-read-link, .card-source-link, .footer-credits, .footer-links a");
   const offsets = [...new Set(textEls.map(baseline))];
   check("text sits on the ruled lines", offsets.length === 1, offsets.join(", "));
 

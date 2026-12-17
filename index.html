@@ -45,10 +45,10 @@
 
       <nav class="category-filters" aria-label="Filter handbooks by category">
         <button class="filter-btn active" data-filter="all">All <span class="filter-count">9</span></button>
-        <button class="filter-btn" data-filter="systems">Systems &amp; Infra <span class="filter-count">3</span></button>
-        <button class="filter-btn" data-filter="backend">Backend &amp; Databases <span class="filter-count">5</span></button>
-        <button class="filter-btn" data-filter="frontend">Frontend &amp; UI <span class="filter-count">3</span></button>
-        <button class="filter-btn" data-filter="languages">Languages &amp; Core <span class="filter-count">3</span></button>
+        <button class="filter-btn" data-filter="systems">System Design &amp; DevOps <span class="filter-count">2</span></button>
+        <button class="filter-btn" data-filter="backend">Backend &amp; Databases <span class="filter-count">2</span></button>
+        <button class="filter-btn" data-filter="frontend">Frontend &amp; Mobile <span class="filter-count">2</span></button>
+        <button class="filter-btn" data-filter="languages">Languages &amp; DSA <span class="filter-count">3</span></button>
       </nav>
 
       <div class="toolbar-status">
@@ -61,108 +61,99 @@
   <!-- Handbook entries -->
   <main class="container">
     <section class="handbooks-grid" id="handbooksGrid" aria-label="Handbooks catalog">
-        <article class="handbook-card" data-category="languages algorithms" data-search="python dsa &amp; python handbook fundamentals, dsa practice, interviews beginner dsa sheet with an in-browser python practice runner that measures the time and space complexity of your code, pattern printing, maths, arrays, hashing, sorting, binary search, strings, recursion and backtracking, bit manipulation, greedy, sliding window, stacks and queues, trees and bsts, heaps, graphs, dynamic programming, tries, advanced string algorithms, the sieve of eratosthenes, python 3 data structures &amp; algorithms, cpython internals, bytecode execution, memory &amp; gil, generators &amp; iterators, decorators, concurrency (asyncio, threading, multiprocessing), and contest-level drills. dsa-and-python.html">
+        <article class="handbook-card" data-category="languages" data-search="dsa &amp; python handbook languages &amp; dsa dsa &amp; python handbook fundamentals, dsa practice, interviews beginner dsa sheet with an in-browser python practice runner that measures the time and space complexity of your code, pattern printing, maths, arrays, hashing, sorting, binary search, strings, recursion and backtracking, bit manipulation, greedy, sliding window, stacks and queues, trees and bsts, heaps, graphs, dynamic programming, tries, advanced string algorithms, the sieve of eratosthenes, python 3 data structures &amp; algorithms, cpython internals, bytecode execution, memory &amp; gil, generators &amp; iterators, decorators, concurrency (asyncio, threading, multiprocessing), and contest-level drills. dsa-and-python.html">
           <div class="card-top">
-            <span class="card-badge">Core &amp; Algorithms</span>
+            <a class="card-badge" href="#languages" data-filter="languages">Languages &amp; DSA</a>
           </div>
-          <h2 class="card-title"><a href="https://exfeen.github.io/handbooks/docs/dsa-and-python.html">Python</a></h2>
-          <p class="card-subtitle">DSA &amp; Python Handbook</p>
+          <h2 class="card-title"><a href="https://exfeen.github.io/handbooks/docs/dsa-and-python.html">DSA &amp; Python Handbook</a></h2>
           <p class="card-description">Beginner DSA sheet with an in-browser Python practice runner that measures the time and space complexity of your code, pattern printing, maths, arrays, hashing, sorting, binary search, strings, recursion and backtracking, bit manipulation, greedy, sliding window, stacks and queues, trees and BSTs, heaps, graphs, dynamic programming, tries, advanced string algorithms, the sieve of Eratosthenes, Python 3 data structures &amp; algorithms, CPython internals, Bytecode execution, Memory &amp; GIL, Generators &amp; Iterators, Decorators, Concurrency (asyncio, threading, multiprocessing), and Contest-level drills.</p>
           <div class="card-footer">
             <a href="https://exfeen.github.io/handbooks/docs/dsa-and-python.html" class="card-read-link">Read handbook &rarr;</a>
             <a href="https://github.com/exfeen/handbooks/blob/main/docs/dsa-and-python.html" class="card-source-link" target="_blank" rel="noopener">Source</a>
           </div>
         </article>
-        <article class="handbook-card" data-category="backend data" data-search="sql &amp; systems the sql &amp; systems question book 1000+ problems with solutions 1000+ problems with solutions, 91 of them to practise in a run sql editor inside the page, with every term explained. covers select, joins, aggregation, subqueries &amp; ctes, window functions, ddl/dml, transactions &amp; locking, indexing &amp; query plans, database internals, replication, sharding, caching, and datastore tradeoffs. db-sql.html">
+        <article class="handbook-card" data-category="backend" data-search="sql &amp; systems handbook backend &amp; databases sql &amp; systems handbook 1000+ problems with solutions 1000+ problems with solutions, 91 of them to practise in a run sql editor inside the page, with every term explained. covers select, joins, aggregation, subqueries &amp; ctes, window functions, ddl/dml, transactions &amp; locking, indexing &amp; query plans, database internals, replication, sharding, caching, and datastore tradeoffs. db-sql.html">
           <div class="card-top">
-            <span class="card-badge">Databases &amp; Scale</span>
+            <a class="card-badge" href="#backend" data-filter="backend">Backend &amp; Databases</a>
           </div>
-          <h2 class="card-title"><a href="https://exfeen.github.io/handbooks/docs/db-sql.html">SQL &amp; Systems</a></h2>
-          <p class="card-subtitle">The SQL &amp; Systems Question Book</p>
+          <h2 class="card-title"><a href="https://exfeen.github.io/handbooks/docs/db-sql.html">SQL &amp; Systems Handbook</a></h2>
           <p class="card-description">1000+ problems with solutions, 91 of them to practise in a Run SQL editor inside the page, with every term explained. Covers SELECT, Joins, Aggregation, Subqueries &amp; CTEs, Window functions, DDL/DML, Transactions &amp; Locking, Indexing &amp; Query Plans, Database internals, Replication, Sharding, Caching, and Datastore tradeoffs.</p>
           <div class="card-footer">
             <a href="https://exfeen.github.io/handbooks/docs/db-sql.html" class="card-read-link">Read handbook &rarr;</a>
             <a href="https://github.com/exfeen/handbooks/blob/main/docs/db-sql.html" class="card-source-link" target="_blank" rel="noopener">Source</a>
           </div>
         </article>
-        <article class="handbook-card" data-category="systems backend" data-search="system design system design handbook system design, from whiteboard to production large-scale distributed architectures, horizontal scalability, data partitioning &amp; consistent hashing, high availability &amp; failover, caching tiers (redis/memcached), message queues &amp; streaming (kafka/rabbitmq), complete end-to-end system designs, and 397 hld and lld interview questions (easy, medium, hard) with worked answers and tested code. system-design.html">
+        <article class="handbook-card" data-category="systems" data-search="system design handbook system design &amp; devops system design handbook system design, from whiteboard to production large-scale distributed architectures, horizontal scalability, data partitioning &amp; consistent hashing, high availability &amp; failover, caching tiers (redis/memcached), message queues &amp; streaming (kafka/rabbitmq), complete end-to-end system designs, and 397 hld and lld interview questions (easy, medium, hard) with worked answers and tested code. system-design.html">
           <div class="card-top">
-            <span class="card-badge">Distributed Architecture</span>
+            <a class="card-badge" href="#systems" data-filter="systems">System Design &amp; DevOps</a>
           </div>
-          <h2 class="card-title"><a href="https://exfeen.github.io/handbooks/docs/system-design.html">System Design</a></h2>
-          <p class="card-subtitle">System Design Handbook</p>
+          <h2 class="card-title"><a href="https://exfeen.github.io/handbooks/docs/system-design.html">System Design Handbook</a></h2>
           <p class="card-description">Large-scale distributed architectures, Horizontal scalability, Data partitioning &amp; consistent hashing, High availability &amp; failover, Caching tiers (Redis/Memcached), Message queues &amp; streaming (Kafka/RabbitMQ), complete end-to-end system designs, and 397 HLD and LLD interview questions (easy, medium, hard) with worked answers and tested code.</p>
           <div class="card-footer">
             <a href="https://exfeen.github.io/handbooks/docs/system-design.html" class="card-read-link">Read handbook &rarr;</a>
             <a href="https://github.com/exfeen/handbooks/blob/main/docs/system-design.html" class="card-source-link" target="_blank" rel="noopener">Source</a>
           </div>
         </article>
-        <article class="handbook-card" data-category="systems devops" data-search="devops &amp; git commit to deploy everything between a commit and a running system git object database internals, linux systems &amp; networking, containers &amp; docker, kubernetes orchestration, ci/cd pipelines, infrastructure as code, observability, incident response, and production safety. devops-and-git.html">
+        <article class="handbook-card" data-category="systems" data-search="devops &amp; git system design &amp; devops devops &amp; git everything between a commit and a running system git object database internals, linux systems &amp; networking, containers &amp; docker, kubernetes orchestration, ci/cd pipelines, infrastructure as code, observability, incident response, and production safety. devops-and-git.html">
           <div class="card-top">
-            <span class="card-badge">Infra &amp; Pipelines</span>
+            <a class="card-badge" href="#systems" data-filter="systems">System Design &amp; DevOps</a>
           </div>
           <h2 class="card-title"><a href="https://exfeen.github.io/handbooks/docs/devops-and-git.html">DevOps &amp; Git</a></h2>
-          <p class="card-subtitle">Commit to Deploy</p>
           <p class="card-description">Git object database internals, Linux systems &amp; networking, Containers &amp; Docker, Kubernetes orchestration, CI/CD pipelines, Infrastructure as Code, Observability, Incident response, and Production safety.</p>
           <div class="card-footer">
             <a href="https://exfeen.github.io/handbooks/docs/devops-and-git.html" class="card-read-link">Read handbook &rarr;</a>
             <a href="https://github.com/exfeen/handbooks/blob/main/docs/devops-and-git.html" class="card-source-link" target="_blank" rel="noopener">Source</a>
           </div>
         </article>
-        <article class="handbook-card" data-category="backend systems languages" data-search="go compile, schedule, serve go, from the syntax to the scheduler to production go compiler &amp; type system, memory layout &amp; escape analysis, goroutine scheduler internals (m:n), channels &amp; concurrency primitives, sync package, memory management &amp; gc, http services, profiling (pprof), and production patterns. go.html">
+        <article class="handbook-card" data-category="languages" data-search="go: compile, schedule, serve languages &amp; dsa go compile, schedule, serve go compiler &amp; type system, memory layout &amp; escape analysis, goroutine scheduler internals (m:n), channels &amp; concurrency primitives, sync package, memory management &amp; gc, http services, profiling (pprof), and production patterns. go.html">
           <div class="card-top">
-            <span class="card-badge">Systems &amp; Concurrency</span>
+            <a class="card-badge" href="#languages" data-filter="languages">Languages &amp; DSA</a>
           </div>
-          <h2 class="card-title"><a href="https://exfeen.github.io/handbooks/docs/go.html">Go</a></h2>
-          <p class="card-subtitle">Compile, Schedule, Serve</p>
+          <h2 class="card-title"><a href="https://exfeen.github.io/handbooks/docs/go.html">Go: Compile, Schedule, Serve</a></h2>
           <p class="card-description">Go compiler &amp; type system, Memory layout &amp; escape analysis, Goroutine scheduler internals (M:N), Channels &amp; concurrency primitives, Sync package, Memory management &amp; GC, HTTP services, Profiling (pprof), and Production patterns.</p>
           <div class="card-footer">
             <a href="https://exfeen.github.io/handbooks/docs/go.html" class="card-read-link">Read handbook &rarr;</a>
             <a href="https://github.com/exfeen/handbooks/blob/main/docs/go.html" class="card-source-link" target="_blank" rel="noopener">Source</a>
           </div>
         </article>
-        <article class="handbook-card" data-category="languages frontend backend" data-search="javascript &amp; node.js the javascript &amp; node.js handbook 2000+ problems with solutions ecmascript specifications, v8 engine internals, memory management, prototypes &amp; inheritance, scope &amp; closures, async/await &amp; promises, microtasks vs macrotasks, node.js libuv event loop, and 2000+ drill questions. javascript.html">
+        <article class="handbook-card" data-category="languages" data-search="javascript &amp; node.js handbook languages &amp; dsa javascript &amp; node.js handbook 2000+ problems with solutions ecmascript specifications, v8 engine internals, memory management, prototypes &amp; inheritance, scope &amp; closures, async/await &amp; promises, microtasks vs macrotasks, node.js libuv event loop, and 2000+ drill questions. javascript.html">
           <div class="card-top">
-            <span class="card-badge">Language Internals</span>
+            <a class="card-badge" href="#languages" data-filter="languages">Languages &amp; DSA</a>
           </div>
-          <h2 class="card-title"><a href="https://exfeen.github.io/handbooks/docs/javascript.html">JavaScript &amp; Node.js</a></h2>
-          <p class="card-subtitle">The JavaScript &amp; Node.js Handbook</p>
+          <h2 class="card-title"><a href="https://exfeen.github.io/handbooks/docs/javascript.html">JavaScript &amp; Node.js Handbook</a></h2>
           <p class="card-description">ECMAScript specifications, V8 engine internals, Memory management, Prototypes &amp; inheritance, Scope &amp; Closures, Async/Await &amp; Promises, Microtasks vs Macrotasks, Node.js libuv event loop, and 2000+ drill questions.</p>
           <div class="card-footer">
             <a href="https://exfeen.github.io/handbooks/docs/javascript.html" class="card-read-link">Read handbook &rarr;</a>
             <a href="https://github.com/exfeen/handbooks/blob/main/docs/javascript.html" class="card-source-link" target="_blank" rel="noopener">Source</a>
           </div>
         </article>
-        <article class="handbook-card" data-category="frontend web" data-search="react &amp; next.js render and commit react, from the javascript up jsx compilation, virtual dom &amp; reconciliation, fiber architecture &amp; work loops, concurrent react, hooks deep-dive, server components (rsc), streaming ssr, next.js app router, caching strategies, and hydration. react-nextjs.html">
+        <article class="handbook-card" data-category="frontend" data-search="react &amp; next.js frontend &amp; mobile react &amp; next.js react, from the javascript up jsx compilation, virtual dom &amp; reconciliation, fiber architecture &amp; work loops, concurrent react, hooks deep-dive, server components (rsc), streaming ssr, next.js app router, caching strategies, and hydration. react-nextjs.html">
           <div class="card-top">
-            <span class="card-badge">Frontend Architecture</span>
+            <a class="card-badge" href="#frontend" data-filter="frontend">Frontend &amp; Mobile</a>
           </div>
           <h2 class="card-title"><a href="https://exfeen.github.io/handbooks/docs/react-nextjs.html">React &amp; Next.js</a></h2>
-          <p class="card-subtitle">Render and Commit</p>
           <p class="card-description">JSX compilation, Virtual DOM &amp; Reconciliation, Fiber architecture &amp; work loops, Concurrent React, Hooks deep-dive, Server Components (RSC), Streaming SSR, Next.js App Router, Caching strategies, and Hydration.</p>
           <div class="card-footer">
             <a href="https://exfeen.github.io/handbooks/docs/react-nextjs.html" class="card-read-link">Read handbook &rarr;</a>
             <a href="https://github.com/exfeen/handbooks/blob/main/docs/react-nextjs.html" class="card-source-link" target="_blank" rel="noopener">Source</a>
           </div>
         </article>
-        <article class="handbook-card" data-category="backend web" data-search="express &amp; mongodb request pipeline handbook everything between the socket and the document node.js runtime, event loop, http/tcp sockets, express middleware pipeline, routing, authentication &amp; jwt, security hardening, mongodb schema design, aggregation pipeline, mongoose internals, and api performance. express-mongo.html">
+        <article class="handbook-card" data-category="backend" data-search="express &amp; mongodb backend &amp; databases express &amp; mongodb everything between the socket and the document node.js runtime, event loop, http/tcp sockets, express middleware pipeline, routing, authentication &amp; jwt, security hardening, mongodb schema design, aggregation pipeline, mongoose internals, and api performance. express-mongo.html">
           <div class="card-top">
-            <span class="card-badge">Backend Runtime</span>
+            <a class="card-badge" href="#backend" data-filter="backend">Backend &amp; Databases</a>
           </div>
           <h2 class="card-title"><a href="https://exfeen.github.io/handbooks/docs/express-mongo.html">Express &amp; MongoDB</a></h2>
-          <p class="card-subtitle">Request Pipeline Handbook</p>
           <p class="card-description">Node.js runtime, Event loop, HTTP/TCP sockets, Express middleware pipeline, Routing, Authentication &amp; JWT, Security hardening, MongoDB schema design, Aggregation pipeline, Mongoose internals, and API performance.</p>
           <div class="card-footer">
             <a href="https://exfeen.github.io/handbooks/docs/express-mongo.html" class="card-read-link">Read handbook &rarr;</a>
             <a href="https://github.com/exfeen/handbooks/blob/main/docs/express-mongo.html" class="card-source-link" target="_blank" rel="noopener">Source</a>
           </div>
         </article>
-        <article class="handbook-card" data-category="frontend mobile" data-search="flutter &amp; dart widget tree handbook dart &amp; flutter, from the render tree up dart type system &amp; runtime, widget tree architecture, element &amp; renderobject lifecycle, layout constraints &amp; hit testing, state management paradigms, animations, platform channels, and performance profiling. flutter.html">
+        <article class="handbook-card" data-category="frontend" data-search="flutter &amp; dart frontend &amp; mobile flutter &amp; dart dart &amp; flutter, from the render tree up dart type system &amp; runtime, widget tree architecture, element &amp; renderobject lifecycle, layout constraints &amp; hit testing, state management paradigms, animations, platform channels, and performance profiling. flutter.html">
           <div class="card-top">
-            <span class="card-badge">Cross-Platform UI</span>
+            <a class="card-badge" href="#frontend" data-filter="frontend">Frontend &amp; Mobile</a>
           </div>
           <h2 class="card-title"><a href="https://exfeen.github.io/handbooks/docs/flutter.html">Flutter &amp; Dart</a></h2>
-          <p class="card-subtitle">Widget Tree Handbook</p>
           <p class="card-description">Dart type system &amp; runtime, Widget tree architecture, Element &amp; RenderObject lifecycle, Layout constraints &amp; hit testing, State management paradigms, Animations, Platform channels, and Performance profiling.</p>
           <div class="card-footer">
             <a href="https://exfeen.github.io/handbooks/docs/flutter.html" class="card-read-link">Read handbook &rarr;</a>
@@ -243,21 +234,31 @@
       resetFiltersBtn.addEventListener('click', () => {
         searchInput.value = '';
         currentQuery = '';
-        currentCategory = 'all';
-        filterButtons.forEach(btn => btn.classList.toggle('active', btn.getAttribute('data-filter') === 'all'));
-        filterCards();
+        pick('all');
         searchInput.focus();
       });
 
-      // Category filter buttons
-      filterButtons.forEach(btn => {
-        btn.addEventListener('click', () => {
-          filterButtons.forEach(b => b.classList.remove('active'));
-          btn.classList.add('active');
-          currentCategory = btn.getAttribute('data-filter');
-          filterCards();
-        });
-      });
+      // Category filters. The address keeps the choice (index.html#backend), so a category can be linked to.
+      const filterRow = document.querySelector('.category-filters');
+      function pick(category, fromLink) {
+        const btn = Array.from(filterButtons).find(b => b.getAttribute('data-filter') === category);
+        if (!btn) return;
+        filterButtons.forEach(b => b.classList.toggle('active', b === btn));
+        currentCategory = category;
+        filterCards();
+        history.replaceState(null, '', category === 'all' ? location.pathname + location.search : '#' + category);
+        // In the one-line row, centre the chosen filter (its neighbours show there is more) without moving the page.
+        filterRow.scrollTo({ left: btn.offsetLeft - filterRow.offsetLeft - (filterRow.clientWidth - btn.offsetWidth) / 2, behavior: fromLink ? 'auto' : 'smooth' });
+        if (fromLink) filterRow.scrollIntoView({ block: 'start' });
+      }
+      filterButtons.forEach(btn => btn.addEventListener('click', () => pick(btn.getAttribute('data-filter'))));
+      // The label on each card is a link to its category.
+      document.querySelectorAll('.card-badge').forEach(link => link.addEventListener('click', (e) => {
+        e.preventDefault();
+        pick(link.getAttribute('data-filter'), true);
+      }));
+      const linked = location.hash.slice(1);
+      if (linked) pick(linked, false);
 
       // Keyboard shortcut: '/' to focus search input
       window.addEventListener('keydown', (e) => {

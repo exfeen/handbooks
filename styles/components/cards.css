@@ -24,9 +24,11 @@
   grid-row: 1 / span 4;
 }
 
-/* Category: yellow highlighter swipe */
+/* Category: in its filter's ink on a yellow highlighter swipe. It links to that category. */
 .card-badge {
-  color: var(--color-ink);
+  color: var(--filter-ink, var(--color-ink));
+  font-weight: 600;
+  text-decoration: none;
   padding: 0 3px;
   margin-left: -3px;
   background: linear-gradient(100deg, transparent 0 2%, var(--color-marker) 3% 96%, transparent 98%)
@@ -51,11 +53,6 @@
 .card-title a {
   color: inherit;
   text-decoration: none;
-}
-
-/* Book name: green ink */
-.card-subtitle {
-  color: var(--color-book);
 }
 
 .card-description {

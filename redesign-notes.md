@@ -11,9 +11,9 @@ The page is a sheet of ruled notebook paper with handwritten text.
 - **Ruled lines:** blue, every 32px. Every line of text sits on a rule: all vertical sizes (line heights, padding, margins) are whole multiples of 32px.
 - **Margins:** a red line across the top and a red line down the left, the same distance from the edges: 85px on desktop and tablet, 53px on phones (600px wide and below).
 - **Header:** "Engineering Handbooks" is the page's only `<h1>`, centred in the blank band above the top red line. GitHub link on the right (icon only on phones).
-- **Handbook entries:** the subject is the title ("Go", "React & Next.js"), the book's own name sits under it ("Compile, Schedule, Serve"), then the description. Subjects come from the `name` field in `update_readme.py`; book names come from each handbook's `<title>`.
+- **Handbook entries:** the book's name ("Go: Compile, Schedule, Serve", "React & Next.js"), then the description. Each book has one name, used on its card, in its tab title and in its own header: the `name` field in `update_readme.py` and the start of the handbook's `<title>` must match.
 - **Buttons:** none drawn as boxes. Actions are plain words: "Read handbook →" in blue, "Source" in grey, "Reset all filters →".
-- **Filters:** plain words with their counts. The active one gets a red pencil underline.
+- **Filters:** plain words with their counts, in one row that scrolls sideways on narrow screens. The active one gets a pencil underline. Each book is in exactly one category (`CATEGORIES` and each book's `category` in `update_readme.py`): System Design & DevOps, Backend & Databases, Frontend & Mobile, Languages & DSA. The label on a card is its category and a link to it; the choice is kept in the address, so `index.html#backend` opens on that category.
 - **Search:** written straight onto a ruled line, no border.
 - **Footer:** a pencil line across, then "Curated by exfeen", then the links.
 - **No interaction chrome:** no hover, focus ring or press effects on controls.
@@ -38,7 +38,7 @@ The page is a sheet of ruled notebook paper with handwritten text.
 - Grid values are in `styles/tokens.css`: `--line` (32px), `--rule-y` (where the rule sits in each line), `--margin-lines` and `--margin`. If the font or font size changes, `--rule-y` and `--title-nudge` must be measured again so text stays on the lines; the smoke test checks this.
 - The handbooks in `docs/` are compiled single-file apps with no source in the repo. Each redesigned handbook gets one `<style id="notebook-theme">` block at the end of its `<head>` that overrides the app's styles; its markup and scripts are not touched. The build only copies `docs/*.html`, so edits there are safe.
 
-- **Emphasis (style D, same as the handbooks):** handbook names are blue ink `#1F4E8C` with an orange pencil stroke, book names are green `#2E6B3F`, categories get a yellow highlighter swipe, and the volume line gives each fact its own ink (count red, licence green, kept unbroken on phones). Handbook names link to the handbook, like "Read handbook". The category filters are semibold, each in its own ink (Systems brown `#9A4A12`, Backend green `#2E6B3F`, Frontend blue `#1F4E8C`, Languages plum `#8A2D5C`, All black), and the active one gets a pencil underline in that ink. The site title has no stroke. Colours live in `styles/theme.css`, the strokes in `header.css`, `cards.css` and `search.css`.
+- **Emphasis (style D, same as the handbooks):** handbook names are blue ink `#1F4E8C` with an orange pencil stroke, card labels (the category) are in their category's ink on a yellow highlighter swipe, and the volume line gives each fact its own ink (count red, licence green, kept unbroken on phones). Handbook names link to the handbook, like "Read handbook". The category filters are semibold, each in its own ink (System Design & DevOps brown `#9A4A12`, Backend & Databases green `#2E6B3F`, Frontend & Mobile blue `#1F4E8C`, Languages & DSA plum `#8A2D5C`, All black), and the active one gets a pencil underline in that ink. The site title has no stroke. Colours live in `styles/theme.css`, the strokes in `header.css`, `cards.css` and `search.css`.
 
 ## Handbooks
 
@@ -53,7 +53,7 @@ The DSA & Python Handbook (`docs/dsa-and-python.html`) follows the same look, wi
 - **Sizes:** body 17px, page titles 28px, start-page title 30px, subsection headings 22px, small labels 15px, code 14px. All line heights are 32px.
 - **Emphasis (style D, chosen from a preview):** page titles get a red double pencil stroke, topic headings (h3) are blue ink `#1F4E8C` with an orange stroke `#E0662F`, problem titles are green `#2E6B3F` with a dashed green stroke, bold key words get a yellow highlighter swipe, and list dashes are orange pencils. Strokes are drawn once per 32px line, so wrapped headings are underlined on every line. Rules are at the end of `<style id="notebook-theme">` under "Emphasis (style D)".
 
-### SQL & Systems Question Book
+### SQL & Systems Handbook
 
 `docs/db-sql.html` has the same look. The theme is shared with the other app books (see "The other handbooks"); `content/notebook/app-cards.css` holds its own blocks: problem cards (`.card`) get the problem title style and a blank line after them, "solution" is a blue text link, "copy" on SQL code is always visible, the question bank's search field and topic menus sit on the lines, and on phones the long book title shrinks to stay on one line. Chapter pages list their sections like the Python book (`.row-guide`, its name for `.indent-guide`): blue titles on the orange stroke, with no blank line under a title that has no summary. As in the Python book, chapter 01 has its own page: a `home` flag in the app's state shows the start page on first load and from the header title. It also has the same sidebar fold buttons, loading page, late app script and non-blocking fonts.
 
