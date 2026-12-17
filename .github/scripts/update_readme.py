@@ -38,7 +38,7 @@ CURATED_METADATA = {
         "name": "SQL & Systems",
         "category": "backend data",
         "badge": "Databases & Scale",
-        "description": "1000+ problems with solutions. Covers SELECT, Joins, Aggregation, Subqueries & CTEs, Window functions, DDL/DML, Transactions & Locking, Indexing & Query Plans, Database internals, Replication, Sharding, Caching, and Datastore tradeoffs."
+        "description": "1000+ problems with solutions, 91 of them to practise in a Run SQL editor inside the page, with every term explained. Covers SELECT, Joins, Aggregation, Subqueries & CTEs, Window functions, DDL/DML, Transactions & Locking, Indexing & Query Plans, Database internals, Replication, Sharding, Caching, and Datastore tradeoffs."
     },
     "devops-and-git.html": {
         "name": "DevOps & Git",

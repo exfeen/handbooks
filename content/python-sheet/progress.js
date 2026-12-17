@@ -7,7 +7,9 @@
   const manifestEl = document.getElementById("sheet-manifest");
   if (!manifestEl) return;
   const sections = JSON.parse(manifestEl.textContent);
-  const STORE = "dsa-python-handbook:sheet-done";
+  const STORE = "dsa-python-handbook:sheet-done";   // build_sql_sheet.mjs swaps these three for the SQL Sheet
+  const CHAPTER = "DSA Sheet";
+  const CARD = ".drill";
   const CHAPTER_NUM = "00";
 
   let done = {};
@@ -116,11 +118,11 @@
   function decorateMain(main, keep) {
     const heading = main.querySelector("h2");
     const title = heading ? ownText(heading) : "";
-    const inSheet = main.textContent.includes("DSA Sheet") || title === "DSA Sheet";
+    const inSheet = main.textContent.includes(CHAPTER) || title === CHAPTER;
     if (!inSheet) return;
 
     // Chapter overview: counts next to each section.
-    if (title === "DSA Sheet") {
+    if (title === CHAPTER) {
       for (const btn of main.querySelectorAll("button")) {
         const t = btn.firstElementChild;
         const s = t && byTitle.get(ownText(t));
@@ -144,7 +146,7 @@
       const it = topics.get(ownText(h));
       if (it) placeTick(h, s.id, it, keep);
     }
-    for (const h of main.querySelectorAll(".drill h4")) {
+    for (const h of main.querySelectorAll(CARD + " h4")) {
       const it = problems.get(ownText(h));
       if (it) placeTick(h, s.id, it, keep);
     }

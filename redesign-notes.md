@@ -57,6 +57,17 @@ The DSA & Python Handbook (`docs/dsa-and-python.html`) follows the same look, wi
 
 `docs/db-sql.html` has the same look. The theme is shared with the other app books (see "The other handbooks"); `content/notebook/app-cards.css` holds its own blocks: problem cards (`.card`) get the problem title style and a blank line after them, "solution" is a blue text link, "copy" on SQL code is always visible, the question bank's search field and topic menus sit on the lines, and on phones the long book title shrinks to stay on one line. Chapter pages list their sections like the Python book (`.row-guide`, its name for `.indent-guide`): blue titles on the orange stroke, with no blank line under a title that has no summary. As in the Python book, chapter 01 has its own page: a `home` flag in the app's state shows the start page on first load and from the header title. It also has the same sidebar fold buttons, loading page, late app script and non-blocking fonts.
 
+### SQL Sheet (chapter 00 of the SQL book)
+
+91 practice problems for beginners, in nine parts: first queries and the meaning of every word, choosing rows, grouping, joins, missing rows, reports, stacking and reshaping, rankings, and streaks, gaps and levels.
+
+- **Source:** `content/sql-sheet/`. One numbered `.md` file per part, `words.md` (every term with a plain explanation), `shop.md` (the practice tables used by the small examples and the scratchpad) and `problems.txt` (the list of titles that must be there).
+- **Format of a problem:** `### Title`, then `level:`, `tag:` and `terms:` (words from `words.md`; they are explained inside the solution). Add `order: yes` when the order of the rows matters. Then the question in one paragraph, and the tables: `table name: id int pk, name, day date` with one row per line, values separated by `|`. A column without a type is text. `test` starts the hidden tables: the table's name, then its rows; a table that is not named keeps its sample rows. Then `hint:`, one or more `way: Name` (an idea, the SQL, numbered steps, `why:`) and `remember:`.
+- **Build:** `node .github/scripts/build_sql_sheet.mjs`, then `build_books.py`. It runs every way on the sample tables and on the hidden ones, all ways must agree, and the hidden tables must give another result than the sample. Results on the page are never typed by hand. `--check` only checks. `--mysql /path/to/mysql.sock` also runs everything in a real MySQL (as root without a password, so use a throwaway server) and compares. Do that after every change to a query.
+- **Run SQL:** `runner.js`. Browsers can't run MySQL, so it runs SQLite (sql.js from the jsDelivr CDN, loaded on first use, in a Web Worker) with `engine.js` in front, which rewrites MySQL's SQL and adds its functions. Where SQLite is more relaxed than MySQL, `check()` in `engine.js` refuses the query: a column missing from GROUP BY, and a SELECT name used in WHERE. Stored procedures, variables, WITH ROLLUP and UPDATE or DELETE with a join are not supported and say so. Every run starts from fresh tables.
+- **"try" on code boxes:** only where the query runs and shows rows. The small tables above "Predict the output" boxes are built from their description. `DIFFERENT` in the build script lists boxes whose answer is not the same in MySQL; they get no button.
+- **Shared code:** the editor, the window and the styles come from the Python runner (the parts between `//@share` and `//@end` in `content/python-sheet/runner.js`), and the tick boxes from its `progress.js`. After changing either, build both books. Ticks are saved under `sql-handbook:sheet-done`, queries under `sql-handbook:code:`.
+
 ### DSA Sheet (chapter 00)
 
 A beginner-to-intermediate sheet: time & space complexity, dry runs, pattern printing, standard library, basic maths, arrays, hashing, strings, recursion, sorting algorithms, arrays (fundamentals, logic building, medium and hard practice) and hashing for subarrays, binary search (fundamentals, logic building, on the answer, hard practice, 2D arrays), medium strings, recursion (implementation, subsequences, backtracking practice), bit manipulation, greedy algorithms, sliding window and two pointers, stacks and queues, monotonic stack problems, binary trees (traversals, views and construction), binary search trees, heaps, graphs (traversals, cycles and ordering, shortest paths, spanning trees and disjoint sets), dynamic programming (1D, 2D, grids, stocks, subsequences, LIS, strings, matrix chain), tries, advanced string algorithms and the sieve of Eratosthenes. Each topic has plain-English concepts with examples, then practice problems with worked solutions.
@@ -78,7 +89,7 @@ A beginner-to-intermediate sheet: time & space complexity, dry runs, pattern pri
 
 Every book wears the same notebook look. The shared parts live in `content/notebook/`, and `python3 .github/scripts/build_books.py` puts them into all nine files in `docs/`. It never changes a book's text, and running it again replaces what it added. Change the look there, not in `docs/`.
 
-- **App books** (Python, SQL, JavaScript) are compiled apps. `app.css` is their theme, `app-cards.css` adds the problem cards and question bank of SQL and JavaScript, and `app-phone.css` holds the iPhone rules.
+- **App books** (Python, SQL, JavaScript) are compiled apps. `app.css` is their theme, `app-cards.css` adds the problem cards and question bank of SQL and JavaScript, `app-sql.css` the tables of the SQL Sheet, and `app-phone.css` holds the iPhone rules.
 - **Static books** (system design, DevOps, Go, React, Express, Flutter) share `book.css` and `book.js`. The script shows one chapter per page, builds the contents and the start page from the chapters, and runs search, the question bank, copy buttons and code colours. Old links such as `#ch3` or `#q12` still work.
 - **Ruled lines:** every line of text must be exactly 32px tall. Smaller words on a line (code, counts, labels) get `line-height:0`, otherwise they stretch their line and everything below slides off the rules. `test/lines-check.js` measures every line of every page. Diagrams keep closer lines so their drawn boxes join up; `snap()` in `book.js` rounds each box up to a whole number of ruled lines.
 - **Colours mean something:** blue on an orange stroke is a topic, a red double stroke is a chapter, orange is a number, green dashes are a problem, yellow marker is a key word or the chapter you are in. Tip titles say their kind: red for trouble, brown for care, green for advice, blue for interviews. Tables have blue column names and brown row names.
@@ -97,6 +108,10 @@ python3 .github/scripts/build_python_sheet.py
 ```
 
 ```bash
+node .github/scripts/build_sql_sheet.mjs
+```
+
+```bash
 python3 .github/scripts/build_books.py
 ```
 
@@ -106,7 +121,7 @@ python3 -m http.server 8000
 
 Then open http://localhost:8000/index.html and paste `test/smoke-test.js` into the browser console. Every line should say PASS, including "text sits on the ruled lines".
 
-For the SQL handbook, open http://localhost:8000/docs/db-sql.html and paste `test/sql-smoke-test.js`, at desktop and phone width.
+For the SQL handbook, open http://localhost:8000/docs/db-sql.html and paste `test/sql-smoke-test.js`, at desktop and phone width. Then paste `test/sql-runner-test.js`: it submits every solution of the SQL Sheet in the Run SQL editor and tries wrong answers, errors and the buttons.
 
 For the JavaScript handbook, paste `test/javascript-smoke-test.js` the same way. For the six static books, open each one and paste `test/books-smoke-test.js`; it opens every chapter and checks that nothing is wider than the screen and every block sits on the ruled lines. Run it at 375, 780 and 1280 wide. After any change to the look, paste `test/lines-check.js` into every book, at phone and desktop width; it must say 0 off. For the code in the interview answers run `node test/interview-code-test.js`.
 

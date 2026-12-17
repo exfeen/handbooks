@@ -3,6 +3,7 @@
 // problem's hidden test cases. Opened from the floating button (scratchpad),
 // from "practice" on a problem, or from "try" on a code example.
 (() => {
+  // Parts between //@share and //@end are also used by content/sql-sheet/runner.js.
   const PYODIDE = "https://cdn.jsdelivr.net/pyodide/v0.27.2/full/";
   const CORE = __JUDGE_CORE__;
   const GROWTH = __COMPLEXITY_CORE__;
@@ -85,6 +86,7 @@
   };
 
   // ---------- small helpers
+  //@share helpers
   const h = (tag, attrs = {}, ...kids) => {
     const el = document.createElement(tag);
     for (const [k, v] of Object.entries(attrs)) {
@@ -97,6 +99,7 @@
   };
   const load = (k, fallback) => { try { return localStorage.getItem(STORE + k) ?? fallback; } catch { return fallback; } };
   const save = (k, v) => { try { localStorage.setItem(STORE + k, v); } catch {} };
+  //@end
 
   // ---------- Python syntax colours, same palette as the handbook's code boxes
   const KW = new Set(("False None True and as assert async await break class continue def del elif else except " +
@@ -137,6 +140,7 @@
     return out + esc(src.slice(last));
   }
 
+  //@share editor
   // ---------- code editor: colours, line numbers, Tab indents, Enter keeps indentation
   function editor(cls, onChange) {
     const gutter = h("div", { class: "rn-gutter", "aria-hidden": "true" });
@@ -224,6 +228,7 @@
       set value(x) { ta.value = x; lines(); wrap.scrollTop = wrap.scrollLeft = 0; },
     };
   }
+  //@end
 
   // ---------- the dialog
   let ui = null, current = null, busy = false, measuring = null;
@@ -325,6 +330,7 @@
   function defaultCases(p) { return p.sample ? JSON.parse(JSON.stringify(p.sample)) : { setup: "", cases: [] }; }
   function resetCases() { if (!current) return; fillCases(defaultCases(current)); saveCases(); }
 
+  //@share window
   // ---------- move the dialog by its header; on phones it fills the screen and
   // dragging the header down shows the page behind it
   const POS = "dsa-python-handbook:runner-pos";
@@ -407,6 +413,7 @@
     phone.addEventListener("change", () => { sheetHeight = 0; place(dlg); });
     for (const type of ["resize", "scroll"]) window.visualViewport?.addEventListener(type, () => { if (phone.matches && !dlg.hidden) place(dlg); });
   }
+  //@end
 
   function open(problem, code) {
     if (!ui) build();
@@ -670,6 +677,7 @@
   const schedule = () => { if (!queued) { queued = true; setTimeout(() => { queued = false; decorate(); }, 0); } };
   new MutationObserver(schedule).observe(document.body, { childList: true, subtree: true });
 
+  //@share css
   const css = `
     .rn-fab{position:fixed;right:20px;bottom:20px;z-index:1000;display:flex;align-items:center;gap:6px;height:44px;padding:0 16px;
       border:1.5px solid #2B2A27;border-radius:22px;background:#F7F2E5;color:#2B2A27;font:16px var(--hand,"Architects Daughter",system-ui);
@@ -813,6 +821,8 @@
       .rn-typing:has(.rn-pane :focus) .rn-bar{display:none}
     }
   `;
+  //@end
+
   document.head.append(h("style", { id: "sheet-runner-style" }, css));
 
   // Public hook for the page (and tests).

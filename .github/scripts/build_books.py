@@ -26,7 +26,7 @@ NOTEBOOK = ROOT / "content" / "notebook"
 
 APP_BOOKS = {
     "dsa-and-python.html": [],
-    "db-sql.html": ["app-cards.css"],
+    "db-sql.html": ["app-cards.css", "app-sql.css"],
     "javascript.html": ["app-cards.css"],
 }
 STATIC_BOOKS = ["system-design.html", "devops-and-git.html", "go.html", "react-nextjs.html", "express-mongo.html", "flutter.html"]

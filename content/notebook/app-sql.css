@@ -1,0 +1,17 @@
+/* SQL Sheet: sample tables, the words used and the steps of a solution, every row one line high */
+#root main .sheet-tables{display:flex;flex-wrap:wrap;gap:0 56px;margin:0!important}
+#root main .sheet-table{min-width:0;max-width:100%;margin-bottom:var(--line)}
+#root main .sheet-tname{font:17px/var(--line) var(--hand)!important;color:var(--nb-brown)!important}
+#root main .sheet-tname>span{margin-left:10px;font-size:14px;line-height:0;color:var(--nb-muted)}
+#root main .sheet-scroll{overflow-x:auto;margin:0!important;scrollbar-width:none}
+#root main .sheet-scroll::-webkit-scrollbar{display:none}
+#root main .sheet-scroll .tbl{width:auto!important}
+#root main .sheet-scroll .tbl :is(th,td){height:var(--line);padding:0 28px 0 0!important;font:16px/var(--line) var(--hand)!important;white-space:nowrap;vertical-align:top}
+#root main .sheet-scroll .tbl :is(th,td):last-child{padding-right:8px!important}
+#root main .sheet-scroll .tbl .num{text-align:right}
+#root main .sheet-scroll .tbl .null{color:var(--nb-muted)!important}
+#root main .sheet-want .sheet-tname{color:#2E6B3F!important}
+#root main :is(.sheet-words,.sheet-steps){margin-bottom:var(--line)!important}
+#root main .sheet-words ul{list-style:none;margin:0!important;padding:0!important}
+#root main .sheet-steps{margin-top:var(--line)!important}
+#root main .sheet-steps ol{margin:0!important;padding:0 0 0 26px!important;list-style:decimal}

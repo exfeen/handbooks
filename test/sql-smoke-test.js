@@ -60,8 +60,8 @@
     check("menu button opens drawer", drawerOpen());
   }
   const folds = $$("aside nav > div > button.nav-fold");
-  check("fold button beside every chapter", folds.length === chapters().length && folds.length === 21, folds.length);
-  const fold = folds[1];
+  check("fold button beside every chapter", folds.length === chapters().length && folds.length === 22, folds.length);
+  const fold = folds[2];
   const shown = () => !!fold.parentElement.querySelector(".nav-sec");
   const before = shown();
   fold.click(); await tick();
@@ -69,11 +69,14 @@
   fold.click(); await tick();
   check("fold button hides them again", shown() === before);
   await openDrawer();
-  chapters()[1].click(); await tick();
+  chapters()[2].click(); await tick();
   check("chapter opens", /Aggregation/.test($("main").textContent.slice(0, 300)), heading());
   if (isPhone) check("drawer closes after picking a chapter", !drawerOpen());
   await openDrawer();
   chapters()[0].click(); await tick();
+  check("the SQL Sheet opens first", heading() === "SQL Sheet" && $$("main .sheet-count").length === 8, `${heading()} ${$$("main .sheet-count").length}`);
+  await openDrawer();
+  chapters()[1].click(); await tick();
   check("chapter 01 opens its own page, not the start page", heading() === "SELECT & Filtering", heading());
   const items = $$("main .row-guide > button");
   check("chapter page lists its sections", items.length === 3, items.length);
@@ -84,7 +87,9 @@
   $$("header button").find((b) => b.textContent.includes("Question Book"))?.click(); await tick();
   check("header title leads to the start page", /by the question/i.test(heading()), heading());
   await openDrawer();
-  $$("aside nav > div")[0].querySelector(".nav-sec")?.click() ?? (chapters()[0].click(), await tick(), await openDrawer(), $$("aside nav > div")[0].querySelector(".nav-sec").click());
+  const part = () => $$("aside nav > div")[1].querySelector(".nav-sec");
+  if (!part()) { chapters()[1].click(); await tick(); await openDrawer(); }
+  part().click();
   await tick();
   check("section opens", heading() === "Projection and predicates", heading());
 

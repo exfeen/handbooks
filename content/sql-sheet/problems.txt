@@ -1,0 +1,91 @@
+Email Duplicates
+Match Employees With Their Salaries
+Top Grade per Student
+Warmer Days
+Big Countries
+Combine Active and Archived Users
+Query Quality Analysis
+All-Product Buyers
+Highest Order Placing Customer
+Employees Earning More Than Their Manager
+Odd Non-Boring Movies
+Find the Most Recent Order for Each Product
+Non-Referred Customers
+Low Bonus Employees
+Visitors Without Transactions
+Unique Subjects per Teacher
+First Login Analysis
+Immediate First Orders Percentage
+Customer Orders Overview
+Employees with the Highest Salary in Each Department
+Large Classes
+Node Classification
+Average Experience by Project
+Salespersons Without RED Orders
+Top 3 Salaries per Department
+Product Selling Price Report
+High-Report Managers
+Restaurant Payment Trends
+Instant Food Delivery
+Suggested Pages
+Find Missing Subtasks for Each Task
+Football Team Scores
+Find Continuous Ranges in Logs
+Top Ratings in Feb 2020
+Most Frequent Travellers
+Most Recent Three Orders for Each Customer
+Inactive Sellers
+A & B Buyers Without C
+Inactive Customers
+Contest Participation Rate
+Most Experienced Employees in Each Project
+Available Seat Streaks
+Combine Sales Records Without Deduplication
+Track Continuous Periods of Task Failures and Successes
+Find Salaries Outside the Expected Range
+Highest Non-Repeating Number
+Profitable Customers in 2021
+Apples vs Oranges
+Most Frequently Ordered Product(s) for Each Customer
+Kid-Friendly Movies in Last Month
+Sales Analysis
+Follow-up Game Activity
+Valid Triangle Check
+User Follower Count
+Swap Consecutive Seats
+Exceeding Tweet Length
+Find the Largest Window Between User Visits
+Students Enrolled in Courses
+Merge Recent Orders from Multiple Sources
+Special Bonus Calculation
+Order Count per Customer
+Find Quiet Students in All Exams
+Latest 2020 Login
+Updated Bank Balances
+Find the First Device Logged In by Each Player
+Students Enrolled in Non-Existent Departments
+CRM Automotive Sales Analysis
+Employees With or Without Salary Records
+Employee Work Time Summary
+Find Transactions with Maximum Amount Per Day
+Incomplete Employee Records
+Frequent Actor-Director Duos
+Orphan Employees
+Filter Records Excluding a Specific Pattern
+Find Team Size for Each Employee
+Employees and Their Departments
+Find Records Excluding a Given Set of Values
+Employees With Confirmed Salary Records
+Table Join Operation
+Tennis Grand Slam Winners
+Minimum Distance Between Points
+Call Count Between Pairs
+Find All Employees Reporting to the Head of the Company
+Reshape Products Data
+Employee Salary
+Safe Investment Countries
+System Settings
+Warehouse Stock Manager
+Boolean Expression Evaluator
+Suspended Accounts
+Generate All Possible User-Category Pairs
