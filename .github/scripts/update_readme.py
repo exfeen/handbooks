@@ -86,7 +86,7 @@ CURATED_METADATA = {
         "name": "System Design",
         "category": "systems backend",
         "badge": "Distributed Architecture",
-        "description": "Large-scale distributed architectures, Horizontal scalability, Data partitioning & consistent hashing, High availability & failover, Caching tiers (Redis/Memcached), Message queues & streaming (Kafka/RabbitMQ), 15 complete end-to-end system designs, and 397 HLD and LLD interview questions (easy, medium, hard) with worked answers and tested code."
+        "description": "Large-scale distributed architectures, Horizontal scalability, Data partitioning & consistent hashing, High availability & failover, Caching tiers (Redis/Memcached), Message queues & streaming (Kafka/RabbitMQ), complete end-to-end system designs, and 397 HLD and LLD interview questions (easy, medium, hard) with worked answers and tested code."
     }
 }
 

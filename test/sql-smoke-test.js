@@ -44,7 +44,7 @@
   check("loading page replaced by the app", !$(".boot"));
   check("notebook theme loaded", !!$("#notebook-theme"));
   check("handwriting font", /Architects Daughter/.test(getComputedStyle($("main h1, main h2")).fontFamily));
-  check("ruled lines on the page", /repeating-linear-gradient/.test(getComputedStyle($("main > div")).backgroundImage));
+  check("ruled lines on the page", getComputedStyle($("main > div")).backgroundSize.includes("32px"));
   check("start page title", /by the question/i.test(heading()), heading());
   const views = $$("main button").filter((b) => ["As written", "Execution order", "EXPLAIN", "Result"].includes(b.textContent.trim()));
   check("query widget has 4 views", views.length === 4, views.length);

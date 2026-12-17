@@ -246,13 +246,15 @@ table.cmd td:first-child code{background:none;padding:0;color:inherit;font-size:
 .count b{font-weight:400}
 .bank-group{margin-bottom:var(--line)}
 .bank-group:first-child h3{margin-top:0}
-.must{margin-left:10px;font-size:15px;line-height:16px;white-space:nowrap;color:var(--number)}
+/* Small labels beside a title. line-height 0: a full one made the title's line taller than 32px,
+   and everything below slid off the ruled lines. */
+.must{font-size:15px;line-height:0;white-space:nowrap;color:var(--number)}
 .must::before{content:"\2605  "}
 .level{width:fit-content;text-transform:lowercase;color:var(--green);background:var(--highlight) 0 10px/100% 16px no-repeat}
 .level.Medium{color:var(--brown)}
 .level.Hard{color:var(--accent)}
-.gcount{margin-left:12px;font-size:15px;color:var(--ink-3)}
-.nav .gcount{margin:0;font-size:14px}
+.gcount{font-size:15px;line-height:0;white-space:nowrap;color:var(--ink-3)}
+.nav .gcount{font-size:14px;line-height:22px}
 .qa summary{display:grid;grid-template-columns:44px minmax(0,1fr) 20px;cursor:pointer;list-style:none}
 .qa summary::-webkit-details-marker{display:none}
 .qn{font-size:15px;color:var(--number)}
@@ -6065,7 +6067,7 @@ window.QA_DATA=(window.QA_DATA||[]).concat([
     if (bankReady || !host) return;
     bankReady = true;
     host.innerHTML = [...groups].map(([name, items]) =>
-      `<div class="bank-group" id="qg-${slug(name)}"><h3>${name}<span class="gcount">${items.length} questions</span></h3>` +
+      `<div class="bank-group" id="qg-${slug(name)}"><h3>${name} <span class="gcount">${items.length} questions</span></h3>` +
       items.map((it) => `<details class="qa" id="${it.id}"><summary><span class="qn">${it.id.slice(1)}</span><span class="qt">${it.q}</span><span class="qcaret"></span></summary><div class="qa-a">${it.a}</div></details>`).join("") +
       "</div>").join("");
   }

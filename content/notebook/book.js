@@ -37,7 +37,7 @@
     if (bankReady || !host) return;
     bankReady = true;
     host.innerHTML = [...groups].map(([name, items]) =>
-      `<div class="bank-group" id="qg-${slug(name)}"><h3>${name}<span class="gcount">${items.length} questions</span></h3>` +
+      `<div class="bank-group" id="qg-${slug(name)}"><h3>${name} <span class="gcount">${items.length} questions</span></h3>` +
       items.map((it) => `<details class="qa" id="${it.id}"><summary><span class="qn">${it.id.slice(1)}</span><span class="qt">${it.q}</span><span class="qcaret"></span></summary><div class="qa-a">${it.a}</div></details>`).join("") +
       "</div>").join("");
   }

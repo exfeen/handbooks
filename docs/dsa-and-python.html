@@ -74,7 +74,7 @@ body{background:var(--nb-paper)}
 #root main{background:var(--nb-paper)!important}
 #root main>div{min-height:100%;background:
     linear-gradient(var(--nb-red),var(--nb-red)) 0 0/1px 100% no-repeat,
-    repeating-linear-gradient(to bottom,transparent 0 var(--rule-y),var(--nb-rule) var(--rule-y) calc(var(--rule-y) + 1px),transparent calc(var(--rule-y) + 1px) var(--line))
+    linear-gradient(to bottom,transparent 0 var(--rule-y),var(--nb-rule) var(--rule-y) calc(var(--rule-y) + 1px),transparent calc(var(--rule-y) + 1px) var(--line)) 0 0/100% var(--line) repeat
     !important}
 #root main>div{padding:var(--line) 36px calc(var(--line)*3)!important}
 
@@ -86,8 +86,10 @@ body{background:var(--nb-paper)}
   row-gap:0!important}
 #root main :where(*:not(pre,pre *,.slab,.slab *,code,.mark)){background-color:transparent!important}
 #root main :where(p,li,td,th,figcaption,.p-body,.qa-body,h1,h2,h3,h4) :where(code,strong,em,b,i,a,mark,.mark){line-height:0!important}
-#root main :where(span:not(pre *)){vertical-align:top}
+#root main :where(p,li,td,th,h1,h2,h3,h4,span,div,button)>code{line-height:0!important}   /* code words must not stretch their line */
+#root main :where(span:not(pre *),button){vertical-align:top}
 #root main .grid{row-gap:var(--line)!important}
+#root main .grid>*{min-width:0}   /* wide code scrolls inside its box instead of widening the column */
 #root main :is(.indent-guide,.row-guide,.frame-guide){padding-left:0!important}
 #root main :is(.indent-guide,.row-guide,.frame-guide)::before{display:none}
 #root main strong{color:var(--nb-ink)}
@@ -125,6 +127,7 @@ body{background:var(--nb-paper)}
 #root main .slab-out{padding:0 18px!important;font-size:14px!important;line-height:var(--line)!important;border:0!important;color:#D2DAE1!important;
   background:#161A1E repeating-linear-gradient(to right,#3B4550 0 5px,transparent 5px 9px) 0 0/100% 1px no-repeat!important}
 #root main .slab-out *{line-height:var(--line)!important}
+#root main .slab-out[style*="min-height"]{min-height:calc(var(--line)*3)!important}
 #root main .slab-out>span.select-none{color:#8D99A3!important}
 #root main .tok-com{color:#9AA8B4!important}
 #root main .slab>button[aria-label="Copy code"]{opacity:1!important;top:0!important;right:12px!important;height:var(--line);padding:0!important;
@@ -135,6 +138,8 @@ body{background:var(--nb-paper)}
 #root main :is(.drill button.mono,div.border>div>button.mono,.px-3.flex>button):not([aria-label="Copy code"]){color:var(--nb-link)!important;padding:0!important;font-size:17px!important}
 #root main :is(.flex.gap-2,.flex.gap-1\.5,.flex.gap-1,.flex.flex-wrap.items-center){column-gap:28px!important}
 #root main .flex.items-center.gap-1{column-gap:4px!important}
+#root main .flex.items-center.gap-1\.5{align-items:flex-start;column-gap:20px!important}   /* centred, a row with one wrapped label lands between the lines */
+#root main .flex.items-center.gap-1\.5>button{white-space:nowrap}
 #root main :is(.appr-tab,button[data-on]){padding:0!important;color:var(--nb-muted)!important;font-size:17px!important}
 #root main :is(.appr-tab,button)[data-on=true]{color:var(--nb-ink)!important;background:var(--scribble) 0 7px/100% 22px no-repeat!important}
 #root main button.block.w-full.px-3{padding-left:0!important;padding-right:0!important}
@@ -173,7 +178,7 @@ body{background:var(--nb-paper)}
   #root main{background:var(--nb-paper)!important}
 #root main>div{min-height:100%;background:
       linear-gradient(var(--nb-red),var(--nb-red)) var(--margin) 0/1px 100% no-repeat,
-      repeating-linear-gradient(to bottom,transparent 0 var(--rule-y),var(--nb-rule) var(--rule-y) calc(var(--rule-y) + 1px),transparent calc(var(--rule-y) + 1px) var(--line))
+      linear-gradient(to bottom,transparent 0 var(--rule-y),var(--nb-rule) var(--rule-y) calc(var(--rule-y) + 1px),transparent calc(var(--rule-y) + 1px) var(--line)) 0 0/100% var(--line) repeat
       !important}
   #root main>div{padding:var(--line) 16px calc(var(--line)*3) calc(var(--margin) + 16px)!important}
   #root:has(header input:not(:placeholder-shown)) main>div{padding-top:calc(var(--line)*2)!important}
@@ -227,7 +232,7 @@ body{background:var(--nb-paper)}
 /* ---------- colour ----------
    Chapters: orange numbers, the open one highlighted. Topics: blue on the orange stroke.
    Tips: the colour says what kind it is. Tables: blue column names, brown row names. */
-#root main .grid :is(.indent-guide,.row-guide,.frame-guide)>button:first-child{display:flex!important;align-items:baseline;max-width:100%}
+#root main .grid :is(.indent-guide,.row-guide,.frame-guide)>button:first-child{display:flex!important;align-items:flex-start;max-width:100%}
 #root main .grid :is(.indent-guide,.row-guide,.frame-guide)>button:first-child>span:last-child{min-width:0;
   color:var(--nb-ink)!important;font-size:18.5px!important;background:var(--u-title) 0 0/100% var(--line) repeat-y!important}
 #root main .grid :is(.indent-guide,.row-guide,.frame-guide)>button:first-child>span:first-child{color:var(--nb-number)!important}

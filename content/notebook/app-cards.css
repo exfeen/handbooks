@@ -17,3 +17,8 @@
 /* copy button on SQL code: always shown, so it works on phones too */
 #root main .slab>button[aria-label="Copy SQL"]{opacity:1!important;top:0!important;right:12px!important;height:var(--line);padding:0!important;
   background:none!important;color:#8D99A3!important;font:14px/var(--line) var(--hand)!important}
+/* JavaScript start page on phones: three queues side by side, with room for their names */
+@media (max-width:767px){
+  #root main .flex.gap-2:has(>.flex-1>.border-dashed){column-gap:12px!important}
+  #root main .flex.gap-2>.flex-1:has(>.border-dashed)>.mono:first-child{font-size:13px!important}
+}

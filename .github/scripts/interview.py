@@ -141,7 +141,7 @@ def render():
                 items.append(f'<details class="qa" id="{qid}"><summary><span class="qn">{n}</span><span class="qt">{inline(q["q"])} {star}</span>'
                              f'<span class="qcaret"></span></summary><div class="qa-a">{answer}</div></details>')
             name = html.escape(topic, quote=False)
-            groups.append(f'<div class="bank-group"><h3 id="{cid}-{slug(topic)}" data-nav="{html.escape(topic)}">{name}<span class="gcount">{len(items)} questions</span></h3>\n'
+            groups.append(f'<div class="bank-group"><h3 id="{cid}-{slug(topic)}" data-nav="{html.escape(topic)}">{name} <span class="gcount">{len(items)} questions</span></h3>\n'
                           + "\n".join(items) + "</div>")
         total += n
         title = html.escape(c["title"])
