@@ -340,12 +340,30 @@ svg {
   opacity: 1;
 }
 
-/* One row, whatever the width: on a narrow screen it scrolls sideways (no scrollbar drawn). */
+/* The filters sit in a pencil-drawn box, one ruled line tall. The box reaches a little above and
+   below its line, so the writing inside stays on the rule. */
+.filter-box {
+  position: relative;
+  width: fit-content;   /* only as wide as the filters; on a narrow screen, the page's width, and the row scrolls */
+  max-width: 100%;
+  margin-top: var(--line);
+}
+
+.filter-box::before {
+  content: "";
+  position: absolute;
+  inset: -3px 0 -4px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 40' preserveAspectRatio='none'%3E%3Cpath d='M3 4.5 C 110 2.5, 270 5.5, 397 3.5 C 398.5 14, 396.5 26, 397.5 36.5 C 280 38, 130 35.5, 2.5 37 C 1.5 26, 3.5 15, 3 4.5 Z' fill='none' stroke='%232B2A27' stroke-opacity='.8' stroke-width='1.6' stroke-linejoin='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat;
+  pointer-events: none;
+}
+
+/* One row, whatever the width: on a narrow screen it scrolls sideways inside the box (no scrollbar drawn). */
 .category-filters {
   display: flex;
   flex-wrap: nowrap;
   column-gap: 28px;
-  margin-top: var(--line);
+  margin: 0 3px;
+  padding: 0 13px;
   overflow-x: auto;
   overflow-y: hidden;
   overscroll-behavior-x: contain;

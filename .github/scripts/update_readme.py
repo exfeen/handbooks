@@ -11,6 +11,7 @@ import os
 import re
 import html
 import glob
+import hashlib
 
 REPO_OWNER = "exfeen"
 REPO_NAME = "handbooks"
@@ -310,7 +311,7 @@ def generate_index_html(handbooks):
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Architects+Daughter&display=swap" />
-  <link rel="stylesheet" href="styles/main.css?v=11" />
+  <link rel="stylesheet" href="styles/main.css?v={css_version()}" />
 </head>
 <body>
   <!-- Header: title in the top margin of the page -->
@@ -344,10 +345,12 @@ def generate_index_html(handbooks):
         <input type="text" id="searchInput" class="search-input" placeholder="Search by topic or keyword" aria-label="Search handbooks" autocomplete="off" spellcheck="false" />
       </div>
 
+      <div class="filter-box">
       <nav class="category-filters" aria-label="Filter handbooks by category">
         <button class="filter-btn active" data-filter="all">All <span class="filter-count">{total_count}</span></button>
 {filter_buttons}
       </nav>
+      </div>
 
       <div class="toolbar-status">
         <span id="statusCounter" class="status-counter">Showing {total_count} of {total_count} handbooks</span>
@@ -475,6 +478,12 @@ def generate_index_html(handbooks):
     with open(INDEX_FILE, "w", encoding="utf-8") as f:
         f.write(html_content)
     print("✓ Generated production index.html portal successfully.")
+
+
+def css_version():
+    """A short fingerprint of styles/main.css: browsers fetch the file again whenever it changes."""
+    with open("styles/main.css", "rb") as f:
+        return hashlib.sha256(f.read()).hexdigest()[:10]
 
 
 def bundle_styles():
