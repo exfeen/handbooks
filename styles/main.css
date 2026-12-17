@@ -68,6 +68,7 @@
   --color-filter-backend: #2E6B3F;    /* 5.7:1 */
   --color-filter-frontend: #1F4E8C;   /* 7.4:1 */
   --color-filter-languages: #8A2D5C;  /* 7.2:1 */
+  --color-filter-aptitude: #0F6670;   /* 5.9:1 */
 }
 
 
@@ -427,6 +428,7 @@ svg {
 :is(.filter-btn, .card-badge)[data-filter="backend"]   { --filter-ink: var(--color-filter-backend); }
 :is(.filter-btn, .card-badge)[data-filter="frontend"]  { --filter-ink: var(--color-filter-frontend); }
 :is(.filter-btn, .card-badge)[data-filter="languages"] { --filter-ink: var(--color-filter-languages); }
+:is(.filter-btn, .card-badge)[data-filter="aptitude"]  { --filter-ink: var(--color-filter-aptitude); }
 
 .filter-btn.active::after {
   content: "";

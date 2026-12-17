@@ -23,6 +23,7 @@ INDEX_FILE = "index.html"
 # Order of the books on the landing page and in the README. Books not listed come last, by file name.
 BOOK_ORDER = [
     "dsa-and-python.html",
+    "aptitude.html",
     "db-sql.html",
     "system-design.html",
     "devops-and-git.html",
@@ -39,10 +40,16 @@ CATEGORIES = {
     "backend": "Backend & Databases",
     "frontend": "Frontend & Mobile",
     "languages": "Languages & DSA",
+    "aptitude": "Aptitude & Reasoning",
 }
 
 # Curated metadata highlights and categories
 CURATED_METADATA = {
+    "aptitude.html": {
+        "name": "Aptitude Handbook",
+        "category": "aptitude",
+        "description": "Quantitative, logical and verbal aptitude for placement tests, every topic explained from the first idea, with simulations you can move to see why each rule works, practice questions that check your answer and open the solution one step at a time, and timed mock tests. Speed and distance, time and work, percentages, profit and loss, interest, ratios, averages, permutations, probability, geometry, mensuration, clocks, calendars, blood relations, coding, puzzles, seating, syllogisms, series, and grammar and vocabulary."
+    },
     "db-sql.html": {
         "name": "SQL & Systems Handbook",
         "category": "backend",

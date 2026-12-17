@@ -12,6 +12,7 @@ Each handbook is an independent, rich HTML guide packed with detailed diagrams, 
 | Handbook | Description | 🌐 Read Live (GitHub Pages) | 📄 Source |
 | :--- | :--- | :--- | :--- |
 | **DSA & Python Handbook** | Beginner DSA sheet with an in-browser Python practice runner that measures the time and space complexity of your code, pattern printing, maths, arrays, hashing, sorting, binary search, strings, recursion and backtracking, bit manipulation, greedy, sliding window, stacks and queues, trees and BSTs, heaps, graphs, dynamic programming, tries, advanced string algorithms, the sieve of Eratosthenes, Python 3 data structures & algorithms, CPython internals, Bytecode execution, Memory & GIL, Generators & Iterators, Decorators, Concurrency (asyncio, threading, multiprocessing), and Contest-level drills. | [**Open Handbook ↗**](https://exfeen.github.io/handbooks/docs/dsa-and-python.html) | [`docs/dsa-and-python.html`](docs/dsa-and-python.html) |
+| **Aptitude Handbook** | Quantitative, logical and verbal aptitude for placement tests, every topic explained from the first idea, with simulations you can move to see why each rule works, practice questions that check your answer and open the solution one step at a time, and timed mock tests. Speed and distance, time and work, percentages, profit and loss, interest, ratios, averages, permutations, probability, geometry, mensuration, clocks, calendars, blood relations, coding, puzzles, seating, syllogisms, series, and grammar and vocabulary. | [**Open Handbook ↗**](https://exfeen.github.io/handbooks/docs/aptitude.html) | [`docs/aptitude.html`](docs/aptitude.html) |
 | **SQL & Systems Handbook** | 1000+ problems with solutions, 91 of them to practise in a Run SQL editor inside the page, with every term explained. Covers SELECT, Joins, Aggregation, Subqueries & CTEs, Window functions, DDL/DML, Transactions & Locking, Indexing & Query Plans, Database internals, Replication, Sharding, Caching, and Datastore tradeoffs. | [**Open Handbook ↗**](https://exfeen.github.io/handbooks/docs/db-sql.html) | [`docs/db-sql.html`](docs/db-sql.html) |
 | **System Design Handbook** | Large-scale distributed architectures, Horizontal scalability, Data partitioning & consistent hashing, High availability & failover, Caching tiers (Redis/Memcached), Message queues & streaming (Kafka/RabbitMQ), complete end-to-end system designs, and 397 HLD and LLD interview questions (easy, medium, hard) with worked answers and tested code. | [**Open Handbook ↗**](https://exfeen.github.io/handbooks/docs/system-design.html) | [`docs/system-design.html`](docs/system-design.html) |
 | **DevOps & Git** | Git object database internals, Linux systems & networking, Containers & Docker, Kubernetes orchestration, CI/CD pipelines, Infrastructure as Code, Observability, Incident response, and Production safety. | [**Open Handbook ↗**](https://exfeen.github.io/handbooks/docs/devops-and-git.html) | [`docs/devops-and-git.html`](docs/devops-and-git.html) |
@@ -64,6 +65,7 @@ Then navigate to `http://localhost:8080` in your browser.
 handbooks/
 ├── .github/
 │   ├── scripts/
+│   │   └── aptitude.py
 │   │   └── build_books.py
 │   │   └── build_python_sheet.py
 │   │   └── build_sql_sheet.mjs
@@ -75,6 +77,7 @@ handbooks/
 │   └── workflows/
 │       └── deploy.yml
 ├── docs/
+│   ├── aptitude.html
 │   ├── db-sql.html
 │   ├── devops-and-git.html
 │   ├── dsa-and-python.html

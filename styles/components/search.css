@@ -129,6 +129,7 @@
 :is(.filter-btn, .card-badge)[data-filter="backend"]   { --filter-ink: var(--color-filter-backend); }
 :is(.filter-btn, .card-badge)[data-filter="frontend"]  { --filter-ink: var(--color-filter-frontend); }
 :is(.filter-btn, .card-badge)[data-filter="languages"] { --filter-ink: var(--color-filter-languages); }
+:is(.filter-btn, .card-badge)[data-filter="aptitude"]  { --filter-ink: var(--color-filter-aptitude); }
 
 .filter-btn.active::after {
   content: "";

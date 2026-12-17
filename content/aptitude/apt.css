@@ -1,0 +1,136 @@
+/* Aptitude Handbook: simulations, practice questions and mock tests, on top of the notebook theme
+   (content/notebook/book.css). Every row is one 32px ruled line, so nothing slides off the rules. */
+.sim,.aq,.mock-list{margin-bottom:var(--line)}
+:is(.sim,.aq,.mock) :is(p,ol,ul){margin-bottom:0}
+/* log₂ and x² style marks must not make their line taller than 32px */
+.ch :is(sub,sup){line-height:0}
+
+/* ---------- a simulation: a pencilled box with its controls, its drawing and the working ---------- */
+.sim{position:relative;padding:0 16px;max-width:var(--col)}
+.sim::before{content:"";position:absolute;inset:-5px 0 -3px;pointer-events:none;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath d='M1.2 1.6C30 .8 70 1.9 98.7 1.1M98.6 1.4C99.2 30 98.4 70 98.9 98.6M98.8 98.5C70 99.2 30 98.3 1.3 98.9M1.4 98.7C.8 70 1.7 30 1 1.3' fill='none' stroke='%235E5A51' stroke-width='1.3' stroke-linecap='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E") 0 0/100% 100% no-repeat}
+.sim-wait{color:var(--ink-3)}
+.sim-head{display:flex;align-items:flex-start;justify-content:space-between;gap:0 16px}
+.sim-title{min-width:0;color:var(--accent)}
+.sim-title::before{content:"try it: ";color:var(--ink-3)}
+.sim-acts{display:flex;flex:none;gap:20px}
+.sim-acts button,.aq-acts button,.mock-go,.mock-end{color:var(--link);text-transform:lowercase}
+.sim-play{width:fit-content;background:var(--highlight) 0 10px/100% 16px no-repeat}
+.sim-ctl{display:flex;flex-wrap:wrap;gap:0 28px}
+.sim-c{display:flex;flex-wrap:wrap;align-items:center;gap:0 10px;min-height:var(--line);min-width:0}
+.sim-l{flex:none;color:var(--ink-3);font-size:15px}
+.sim-v{min-width:56px;color:var(--topic);white-space:nowrap}
+.sim-pick{display:flex;flex-wrap:wrap;gap:0 14px;min-width:0}
+.sim-p{color:var(--ink-3);white-space:nowrap}
+.sim-p[aria-pressed=true]{color:var(--ink);background:var(--scribble) 0 0/100% var(--line) no-repeat}
+.sim input[type=range]{-webkit-appearance:none;appearance:none;width:140px;height:var(--line);margin:0;background:none;cursor:pointer}
+.sim input[type=range]::-webkit-slider-runnable-track{height:2px;background:var(--ink-3);border-radius:2px}
+.sim input[type=range]::-moz-range-track{height:2px;background:var(--ink-3);border-radius:2px}
+.sim input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;margin-top:-8px;border:1.5px solid var(--ink);border-radius:50%;background:#FFE27A}
+.sim input[type=range]::-moz-range-thumb{width:16px;height:16px;border:1.5px solid var(--ink);border-radius:50%;background:#FFE27A}
+.sim input[type=range]:focus-visible::-webkit-slider-thumb{box-shadow:0 0 0 3px rgba(36,70,138,.3)}
+.sim-pic{position:relative;overflow:hidden}
+.sim-pic svg{display:block}
+.sim-html{overflow:hidden;padding-right:8px}   /* only the blank margin after a line's last tile can reach past the edge */
+.sim-work p{color:var(--ink-2)}
+.sim-work b{font-weight:400}
+.sim-err{color:var(--accent)}
+
+/* the drawing's pencils */
+.sim svg{font-family:var(--hand);font-size:15px;overflow:visible}
+.sim svg path{fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.sim svg .dash{stroke-dasharray:5 4}
+.s-ink{stroke:var(--ink)}.s-red{stroke:var(--accent)}.s-blue{stroke:var(--topic)}.s-green{stroke:var(--green)}
+.s-brown{stroke:var(--brown)}.s-orange{stroke:var(--pencil)}.s-grey{stroke:#9A958A}
+.sim svg .thick,.sim svg .thick path{stroke-width:3}
+.f-ink{fill:var(--ink)}.f-yellow{fill:rgba(255,214,64,.55)}.f-blue{fill:rgba(31,78,140,.16)}.f-green{fill:rgba(46,107,63,.18)}
+.f-red{fill:rgba(178,58,38,.16)}.f-paper{fill:var(--paper)}.f-grey{fill:rgba(43,42,39,.08)}.f-orange{fill:rgba(224,102,47,.25)}
+.sim svg path.f-yellow,.sim svg path.f-blue,.sim svg path.f-green,.sim svg path.f-red,.sim svg path.f-grey,.sim svg path.f-orange,.sim svg path.f-paper{stroke:none}
+.sim svg path.f-yellow{fill:rgba(255,214,64,.55)}.sim svg path.f-blue{fill:rgba(31,78,140,.16)}.sim svg path.f-green{fill:rgba(46,107,63,.18)}
+.sim svg path.f-red{fill:rgba(178,58,38,.16)}.sim svg path.f-grey{fill:rgba(43,42,39,.08)}.sim svg path.f-orange{fill:rgba(224,102,47,.25)}.sim svg path.f-paper{fill:var(--paper)}
+.sim svg text{fill:var(--ink)}
+.sim svg .t-red{fill:var(--accent)}.sim svg .t-blue{fill:var(--topic)}.sim svg .t-green{fill:var(--green)}.sim svg .t-brown{fill:var(--brown)}
+.sim svg .t-orange{fill:var(--pencil)}.sim svg .t-grey{fill:var(--ink-3)}.sim svg .t-small{font-size:13px}.sim svg .t-big{font-size:20px}
+.sim svg .hit{cursor:pointer}
+.sim svg .hit:hover path,.sim svg .hit:focus path{stroke-width:2.4}
+.sim svg .hit:focus{outline:none}
+/* HTML drawings: tiles and cards that sit on the lines */
+/* inline, so a long tile wraps onto the next ruled line and each line gets its own pencilled box */
+.sim-html .tile{display:inline;margin-right:12px;padding:3px 8px;color:var(--ink);cursor:pointer;-webkit-box-decoration-break:clone;box-decoration-break:clone;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 32' preserveAspectRatio='none'%3E%3Cpath d='M2 5C30 4 70 6 98 4.5L98.5 27C70 28 30 26.5 1.5 27.5Z' fill='none' stroke='%235E5A51' stroke-width='1.2' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E") 0 0/100% 100% no-repeat}
+.sim-html .tile.on{color:var(--green);background-color:rgba(46,107,63,.12)}
+.sim-html .tile.bad{color:var(--accent);background-color:rgba(178,58,38,.1)}
+.sim-html .tile.used{color:var(--ink-3);text-decoration:line-through;cursor:default}
+.sim-html .slot{color:var(--ink-3)}
+.sim-html p{min-height:var(--line)}
+
+/* ---------- a practice question ---------- */
+.aq{max-width:var(--col)}
+.aq-q{display:block;width:auto;background:none;color:var(--ink)}
+.aq-q>.aq-n{display:inline-block;vertical-align:top;min-width:36px;font-size:15px;color:var(--number)}
+.aq.done .aq-n::after{content:" \2713";color:var(--green)}
+.aq-lv{margin-left:10px;font-size:14px;line-height:0;white-space:nowrap;color:var(--green)}
+.aq-lv.medium{color:var(--brown)}
+.aq-lv.hard{color:var(--accent)}
+.aq-q .aq-lv::before{content:"\00b7  "}
+.aq-opts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0 24px;padding-left:36px;counter-reset:o}
+.aq-opts.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+.aq-opts.one{grid-template-columns:minmax(0,1fr)}
+.aq-opts>li{padding:0;counter-increment:o}
+.aq-opts>li::before{content:none}
+.aq-opt{display:block;width:100%;text-align:left;color:var(--ink-2)}
+.aq-opt::before{content:"(" counter(o, lower-alpha) ")  ";color:var(--pencil)}
+.aq-opt:hover{color:var(--ink)}
+.aq-opt.wrong{color:var(--accent);text-decoration:line-through;text-decoration-thickness:1px}
+.aq-opt.wrong::after{content:"  \2717"}
+.aq-opt.right{color:var(--green);width:fit-content;background:var(--u-problem) 0 0/100% var(--line) repeat-y}
+.aq-opt.right::after{content:"  \2713"}
+.aq-opt.picked{color:var(--ink);background:var(--highlight) 0 10px/100% 16px no-repeat;width:fit-content}
+.aq-opt[aria-disabled=true]{cursor:default}
+.aq-said{padding-left:36px;color:var(--ink-3)}
+.aq-said:empty{display:none}
+.aq-acts{display:flex;flex-wrap:wrap;gap:0 24px;padding-left:36px}
+.aq-sol{padding-left:36px}
+.aq-steps>li::before{color:var(--green)}
+.aq-sol>:not(.aq-steps){margin-top:0}
+/* the closing notes wait until every step is open */
+.aq-sol:not(.whole)>:not(.aq-steps){display:none}
+.aq-sol .note,.aq-sol .tablewrap,.aq-sol .code{margin:0}
+.aq-why,.aq-trap,.aq-shortcut{color:var(--ink-2)}
+.aq-why>span{color:var(--green)}.aq-trap>span{color:var(--accent)}.aq-shortcut>span{color:var(--topic)}
+.aq-sim:not(:empty){padding-top:var(--line)}
+.aq-sim .sim{margin-bottom:0}
+.apt-count{color:var(--ink-3)}
+
+/* the start page: what each part holds */
+.apt-parts{margin-bottom:var(--line)}
+
+/* ---------- mock tests ---------- */
+.mock-list>li{padding-left:26px}
+#mocks .ch-num::before{content:none}
+.mock-bar{position:sticky;top:var(--margin);z-index:5;display:flex;flex-wrap:wrap;gap:0 24px;background:var(--paper);
+  box-shadow:0 1px 0 var(--rule)}
+.mock-name{color:var(--accent)}
+.mock-time{color:var(--topic)}
+.mock-left{color:var(--ink-3)}
+.mock-end{margin-left:auto}
+.mock-qs{padding-top:var(--line)}
+.mock .aq-sol{margin-top:0}
+.mock-from{display:block}
+.mock-score{color:var(--green)}
+.mock-score:empty{display:none}
+
+@media (max-width:767px){
+  .sim{padding:0 10px}
+  .sim-head{flex-wrap:wrap}
+  .sim-title{flex:1 0 100%}
+  .sim input[type=range]{width:120px}
+  .aq-opts,.aq-said,.aq-acts,.aq-sol{padding-left:0}
+  .aq-opts.four{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .aq-opts.two{grid-template-columns:minmax(0,1fr)}
+  .aq-q>.aq-n{min-width:30px}
+}
+@media print{
+  .sim,.aq-acts,.aq-said,.mock-list,.mock{display:none!important}
+  .aq-sol{display:block!important}
+}
