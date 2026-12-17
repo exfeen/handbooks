@@ -6,8 +6,8 @@
 //   3. paste this whole file into the browser console
 //
 // Covers the start page and the six parts, navigation (sidebar, previous/next), search, code copy, puzzles,
-// practice problems, the DSA Sheet and its done ticks, the practice runner, sidebar fold buttons, the start-page
-// pipeline widget, the phone drawer and layout. Prints one PASS/FAIL line per check.
+// practice problems, the DSA Sheet and its done ticks, the practice runner, sidebar fold buttons, the phone drawer
+// and layout. Prints one PASS/FAIL line per check.
 
 (async () => {
   await document.fonts.ready;
@@ -44,9 +44,10 @@
 
   // --- opens on the start page, which lists the six parts; the header title leads back to it
   check("app rendered", main && aside && search && toggle);
-  check("opens on the start page", /^From how code runs/.test(heading()), heading());
-  const tiles = $$("main .indent-guide > div.serif").map((d) => d.textContent.trim());
-  check("start page lists the six parts", JSON.stringify(tiles) === JSON.stringify(PARTS), tiles.join(" | "));
+  const onStart = () => !!$("main h4.home-part");
+  check("opens on the start page", onStart(), heading());
+  check("start page: a short description, the counts, then the contents", /^Programming fundamentals in five languages/.test($("main p")?.textContent || "")
+    && /\d+ chapters/.test(main.textContent) && !$("main h1") && !$("main div.serif") && !/Start where most explanations skip/.test(main.textContent));
   check("start page contents grouped by part", JSON.stringify($$("main h4.home-part").map((h) => h.textContent)) === JSON.stringify(PARTS));
   check("no chapter marked current on the start page", !chapters().some((b) => b.querySelector('span[style*="600"]')));
   const startNext = $$("main button").find((b) => /^next/i.test(b.textContent.trim()));
@@ -55,13 +56,7 @@
   check("header title button present", !!brand);
   chapter("Data Types")?.click(); await tick();
   brand?.click(); await tick();
-  check("header title leads to the start page", /^From how code runs/.test(heading()), heading());
-  const stages = $$("main button").filter((b) => ["Source", "Tokens", "AST", "Bytecode", "PVM"].includes(b.textContent.trim()));
-  check("pipeline has 5 stages", stages.length === 5, stages.length);
-  if (stages.length === 5) {
-    stages[2].click(); await tick();
-    check("pipeline stage switches", stages[2].dataset.on === "true" || stages[2].getAttribute("data-on") === "true");
-  }
+  check("header title leads to the start page", onStart(), heading());
 
   // --- sidebar navigation (open the drawer on phones first)
   if (isPhone) {

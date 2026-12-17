@@ -118,14 +118,17 @@ PATCHES = [
      "(0,b.jsxs)(`div`,{className:`mb-4 indent-guide`,children:["),
     ("children:e.title},e.id))})]},e.id))})]}):(0,b.jsxs)(`div`,{className:`prose-col`",
      "children:e.title},e.id))})]},e.id)]},e.id))})]}):(0,b.jsxs)(`div`,{className:`prose-col`"),
-    # Start page: the parts, from the data, instead of a fixed list.
-    (re.compile(r"\[\{n:`DSA Sheet`,c:`00`.*?\}\]\.map\(e=>", re.S),
-     "d.filter(e=>e.part).map(e=>({n:e.part,c:e.partRange,d:e.partBlurb})).map(e=>"),
-    ("`Python, from the tokenizer`", "`From how code runs`"),
-    (re.compile(r"`Twenty-one chapters:[^`]*`"),
-     "`Six parts in order: the programming ideas every language shares, a DSA sheet that builds problem solving "
-     "one topic at a time, Python from how it runs to every basic, the language in depth, competitive programming, "
-     "and practice problems taken from brute force to the best solution.`"),
+    # The start page is a short description, the counts, then the contents: no big title,
+    # pipeline widget or list of parts (the contents shows the parts).
+    (re.compile(r"\(0,b\.jsxs\)\(`h1`,\{className:`serif text-\[34px\][^`]*`,children:\[[^\]]*\]\}\),"), ""),
+    (re.compile(r"\(0,b\.jsx\)\(`p`,\{className:`text-\[16\.5px\] leading-\[1\.6\] text-\[#33404a\] max-w-\[62ch\] mb-6`,children:`[^`]*`\}\),"), ""),
+    ("(0,b.jsxs)(`div`,{className:`flex flex-wrap gap-x-6 gap-y-1.5 mono text-[11.5px]",
+     "(0,b.jsx)(`p`,{className:`text-[16.5px] leading-[1.6] text-[#33404a] max-w-[62ch] mb-6 home-desc`,children:`Programming fundamentals in "
+     "five languages, a step-by-step DSA sheet, then Python from how it runs to competitive programming and practice problems.`}),"
+     "(0,b.jsxs)(`div`,{className:`flex flex-wrap gap-x-6 gap-y-1.5 mono text-[11.5px]"),
+    (re.compile(r"\(0,b\.jsx\)\(`div`,\{className:`mb-9 grid sm:grid-cols-2 gap-x-7 gap-y-4`,children:.*?\},e\.n\)\)\}\),", re.S), ""),
+    (re.compile(r"\(0,b\.jsxs\)\(`div`,\{className:`mb-9`,children:\[\(0,b\.jsx\)\(`h3`,\{className:`[^`]*`,"
+                r"children:`Start where most explanations skip`\}\),\(0,b\.jsx\)\(oe,\{\}\)\]\}\),"), ""),
 
     # Captions under code boxes may hold `code` and **bold**, like the rest of the text.
     ("text-[12.5px] text-[var(--slate)] mt-1.5 pl-0.5`,children:n})",
@@ -149,6 +152,12 @@ PATCHES = [
 
 def patch(html):
     for old, new in PATCHES:
+        if new == "":
+            # A removal: gone already after the first build.
+            if len(old.findall(html)) > 1:
+                sys.exit(f"app patch matches more than once: {old.pattern!r}")
+            html = old.sub("", html, count=1)
+            continue
         if new in html:
             continue
         if isinstance(old, re.Pattern):
@@ -536,8 +545,6 @@ def assemble(book, chapters, sheet_sections):
         if not mine:
             continue
         mine[0]["part"] = part["title"]
-        mine[0]["partBlurb"] = part["blurb"]
-        mine[0]["partRange"] = mine[0]["num"] if len(mine) == 1 else f"{mine[0]['num']} to {mine[-1]['num']}"
         out += mine
     for ch in out:
         for sec in ch["sections"]:
