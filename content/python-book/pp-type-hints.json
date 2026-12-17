@@ -1,0 +1,472 @@
+{
+ "id": "pp-type-hints",
+ "title": "Type Hints",
+ "kicker": "Annotations, generics, protocols and checking with mypy",
+ "sections": [
+  {
+   "id": "hints-basics",
+   "title": "Annotating variables and functions",
+   "blurb": "The syntax, what Python does with hints, and why they are worth adding.",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "A type hint, also called an annotation, is a note in the code that says what type a variable, a parameter or a return value should have: `def area(w: float, h: float) -> float`. Python is still dynamically typed, as the Programming fundamentals part explains. The hints don't change how the program runs. They are read by your editor and by type checkers such as mypy, which find mistakes before you run anything."
+    },
+    {
+     "t": "h",
+     "x": "The syntax"
+    },
+    {
+     "t": "code",
+     "x": "count: int = 0\nname: str = \"Ada\"\nprices: list[float] = [9.99, 4.5]\ntotal: float            # declared, but no value yet\n\ndef greet(name: str, times: int = 1) -> str:\n    return \" \".join([\"Hi \" + name] * times)\n\nprint(greet(\"Ada\", 2))",
+     "out": "Hi Ada Hi Ada"
+    },
+    {
+     "t": "ul",
+     "x": [
+      "For a variable or a parameter: the name, a colon, then the type: `count: int`.",
+      "A default value goes after the type: `times: int = 1`. With a hint, put spaces around `=`; without one, PEP 8 says `times=1`.",
+      "The return type goes after `->`, before the colon that ends the `def` line.",
+      "`total: float` on its own only records the hint. It does not create the variable, so reading `total` still raises `NameError`."
+     ]
+    },
+    {
+     "t": "h",
+     "x": "Hints are not checked when the program runs"
+    },
+    {
+     "t": "guess",
+     "code": "def double(n: int) -> int:\n    return n * 2\n\nprint(double(4))\nprint(double(\"ab\"))\nprint(double([1]))",
+     "out": "8\nabab\n[1, 1]",
+     "why": "Python ignores hints when it runs code. `\"ab\" * 2` and `[1] * 2` are valid, so both calls work, even though they break the promise in the hint. A type checker would flag both calls before the program ran."
+    },
+    {
+     "t": "note",
+     "k": "why",
+     "x": "Checking every call while the program runs would slow Python down and would break duck typing, where any object with the right methods is accepted. So hints were added (in Python 3.5) as optional notes for tools. Libraries such as pydantic and FastAPI read hints and do check values at run time, but that is their choice, not Python's."
+    },
+    {
+     "t": "h",
+     "x": "Where hints are stored"
+    },
+    {
+     "t": "code",
+     "x": "def area(w: float, h: float = 1.0) -> float:\n    return w * h\n\nprint(area.__annotations__)\n\nclass Point:\n    x: int\n    y: int = 0\n\nprint(Point.__annotations__)",
+     "out": "{'w': <class 'float'>, 'h': <class 'float'>, 'return': <class 'float'>}\n{'x': <class 'int'>, 'y': <class 'int'>}"
+    },
+    {
+     "t": "p",
+     "x": "Python keeps the hints in a dict called `__annotations__` on the function or class, with the return type under the key `'return'`. Tools read this dict. `dataclasses` uses the class hints to decide which fields to put in `__init__` (see dataclasses and modern value types). To read hints in your own code, `typing.get_type_hints(obj)` is the safer call, because it also resolves hints written as strings."
+    },
+    {
+     "t": "h",
+     "x": "The basic types"
+    },
+    {
+     "t": "table",
+     "head": [
+      "Hint",
+      "Means",
+      "Example value"
+     ],
+     "rows": [
+      [
+       "`int`",
+       "a whole number",
+       "`42`"
+      ],
+      [
+       "`float`",
+       "a decimal number; an `int` is accepted too",
+       "`3.5` or `3`"
+      ],
+      [
+       "`str`",
+       "text",
+       "`\"hi\"`"
+      ],
+      [
+       "`bool`",
+       "`True` or `False`",
+       "`True`"
+      ],
+      [
+       "`bytes`",
+       "raw bytes",
+       "`b\"\\x00\"`"
+      ],
+      [
+       "`None`",
+       "the value `None`; as a return type, \"returns nothing\"",
+       "`None`"
+      ],
+      [
+       "a class name",
+       "an instance of that class or a subclass",
+       "`Point(1, 2)`"
+      ]
+     ]
+    },
+    {
+     "t": "h",
+     "x": "Functions that return nothing"
+    },
+    {
+     "t": "code",
+     "x": "def log(msg: str) -> None:\n    print(\"[log]\", msg)\n\nclass Counter:\n    def __init__(self) -> None:\n        self.n = 0\n\n    def add(self, k: int = 1) -> None:\n        self.n += k\n\nc = Counter()\nc.add(); c.add(5)\nlog(f\"count is {c.n}\")",
+     "out": "[log] count is 6"
+    },
+    {
+     "t": "p",
+     "x": "`-> None` says the function is called for what it does, not for a value. Write it on `__init__` too. mypy skips the body of a function that has no hints at all, so `def __init__(self):` with no parameters would not be checked; `-> None` turns checking on. You don't annotate `self`: the checker knows its type."
+    },
+    {
+     "t": "h",
+     "x": "Why use them"
+    },
+    {
+     "t": "ul",
+     "x": [
+      "Your editor knows what each value is, so autocomplete and go-to-definition work better.",
+      "A type checker catches wrong types, misspelled attributes and forgotten `None` checks before the code runs. Running one is covered in \"Protocols, TypedDict, generics and mypy\".",
+      "They are documentation that can't silently go out of date, because the checker compares them with the code.",
+      "Renaming or changing a function is safer: the checker lists every call that no longer fits."
+     ]
+    },
+    {
+     "t": "p",
+     "x": "You don't have to annotate everything at once. A checker treats anything without a hint as \"could be anything\" and does not complain about it. This is called gradual typing. Start with function signatures, especially functions other people call, and add more as you touch the code. In a coding interview, hints on the function signature make your intent clear; LeetCode's Python 3 templates already include them."
+    },
+    {
+     "t": "qa",
+     "q": "Does Python check type hints when the program runs?",
+     "a": "No. The interpreter stores them in `__annotations__` and otherwise ignores them, so a call with the wrong type runs and may fail later or not at all. Checking is done before running, by a separate tool such as mypy or pyright, or by your editor. Some libraries read hints and validate values themselves, such as pydantic. A related favourite: \"Is Python statically typed now?\" No. Python stays dynamically typed; hints add optional checking by outside tools."
+    }
+   ]
+  },
+  {
+   "id": "hints-collections",
+   "title": "Collections, Optional and unions",
+   "blurb": "Hints for lists and dicts, values that may be None, either-or types, functions and aliases.",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "Real code passes around lists, dicts, values that may be missing and functions. Since Python 3.9 you write a collection hint with the built-in type and square brackets: `list[int]` is a list of ints. The type inside the brackets says what the items are."
+    },
+    {
+     "t": "h",
+     "x": "Lists, dicts, tuples and sets"
+    },
+    {
+     "t": "code",
+     "x": "scores: list[int] = [90, 72, 85]\nages: dict[str, int] = {\"ada\": 36, \"alan\": 41}\npoint: tuple[int, int] = (3, 4)\nrow: tuple[str, int, float] = (\"pen\", 2, 1.5)\nvalues: tuple[int, ...] = (1, 2, 3, 4)\ntags: set[str] = {\"python\"}\ngrid: list[list[int]] = [[0] * 3 for _ in range(2)]\n\ndef average(nums: list[float]) -> float:\n    return sum(nums) / len(nums)\n\nprint(average(scores), grid)",
+     "out": "82.33333333333333 [[0, 0, 0], [0, 0, 0]]"
+    },
+    {
+     "t": "table",
+     "head": [
+      "Hint",
+      "Means"
+     ],
+     "rows": [
+      [
+       "`list[int]`",
+       "a list of any length; every item is an `int`"
+      ],
+      [
+       "`dict[str, int]`",
+       "keys are `str`, values are `int`"
+      ],
+      [
+       "`tuple[int, int]`",
+       "a tuple of exactly two ints"
+      ],
+      [
+       "`tuple[int, ...]`",
+       "a tuple of any length, all ints"
+      ],
+      [
+       "`set[str]`",
+       "a set of strings"
+      ],
+      [
+       "`list[list[int]]`",
+       "a list of lists of ints, such as a grid"
+      ]
+     ]
+    },
+    {
+     "t": "note",
+     "k": "gotcha",
+     "x": "Lists and tuples are hinted differently because they are used differently. A list holds many items of one type, so `list[int]` is enough. A tuple is usually a fixed record, so you name each position: `tuple[int]` means a tuple of exactly one int. For any length, write `tuple[int, ...]`."
+    },
+    {
+     "t": "code",
+     "x": "from collections.abc import Iterable\n\ndef total(nums: Iterable[int]) -> int:\n    return sum(nums)\n\nprint(total([1, 2]), total((3, 4)), total(range(5)))",
+     "out": "3 7 10",
+     "cap": "For parameters, ask for the least you need. `collections.abc.Iterable[int]` accepts a list, a tuple, a set, a range or a generator; `Sequence[int]` accepts anything you can index, such as a list or a tuple. Return the concrete type, such as `list[int]`, so callers know what they get."
+    },
+    {
+     "t": "h",
+     "x": "Values that might be None"
+    },
+    {
+     "t": "code",
+     "x": "def find(names: list[str], target: str) -> int | None:\n    for i, name in enumerate(names):\n        if name == target:\n            return i\n    return None\n\ni = find([\"ada\", \"bob\"], \"bob\")\nif i is not None:\n    print(\"found at\", i + 1)\nprint(find([\"ada\"], \"zed\"))",
+     "out": "found at 2\nNone"
+    },
+    {
+     "t": "p",
+     "x": "`int | None` (Python 3.10 and newer) means \"an int, or None\". The older spelling `Optional[int]`, from `typing`, means exactly the same. A checker will not let you do `i + 1` until you have ruled out `None` with `if i is not None:`. This is called narrowing, and it catches the classic bug of using a missing result as if it were there."
+    },
+    {
+     "t": "guess",
+     "code": "from typing import Optional\n\ndef greet(name: Optional[str] = None) -> str:\n    return f\"Hi {name or 'there'}\"\n\ndef shout(name: Optional[str]) -> str:\n    return (name or \"\").upper()\n\nprint(greet(), \"|\", greet(\"Ada\"))\nprint(repr(shout(None)))",
+     "out": "Hi there | Hi Ada\n''",
+     "why": "`Optional` does not mean \"this argument can be left out\". It only means the value may be `None`. `greet()` works because of the default `= None`, not because of the hint. `shout` has no default, so it must always be given an argument, even though that argument may be `None`."
+    },
+    {
+     "t": "note",
+     "k": "ask",
+     "x": "A favourite trap: \"Does `Optional[int]` make a parameter optional?\" No. It means the value may be `None`. Only a default value makes an argument optional to pass."
+    },
+    {
+     "t": "h",
+     "x": "Unions"
+    },
+    {
+     "t": "code",
+     "x": "def describe(x: int | str) -> str:\n    if isinstance(x, int):\n        return f\"number {x + 1}\"     # x is an int here\n    return f\"text {x.upper()}\"       # x is a str here\n\nprint(describe(5), \"|\", describe(\"ok\"))\nprint(int | str)",
+     "out": "number 6 | text OK\nint | str",
+     "cap": "`int | str` means either type. The older spelling is `Union[int, str]`. Inside the function, `isinstance` narrows the value, so the checker allows `x + 1` in one branch and `x.upper()` in the other."
+    },
+    {
+     "t": "h",
+     "x": "Callable, Any and object"
+    },
+    {
+     "t": "code",
+     "x": "from collections.abc import Callable\n\ndef apply(f: Callable[[int, int], int], a: int, b: int) -> int:\n    return f(a, b)\n\ndef on_click(handler: Callable[[], None]) -> None:\n    handler()\n\nprint(apply(max, 3, 7), apply(lambda x, y: x * y, 3, 7))\non_click(lambda: print(\"clicked\"))",
+     "out": "7 21\nclicked"
+    },
+    {
+     "t": "ul",
+     "x": [
+      "`Callable[[int, int], int]` is a function that takes two ints and returns an int. `Callable[[], None]` takes nothing and returns nothing. `Callable[..., int]` takes any arguments.",
+      "`Any` (from `typing`) switches checking off for a value: every operation is allowed and it fits every hint. Code without hints is treated as `Any`. Use it as a last resort.",
+      "`object` also accepts any value, but the checker only lets you do what every object supports, such as printing it. Prefer `object` when you mean \"anything\" and don't call methods on it."
+     ]
+    },
+    {
+     "t": "h",
+     "x": "Type aliases"
+    },
+    {
+     "t": "code",
+     "x": "Matrix = list[list[float]]              # plain alias, any version\ntype Graph = dict[str, list[str]]       # type statement, 3.12+\n\ndef neighbours(g: Graph, node: str) -> list[str]:\n    return g.get(node, [])\n\ndef size(m: Matrix) -> tuple[int, int]:\n    return len(m), len(m[0])\n\ng: Graph = {\"a\": [\"b\", \"c\"], \"b\": []}\nprint(neighbours(g, \"a\"), size([[1.0, 2.0]]))\nprint(Graph.__value__)",
+     "out": "['b', 'c'] (1, 2)\ndict[str, list[str]]",
+     "cap": "An alias gives a long hint a short name. A plain assignment works in every version. The `type` statement, new in Python 3.12, makes the alias explicit and lets it refer to names defined later in the file."
+    },
+    {
+     "t": "h",
+     "x": "typing.List and the older spellings"
+    },
+    {
+     "t": "table",
+     "head": [
+      "Older spelling",
+      "Modern spelling",
+      "Modern form works from"
+     ],
+     "rows": [
+      [
+       "`List[int]`, `Dict[str, int]`",
+       "`list[int]`, `dict[str, int]`",
+       "Python 3.9"
+      ],
+      [
+       "`Tuple[int, ...]`, `Set[str]`",
+       "`tuple[int, ...]`, `set[str]`",
+       "Python 3.9"
+      ],
+      [
+       "`typing.Callable`",
+       "`collections.abc.Callable`",
+       "Python 3.9"
+      ],
+      [
+       "`Optional[int]`",
+       "`int | None`",
+       "Python 3.10"
+      ],
+      [
+       "`Union[int, str]`",
+       "`int | str`",
+       "Python 3.10"
+      ],
+      [
+       "`Matrix: TypeAlias = ...`",
+       "`type Matrix = ...`",
+       "Python 3.12"
+      ]
+     ]
+    },
+    {
+     "t": "p",
+     "x": "Before Python 3.9 the built-in `list` could not take square brackets, so `typing` had capitalised copies such as `List`. You will still see them in older code, in tutorials and in LeetCode's templates (`List[int]`). They still work, but they are deprecated aliases: use the lowercase built-ins in new code, and don't mix the two styles in one file."
+    },
+    {
+     "t": "qa",
+     "q": "What is the difference between `list[int]` and `List[int]`?",
+     "a": "None for the checker: both mean a list of ints. `List` comes from `typing` and was needed before Python 3.9, when the built-in `list` could not be subscripted. Since 3.9, `list[int]` is the preferred spelling and `typing.List` is kept only so old code keeps working."
+    }
+   ]
+  },
+  {
+   "id": "hints-advanced",
+   "title": "Protocols, TypedDict, generics and mypy",
+   "blurb": "Hints for dict records, named tuples, duck typing, functions that work on any type, and running a checker.",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "The basic hints cover most code. This section covers the rest: dicts with a fixed set of keys, tuples with named fields, \"any object that has this method\", functions that work on any type while keeping it, and values limited to a few choices. Then it shows how to run mypy, the checker that reads all of these."
+    },
+    {
+     "t": "h",
+     "x": "TypedDict"
+    },
+    {
+     "t": "code",
+     "x": "from typing import NotRequired, TypedDict\n\nclass User(TypedDict):\n    name: str\n    age: int\n    email: NotRequired[str]      # this key may be left out\n\nu: User = {\"name\": \"Ada\", \"age\": 36}\nprint(u, type(u).__name__)\nprint(sorted(User.__required_keys__))",
+     "out": "{'name': 'Ada', 'age': 36} dict\n['age', 'name']",
+     "cap": "A `TypedDict` describes a dict with known keys, each with its own value type: the shape of a JSON record. At run time it is a plain `dict`. The checker reports a misspelled key, a missing key or a value of the wrong type."
+    },
+    {
+     "t": "h",
+     "x": "NamedTuple"
+    },
+    {
+     "t": "code",
+     "x": "from typing import NamedTuple\n\nclass Point(NamedTuple):\n    x: float\n    y: float = 0.0\n\np = Point(3, 4)\nprint(p, p.x, p[1])\nx, y = p\nprint(p._replace(y=9), p == (3, 4))",
+     "out": "Point(x=3, y=4) 3 4\nPoint(x=3, y=9) True"
+    },
+    {
+     "t": "table",
+     "head": [
+      "Feature",
+      "TypedDict",
+      "NamedTuple",
+      "dataclass"
+     ],
+     "rows": [
+      [
+       "Is at run time",
+       "a plain `dict`",
+       "a `tuple`",
+       "a normal class"
+      ],
+      [
+       "Read a field",
+       "`u[\"name\"]`",
+       "`p.x` or `p[0]`",
+       "`p.x`"
+      ],
+      [
+       "Can change",
+       "yes",
+       "no",
+       "yes, unless `frozen=True`"
+      ],
+      [
+       "Good for",
+       "JSON-shaped data",
+       "small fixed records, dict keys",
+       "objects with behaviour"
+      ]
+     ]
+    },
+    {
+     "t": "h",
+     "x": "Protocol: structural typing"
+    },
+    {
+     "t": "p",
+     "x": "Python code often relies on duck typing: any object with a `draw` method will do (see Polymorphism and duck typing). A `Protocol` lets the checker understand that. It lists the methods an object must have, and any class that has them matches, without inheriting from anything. This is called structural typing. An abstract base class is the opposite, nominal typing: a class only counts if it inherits from it."
+    },
+    {
+     "t": "code",
+     "x": "from typing import Protocol\n\nclass Drawable(Protocol):\n    def draw(self) -> str: ...\n\nclass Circle:\n    def draw(self) -> str:\n        return \"()\"\n\nclass Square:\n    def draw(self) -> str:\n        return \"[]\"\n\ndef render(items: list[Drawable]) -> str:\n    return \" \".join(item.draw() for item in items)\n\nprint(render([Circle(), Square()]))",
+     "out": "() []",
+     "cap": "Neither `Circle` nor `Square` mentions `Drawable`, yet the checker accepts both. A class without `draw` would be rejected. Add `@runtime_checkable` to a protocol if you also want `isinstance` checks; they only test that the methods exist, not their types."
+    },
+    {
+     "t": "h",
+     "x": "Generics"
+    },
+    {
+     "t": "p",
+     "x": "Say a function returns the first item of a list. `-> object` would lose the type: the caller would no longer know it got an int. A type variable links the types instead: \"whatever type the items are, the result is that type\". Python 3.12 added a short syntax, with the type variable in square brackets after the function name."
+    },
+    {
+     "t": "code",
+     "x": "from typing import TypeVar\n\nT = TypeVar(\"T\")                     # the older way, any version\n\ndef first_old(items: list[T]) -> T:\n    return items[0]\n\ndef first[T](items: list[T]) -> T:   # Python 3.12+\n    return items[0]\n\nclass Stack[T]:\n    def __init__(self) -> None:\n        self.items: list[T] = []\n    def push(self, x: T) -> None:\n        self.items.append(x)\n    def pop(self) -> T:\n        return self.items.pop()\n\ns = Stack[int]()\ns.push(1); s.push(2)\nprint(first_old([\"a\", \"b\"]), first([3, 1]), s.pop())",
+     "out": "a 3 2",
+     "cap": "For `first([3, 1])` the checker works out that `T` is `int`, so the result is an `int`. `Stack[int]` is a stack that only accepts ints. With `Any` instead of `T`, the checker would accept the code but lose track of the type."
+    },
+    {
+     "t": "h",
+     "x": "Literal and Final"
+    },
+    {
+     "t": "code",
+     "x": "from typing import Final, Literal\n\nMAX_USERS: Final = 100\ntype Mode = Literal[\"r\", \"w\", \"a\"]\n\ndef open_log(mode: Mode) -> str:\n    return f\"opened in {mode}\"\n\nprint(open_log(\"w\"))\nprint(open_log(\"x\"))   # runs; mypy reports an error\nMAX_USERS = 200        # runs; mypy: cannot assign to final name\nprint(MAX_USERS)",
+     "out": "opened in w\nopened in x\n200",
+     "cap": "`Literal[\"r\", \"w\", \"a\"]` allows only those exact values, a lighter choice than an `Enum` for string options. `Final` marks a name that must never be reassigned, the closest thing Python has to a constant. As the output shows, neither is enforced when the program runs: only the checker complains."
+    },
+    {
+     "t": "h",
+     "x": "Running mypy"
+    },
+    {
+     "t": "p",
+     "x": "mypy is a separate program that reads your code and its hints without running it. Install it with pip and point it at a file or folder. pyright, used inside VS Code, is the other common checker and reports the same kinds of mistakes."
+    },
+    {
+     "t": "code",
+     "x": "from typing import TypedDict\n\nclass Item(TypedDict):\n    name: str\n    price: float\n\ndef total(items: list[Item]) -> float:\n    return sum(i[\"price\"] for i in items)\n\ndef find(items: list[Item], name: str) -> Item | None:\n    for i in items:\n        if i[\"name\"] == name:\n            return i\n    return None\n\ncart: list[Item] = [{\"name\": \"pen\", \"price\": 1.5}]\nprint(total(cart) + \"0\")\nprint(find(cart, \"pen\")[\"price\"])\ntotal(\"pen\")",
+     "cap": "shop.py. Python would stop at the first of these bugs only when it reached it. mypy finds all three without running anything."
+    },
+    {
+     "t": "code",
+     "x": "pip install mypy\nmypy shop.py\nmypy --strict shop.py     # stricter: every function must have hints",
+     "lang": "bash"
+    },
+    {
+     "t": "code",
+     "x": "shop.py:17: error: Unsupported operand types for + (\"float\" and \"str\")  [operator]\nshop.py:18: error: Value of type \"Item | None\" is not indexable  [index]\nshop.py:19: error: Argument 1 to \"total\" has incompatible type \"str\"; expected \"list[Item]\"  [arg-type]\nFound 3 errors in 1 file (checked 1 source file)",
+     "cap": "Each line gives the file, the line number, the problem and, in brackets, the error code.",
+     "lang": "text"
+    },
+    {
+     "t": "ul",
+     "x": [
+      "Fix line 18 by narrowing first: `item = find(cart, \"pen\")` then `if item is not None:`.",
+      "`# type: ignore[index]` at the end of a line silences one error code on that line. Use it rarely and say why in a comment.",
+      "`reveal_type(x)` (import it from `typing`) makes mypy print the type it has worked out for `x`, which helps when an error is confusing.",
+      "Settings such as `strict = true` can live in `pyproject.toml` under `[tool.mypy]`, so the whole team runs the same checks."
+     ]
+    },
+    {
+     "t": "qa",
+     "q": "What is the difference between a `Protocol` and an abstract base class?",
+     "a": "An abstract base class (`abc.ABC`) is nominal: a class matches only if it inherits from it, and Python refuses to create an object that is missing an abstract method. A `Protocol` is structural: any class with the right methods matches, with no inheritance, and only the type checker looks at it. Use a protocol to describe what you need from objects you don't control, and an ABC when you want to share code and force subclasses to fill in methods."
+    },
+    {
+     "t": "note",
+     "k": "ask",
+     "x": "\"Why use a `TypeVar` instead of `Any`?\" `Any` turns checking off, so a function taking `list[Any]` and returning `Any` tells the caller nothing. A `TypeVar` keeps the link: a `list[int]` in means an `int` out, and the checker keeps checking."
+    }
+   ]
+  }
+ ]
+}

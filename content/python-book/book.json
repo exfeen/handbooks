@@ -1,0 +1,85 @@
+{
+ "parts": [
+  {
+   "title": "Programming fundamentals",
+   "blurb": "The ideas every language shares, shown side by side in C, C++, Java, JavaScript and Python. Read these before the DSA Sheet.",
+   "chapters": [
+    "pf-how-code-runs",
+    "pf-number-systems",
+    "pf-data-types",
+    "pf-typing",
+    "pf-memory",
+    "pf-operators",
+    "pf-control-flow",
+    "pf-functions",
+    "pf-arrays-strings",
+    "pf-oop",
+    "pf-io"
+   ]
+  },
+  {
+   "title": "DSA Sheet",
+   "blurb": "Topic by topic from complexity to dynamic programming, each with practice problems, worked solutions and tick boxes.",
+   "chapters": [
+    "sheet"
+   ]
+  },
+  {
+   "title": "Python fundamentals",
+   "blurb": "How Python runs, then every basic in order: syntax, input and output, names, types, numbers, operators, strings, conditions, loops, collections, functions, errors and modules.",
+   "chapters": [
+    "py-runs",
+    "py-syntax",
+    "py-io",
+    "py-names",
+    "py-types",
+    "py-numbers",
+    "py-operators",
+    "py-strings",
+    "py-conditionals",
+    "py-loops",
+    "py-collections",
+    "py-functions",
+    "py-errors",
+    "py-modules"
+   ]
+  },
+  {
+   "title": "Python programming",
+   "blurb": "The language in depth: functions, iterators, OOP, files, the standard library, type hints, concurrency and testing, then interview questions and output puzzles.",
+   "chapters": [
+    "pp-functions",
+    "pp-iteration",
+    "pp-oop",
+    "pp-files",
+    "pp-stdlib",
+    "pp-type-hints",
+    "pp-concurrency",
+    "pp-testing",
+    "interview-qa",
+    "tricky"
+   ]
+  },
+  {
+   "title": "Python competitive programming",
+   "blurb": "Fast input, complexity budgets, ready-made templates, and how to work out Big-O yourself.",
+   "chapters": [
+    "cp",
+    "complexity"
+   ]
+  },
+  {
+   "title": "Python practice",
+   "blurb": "Problems from beginner to hard, each taken from brute force to the best solution, then what each company asks.",
+   "chapters": [
+    "problems",
+    "practice-arrays",
+    "practice-hash",
+    "practice-search",
+    "practice-dp",
+    "practice-ds",
+    "companies"
+   ]
+  }
+ ]
+}

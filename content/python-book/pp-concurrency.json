@@ -1,0 +1,406 @@
+{
+ "id": "pp-concurrency",
+ "title": "Memory, the GIL and Concurrency",
+ "kicker": "Reference counting, the GIL, threads, processes and asyncio",
+ "sections": [
+  {
+   "id": "memory",
+   "title": "Memory: refcounting and the cycle collector",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "CPython uses **reference counting as the primary mechanism**, plus a **generational cycle collector** as a backstop. Every object header carries a count of how many references point at it; when the count hits zero the object is freed immediately."
+    },
+    {
+     "t": "code",
+     "x": "import sys\n\na = []\nprint(sys.getrefcount(a))   # 2  -> 'a' plus the temporary argument reference\nb = a\nprint(sys.getrefcount(a))   # 3\ndel b\nprint(sys.getrefcount(a))   # 2"
+    },
+    {
+     "t": "p",
+     "x": "Refcounting alone leaks **reference cycles**: two objects pointing at each other keep both counts above zero even when nothing else can reach them. The `gc` module sweeps for exactly this."
+    },
+    {
+     "t": "code",
+     "x": "import gc\n\nclass Node:\n    def __init__(self):\n        self.peer = None\n\nx, y = Node(), Node()\nx.peer = y\ny.peer = x          # cycle\ndel x, y            # refcounts stay at 1 each: unreachable but not freed\n\nprint(gc.collect())  # non-zero: the cycle collector reclaimed them"
+    },
+    {
+     "t": "ul",
+     "x": [
+      "The collector has **three generations**. New objects start in gen 0, which is scanned often; survivors are promoted and scanned rarely. Most objects die young, so this is cheap.",
+      "Only **container** objects (list, dict, set, class instances) are tracked. An `int` or `str` cannot form a cycle, so it is never scanned.",
+      "`gc.disable()` is a real latency optimisation in some workloads, and a real leak source in others.",
+      "**Small object allocator**: CPython manages its own arenas/pools for objects under 512 bytes rather than calling `malloc` per object."
+     ]
+    },
+    {
+     "t": "h",
+     "x": "Interning and the small-int cache"
+    },
+    {
+     "t": "p",
+     "x": "CPython pre-allocates every `int` from −5 to 256, and interns identifier-like strings, so equal values often share identity. This produces the single most common `is` vs `==` trap."
+    },
+    {
+     "t": "code",
+     "x": "a = 256; b = 256\nprint(a is b)     # True  -> cached singleton\n\na = 257; b = 257\nprint(a is b)     # True in a REPL-free script (same code object constant folding),\n                  # False when the two literals live in separate compilation units\n\nx = \"hello\"; y = \"hello\"\nprint(x is y)     # True  -> compile-time interned\n\ns = \"hel\"; s += \"lo\"\nprint(s == \"hello\", s is \"hello\")   # True False -> built at runtime",
+     "cap": "Never rely on identity for value comparison. Use `is` only for None, True, False, and sentinels."
+    },
+    {
+     "t": "note",
+     "k": "gotcha",
+     "x": "`s is \"hello\"` also emits a `SyntaxWarning: is with a literal` in modern Python. That warning exists precisely because so many people write this bug."
+    }
+   ]
+  },
+  {
+   "id": "gil",
+   "title": "The GIL, threads, and processes",
+   "blurb": "The most-asked systems question about Python.",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "The **Global Interpreter Lock** is a mutex inside CPython that allows only one thread to execute Python bytecode at a time. It exists because CPython's memory management, specifically reference counting, is not thread-safe, and one coarse lock is far cheaper than fine-grained locking on every object."
+    },
+    {
+     "t": "ul",
+     "x": [
+      "**CPU-bound threads do not scale.** Four threads doing arithmetic run no faster than one, and often slower due to lock contention.",
+      "**I/O-bound threads scale fine.** The GIL is released around blocking calls: sockets, disk reads, `time.sleep`, subprocess waits.",
+      "**C extensions may release it.** NumPy drops the GIL for big array operations, so numeric code can genuinely parallelise.",
+      "**It is a CPython detail**, not a language feature. Jython and IronPython have no GIL."
+     ]
+    },
+    {
+     "t": "code",
+     "x": "import threading, multiprocessing, time\n\ndef burn(n):\n    while n > 0:\n        n -= 1\n\nN = 20_000_000\n\nt0 = time.perf_counter()\nts = [threading.Thread(target=burn, args=(N,)) for _ in range(4)]\n[t.start() for t in ts]; [t.join() for t in ts]\nprint(\"threads   \", round(time.perf_counter() - t0, 2), \"s\")\n\nif __name__ == \"__main__\":\n    t0 = time.perf_counter()\n    ps = [multiprocessing.Process(target=burn, args=(N,)) for _ in range(4)]\n    [p.start() for p in ps]; [p.join() for p in ps]\n    print(\"processes \", round(time.perf_counter() - t0, 2), \"s\")",
+     "cap": "Threads show ~no speedup on CPU work. Processes scale with cores because each has its own interpreter and its own GIL."
+    },
+    {
+     "t": "table",
+     "head": [
+      "Workload",
+      "Use",
+      "Why"
+     ],
+     "rows": [
+      [
+       "CPU-bound pure Python",
+       "`multiprocessing` / `ProcessPoolExecutor`",
+       "Separate interpreters sidestep the GIL"
+      ],
+      [
+       "Network / disk I/O, many connections",
+       "`asyncio`",
+       "One thread, no context-switch cost, thousands of tasks"
+      ],
+      [
+       "Blocking library calls, modest concurrency",
+       "`threading` / `ThreadPoolExecutor`",
+       "GIL is released during the blocking call"
+      ],
+      [
+       "Numeric arrays",
+       "NumPy, and stay single-process",
+       "The heavy loops are C and release the GIL"
+      ]
+     ]
+    },
+    {
+     "t": "note",
+     "k": "tip",
+     "x": "Python 3.13 ships an experimental **free-threaded** build (PEP 703) with the GIL removed, selectable at build time. It is opt-in and single-thread performance still lags. Mentioning it shows you follow the language, but do not claim 'the GIL is gone'."
+    }
+   ]
+  },
+  {
+   "id": "pools",
+   "title": "Thread and process pools",
+   "blurb": "Hand a group of workers a pile of jobs and collect the answers.",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "Starting a new thread or process for every small job is slow and hard to manage. A **pool** is a fixed group of workers that you start once. You hand the pool jobs (a function plus its arguments), idle workers pick them up, and the pool hands back the results. The standard module `concurrent.futures` gives one interface for two kinds of pool: `ThreadPoolExecutor` (workers are threads) and `ProcessPoolExecutor` (workers are separate processes). Why the two behave so differently is explained in The GIL, threads, and processes; this section is about using them."
+    },
+    {
+     "t": "h",
+     "x": "ThreadPoolExecutor and map"
+    },
+    {
+     "t": "code",
+     "x": "from concurrent.futures import ThreadPoolExecutor\nimport time\n\ndef fetch(n):\n    time.sleep(0.1)          # stands in for a slow network call\n    return n * n\n\nwith ThreadPoolExecutor(max_workers=4) as pool:\n    results = pool.map(fetch, [1, 2, 3, 4, 5])\n    print(list(results))",
+     "out": "[1, 4, 9, 16, 25]",
+     "cap": "pool.map works like the built-in map, but the calls run at the same time on 4 threads. Results come back in input order. Leaving the with block waits for every job and shuts the workers down."
+    },
+    {
+     "t": "ul",
+     "x": [
+      "`max_workers` is how many workers the pool has. Leave it out and you get a default based on the number of CPU cores: for threads a few more than the cores (at most 32), for processes one per core.",
+      "`map` sends every job to the pool at once and gives you an iterator. Reading it waits for each result in turn, in the order of the inputs.",
+      "If one job raises an exception, `map` raises it again at the moment your loop reaches that job's result."
+     ]
+    },
+    {
+     "t": "h",
+     "x": "submit, futures and as_completed"
+    },
+    {
+     "t": "p",
+     "x": "`submit(func, *args)` hands over one job and returns at once with a **future**: a placeholder for a result that is not ready yet. `future.result()` waits for the job and returns its value, or raises the exception the job raised. `future.done()` tells you whether it has finished without waiting."
+    },
+    {
+     "t": "code",
+     "x": "from concurrent.futures import ThreadPoolExecutor\nimport time\n\ndef work(name, secs):\n    time.sleep(secs)\n    return f\"{name} done\"\n\nwith ThreadPoolExecutor() as pool:\n    a = pool.submit(work, \"a\", 0.2)\n    b = pool.submit(work, \"b\", 0.1)\n    print(a.done())          # still sleeping\n    print(a.result())        # waits for a\n    print(b.result())        # finished already, returns at once",
+     "out": "False\na done\nb done"
+    },
+    {
+     "t": "code",
+     "x": "from concurrent.futures import ThreadPoolExecutor, as_completed\nimport time\n\ndef work(name, secs):\n    time.sleep(secs)\n    return name\n\njobs = {\"slow\": 0.3, \"fast\": 0.1, \"mid\": 0.2}\nwith ThreadPoolExecutor() as pool:\n    futures = [pool.submit(work, n, s) for n, s in jobs.items()]\n    for f in as_completed(futures):\n        print(f.result(), \"finished\")",
+     "cap": "Prints fast, then mid, then slow. as_completed hands you each future as soon as it finishes, so you can use a result the moment it is ready. map keeps input order; as_completed keeps finishing order."
+    },
+    {
+     "t": "note",
+     "k": "gotcha",
+     "x": "An exception inside a submitted job is stored in its future and stays silent until you call `result()`. If you submit jobs and never look at the futures, their errors simply vanish. Always call `result()` (or `exception()`) on every future."
+    },
+    {
+     "t": "h",
+     "x": "ProcessPoolExecutor for CPU work"
+    },
+    {
+     "t": "code",
+     "x": "from concurrent.futures import ProcessPoolExecutor\n\ndef count_primes(limit):\n    count = 0\n    for n in range(2, limit):\n        if all(n % d for d in range(2, int(n**0.5) + 1)):\n            count += 1\n    return count\n\nif __name__ == \"__main__\":\n    limits = [10_000, 20_000, 30_000, 40_000]\n    with ProcessPoolExecutor() as pool:\n        print(list(pool.map(count_primes, limits)))",
+     "out": "[1229, 2262, 3245, 4203]",
+     "cap": "Same interface, different workers: each limit is counted in its own process, so the four jobs really run in parallel on four cores."
+    },
+    {
+     "t": "note",
+     "k": "why",
+     "x": "A process pool must sit under `if __name__ == \"__main__\":`. On Windows and macOS each worker is a brand new Python that **imports your script** to find `count_primes`. Without the guard, that import would run the pool code again, and every worker would try to start a pool of its own; Python stops this with a `RuntimeError`. The guard means \"only the program you started runs this part\" (see What happens when you run a script). Put the guard in on every system, so the script works everywhere.",
+     "title": "Why the main guard"
+    },
+    {
+     "t": "table",
+     "head": [
+      "Kind of work",
+      "What it looks like",
+      "Pool",
+      "Workers"
+     ],
+     "rows": [
+      [
+       "I/O-bound",
+       "mostly waiting: web requests, database queries, reading files, `sleep`",
+       "`ThreadPoolExecutor`",
+       "can be many more than cores, such as 10 to 50"
+      ],
+      [
+       "CPU-bound",
+       "the CPU is busy the whole time: maths loops, parsing, image work",
+       "`ProcessPoolExecutor`",
+       "about one per core"
+      ]
+     ]
+    },
+    {
+     "t": "note",
+     "k": "perf",
+     "x": "Every argument and result going to or from a process is **pickled** (turned into bytes) and copied. Jobs that are tiny compared with that cost get slower in a process pool, not faster. Pass `chunksize=100` to `pool.map` so jobs travel in batches, and only send top-level functions: a `lambda` or a nested function cannot be pickled."
+    },
+    {
+     "t": "h",
+     "x": "Race conditions and Lock"
+    },
+    {
+     "t": "p",
+     "x": "Threads share every global and every object. A **race condition** is a bug where the answer depends on which thread happens to run first. The classic case is a shared counter: \"read the value, add one, write it back\" is three steps, and another thread can sneak in between the read and the write, so one of the two updates is lost."
+    },
+    {
+     "t": "code",
+     "x": "import threading, time\n\ncounter = 0\n\ndef add(times):\n    global counter\n    for _ in range(times):\n        current = counter        # read\n        time.sleep(0)            # let another thread run here\n        counter = current + 1    # write back\n\nthreads = [threading.Thread(target=add, args=(1000,))\n           for _ in range(4)]\nfor t in threads: t.start()\nfor t in threads: t.join()\nprint(counter)                   # should be 4000",
+     "cap": "Prints a different number below 4000 almost every run. time.sleep(0) just makes the switch between threads happen at the worst moment, so the lost updates are easy to see. A plain counter += 1 has the same bug; it only shows up less often."
+    },
+    {
+     "t": "code",
+     "x": "import threading, time\n\ncounter = 0\nlock = threading.Lock()\n\ndef add(times):\n    global counter\n    for _ in range(times):\n        with lock:               # one thread at a time in here\n            current = counter\n            time.sleep(0)\n            counter = current + 1\n\nthreads = [threading.Thread(target=add, args=(1000,))\n           for _ in range(4)]\nfor t in threads: t.start()\nfor t in threads: t.join()\nprint(counter)",
+     "out": "4000",
+     "cap": "A Lock lets only one thread into the with block at a time; the others wait. The read and the write now happen together, so no update is lost. Keep the locked part as short as you can, because waiting threads do nothing."
+    },
+    {
+     "t": "h",
+     "x": "Producer and consumer with queue.Queue"
+    },
+    {
+     "t": "code",
+     "x": "import queue, threading\n\nq = queue.Queue()\nDONE = None                     # a sentinel that means stop\n\ndef producer():\n    for item in [\"a\", \"b\", \"c\"]:\n        q.put(item)\n    q.put(DONE)\n\ndef consumer():\n    while (item := q.get()) is not DONE:\n        print(\"got\", item)\n\nt1 = threading.Thread(target=producer)\nt2 = threading.Thread(target=consumer)\nt1.start(); t2.start()\nt1.join(); t2.join()",
+     "out": "got a\ngot b\ngot c"
+    },
+    {
+     "t": "ul",
+     "x": [
+      "`queue.Queue` does its own locking, so many threads can `put` and `get` safely with no `Lock` of yours. It is first in, first out.",
+      "`get()` waits until there is an item. That is why the consumer needs a **sentinel** value to know when to stop.",
+      "`Queue(maxsize=10)` makes `put` wait when the queue is full, so a fast producer cannot run far ahead of a slow consumer.",
+      "Between processes use `multiprocessing.Queue`; inside asyncio code use `asyncio.Queue`."
+     ]
+    },
+    {
+     "t": "qa",
+     "q": "You need to download 1,000 web pages, then resize 1,000 large images. Which pool for each?",
+     "a": "Downloading is **I/O-bound**: each job spends almost all its time waiting for the network, and threads release the GIL while they wait, so a `ThreadPoolExecutor` with a few dozen workers is ideal (asyncio is the other good answer). Resizing in pure Python is **CPU-bound**, so threads would take turns on one core; a `ProcessPoolExecutor` with about one worker per core runs them in parallel. If the resizing is done by a C library that releases the GIL, such as Pillow for many operations, threads can work too, so measure."
+    },
+    {
+     "t": "note",
+     "k": "ask",
+     "x": "\"Is `counter += 1` thread-safe in Python?\" No. It is a read, an add and a store, and a thread switch can happen between them, even with the GIL. Protect shared changes with a `Lock`, or avoid sharing: give each thread its own data and combine the results at the end, which is exactly what `pool.map` does."
+    }
+   ]
+  },
+  {
+   "id": "asyncio",
+   "title": "asyncio, async and await",
+   "blurb": "Thousands of waiting jobs on one thread.",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "Most of a web server's time is spent **waiting**: for a request to arrive, for the database, for another server. `asyncio` lets one thread juggle thousands of such waits. Each job says \"wake me when my data is here\" and steps aside, and in the meantime the thread runs another job. Nothing runs in parallel; the trick is that nobody sits idle while waiting."
+    },
+    {
+     "t": "h",
+     "x": "Coroutines and async def"
+    },
+    {
+     "t": "p",
+     "x": "A function defined with `async def` is a **coroutine function**. Calling it does not run its body. It returns a **coroutine**: a paused piece of work that something else has to drive. `asyncio.run(coro)` drives one from start to finish, and inside a coroutine, `await coro` runs another one and gives back its result."
+    },
+    {
+     "t": "code",
+     "x": "import asyncio\n\nasync def greet(name):\n    return f\"hello {name}\"\n\nc = greet(\"ana\")              # nothing has run yet\nprint(type(c).__name__)\nprint(asyncio.run(c))",
+     "out": "coroutine\nhello ana"
+    },
+    {
+     "t": "p",
+     "x": "`asyncio.run` starts the **event loop**. Think of it as a to-do list of ready jobs and a loop that runs them one at a time. A job runs until it reaches an `await` on something not ready yet, such as a timer or a network reply. There the job is paused and parked, and the loop moves on to the next ready job. When the reply or timer arrives, the parked job goes back on the ready list. Jobs switch **only at an `await`**, never in the middle of a line; this is called cooperative multitasking."
+    },
+    {
+     "t": "h",
+     "x": "await, gather and sleep"
+    },
+    {
+     "t": "guess",
+     "code": "import asyncio\n\nasync def step(name):\n    print(\"start\", name)\n    await asyncio.sleep(0.1)\n    print(\"end\", name)\n\nasync def main():\n    await step(\"a\")\n    await step(\"b\")\n\nasyncio.run(main())",
+     "out": "start a\nend a\nstart b\nend b",
+     "why": "`await` waits for that coroutine to finish before the next line runs, so two `await`s in a row run one after the other, exactly like normal function calls. Being async does not make code run at the same time. You have to ask for that with `gather` or `create_task`."
+    },
+    {
+     "t": "code",
+     "x": "import asyncio, time\n\nasync def fetch(name, secs):\n    await asyncio.sleep(secs)       # a pretend network wait\n    return f\"{name} took {secs}\"\n\nasync def main():\n    start = time.perf_counter()\n    results = await asyncio.gather(\n        fetch(\"a\", 0.3), fetch(\"b\", 0.1), fetch(\"c\", 0.2))\n    print(results)\n    print(time.perf_counter() - start < 0.5)\n\nasyncio.run(main())",
+     "out": "['a took 0.3', 'b took 0.1', 'c took 0.2']\nTrue",
+     "cap": "gather runs the coroutines together and returns their results in the order you passed them, not the order they finished. The three waits overlap, so the total is about 0.3 seconds, not 0.6."
+    },
+    {
+     "t": "note",
+     "k": "gotcha",
+     "x": "Inside a coroutine use `await asyncio.sleep(s)`, never `time.sleep(s)`. `asyncio.sleep` parks only this job; `time.sleep` freezes the whole thread, and with it every other job on the loop."
+    },
+    {
+     "t": "h",
+     "x": "create_task: start now, collect later"
+    },
+    {
+     "t": "code",
+     "x": "import asyncio\n\nasync def job(name, secs):\n    await asyncio.sleep(secs)\n    print(name, \"finished\")\n    return name\n\nasync def main():\n    task = asyncio.create_task(job(\"background\", 0.2))\n    print(\"task started, main keeps going\")\n    await job(\"foreground\", 0.1)\n    print(\"result:\", await task)\n\nasyncio.run(main())",
+     "out": "task started, main keeps going\nforeground finished\nbackground finished\nresult: background",
+     "cap": "create_task puts the coroutine on the loop straight away and hands you a Task. It runs whenever main is waiting. await task later collects its result."
+    },
+    {
+     "t": "ul",
+     "x": [
+      "Keep a reference to every task you create, as above. The loop holds tasks only weakly, so a task nobody refers to can be garbage collected before it finishes.",
+      "`async with asyncio.TaskGroup() as tg:` with `tg.create_task(...)` inside (Python 3.11 and newer) waits for all its tasks at the end of the block, and if one fails it cancels the rest."
+     ]
+    },
+    {
+     "t": "h",
+     "x": "Timeouts"
+    },
+    {
+     "t": "code",
+     "x": "import asyncio\n\nasync def slow():\n    await asyncio.sleep(10)\n    return \"never\"\n\nasync def main():\n    try:\n        await asyncio.wait_for(slow(), timeout=0.1)\n    except TimeoutError:\n        print(\"wait_for gave up\")\n    try:\n        async with asyncio.timeout(0.1):\n            await slow()\n    except TimeoutError:\n        print(\"timeout block gave up\")\n\nasyncio.run(main())",
+     "out": "wait_for gave up\ntimeout block gave up",
+     "cap": "Both cancel the slow coroutine and raise TimeoutError. wait_for wraps one awaitable; asyncio.timeout (Python 3.11 and newer) puts a time limit on a whole block of code."
+    },
+    {
+     "t": "h",
+     "x": "When asyncio beats threads"
+    },
+    {
+     "t": "table",
+     "head": [
+      "Point",
+      "asyncio",
+      "Threads"
+     ],
+     "rows": [
+      [
+       "Where switches happen",
+       "only at `await`, so you can see them",
+       "anywhere, chosen by the OS and the GIL"
+      ],
+      [
+       "Shared data",
+       "no switch between two `await`s, so far fewer races",
+       "needs locks for anything shared"
+      ],
+      [
+       "Cost of one job",
+       "a small Python object; 10,000 tasks are fine",
+       "a real OS thread with its own stack; thousands get heavy"
+      ],
+      [
+       "Libraries",
+       "need async versions, such as `httpx` or `aiohttp`",
+       "any normal blocking library works"
+      ],
+      [
+       "CPU-heavy work",
+       "no help: blocks the loop",
+       "no help in pure Python: the GIL"
+      ]
+     ]
+    },
+    {
+     "t": "p",
+     "x": "Pick asyncio for a server or crawler with many connections at once, when async libraries exist for what you call. Pick a thread pool for a handful of blocking calls, or when the library you need has no async version. For CPU work use processes (see Thread and process pools)."
+    },
+    {
+     "t": "h",
+     "x": "Common mistakes"
+    },
+    {
+     "t": "guess",
+     "code": "import asyncio\n\nasync def save():\n    print(\"saved\")\n\nasync def main():\n    save()            # forgot await\n    print(\"done\")\n\nasyncio.run(main())",
+     "out": "done",
+     "why": "Calling `save()` only builds a coroutine object, and it is thrown away without ever running, so \"saved\" is never printed. Python notices and writes `RuntimeWarning: coroutine 'save' was never awaited` to stderr. When an async function seems to do nothing, look for a missing `await`."
+    },
+    {
+     "t": "ul",
+     "x": [
+      "**A blocking call inside a coroutine**: `time.sleep`, `requests.get` or a long loop freezes every task. If you must call a blocking function, run it in a thread with `await asyncio.to_thread(func, arg)`.",
+      "**Calling `asyncio.run` inside a running loop**, for example in Jupyter, raises `RuntimeError`. There, just `await` the coroutine directly.",
+      "**Using `await` in a plain `def`** is a `SyntaxError`. `await` only works inside `async def`."
+     ]
+    },
+    {
+     "t": "qa",
+     "q": "Concurrency or parallelism: which one does asyncio give you?",
+     "a": "**Concurrency**: many jobs are in progress over the same period, taking turns on one thread. **Parallelism** means jobs literally run at the same instant on different cores. asyncio gives concurrency only, which is all you need when the jobs are mostly waiting. For parallel CPU work use processes."
+    },
+    {
+     "t": "note",
+     "k": "ask",
+     "x": "\"What happens if a coroutine calls `time.sleep(5)`?\" The whole event loop stops for 5 seconds: no other task runs, no timer fires, no request is answered. The fix is `await asyncio.sleep(5)`, or `asyncio.to_thread` for a blocking library call."
+    }
+   ]
+  }
+ ]
+}

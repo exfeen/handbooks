@@ -1,0 +1,158 @@
+{
+ "id": "tricky",
+ "title": "Predict the Output",
+ "kicker": "Tricky snippets that separate memorising from understanding",
+ "sections": [
+  {
+   "id": "tricky-mutability",
+   "title": "Mutability and binding",
+   "blurb": "Read each snippet, commit to an answer, then reveal.",
+   "blocks": [
+    {
+     "t": "guess",
+     "code": "def add(x, lst=[]):\n    lst.append(x)\n    return lst\n\nprint(add(1))\nprint(add(2))\nprint(add(3, []))\nprint(add(4))",
+     "out": "[1]\n[1, 2]\n[3]\n[1, 2, 4]",
+     "why": "The default list is created **once**, when `def` executes, and stored in `add.__defaults__`. Every call that omits `lst` shares it. Passing an explicit list bypasses the shared one entirely, which is why the third call prints `[3]` and the fourth continues from the accumulated state."
+    },
+    {
+     "t": "guess",
+     "code": "a = [1, 2, 3]\nb = a\nc = a[:]\na.append(4)\na = a + [5]\nprint(a, b, c)",
+     "out": "[1, 2, 3, 4, 5] [1, 2, 3, 4] [1, 2, 3]",
+     "why": "`b` aliases the same list, so it sees the `append`. `c` is a shallow copy taken before the append. The final `a = a + [5]` builds a **new** list and rebinds `a` only; `b` keeps pointing at the original object."
+    },
+    {
+     "t": "guess",
+     "code": "t = ([1, 2], 3)\ntry:\n    t[0] += [4]\nexcept TypeError as e:\n    print(\"TypeError\")\nprint(t)",
+     "out": "TypeError\n([1, 2, 4], 3)",
+     "why": "`+=` on a list calls `__iadd__`, which mutates in place and **succeeds**. Python then tries to store the result back into the tuple slot with `STORE_SUBSCR`, which raises. The mutation already happened, so you get both the error and the modified list. Famous, and a genuine argument for not nesting mutables in tuples."
+    },
+    {
+     "t": "guess",
+     "code": "m = [[0] * 3] * 3\nm[0][0] = 1\nprint(m)\nn = [[0] * 3 for _ in range(3)]\nn[0][0] = 1\nprint(n)",
+     "out": "[[1, 0, 0], [1, 0, 0], [1, 0, 0]]\n[[1, 0, 0], [0, 0, 0], [0, 0, 0]]",
+     "why": "`* 3` on a list of lists copies the **reference** three times, so all three rows are the same object. The comprehension evaluates `[0] * 3` afresh on each iteration, producing three independent rows. Always build 2D grids with a comprehension."
+    },
+    {
+     "t": "guess",
+     "code": "x = [1, 2, 3, 4]\nfor i in x:\n    if i % 2 == 0:\n        x.remove(i)\nprint(x)",
+     "out": "[1, 3]",
+     "why": "This one happens to look right. The iterator holds an index; removing `2` at index 1 shifts `3` down into that slot, so the next `next()` returns `4` (index 2) and `3` is skipped. `4` is even so it is removed too. Try `[1, 2, 2, 3]` and the bug becomes visible: you get `[1, 2, 3]`. Never mutate while iterating."
+    }
+   ]
+  },
+  {
+   "id": "tricky-scope",
+   "title": "Scope, closures, and evaluation order",
+   "blocks": [
+    {
+     "t": "guess",
+     "code": "fs = [lambda: i for i in range(3)]\nprint([f() for f in fs])\n\ngs = [lambda i=i: i for i in range(3)]\nprint([g() for g in gs])",
+     "out": "[2, 2, 2]\n[0, 1, 2]",
+     "why": "**Late binding**: the lambdas capture the variable `i`, not its value, and look it up when called, by which time the comprehension has finished and `i` is 2. The default-argument form evaluates `i` at definition time and stores it in `__defaults__`, freezing each value."
+    },
+    {
+     "t": "guess",
+     "code": "x = 10\ndef f():\n    print(x)\n    x = 20\ntry:\n    f()\nexcept UnboundLocalError:\n    print(\"UnboundLocalError\")",
+     "out": "UnboundLocalError",
+     "why": "Scope is decided at **compile time**. Because `x` is assigned somewhere in the body, the compiler marks it local for the entire function and emits `LOAD_FAST`. The global `x` is never consulted. Add `global x`, or better still, do not mutate globals."
+    },
+    {
+     "t": "guess",
+     "code": "def f():\n    try:\n        return \"try\"\n    finally:\n        print(\"finally\")\n\nprint(f())\n\ndef g():\n    try:\n        return \"try\"\n    finally:\n        return \"finally\"\n\nprint(g())",
+     "out": "finally\ntry\nfinally",
+     "why": "`finally` always runs, even after `return`: the return value is computed and held, `finally` executes, then the value is returned. But a `return` **inside** `finally` overwrites it and also silently swallows any in-flight exception. Never return from `finally`."
+    },
+    {
+     "t": "guess",
+     "code": "class A:\n    x = 1\n\na1, a2 = A(), A()\nA.x = 2\nprint(a1.x, a2.x)\na1.x = 3\nA.x = 4\nprint(a1.x, a2.x, A.x)",
+     "out": "2 2\n3 4 4",
+     "why": "Instances have no `x` of their own at first, so lookup falls through to the class and both see updates. Assigning `a1.x = 3` creates an **instance** attribute that shadows the class one; from then on `a1` is insulated from changes to `A.x`."
+    },
+    {
+     "t": "guess",
+     "code": "print([i for i in range(3)])\ntry:\n    print(i)\nexcept NameError:\n    print(\"NameError\")\n\nfor j in range(3):\n    pass\nprint(j)",
+     "out": "[0, 1, 2]\nNameError\n2",
+     "why": "Comprehensions run in their own function-like scope in Python 3, so the loop variable does not leak. A `for` statement does **not** create a scope; `j` remains bound after the loop finishes, which is occasionally useful and occasionally a bug."
+    }
+   ]
+  },
+  {
+   "id": "tricky-types",
+   "title": "Types, identity, and equality",
+   "blocks": [
+    {
+     "t": "guess",
+     "code": "print(0.1 + 0.2 == 0.3)\nprint(round(0.1 + 0.2, 10) == 0.3)\nprint(0.1 + 0.2)\nprint(1 == 1.0 == True)\nprint(sum([True, True, False]))",
+     "out": "False\nTrue\n0.30000000000000004\nTrue\n2",
+     "why": "Binary floating point cannot represent 0.1 or 0.2 exactly, so the sum lands one ulp above 0.3. Compare with `math.isclose` or after rounding. And `bool` subclasses `int`, so `True == 1` and booleans sum as 1 and 0."
+    },
+    {
+     "t": "guess",
+     "code": "print({True: \"a\", 1: \"b\", 1.0: \"c\"})\nprint(len({1, True, 1.0}))",
+     "out": "{True: 'c'}\n1",
+     "why": "`True == 1 == 1.0` and all three hash identically, so they are the **same dict key**. The first insertion fixes the key object (`True`); later assignments only replace the value. The set collapses for the same reason."
+    },
+    {
+     "t": "guess",
+     "code": "a = 256; b = 256\nprint(a is b)\na = 1000; b = 1000\nprint(a is b)\nx = \"py\"; y = \"py\"\nprint(x is y)\np = \"hello world\"; q = \"hello world\"\nprint(p is q)",
+     "out": "True\nTrue\nTrue\nTrue",
+     "why": "Inside a single code object all four cases are interned or constant-folded, so identity holds. Split them across separate modules, or build the strings at runtime with `+`, and `is` becomes `False` for everything except the −5..256 int cache. That unpredictability is exactly why you must never use `is` for value comparison."
+    },
+    {
+     "t": "guess",
+     "code": "n = float(\"nan\")\nprint(n == n)\nprint(n in [n])\nprint([n].count(n))\nprint(len({n, n, float(\"nan\")}))",
+     "out": "False\nTrue\n1\n2",
+     "why": "IEEE-754 says NaN is unequal to everything including itself. But container membership tests identity **first** (`x is y or x == y`), so the same NaN object is found in a list containing it. Two *distinct* NaN objects are neither identical nor equal, so a set keeps both."
+    },
+    {
+     "t": "guess",
+     "code": "print(\"mississippi\".strip(\"mip\"))\nprint(\"banana\".count(\"ana\"))\nprint(\"\".split(\",\"), \"\".split())\nprint(\"a,,b\".split(\",\"))",
+     "out": "ssiss\n1\n[''] []\n['a', '', 'b']",
+     "why": "`strip` removes any characters **in the given set** from both ends, not a substring. From the left, `m` and `i` go until an `s` blocks it; from the right, `i`, `p`, `p` and `i` go until an `s` blocks it, leaving `ssiss`. `count` finds non-overlapping matches, so the second `ana` is not counted. `split(sep)` on an empty string yields one empty field; the no-argument form treats the input as whitespace-delimited and yields nothing. Two separators side by side give an empty field between them."
+    }
+   ]
+  },
+  {
+   "id": "tricky-misc",
+   "title": "Operators, arguments, and dunders",
+   "blocks": [
+    {
+     "t": "guess",
+     "code": "print(-7 // 2, -7 % 3)\nprint(2 ** 3 ** 2)\nprint(bool(\"False\"), bool(\"\"), bool([0]))\nprint([] == False, bool([]) == False)",
+     "out": "-4 2\n512\nTrue False True\nFalse True",
+     "why": "`//` floors toward negative infinity and `%` takes the divisor's sign, keeping `a == (a//b)*b + a%b` true. `**` is right-associative, so it is `2 ** 9`. Any non-empty string is truthy, including `\"False\"`. And `[] == False` is a *value* comparison between unrelated types (False), while `bool([]) == False` converts first (True)."
+    },
+    {
+     "t": "guess",
+     "code": "def f(a, b=[], *args, c=1, **kw):\n    print(a, b, args, c, kw)\n\nf(1)\nf(1, 2, 3, 4, c=5, d=6)",
+     "out": "1 [] () 1 {}\n1 2 (3, 4) 5 {'d': 6}",
+     "why": "`b` is positional-or-keyword so `2` fills it; the surplus positionals `3, 4` land in `args` as a tuple; `c` is keyword-only because it follows `*args`; anything else keyword goes to `kw` as a dict."
+    },
+    {
+     "t": "guess",
+     "code": "x = 4\nprint(x & 1 == 0)\nprint((x & 1) == 0)\nprint(1 < 2 < 3, 1 < 2 > 0)\nprint(True + True, True * 3)",
+     "out": "True\nTrue\nTrue True\n2 3",
+     "why": "In Python the bitwise `&` binds tighter than `==`, so `x & 1 == 0` is `(x & 1) == 0`: both lines test whether 4 is even, and both print `True`. The trap is in C, C++ and JavaScript, where `==` binds tighter and the same text means `x & (1 == 0)`. Chained comparisons read like maths: `1 < 2 > 0` is `1 < 2 and 2 > 0`. `bool` is a subclass of `int`, so `True` acts as `1` in arithmetic."
+    },
+    {
+     "t": "guess",
+     "code": "class A:\n    def __init__(self): print(\"A\")\nclass B(A):\n    def __init__(self): print(\"B\"); super().__init__()\nclass C(A):\n    def __init__(self): print(\"C\"); super().__init__()\nclass D(B, C):\n    def __init__(self): print(\"D\"); super().__init__()\n\nD()\nprint([k.__name__ for k in D.__mro__])",
+     "out": "D\nB\nC\nA\n['D', 'B', 'C', 'A', 'object']",
+     "why": "`super()` follows the **MRO**, not the class hierarchy tree. Inside `B`, `super()` is `C`, not `A`, because `C` comes next in `D`'s linearisation. This is why `A.__init__` runs exactly once instead of twice, and why you should never hardcode `A.__init__(self)`."
+    },
+    {
+     "t": "guess",
+     "code": "g = (x for x in range(3))\nprint(sum(g), sum(g))\nprint(list(zip([1,2],[3,4])), list(zip([1,2],[3,4])))\nz = zip([1,2],[3,4])\nprint(list(z), list(z))",
+     "out": "3 0\n[(1, 3), (2, 4)] [(1, 3), (2, 4)]\n[(1, 3), (2, 4)] []",
+     "why": "Generators and `zip` objects are **iterators**: consumed once, then permanently empty. Calling `zip(...)` twice creates two fresh objects, which is why the middle line works. Bind an iterator to a name and reuse it, and the second pass silently sees nothing: a bug that produces empty results rather than errors."
+    },
+    {
+     "t": "guess",
+     "code": "print([1, 2] * 2, [1, 2] + [3])\nprint(\"ab\" * 2)\nd = {\"a\": 1}\nd2 = d\nd2[\"b\"] = 2\nprint(d)\nprint({**{\"a\": 1}, **{\"a\": 2}})",
+     "out": "[1, 2, 1, 2] [1, 2, 3]\nabab\n{'a': 1, 'b': 2}\n{'a': 2}",
+     "why": "`*` repeats and `+` concatenates for sequences. `d2 = d` aliases rather than copies, so the insertion is visible through both names. In dict unpacking the **rightmost** value wins for duplicate keys, which is what makes `{**defaults, **overrides}` the standard config-merge idiom."
+    }
+   ]
+  }
+ ]
+}

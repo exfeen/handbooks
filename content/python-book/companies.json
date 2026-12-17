@@ -1,0 +1,578 @@
+{
+ "id": "companies",
+ "title": "Company-Wise Questions",
+ "kicker": "What actually gets asked, from service companies to FAANG",
+ "sections": [
+  {
+   "id": "co-how",
+   "title": "How company rounds differ",
+   "blurb": "Prepare for the format, not just the topics.",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "The same candidate can ace one company and fail another purely on format. Service companies test breadth and output prediction; product companies test one hard algorithm in depth; finance tests precision and edge cases. Aim your practice accordingly."
+    },
+    {
+     "t": "table",
+     "head": [
+      "Company tier",
+      "Typical rounds",
+      "What they weight most"
+     ],
+     "rows": [
+      [
+       "**TCS, Infosys, Wipro, Cognizant, Capgemini, Accenture**",
+       "Aptitude → MCQ/output prediction → 1 to 2 easy coding → HR",
+       "Python syntax accuracy, output prediction, basic loops and strings, OOP definitions"
+      ],
+      [
+       "**TCS Digital / Infosys Power Programmer / Wipro Turbo**",
+       "Advanced coding, 2 problems in 90 min",
+       "One medium DSA problem, clean code, complexity stated"
+      ],
+      [
+       "**Amazon**",
+       "OA (2 problems + workstyle) → 3 to 4 onsite loops",
+       "Arrays, hash maps, BFS/DFS, heaps, plus **Leadership Principles** behavioural, weighted equally"
+      ],
+      [
+       "**Microsoft**",
+       "OA → 3 to 4 rounds",
+       "Linked lists, trees, strings, DP; clarity of communication and edge-case handling"
+      ],
+      [
+       "**Google**",
+       "Phone screen → 4 to 5 onsite",
+       "Algorithmic depth, optimality, precise complexity analysis, follow-up scaling questions"
+      ],
+      [
+       "**Meta**",
+       "Phone screen → 2 coding + 1 design + 1 behavioural",
+       "Speed: two medium problems in 35 minutes; graphs, strings, intervals"
+      ],
+      [
+       "**Adobe, Salesforce, Oracle, SAP**",
+       "OA → 2 to 3 technical",
+       "Strings, matrices, OOP design, moderate DP"
+      ],
+      [
+       "**Goldman Sachs, Morgan Stanley, JPMC**",
+       "HackerRank → CoderPad → superday",
+       "Mathematical correctness, overflow and precision, probability, careful edge cases"
+      ],
+      [
+       "**Flipkart, Swiggy, Zomato, Uber, Atlassian**",
+       "OA → 2 DSA → machine coding / low-level design",
+       "One 90-minute machine-coding round building a working class-based system"
+      ]
+     ]
+    },
+    {
+     "t": "note",
+     "k": "ask",
+     "x": "The single highest-leverage habit for any of these: **state the brute force and its complexity before you write anything**, then say what is wasteful about it, then optimise. Interviewers score the reasoning path, not just the final code."
+    }
+   ]
+  },
+  {
+   "id": "co-service",
+   "title": "TCS · Infosys · Wipro · Cognizant · Capgemini",
+   "blurb": "Freshers rounds: output prediction, syntax, and one straightforward program.",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "These rounds reward accuracy over cleverness. Most rejections come from output-prediction MCQs about mutability and integer division, not from failing to invent an algorithm."
+    },
+    {
+     "t": "qa",
+     "q": "TCS: What is the difference between a list and a tuple? Which would you use for coordinates?",
+     "a": "A list is mutable, over-allocates memory so appends are cheap, and models a homogeneous sequence. A tuple is immutable, exactly sized, **hashable**, and models a fixed-size record. For coordinates use a tuple: the pair `(x, y)` has fixed arity, should not change accidentally, and being hashable lets it act as a dictionary key, for example a `visited` set in a grid traversal."
+    },
+    {
+     "t": "qa",
+     "q": "Infosys: What are `*args` and `**kwargs`?",
+     "a": "In a function definition they collect surplus arguments: `*args` gathers extra positional arguments into a **tuple**, `**kwargs` gathers extra keyword arguments into a **dict**. At a call site the same symbols do the reverse: they unpack an iterable or mapping into individual arguments. They let a function accept a variable number of inputs, which is why decorator wrappers are almost always written `def wrapper(*args, **kwargs)`.",
+     "code": "def total(*args, **kwargs):\n    print(args, kwargs)\n\ntotal(1, 2, 3, scale=2)      # (1, 2, 3) {'scale': 2}\n\nnums = [1, 2, 3]\ntotal(*nums)                 # unpacking at the call site"
+    },
+    {
+     "t": "qa",
+     "q": "Wipro: Explain mutable vs immutable with an example of how it bites you.",
+     "a": "Immutable types (`int`, `str`, `tuple`, `frozenset`) cannot be changed after creation; any 'modification' returns a new object. Mutable types (`list`, `dict`, `set`) can. The classic bite is the mutable default argument: `def f(x, acc=[])` creates the list **once** at definition time, so it accumulates across calls. The fix is `acc=None` with `if acc is None: acc = []` inside.",
+     "code": "def add(x, acc=[]):\n    acc.append(x)\n    return acc\n\nprint(add(1))    # [1]\nprint(add(2))    # [1, 2]  <- same list reused"
+    },
+    {
+     "t": "qa",
+     "q": "Cognizant: What is the difference between `/` and `//`? What does `-7 // 2` give?",
+     "a": "`/` is true division and always returns a float: `7 / 2 == 3.5`. `//` is floor division and rounds **toward negative infinity**, not toward zero: `7 // 2 == 3` but `-7 // 2 == -4`. This pairs with `%` taking the divisor's sign (`-7 % 3 == 2`) so that `a == (a // b) * b + a % b` always holds, which is what makes `arr[i % n]` work correctly for negative indices."
+    },
+    {
+     "t": "qa",
+     "q": "Capgemini: What is `__init__`? Is it a constructor?",
+     "a": "It is the **initialiser**, not the constructor. `__new__` is the actual constructor: it allocates and returns the instance. `__init__` then receives that already-created object as `self` and sets up its attributes, and must return `None`. You almost never override `__new__` except for singletons or when subclassing an immutable type like `int` or `tuple`."
+    },
+    {
+     "t": "qa",
+     "q": "TCS: What is the difference between `is` and `==`?",
+     "a": "`==` compares **values** by calling `__eq__`. `is` compares **identity**: whether both names refer to the same object in memory. Use `is` only for `None`, `True`, `False` and sentinel objects. Small integers (−5 to 256) and compile-time string literals are cached, so `is` can appear to work on them and then fail on larger values, which is exactly why it is unsafe as a value test."
+    },
+    {
+     "t": "guess",
+     "code": "a = [1, 2, 3]\nb = a\nb.append(4)\nprint(a)\n\nx = \"hello\"\ny = x\ny += \" world\"\nprint(x)",
+     "out": "[1, 2, 3, 4]\nhello",
+     "why": "`b = a` makes both names label the **same list**, and `append` mutates it, so the change is visible through `a`. Strings are immutable, so `y += \" world\"` builds a brand-new string and rebinds only `y`; `x` still points at the original. This exact pair is the most common output-prediction question in service-company MCQs."
+    },
+    {
+     "t": "guess",
+     "code": "print(10 / 3)\nprint(10 // 3)\nprint(10 % 3)\nprint(-10 // 3)\nprint(2 ** 3 ** 2)\nprint(bool(\"\"), bool(\"0\"), bool([]))",
+     "out": "3.3333333333333335\n3\n1\n-4\n512\nFalse True False",
+     "why": "`/` always yields a float. `//` floors toward negative infinity, so `-10 // 3` is `-4` rather than `-3`. `**` is right-associative, making it `2 ** 9 = 512`, not `8 ** 2`. And `\"0\"` is a non-empty string, therefore truthy; only the empty string is falsy."
+    },
+    {
+     "t": "drill",
+     "lvl": "beginner",
+     "title": "Count vowels, consonants, digits and spaces in a string",
+     "tag": "TCS · Infosys · coding round",
+     "stmt": "Given a string, report how many vowels, consonants, digits and spaces it contains.",
+     "ex": "\"Hello World 123\"  ->  vowels 3, consonants 7, digits 3, spaces 2",
+     "approaches": [
+      {
+       "name": "Single pass",
+       "idea": "One loop, classify each character with the string `is*` predicates.",
+       "code": "def classify(s):\n    counts = {\"vowels\": 0, \"consonants\": 0, \"digits\": 0, \"spaces\": 0}\n    for c in s:\n        if c.isalpha():\n            if c.lower() in \"aeiou\":\n                counts[\"vowels\"] += 1\n            else:\n                counts[\"consonants\"] += 1\n        elif c.isdigit():\n            counts[\"digits\"] += 1\n        elif c.isspace():\n            counts[\"spaces\"] += 1\n    return counts\n\nprint(classify(\"Hello World 123\"))",
+       "time": "O(n)",
+       "space": "O(1)",
+       "why": "One pass over n characters with a fixed number of checks each. The `in \"aeiou\"` test scans at most 5 characters, which is a constant, so it does not add a factor of n. Space is a fixed-size dictionary of four counters regardless of input length."
+      }
+     ],
+     "takeaway": "Use `isalpha`, `isdigit`, `isspace` rather than manual ASCII ranges: they handle Unicode and read better."
+    },
+    {
+     "t": "drill",
+     "lvl": "beginner",
+     "title": "Check if a number is an Armstrong number",
+     "tag": "Wipro · Capgemini · aptitude coding",
+     "stmt": "An Armstrong number equals the sum of its own digits each raised to the power of the digit count. 153 = 1³ + 5³ + 3³.",
+     "ex": "153  ->  True\n154  ->  False",
+     "approaches": [
+      {
+       "name": "String digits",
+       "idea": "Convert to a string to get the digits and the count in one step.",
+       "code": "def armstrong(n):\n    digits = str(n)\n    power = len(digits)\n    return n == sum(int(d) ** power for d in digits)\n\nprint([n for n in range(1000) if armstrong(n)])",
+       "time": "O(d) where d = number of digits",
+       "space": "O(d)",
+       "why": "The work is proportional to the digit count `d`, which is log₁₀(n), so in terms of the value it is O(log n), not O(n). This distinction between 'size of the number' and 'value of the number' is exactly what interviewers probe when they ask 'what is the complexity in terms of n?'. Space is the string of digits, O(d)."
+      },
+      {
+       "name": "Pure arithmetic",
+       "idea": "Extract digits with `%` and `//`: the answer to give if string conversion is disallowed.",
+       "code": "def armstrong(n):\n    power, temp = 0, n\n    while temp:\n        power += 1; temp //= 10\n\n    total, temp = 0, n\n    while temp:\n        total += (temp % 10) ** power\n        temp //= 10\n    return total == n",
+       "time": "O(d)",
+       "space": "O(1)",
+       "why": "Two passes over the digits, each removing one digit per iteration via `//= 10`. Space is constant since nothing is stored. Same asymptotics as the string version but with no allocation: the version to write when asked 'without converting to a string'."
+      }
+     ],
+     "takeaway": "`n % 10` peels the last digit and `n //= 10` drops it. That pair covers palindrome numbers, digit sums, reversing an integer and Armstrong checks."
+    },
+    {
+     "t": "drill",
+     "lvl": "easy",
+     "title": "Print a pattern",
+     "tag": "TCS · Infosys · almost guaranteed",
+     "stmt": "Print a right-angled triangle, an inverted one, and a pyramid of `*` for a given height n.",
+     "ex": "n = 4 pyramid:\n   *\n  ***\n *****\n*******",
+     "approaches": [
+      {
+       "name": "Nested loops",
+       "idea": "The outer loop is the row; the inner expressions compute spaces and stars from the row index.",
+       "code": "def triangle(n):\n    for i in range(1, n + 1):\n        print(\"*\" * i)\n\ndef inverted(n):\n    for i in range(n, 0, -1):\n        print(\"*\" * i)\n\ndef pyramid(n):\n    for i in range(1, n + 1):\n        print(\" \" * (n - i) + \"*\" * (2 * i - 1))\n\ndef diamond(n):\n    for i in list(range(1, n + 1)) + list(range(n - 1, 0, -1)):\n        print(\" \" * (n - i) + \"*\" * (2 * i - 1))\n\npyramid(4)",
+       "time": "O(n²)",
+       "space": "O(n) per line",
+       "why": "Row `i` prints about `2i` characters, so the total output is 1 + 3 + 5 + … + (2n−1) = n² characters: quadratic in the height, and unavoidable because the output itself is quadratic. Using string multiplication rather than an inner character loop keeps the Python-level work O(n) with the repetition happening in C."
+      }
+     ],
+     "takeaway": "Express the pattern as a formula in the row index (`spaces = n - i`, `stars = 2i - 1`) instead of nesting more loops."
+    }
+   ]
+  },
+  {
+   "id": "co-amazon",
+   "title": "Amazon · Microsoft",
+   "blurb": "Arrays, hash maps, trees, heaps, plus behavioural weight at Amazon.",
+   "blocks": [
+    {
+     "t": "note",
+     "k": "ask",
+     "x": "Amazon scores **Leadership Principles** as heavily as code. Prepare 6 to 8 STAR stories (Situation, Task, Action, Result) covering ownership, dealing with ambiguity, disagreeing with a decision, and a failure. They will be asked in every round, including the coding ones."
+    },
+    {
+     "t": "drill",
+     "lvl": "medium",
+     "title": "K closest points to the origin",
+     "tag": "Amazon · heap · LeetCode 973",
+     "stmt": "Given points on a plane, return the `k` closest to the origin.",
+     "ex": "points = [[1,3],[-2,2]], k = 1  ->  [[-2,2]]",
+     "hint": "You never need the actual distance: the square of it orders identically and avoids a sqrt.",
+     "approaches": [
+      {
+       "name": "Sort",
+       "idea": "Sort by squared distance and slice.",
+       "code": "def k_closest(points, k):\n    return sorted(points, key=lambda p: p[0]**2 + p[1]**2)[:k]",
+       "time": "O(n log n)",
+       "space": "O(n)",
+       "why": "Perfectly acceptable and often the right production answer. Note we compare **squared** distances: `sqrt` is monotonic, so it preserves ordering while costing a float operation per point and introducing precision risk. Dropping it is a free optimisation interviewers like to hear justified."
+      },
+      {
+       "name": "Max-heap of size k",
+       "idea": "Keep only the k best so far. Python's heap is a min-heap, so negate the distances to simulate a max-heap.",
+       "code": "import heapq\n\ndef k_closest(points, k):\n    h = []\n    for x, y in points:\n        d = -(x*x + y*y)              # negate -> largest distance sits at the root\n        if len(h) < k:\n            heapq.heappush(h, (d, x, y))\n        elif d > h[0][0]:             # closer than our current worst\n            heapq.heapreplace(h, (d, x, y))\n    return [[x, y] for _, x, y in h]",
+       "time": "O(n log k)",
+       "space": "O(k)",
+       "why": "Each of n points does at most one O(log k) heap operation. When k ≪ n this beats sorting: 'top 100 of 10 million' gives log 100 ≈ 7 instead of log 10⁷ ≈ 23. It is also the **streaming** answer: only k points are ever held in memory, which is the follow-up when they say the points arrive from a firehose."
+      },
+      {
+       "name": "Quickselect",
+       "idea": "Partition around a pivot until the k smallest occupy the first k slots.",
+       "code": "import random\n\ndef k_closest(points, k):\n    def dist(p): return p[0]**2 + p[1]**2\n\n    def select(lo, hi):\n        if lo >= hi: return\n        p = random.randint(lo, hi)\n        points[p], points[hi] = points[hi], points[p]\n        pivot, store = dist(points[hi]), lo\n        for i in range(lo, hi):\n            if dist(points[i]) < pivot:\n                points[store], points[i] = points[i], points[store]\n                store += 1\n        points[store], points[hi] = points[hi], points[store]\n\n        if store == k: return\n        if store < k: select(store + 1, hi)\n        else:         select(lo, store - 1)\n\n    select(0, len(points) - 1)\n    return points[:k]",
+       "time": "O(n) average, O(n²) worst",
+       "space": "O(1)",
+       "why": "Each partition is linear in the region size, and we recurse into only one side. With balanced splits the total is n + n/2 + n/4 + … = 2n, hence average O(n), strictly better than both alternatives. The trade-offs: an adversarial pivot sequence gives O(n²) (mitigated by randomisation), the input array is mutated, and the returned k points are in arbitrary order. Say all three when you present it."
+      }
+     ],
+     "takeaway": "'Top k' has three standard answers: sort O(n log n), heap O(n log k), quickselect O(n) average. Pick based on k relative to n and whether the data streams."
+    },
+    {
+     "t": "drill",
+     "lvl": "medium",
+     "title": "Design an LRU cache",
+     "tag": "Amazon · Microsoft · design · LeetCode 146",
+     "stmt": "Implement `get(key)` and `put(key, value)` in **O(1)**, evicting the least recently used entry when capacity is exceeded.",
+     "hint": "You need O(1) lookup and O(1) reordering. One structure gives each.",
+     "approaches": [
+      {
+       "name": "OrderedDict",
+       "idea": "`OrderedDict` is precisely a hash map plus a doubly linked list, with the reordering exposed as `move_to_end`.",
+       "code": "from collections import OrderedDict\n\nclass LRUCache:\n    def __init__(self, capacity):\n        self.cap = capacity\n        self.data = OrderedDict()\n\n    def get(self, key):\n        if key not in self.data:\n            return -1\n        self.data.move_to_end(key)          # mark as most recently used\n        return self.data[key]\n\n    def put(self, key, value):\n        if key in self.data:\n            self.data.move_to_end(key)\n        self.data[key] = value\n        if len(self.data) > self.cap:\n            self.data.popitem(last=False)   # evict the oldest",
+       "time": "O(1) per operation",
+       "space": "O(capacity)",
+       "why": "Dict lookup is O(1) average, and `move_to_end` / `popitem` relink a fixed number of node pointers: O(1), not a shift. Space is bounded by the capacity by construction. This is the correct answer, but many interviewers follow with 'now without OrderedDict', because they want to see the structure underneath."
+      },
+      {
+       "name": "Hash map + doubly linked list",
+       "idea": "The dict gives O(1) lookup of a node; the linked list gives O(1) removal and re-insertion. Sentinel head and tail nodes remove every edge case.",
+       "code": "class Node:\n    __slots__ = (\"key\", \"val\", \"prev\", \"next\")\n    def __init__(self, key=0, val=0):\n        self.key, self.val = key, val\n        self.prev = self.next = None\n\nclass LRUCache:\n    def __init__(self, capacity):\n        self.cap = capacity\n        self.map = {}                       # key -> Node\n        self.head = Node()                  # sentinel: most recent side\n        self.tail = Node()                  # sentinel: least recent side\n        self.head.next, self.tail.prev = self.tail, self.head\n\n    def _remove(self, node):\n        node.prev.next = node.next\n        node.next.prev = node.prev\n\n    def _add_front(self, node):\n        node.next = self.head.next\n        node.prev = self.head\n        self.head.next.prev = node\n        self.head.next = node\n\n    def get(self, key):\n        if key not in self.map:\n            return -1\n        node = self.map[key]\n        self._remove(node); self._add_front(node)    # refresh recency\n        return node.val\n\n    def put(self, key, value):\n        if key in self.map:\n            self._remove(self.map[key])\n        node = Node(key, value)\n        self.map[key] = node\n        self._add_front(node)\n        if len(self.map) > self.cap:\n            lru = self.tail.prev\n            self._remove(lru)\n            del self.map[lru.key]           # delete from BOTH structures",
+       "time": "O(1) per operation",
+       "space": "O(capacity)",
+       "why": "Every operation is a constant number of pointer rewrites plus one dict access. **Why a doubly linked list?** Removing a node from the middle requires knowing its predecessor; with a singly linked list that costs O(n) to find. **Why sentinels?** They guarantee `node.prev` and `node.next` are never `None`, eliminating every empty-list and single-element branch. Storing `key` inside the node is essential: on eviction you have the node and need to delete the corresponding dict entry."
+      }
+     ],
+     "takeaway": "'O(1) for everything including ordering' ⇒ hash map + doubly linked list. The same pairing gives LFU (with frequency buckets) and the all-O(1) data structure problem."
+    },
+    {
+     "t": "drill",
+     "lvl": "medium",
+     "title": "Top K frequent elements",
+     "tag": "Amazon · Microsoft · LeetCode 347",
+     "stmt": "Return the `k` most frequent elements in an array.",
+     "ex": "[1,1,1,2,2,3], k = 2  ->  [1,2]",
+     "approaches": [
+      {
+       "name": "Count then sort",
+       "idea": "Count with a `Counter`, sort by frequency.",
+       "code": "from collections import Counter\n\ndef top_k(nums, k):\n    return [x for x, _ in Counter(nums).most_common(k)]",
+       "time": "O(n log n)",
+       "space": "O(n)",
+       "why": "Counting is O(n); sorting the distinct values is O(d log d) where d ≤ n. `most_common(k)` actually uses `heapq.nlargest` internally when k is given, so it is already O(n log k). That is worth knowing so you can say the one-liner is not as naive as it looks."
+      },
+      {
+       "name": "Bucket sort: O(n)",
+       "idea": "A frequency can never exceed `n`, so index buckets by frequency directly and read them from the top down. No comparisons needed.",
+       "code": "from collections import Counter\n\ndef top_k(nums, k):\n    counts = Counter(nums)\n    buckets = [[] for _ in range(len(nums) + 1)]   # buckets[f] = values with frequency f\n    for val, freq in counts.items():\n        buckets[freq].append(val)\n\n    out = []\n    for freq in range(len(buckets) - 1, 0, -1):    # walk down from the highest frequency\n        for val in buckets[freq]:\n            out.append(val)\n            if len(out) == k:\n                return out\n    return out",
+       "time": "O(n)",
+       "space": "O(n)",
+       "why": "Counting is O(n), filling the buckets is O(d), and the downward scan touches each bucket index once (n + 1 of them) plus each distinct value once. Total O(n), beating the sorting bound because we are **not comparison sorting**: frequencies are bounded integers in `[1, n]`, so they can be used as array indices directly. That bounded-key observation is the general condition under which counting or bucket sort escapes the n log n lower bound."
+      }
+     ],
+     "takeaway": "When the sort key is a bounded integer, bucket or counting sort gives O(n). The n log n lower bound only applies to comparison-based sorting."
+    },
+    {
+     "t": "qa",
+     "q": "Microsoft: How would you detect a loop in a linked list without extra memory?",
+     "a": "Floyd's cycle detection. Advance a slow pointer one node and a fast pointer two nodes per step; if they ever meet, a cycle exists. To find the **entry point**, reset one pointer to the head and advance both one step at a time: they meet at the cycle's start. The proof: if `a` is the distance from head to entrance and `b` from entrance to meeting point, then `2(a+b) = a + b + kC`, so `a = kC − b`, meaning both pointers arrive at the entrance simultaneously. O(n) time, O(1) space."
+    },
+    {
+     "t": "qa",
+     "q": "Amazon: You have a 10 GB file of URLs and 1 GB of RAM. Find the most frequent URL.",
+     "a": "Hash-partition the file into buckets: read it streaming, compute `hash(url) % 100`, and append each URL to the corresponding one of 100 files. Every occurrence of the same URL lands in the same bucket, so each bucket can be counted independently in memory, roughly 100 MB each. Take the top entry per bucket, then take the max over the 100 candidates. Time is O(n) over two passes; memory is bounded by the bucket size. If a single bucket is still too large because one URL dominates, recurse with a different hash seed."
+    }
+   ]
+  },
+  {
+   "id": "co-google",
+   "title": "Google · Meta",
+   "blurb": "Depth, optimality, and follow-up scaling questions.",
+   "blocks": [
+    {
+     "t": "note",
+     "k": "ask",
+     "x": "Google interviewers almost always ask a follow-up: 'now do it in O(1) space', 'now the input streams', 'now it doesn't fit on one machine'. Reaching a working solution quickly and leaving time for the follow-up matters more than an elegant first attempt."
+    },
+    {
+     "t": "drill",
+     "lvl": "hard",
+     "title": "Median of two sorted arrays",
+     "tag": "Google · Meta · LeetCode 4",
+     "stmt": "Two sorted arrays of sizes m and n. Find the median of their union in **O(log(m+n))**.",
+     "ex": "[1,3] and [2]     ->  2.0\n[1,2] and [3,4]   ->  2.5",
+     "hint": "Do not merge. Binary search for the correct **partition point** so that everything on the left is ≤ everything on the right.",
+     "approaches": [
+      {
+       "name": "Merge",
+       "idea": "Merge and index the middle.",
+       "code": "def median(a, b):\n    merged = sorted(a + b)\n    n = len(merged)\n    return merged[n//2] if n % 2 else (merged[n//2 - 1] + merged[n//2]) / 2",
+       "time": "O((m+n) log(m+n))",
+       "space": "O(m+n)",
+       "why": "Discards the sortedness entirely. A proper two-pointer merge gets it to O(m+n) time, which is the answer to give as a stepping stone, but the problem explicitly asks for logarithmic, which is the signal that binary search is required."
+      },
+      {
+       "name": "Optimal: binary search on the partition",
+       "idea": "Cut both arrays so the combined left half has exactly half the elements. The cut is correct when `maxLeftA <= minRightB` and `maxLeftB <= minRightA`. Binary search the cut position in the **shorter** array.",
+       "code": "def median(a, b):\n    if len(a) > len(b):\n        a, b = b, a                      # binary search the SHORTER array\n    m, n = len(a), len(b)\n    half = (m + n + 1) // 2              # size of the combined left half\n\n    lo, hi = 0, m\n    while lo <= hi:\n        i = (lo + hi) // 2               # take i elements from a\n        j = half - i                     # and j from b\n\n        left_a  = a[i-1] if i > 0 else float(\"-inf\")\n        right_a = a[i]   if i < m else float(\"inf\")\n        left_b  = b[j-1] if j > 0 else float(\"-inf\")\n        right_b = b[j]   if j < n else float(\"inf\")\n\n        if left_a <= right_b and left_b <= right_a:      # correct partition\n            if (m + n) % 2:\n                return max(left_a, left_b)               # odd -> left half's max\n            return (max(left_a, left_b) + min(right_a, right_b)) / 2\n        elif left_a > right_b:\n            hi = i - 1                   # took too many from a\n        else:\n            lo = i + 1                   # took too few from a",
+       "time": "O(log(min(m, n)))",
+       "space": "O(1)",
+       "why": "We binary search over the number of elements taken from the shorter array, a range of size min(m,n), halving each iteration, so log(min(m,n)) steps with O(1) work each. **Why searching the shorter array is safe and better:** `j = half - i` is determined by `i`, so one variable fully specifies the cut, and bounding the search by the smaller size tightens the log. The ±infinity sentinels handle empty partitions without special cases. This is one of the hardest binary-search problems precisely because the search space is a *partition index*, not a value in the array; recognising that reframing is the whole insight."
+      }
+     ],
+     "takeaway": "Binary search does not require searching for a value. Here we search for a partition; in 'Koko eating bananas' we search the answer space. Anything monotone is fair game."
+    },
+    {
+     "t": "drill",
+     "lvl": "medium",
+     "title": "Word break",
+     "tag": "Google · Meta · DP · LeetCode 139",
+     "stmt": "Can the string `s` be segmented into a sequence of one or more dictionary words?",
+     "ex": "s = \"leetcode\", dict = [\"leet\",\"code\"]  ->  True\ns = \"catsandog\", dict = [\"cats\",\"dog\",\"sand\",\"and\",\"cat\"]  ->  False",
+     "approaches": [
+      {
+       "name": "Plain recursion",
+       "idea": "Try every prefix that is a word and recurse on the remainder.",
+       "code": "def word_break(s, words):\n    word_set = set(words)\n    def solve(start):\n        if start == len(s):\n            return True\n        return any(s[start:end] in word_set and solve(end)\n                   for end in range(start + 1, len(s) + 1))\n    return solve(0)",
+       "time": "O(2ⁿ)",
+       "space": "O(n)",
+       "why": "Each position branches on every possible split point, and the same suffix is re-solved through many different prefix paths: exponential. The `\"aaaa...aab\"` family of inputs is the standard TLE case."
+      },
+      {
+       "name": "Memoised",
+       "idea": "The answer for a start index never changes. Cache it.",
+       "code": "from functools import lru_cache\n\ndef word_break(s, words):\n    word_set = set(words)\n    max_len = max(map(len, words), default=0)\n\n    @lru_cache(maxsize=None)\n    def solve(start):\n        if start == len(s):\n            return True\n        for end in range(start + 1, min(start + max_len, len(s)) + 1):\n            if s[start:end] in word_set and solve(end):\n                return True\n        return False\n\n    return solve(0)",
+       "time": "O(n × L)",
+       "space": "O(n)",
+       "why": "There are n states (one per start index) and the transition tries at most `max_len` split points, each costing O(L) to slice and hash the substring. Capping `end` at `start + max_len` is the optimisation people miss: without it the transition is O(n) and the total becomes O(n²·L) for no reason, since no dictionary word can be longer than the longest one."
+      },
+      {
+       "name": "Bottom-up",
+       "idea": "`dp[i]` = can `s[:i]` be segmented. Iterative, no recursion limit.",
+       "code": "def word_break(s, words):\n    word_set = set(words)\n    n = len(s)\n    dp = [False] * (n + 1)\n    dp[0] = True                       # the empty prefix is always segmentable\n\n    for i in range(1, n + 1):\n        for j in range(i):\n            if dp[j] and s[j:i] in word_set:\n                dp[i] = True\n                break                  # one valid split is enough\n    return dp[n]",
+       "time": "O(n² × L)",
+       "space": "O(n)",
+       "why": "The double loop gives n² pairs and each substring slice-and-hash costs O(L) where L is the slice length. Adding the `max_len` cap to the inner loop brings it to O(n × L). Space is the boolean array O(n). A trie over the dictionary is the further optimisation: it lets you walk forward character by character without slicing at all."
+      }
+     ],
+     "takeaway": "'Can this be split into valid pieces' ⇒ DP over prefix positions. Bounding the transition by the longest dictionary word is a free order-of-magnitude win."
+    },
+    {
+     "t": "drill",
+     "lvl": "medium",
+     "title": "Valid palindrome after deleting at most one character",
+     "tag": "Meta · very frequently asked · LeetCode 680",
+     "stmt": "Return `True` if the string can become a palindrome by removing at most one character.",
+     "ex": "\"abca\"  ->  True   (remove 'c')\n\"abc\"   ->  False",
+     "hint": "Run the normal two-pointer check. On the first mismatch you have exactly two candidate repairs.",
+     "approaches": [
+      {
+       "name": "Two pointers with one allowed skip",
+       "idea": "Converge from both ends. At the first mismatch, test whether skipping the left character or the right one leaves a palindrome.",
+       "code": "def valid_palindrome(s):\n    def is_pal(i, j):\n        while i < j:\n            if s[i] != s[j]:\n                return False\n            i += 1; j -= 1\n        return True\n\n    i, j = 0, len(s) - 1\n    while i < j:\n        if s[i] != s[j]:\n            # exactly two repairs are possible; try both\n            return is_pal(i + 1, j) or is_pal(i, j - 1)\n        i += 1; j -= 1\n    return True",
+       "time": "O(n)",
+       "space": "O(1)",
+       "why": "The main loop is a single converging pass, O(n). On a mismatch we call the helper at most twice, and each helper call is itself at most O(n), but this happens **only once** for the whole string, because the helper does not allow further skips. So the total is bounded by 3n = O(n), not O(n²). Space is O(1): only indices, no slicing. Writing `s[i+1:j+1] == s[i+1:j+1][::-1]` would be O(n) space per check: a common and avoidable regression."
+      }
+     ],
+     "takeaway": "'At most one exception allowed' ⇒ run the strict check and branch once at the first violation. It does not need DP."
+    },
+    {
+     "t": "qa",
+     "q": "Google: Design a system to find the top 10 trending search queries in the last hour.",
+     "a": "Sketch the layers. **Ingestion**: queries stream in and are sharded by hash of the query string so all occurrences of one query reach the same node. **Per-shard counting**: use a sliding window of one-minute buckets, with 60 counters per query, incrementing the current bucket and dropping the expired one, so 'last hour' is a rolling sum. For unbounded query cardinality, use Count-Min Sketch for approximate counts in fixed memory, plus a min-heap of size 10 per shard. **Aggregation**: each shard emits its top 10 (or top 100 for accuracy) every minute; a coordinator merges the shard heaps into a global top 10. Trade-offs to name explicitly: exact counts need memory proportional to distinct queries; the sketch trades a bounded error for O(1) memory; and a heavy-hitter query can hot-spot a shard, which you mitigate by salting its key."
+    },
+    {
+     "t": "qa",
+     "q": "Meta: Why would you use BFS instead of DFS, and vice versa?",
+     "a": "**BFS** explores in non-decreasing distance order, so it finds the shortest path in an **unweighted** graph; DFS does not, and no amount of patching makes it. BFS's memory is the frontier width, which can be huge in a wide graph. **DFS** uses memory proportional to depth, which is far smaller in wide graphs, and it is the natural fit for problems about paths, cycles, topological order, and connected components where distance is irrelevant. Practical Python note: DFS written recursively hits the 1000-frame limit, so deep graphs need an explicit stack."
+    }
+   ]
+  },
+  {
+   "id": "co-finance",
+   "title": "Goldman Sachs · Morgan Stanley · JPMC",
+   "blurb": "Precision, overflow, probability, and careful edge cases.",
+   "blocks": [
+    {
+     "t": "note",
+     "k": "ask",
+     "x": "Finance rounds punish sloppiness with numbers. Expect questions about floating-point money, integer overflow (a non-issue in Python; say so and explain why it matters in C++), and precise off-by-one boundaries."
+    },
+    {
+     "t": "qa",
+     "q": "Goldman Sachs: Why should you never use float for money, and what do you use instead?",
+     "a": "IEEE-754 doubles are binary, and 0.1 has no exact binary representation, so `0.1 + 0.2 == 0.30000000000000004`. Errors compound across many operations, and financial reconciliation requires exactness. Use `decimal.Decimal` constructed **from strings** (`Decimal(\"0.1\")`, never `Decimal(0.1)`, which has already lost the precision), and set the rounding mode explicitly, since Python's built-in `round` uses banker's rounding (round-half-to-even) while finance usually wants ROUND_HALF_UP. The alternative is to store integer minor units (cents) and divide only at display time.",
+     "code": "from decimal import Decimal, ROUND_HALF_UP\n\nprint(0.1 + 0.2 == 0.3)                                # False\nprint(Decimal(\"0.1\") + Decimal(\"0.2\") == Decimal(\"0.3\"))  # True\nprint(Decimal(\"2.675\").quantize(Decimal(\"0.01\"), rounding=ROUND_HALF_UP))  # 2.68\nprint(round(2.675, 2))                                 # 2.67  <- banker's + float error"
+    },
+    {
+     "t": "qa",
+     "q": "Morgan Stanley: Does integer overflow exist in Python?",
+     "a": "No. Python's `int` is arbitrary precision: it grows to whatever memory allows, so `2 ** 1000` is exact and there is no wraparound. That removes a whole class of bugs, but it has two consequences worth stating: arithmetic on huge integers is no longer O(1) (multiplication cost grows with digit count), and if you are porting an algorithm that *relies* on 32-bit wraparound (some hash functions, or `mid = (lo + hi) // 2` overflow workarounds) you must mask explicitly with `& 0xFFFFFFFF`."
+    },
+    {
+     "t": "drill",
+     "lvl": "medium",
+     "title": "Stock span problem",
+     "tag": "Goldman Sachs · monotonic stack",
+     "stmt": "For each day, the span is the number of consecutive days up to and including today where the price was less than or equal to today's price.",
+     "ex": "[100,80,60,70,60,75,85]  ->  [1,1,1,2,1,4,6]",
+     "approaches": [
+      {
+       "name": "Brute force",
+       "idea": "Walk backwards from each day while prices are lower.",
+       "code": "def spans(prices):\n    out = []\n    for i in range(len(prices)):\n        span = 1\n        j = i - 1\n        while j >= 0 and prices[j] <= prices[i]:\n            span += 1; j -= 1\n        out.append(span)\n    return out",
+       "time": "O(n²)",
+       "space": "O(1)",
+       "why": "A non-increasing price series makes every day walk back to the start. The waste is that the same low-price stretch is re-traversed by each subsequent day."
+      },
+      {
+       "name": "Optimal: monotonic decreasing stack",
+       "idea": "Keep indices of days with strictly higher prices. Popping a lower day lets you jump over its entire span in one step.",
+       "code": "def spans(prices):\n    out = []\n    stack = []                          # indices, prices strictly decreasing\n    for i, p in enumerate(prices):\n        while stack and prices[stack[-1]] <= p:\n            stack.pop()                 # these days are absorbed into i's span\n        out.append(i + 1 if not stack else i - stack[-1])\n        stack.append(i)\n    return out",
+       "time": "O(n)",
+       "space": "O(n)",
+       "why": "Each index is pushed once and popped at most once, so the total stack work across the whole run is at most 2n, amortised linear despite the inner `while`. The insight that removes the rescan: once a day is popped because a higher price arrived, it can never be the answer's boundary for any future day, so it is safe to discard forever. When the stack is empty, every previous price was lower, so the span is `i + 1`."
+      }
+     ],
+     "takeaway": "This is 'previous greater element' in disguise. Recognising the disguise is the skill; the monotonic stack template is unchanged."
+    },
+    {
+     "t": "qa",
+     "q": "JPMC: You have 8 balls, one is heavier. Find it in 2 weighings on a balance scale.",
+     "a": "Split into groups of 3, 3 and 2. **Weigh 1:** the two groups of 3 against each other. If they balance, the heavy ball is in the group of 2, and weighing those two against each other identifies it. If one side is heavier, the heavy ball is among those 3. **Weigh 2:** take any 2 of those 3 and weigh them; if one is heavier it is the answer, if they balance it is the third. The general principle is that a three-outcome balance gives log₃ information per weighing, so k weighings distinguish up to 3ᵏ items: 2 weighings handle up to 9 balls, so 8 is comfortable."
+    }
+   ]
+  },
+  {
+   "id": "co-product",
+   "title": "Flipkart · Uber · Swiggy · Atlassian",
+   "blurb": "Machine coding: build a small working system in 90 minutes.",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "Machine coding rounds are not algorithm rounds. You are judged on **class design, separation of concerns, extensibility and working code**, not on complexity. A brute-force lookup inside a clean design scores better than an optimal algorithm inside a single 300-line function."
+    },
+    {
+     "t": "ul",
+     "x": [
+      "**Model the entities first.** Nouns become classes: `User`, `Ride`, `Driver`, `Booking`. Ten minutes of design saves an hour of rework.",
+      "**Use an interface for anything with variants.** Pricing strategies, matching strategies and notification channels should be abstract base classes, not `if` chains: extensibility is explicitly scored.",
+      "**Keep storage behind a repository class.** An in-memory dict is fine; what matters is that swapping it for a database would touch one file.",
+      "**No frameworks, no database, no UI.** In-memory only, with a `main()` that demonstrates the flows.",
+      "**Write it to run.** A working subset beats a complete design that does not execute."
+     ]
+    },
+    {
+     "t": "drill",
+     "lvl": "medium",
+     "title": "Design a parking lot",
+     "tag": "Flipkart · Uber · machine coding",
+     "stmt": "Multiple floors, multiple vehicle sizes, ticket issuing, fee calculation on exit. Show the class design.",
+     "hint": "Where does the fee calculation belong? Not inside ParkingLot; make it swappable.",
+     "approaches": [
+      {
+       "name": "Class design",
+       "idea": "Separate the domain entities from the allocation policy and the pricing policy, so each can change independently.",
+       "code": "from abc import ABC, abstractmethod\nfrom dataclasses import dataclass, field\nfrom datetime import datetime\nfrom enum import Enum\nimport itertools\n\nclass VehicleType(Enum):\n    BIKE, CAR, TRUCK = 1, 2, 3\n\n@dataclass(frozen=True)\nclass Vehicle:\n    plate: str\n    kind: VehicleType\n\n@dataclass\nclass Spot:\n    spot_id: str\n    floor: int\n    kind: VehicleType\n    occupied_by: str | None = None\n\n    @property\n    def is_free(self) -> bool:\n        return self.occupied_by is None\n\n@dataclass\nclass Ticket:\n    ticket_id: str\n    plate: str\n    spot_id: str\n    entry: datetime = field(default_factory=datetime.now)\n\n# ---- swappable policies -------------------------------------------------\nclass PricingStrategy(ABC):\n    @abstractmethod\n    def fee(self, ticket: Ticket, exit_time: datetime, kind: VehicleType) -> float: ...\n\nclass HourlyPricing(PricingStrategy):\n    RATES = {VehicleType.BIKE: 10, VehicleType.CAR: 20, VehicleType.TRUCK: 40}\n    def fee(self, ticket, exit_time, kind):\n        hours = max(1, int((exit_time - ticket.entry).total_seconds() // 3600) + 1)\n        return hours * self.RATES[kind]\n\nclass SpotAllocator(ABC):\n    @abstractmethod\n    def find(self, spots: list[Spot], kind: VehicleType) -> Spot | None: ...\n\nclass NearestFirst(SpotAllocator):\n    def find(self, spots, kind):\n        return next((s for s in spots if s.is_free and s.kind == kind), None)\n\n# ---- the lot orchestrates, it does not compute policy -------------------\nclass ParkingLot:\n    def __init__(self, spots, allocator: SpotAllocator, pricing: PricingStrategy):\n        self.spots = {s.spot_id: s for s in spots}\n        self.allocator = allocator\n        self.pricing = pricing\n        self.active: dict[str, Ticket] = {}\n        self._ids = itertools.count(1)\n\n    def park(self, vehicle: Vehicle) -> Ticket:\n        spot = self.allocator.find(list(self.spots.values()), vehicle.kind)\n        if spot is None:\n            raise ValueError(f\"no free spot for {vehicle.kind.name}\")\n        spot.occupied_by = vehicle.plate\n        ticket = Ticket(f\"T{next(self._ids)}\", vehicle.plate, spot.spot_id)\n        self.active[ticket.ticket_id] = ticket\n        return ticket\n\n    def unpark(self, ticket_id: str) -> float:\n        ticket = self.active.pop(ticket_id, None)\n        if ticket is None:\n            raise ValueError(\"unknown or already-used ticket\")\n        spot = self.spots[ticket.spot_id]\n        fee = self.pricing.fee(ticket, datetime.now(), spot.kind)\n        spot.occupied_by = None\n        return fee",
+       "time": "park/unpark O(n) with a list scan, O(1) with per-type free lists",
+       "space": "O(number of spots)",
+       "why": "The complexity here is deliberately secondary, but be ready to improve it. Scanning all spots is O(n); keeping a `dict[VehicleType, deque[Spot]]` of free spots per type makes both allocation and release O(1), which is the natural follow-up. What the round actually scores is the **separation**: `PricingStrategy` and `SpotAllocator` are abstract, so adding weekend rates or a 'nearest to lift' policy means writing one new class, not editing `ParkingLot`. That is the open/closed principle, and articulating it is the point of the exercise."
+      }
+     ],
+     "takeaway": "In machine coding, put every rule that might change behind an interface. Interviewers test extensibility by asking 'now add X' at the end; a good design absorbs it in one class."
+    },
+    {
+     "t": "qa",
+     "q": "Uber: How would you design a rate limiter?",
+     "a": "Four standard algorithms, each with a different trade. **Fixed window**: a counter per key per interval; trivial, but allows a 2× burst at the boundary. **Sliding window log**: store timestamps in a sorted structure and evict expired ones; exact, but O(requests) memory per key. **Sliding window counter**: interpolate between the previous and current fixed windows; near-exact with O(1) memory, and the usual production choice. **Token bucket**: refill tokens at a fixed rate up to a cap; each request consumes one. It allows controlled bursts, which is why API gateways prefer it. For a distributed system, hold the counters in Redis and use an atomic `INCR` with `EXPIRE`, or a Lua script for the token bucket, so concurrent nodes cannot race.",
+     "code": "import time\nfrom collections import deque\n\nclass SlidingWindowLimiter:\n    def __init__(self, limit, window_seconds):\n        self.limit, self.window = limit, window_seconds\n        self.hits = {}                     # key -> deque of timestamps\n\n    def allow(self, key):\n        now = time.time()\n        q = self.hits.setdefault(key, deque())\n        while q and q[0] <= now - self.window:\n            q.popleft()                    # evict expired\n        if len(q) < self.limit:\n            q.append(now)\n            return True\n        return False"
+    },
+    {
+     "t": "qa",
+     "q": "Atlassian: What is the difference between concurrency and parallelism in Python?",
+     "a": "**Concurrency** is dealing with many tasks at once by interleaving them; **parallelism** is executing them simultaneously on multiple cores. Because of the GIL, CPython threads give concurrency but not parallelism for pure-Python CPU work: only one thread executes bytecode at a time. `asyncio` is concurrency without threads: a single thread cooperatively switching at `await` points, which is ideal for thousands of I/O operations. True parallelism requires `multiprocessing` (separate interpreters, each with its own GIL) or C extensions like NumPy that release the GIL during long operations."
+    }
+   ]
+  },
+  {
+   "id": "co-plan",
+   "title": "A four-week preparation plan",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "Practice without structure produces the illusion of progress. This ordering front-loads the patterns that appear most often, and each week ends with timed practice so the format stops being a surprise."
+    },
+    {
+     "t": "table",
+     "head": [
+      "Week",
+      "Focus",
+      "From this handbook"
+     ],
+     "rows": [
+      [
+       "**1. Foundations**",
+       "Python internals, complexity reasoning, arrays and strings",
+       "Chapters 01 to 05, 14, 15"
+      ],
+      [
+       "**2. Core patterns**",
+       "Hashing, two pointers, sliding window, binary search, sorting, greedy",
+       "Chapters 16, 17"
+      ],
+      [
+       "**3. Recursion and structures**",
+       "Backtracking, DP ladder, linked lists, stacks, trees, graphs",
+       "Chapters 18, 19"
+      ],
+      [
+       "**4. Interview simulation**",
+       "Timed mocks, output prediction, company sets, behavioural stories",
+       "Chapters 10 to 12, 20"
+      ]
+     ]
+    },
+    {
+     "t": "ul",
+     "x": [
+      "**Solve before you read.** Open each drill's statement, spend 15 to 20 minutes, then reveal. A solution you read is forgotten; a solution you struggled toward is not.",
+      "**Always write the brute force first**, even when you already know the optimal one. That is the habit the interview rewards.",
+      "**Say the complexity out loud** before checking. If you cannot derive it, re-read chapter 14 rather than memorising the answer.",
+      "**Redo anything you failed after three days**, then again after a week. Spaced repetition is what converts recognition into recall.",
+      "**Time yourself from week 2.** Easy in 15 minutes, medium in 25 to 30, hard in 40 to 45. Running out of time is the most common failure mode and it is trainable.",
+      "**Write on a plain editor or paper.** Autocomplete and a linter will not be there.",
+      "**Prepare 6 to 8 STAR stories.** At Amazon and Microsoft the behavioural round can sink an otherwise strong loop."
+     ]
+    },
+    {
+     "t": "note",
+     "k": "tip",
+     "x": "If you only have one week: chapter 14 (complexity), the six patterns in chapters 16 and 17, the DP ladder in chapter 18, and the tricky-output drills in chapter 11. Those cover the overwhelming majority of what gets asked."
+    }
+   ]
+  }
+ ]
+}

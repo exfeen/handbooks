@@ -1,0 +1,173 @@
+{
+ "id": "py-functions",
+ "title": "Functions, the Basics",
+ "kicker": "Defining, calling, parameters and return values",
+ "sections": [
+  {
+   "id": "def",
+   "title": "Defining and calling",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "`def` is an **executable statement**, not a declaration. When it runs it builds a function object from a code object and binds it to a name. That is why functions can be defined conditionally, nested, reassigned, and passed around."
+    },
+    {
+     "t": "code",
+     "x": "def area(width, height=1):\n    \"\"\"Return the rectangle area.\"\"\"      # docstring -> __doc__\n    return width * height\n\nprint(area(3, 4))          # 12   positional\nprint(area(3))             # 3    default used\nprint(area(height=4, width=3))   # keyword args, any order\nprint(area.__doc__, area.__name__)\n\n# functions are first-class objects\nf = area\nprint(f(2, 2))\nprint([area(i) for i in range(3)])\narea.tag = \"geometry\"      # you can even attach attributes\n\ndef outer():\n    def inner():           # nested definition, created fresh on each call\n        return 1\n    return inner"
+    },
+    {
+     "t": "note",
+     "k": "tip",
+     "x": "A function with no `return` returns `None`. So does a bare `return`. `print(f())` showing `None` almost always means you forgot to return."
+    },
+    {
+     "t": "code",
+     "x": "def f():\n    x = 1                 # no return\n\nprint(f())                # None\n\ndef g():\n    return 1, 2, 3        # returns ONE tuple\na, b, c = g()             # unpacked at the call site\nprint(type(g()))          # <class 'tuple'>"
+    }
+   ]
+  },
+  {
+   "id": "fn-basics",
+   "title": "Parameters, return values and defaults",
+   "blurb": "Passing values in, getting values out, and the rules for matching one to the other.",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "A **parameter** is a name in the `def` line. An **argument** is the value you pass when you call the function. When the call runs, Python matches each argument to a parameter, either by its position or by its name, and the parameter becomes a local variable holding that value."
+    },
+    {
+     "t": "h",
+     "x": "Positional and keyword arguments"
+    },
+    {
+     "t": "code",
+     "x": "def describe(name, age, city):\n    return f\"{name}, {age}, from {city}\"\n\nprint(describe(\"Ana\", 30, \"Lima\"))\nprint(describe(age=30, city=\"Lima\", name=\"Ana\"))\nprint(describe(\"Ana\", city=\"Lima\", age=30))",
+     "out": "Ana, 30, from Lima\nAna, 30, from Lima\nAna, 30, from Lima"
+    },
+    {
+     "t": "ul",
+     "x": [
+      "A **positional argument** is matched by order: the first value goes to the first parameter, and so on.",
+      "A **keyword argument** is written `name=value` and matched by name, so its order does not matter.",
+      "You can mix them, but all positional arguments come first.",
+      "Every parameter without a default must get exactly one value."
+     ]
+    },
+    {
+     "t": "table",
+     "head": [
+      "Call",
+      "What happens"
+     ],
+     "rows": [
+      [
+       "`describe(\"Ana\", 30)`",
+       "`TypeError`: missing the argument `city`"
+      ],
+      [
+       "`describe(\"Ana\", 30, \"Lima\", \"x\")`",
+       "`TypeError`: 3 positional arguments expected, 4 given"
+      ],
+      [
+       "`describe(name=\"Ana\", 30, \"Lima\")`",
+       "`SyntaxError`: a positional argument after a keyword argument"
+      ],
+      [
+       "`describe(\"Ana\", 30, \"Lima\", name=\"Bo\")`",
+       "`TypeError`: two values for `name`"
+      ],
+      [
+       "`describe(\"Ana\", 30, town=\"Lima\")`",
+       "`TypeError`: no parameter called `town`"
+      ]
+     ]
+    },
+    {
+     "t": "h",
+     "x": "Default values"
+    },
+    {
+     "t": "p",
+     "x": "A parameter can have a **default value**, used when the caller leaves that argument out. Parameters with defaults must come after the ones without, so `def f(a=1, b):` is a `SyntaxError`."
+    },
+    {
+     "t": "code",
+     "x": "def power(base, exp=2):\n    return base ** exp\n\nprint(power(5))\nprint(power(5, 3))\nprint(power(exp=0, base=5))",
+     "out": "25\n125\n1"
+    },
+    {
+     "t": "note",
+     "k": "gotcha",
+     "x": "A default is created once, when `def` runs, not on every call, so a default of `[]` or `{}` is shared between calls. Use `None` and create the list inside. \"Every kind of parameter\" shows the trap, and the rest of the parameter syntax: `*args`, `**kwargs`, `/` and `*`."
+    },
+    {
+     "t": "h",
+     "x": "Returning several values"
+    },
+    {
+     "t": "p",
+     "x": "`return a, b` builds one tuple, and the caller can **unpack** it straight into names. This is the normal way to give back a pair such as a minimum and a maximum, or an index and a value. The number of names must match the number of values, or you get a `ValueError`."
+    },
+    {
+     "t": "note",
+     "k": "ask",
+     "x": "**Can a Python function return more than one value?** Strictly, no: it returns one object. `return a, b` returns a single tuple, and `x, y = f()` unpacks it. Saying this precisely is what the interviewer is checking."
+    },
+    {
+     "t": "code",
+     "x": "def min_max(nums):\n    return min(nums), max(nums)\n\nlow, high = min_max([4, 9, 1, 7])\nprint(low, high)\n\nresult = min_max([4, 9, 1, 7])\nprint(result, result[0])\n\n_, top = min_max([3, 8])\nprint(top)",
+     "out": "1 9\n(1, 9) 1\n8",
+     "cap": "Use _ for a value you do not need."
+    },
+    {
+     "t": "h",
+     "x": "The implicit return None"
+    },
+    {
+     "t": "p",
+     "x": "A function that reaches its last line without a `return` gives back `None`. That is easy to spot when there is no `return` at all. It is harder to spot when only some paths return, such as a search that returns from inside a loop."
+    },
+    {
+     "t": "guess",
+     "code": "def find_index(xs, target):\n    for i, x in enumerate(xs):\n        if x == target:\n            return i\n\nprint(find_index([5, 7, 9], 7))\nprint(find_index([5, 7, 9], 4))\nprint(find_index([5, 7, 9], 5))",
+     "out": "1\nNone\n0",
+     "why": "When the target is missing, the loop ends and the function falls off the end, so it returns `None`. Watch the last call: it returns `0`, which is false, so a caller writing `if find_index(xs, t):` would wrongly treat \"found at index 0\" as \"not found\". Test with `is None`, or return `-1` explicitly the way `str.find` does."
+    },
+    {
+     "t": "h",
+     "x": "Early returns"
+    },
+    {
+     "t": "p",
+     "x": "`return` ends the function at once. Handling the special cases first and returning straight away is called a **guard clause**. It keeps the main logic flat instead of nested inside `else` blocks, and it is how recursive functions handle their base case."
+    },
+    {
+     "t": "code",
+     "x": "def grade(score):\n    if score < 0 or score > 100:\n        return \"invalid\"\n    if score >= 90:\n        return \"A\"\n    if score >= 60:\n        return \"pass\"\n    return \"fail\"\n\nfor s in [95, 72, 30, 120]:\n    print(s, grade(s))",
+     "out": "95 A\n72 pass\n30 fail\n120 invalid",
+     "cap": "No elif or else is needed: once a return runs, the lines below it are skipped."
+    },
+    {
+     "t": "h",
+     "x": "Functions that call functions"
+    },
+    {
+     "t": "p",
+     "x": "Small functions are built into bigger ones by calling each other. Each call gets its own fresh local variables. When the inner function returns, Python goes back to the exact spot in the caller and carries on with the returned value. The list of calls in progress is the **call stack**, and it is what a traceback prints when something fails (see \"Reading a traceback\")."
+    },
+    {
+     "t": "code",
+     "x": "def square(x):\n    return x * x\n\ndef distance(x1, y1, x2, y2):\n    return (square(x2 - x1) + square(y2 - y1)) ** 0.5\n\ndef within(x, y, radius):\n    return distance(0, 0, x, y) <= radius\n\nprint(distance(0, 0, 3, 4))\nprint(within(3, 4, 5), within(6, 8, 5))",
+     "out": "5.0\nTrue False",
+     "cap": "A function may call one defined further down the file, as long as both exist by the time the call actually runs."
+    },
+    {
+     "t": "qa",
+     "q": "What is the difference between print and return?",
+     "a": "`print` shows a value on the screen and gives the caller nothing back, so the function returns `None`. `return` hands the value to the caller, who can store it, test it or pass it on. A function that should compute something must `return` it; printing is only for showing results.",
+     "code": "def add_print(a, b):\n    print(a + b)\n\ndef add_return(a, b):\n    return a + b\n\nx = add_print(2, 3)     # shows 5\ny = add_return(2, 3)    # shows nothing\nprint(x, y)             # None 5"
+    }
+   ]
+  }
+ ]
+}

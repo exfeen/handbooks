@@ -1,0 +1,1163 @@
+{
+ "id": "pf-data-types",
+ "title": "Data Types in Every Language",
+ "kicker": "What a type is, primitive and non-primitive types, and the full list in C, C++, Java, JavaScript and Python",
+ "sections": [
+  {
+   "id": "pf-what-is-type",
+   "title": "What a data type is",
+   "blurb": "The label that tells the computer what a value means and what you may do with it.",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "Inside the computer every value is just bits, ones and zeros. The byte `01000001` could be the number 65 or the letter `A`. A **data type** is the label that says how to read those bits. It decides three things: which values are allowed, how much memory each value takes, and which operations work on it."
+    },
+    {
+     "t": "table",
+     "head": [
+      "Question",
+      "Answer for `int` in Java"
+     ],
+     "rows": [
+      [
+       "Which values are allowed?",
+       "whole numbers from -2,147,483,648 to 2,147,483,647"
+      ],
+      [
+       "How much memory?",
+       "4 bytes, which is 32 bits"
+      ],
+      [
+       "Which operations work?",
+       "`+`, `-`, `*`, `/`, `%` and comparisons, but not `.length()` or `.toUpperCase()`"
+      ]
+     ]
+    },
+    {
+     "t": "code",
+     "x": "#include <stdio.h>\n\nint main(void) {\n    char c = 65;\n    printf(\"%d\\n\", c);   // read the byte as a number\n    printf(\"%c\\n\", c);   // read the same byte as a character\n    return 0;\n}",
+     "lang": "c",
+     "out": "65\nA",
+     "cap": "The byte in memory never changes. Only the type we ask `printf` to read it as does."
+    },
+    {
+     "t": "h",
+     "x": "Why types matter"
+    },
+    {
+     "t": "ul",
+     "x": [
+      "**Catching mistakes.** The compiler or interpreter can stop you from dividing a string by a list.",
+      "**Memory.** The type tells the computer how many bytes to set aside.",
+      "**The right instruction.** Adding two integers and adding two decimal numbers are different machine instructions. The type picks one.",
+      "**What an operator means.** `2 + 3` is `5`, but `\"2\" + \"3\"` is `\"23\"`."
+     ]
+    },
+    {
+     "t": "guess",
+     "code": "print(2 + 3)\nprint(\"2\" + \"3\")\nprint([2] + [3])",
+     "out": "5\n23\n[2, 3]",
+     "why": "The same `+` does three different jobs: adds numbers, joins strings, joins lists. The types of the two sides decide which job it does."
+    },
+    {
+     "t": "h",
+     "x": "Primitive and non-primitive types"
+    },
+    {
+     "t": "p",
+     "x": "A **primitive type** is a basic type built into the language: one plain value such as a number, a character or true or false. It has a fixed size, and the variable holds the value itself. A **non-primitive type** is built out of other values: a string, an array, a list, an object. It is also called a **reference type** or a **composite type**. The variable usually holds a **reference**, which is the address where the real data lives."
+    },
+    {
+     "t": "code",
+     "x": "int age = 25;              int[] marks = {90, 75};\n\n  age                        marks            heap\n+------+                   +------+        +----+----+\n|  25  |                   |  *---+------->| 90 | 75 |\n+------+                   +------+        +----+----+\nthe value itself           an address of the data",
+     "lang": "text",
+     "cap": "Two Java variables. A primitive holds its value. A reference points to an object stored somewhere else in memory, called the heap."
+    },
+    {
+     "t": "table",
+     "head": [
+      "",
+      "Primitive",
+      "Non-primitive"
+     ],
+     "rows": [
+      [
+       "The variable holds",
+       "the value itself",
+       "a reference to the value"
+      ],
+      [
+       "Size",
+       "fixed and known in advance",
+       "can be any size, and can grow"
+      ],
+      [
+       "Examples",
+       "`int`, `double`, `char`, `boolean`",
+       "`String`, arrays, lists, objects"
+      ],
+      [
+       "Can mean \"nothing\"",
+       "no, it always has a value",
+       "yes, `null` in Java"
+      ],
+      [
+       "Who defines it",
+       "the language",
+       "the language, a library, or you"
+      ]
+     ]
+    },
+    {
+     "t": "note",
+     "k": "why",
+     "x": "The split is about speed. A primitive fits in one CPU register, and the CPU works on it directly. Bigger things live elsewhere in memory, and passing a small address around is cheaper than copying all the data."
+    },
+    {
+     "t": "p",
+     "x": "Each language draws the line in its own place. C has only basic types and things built from them. Java has exactly 8 primitives and everything else is an object. JavaScript has 7 primitives. In Python everything is an object, even `5`. The next sections take one language at a time."
+    },
+    {
+     "t": "note",
+     "k": "ask",
+     "x": "\"What is the difference between primitive and non-primitive types?\" Give three points: a primitive holds the value and has a fixed size; a non-primitive holds a reference and can be any size; only a non-primitive can be `null`. The usual follow-up is \"name the 8 primitives in Java\"."
+    },
+    {
+     "t": "qa",
+     "q": "Is `String` a primitive type in Java?",
+     "a": "No. `String` is a class, so it is a reference type. It feels primitive because it has literals like `\"hi\"` and works with `+`, but a `String` variable holds a reference, can be `null`, and has methods such as `length()`. Compare strings with `equals`, not `==`."
+    }
+   ]
+  },
+  {
+   "id": "pf-types-c",
+   "title": "Data types in C",
+   "blurb": "Numbers of different sizes, and the types built from them.",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "C is close to the machine. Its basic types are numbers of different sizes, and almost everything else is built from them. The C standard sets only minimum sizes, so a type can be bigger on one computer than on another. The table shows the usual sizes on a 64-bit computer."
+    },
+    {
+     "t": "table",
+     "head": [
+      "Type",
+      "Typical size",
+      "Holds",
+      "printf format"
+     ],
+     "rows": [
+      [
+       "`char`",
+       "1 byte",
+       "one character, or a small integer",
+       "`%c` or `%d`"
+      ],
+      [
+       "`short`",
+       "2 bytes",
+       "integer, -32,768 to 32,767",
+       "`%hd`"
+      ],
+      [
+       "`int`",
+       "4 bytes",
+       "integer, about -2.1 to 2.1 billion",
+       "`%d`"
+      ],
+      [
+       "`long`",
+       "8 bytes on 64-bit Linux and macOS, 4 on Windows",
+       "integer",
+       "`%ld`"
+      ],
+      [
+       "`long long`",
+       "8 bytes",
+       "integer, about -9.2 to 9.2 times 10 to the 18",
+       "`%lld`"
+      ],
+      [
+       "`float`",
+       "4 bytes",
+       "decimal number, about 7 significant digits",
+       "`%f`"
+      ],
+      [
+       "`double`",
+       "8 bytes",
+       "decimal number, about 15 to 16 significant digits",
+       "`%f`, but `%lf` in `scanf`"
+      ],
+      [
+       "`long double`",
+       "8 to 16 bytes, depends on the system",
+       "at least as precise as `double`",
+       "`%Lf`"
+      ],
+      [
+       "`_Bool`, `bool`",
+       "1 byte",
+       "`0` or `1`",
+       "`%d`"
+      ],
+      [
+       "`void`",
+       "none",
+       "\"no value\": the return type of a function that returns nothing",
+       "none"
+      ]
+     ]
+    },
+    {
+     "t": "code",
+     "x": "#include <stdio.h>\n\nint main(void) {\n    printf(\"char      %zu\\n\", sizeof(char));\n    printf(\"short     %zu\\n\", sizeof(short));\n    printf(\"int       %zu\\n\", sizeof(int));\n    printf(\"long long %zu\\n\", sizeof(long long));\n    printf(\"float     %zu\\n\", sizeof(float));\n    printf(\"double    %zu\\n\", sizeof(double));\n    printf(\"int *     %zu\\n\", sizeof(int *));\n    return 0;\n}",
+     "lang": "c",
+     "out": "char      1\nshort     2\nint       4\nlong long 8\nfloat     4\ndouble    8\nint *     8",
+     "cap": "`sizeof` gives a size in bytes. These sizes are the same on every common 64-bit system. `long` and `long double` are left out because they differ. `int *` is a pointer, an address, which is 8 bytes on a 64-bit machine."
+    },
+    {
+     "t": "h",
+     "x": "signed and unsigned"
+    },
+    {
+     "t": "p",
+     "x": "Every integer type comes in two forms. `signed`, the default for `int`, holds negative and positive numbers. `unsigned` holds only zero and up, so the same bits reach twice as high. Whether a plain `char` is signed depends on the system, so write `signed char` or `unsigned char` when it matters."
+    },
+    {
+     "t": "code",
+     "x": "#include <stdio.h>\n#include <limits.h>\n\nint main(void) {\n    printf(\"%d\\n\", INT_MAX);\n    printf(\"%d\\n\", INT_MIN);\n    printf(\"%u\\n\", UINT_MAX);\n    unsigned int u = UINT_MAX;\n    u = u + 1;                 // wraps around to 0\n    printf(\"%u\\n\", u);\n    return 0;\n}",
+     "lang": "c",
+     "out": "2147483647\n-2147483648\n4294967295\n0"
+    },
+    {
+     "t": "note",
+     "k": "gotcha",
+     "x": "Unsigned numbers wrap around: `UINT_MAX + 1` is `0`, and `0u - 1` is `UINT_MAX`. **Signed** overflow is different. `INT_MAX + 1` is **undefined behaviour**: the C standard says nothing about what happens, so the program may print a strange number or the compiler may delete your overflow check. Use a wider type such as `long long` when values can get big."
+    },
+    {
+     "t": "h",
+     "x": "Booleans"
+    },
+    {
+     "t": "p",
+     "x": "The first versions of C had no boolean type. Programmers used `int`, with `0` for false and anything else for true. C99 added `_Bool`, and the header `<stdbool.h>` gives it the friendlier names `bool`, `true` and `false`. Since C23, `bool`, `true` and `false` are keywords and the header is not needed. Conditions still accept any number: `if (n)` means \"if `n` is not zero\"."
+    },
+    {
+     "t": "code",
+     "x": "#include <stdio.h>\n#include <stdbool.h>\n\nint main(void) {\n    bool done = false;\n    int n = 7;\n    if (n) done = true;      // any non-zero value counts as true\n    printf(\"%d\\n\", done);\n    printf(\"%d\\n\", 5 > 3);   // a comparison gives the int 1 or 0\n    return 0;\n}",
+     "lang": "c",
+     "out": "1\n1"
+    },
+    {
+     "t": "h",
+     "x": "Derived types"
+    },
+    {
+     "t": "p",
+     "x": "C builds bigger types out of the basic ones. These are called **derived types**, and they are C's non-primitive types."
+    },
+    {
+     "t": "table",
+     "head": [
+      "Derived type",
+      "Example",
+      "What it is"
+     ],
+     "rows": [
+      [
+       "Array",
+       "`int a[5];`",
+       "5 `int` values side by side in memory, fixed size"
+      ],
+      [
+       "Pointer",
+       "`int *p = &x;`",
+       "holds the address of another value"
+      ],
+      [
+       "Structure",
+       "`struct Point { int x, y; };`",
+       "several named fields kept together"
+      ],
+      [
+       "Union",
+       "`union Num { int i; float f; };`",
+       "fields share the same memory, so only one is in use at a time"
+      ],
+      [
+       "Enumeration",
+       "`enum Color { RED, GREEN };`",
+       "named whole-number constants: `RED` is 0, `GREEN` is 1"
+      ],
+      [
+       "Function",
+       "`int add(int a, int b)`",
+       "what a function takes and returns"
+      ]
+     ]
+    },
+    {
+     "t": "code",
+     "x": "#include <stdio.h>\n\nstruct Point { int x; int y; };\nenum Color { RED, GREEN, BLUE };\n\nint main(void) {\n    int marks[3] = {90, 75, 60};\n    struct Point pt = {3, 4};\n    enum Color c = BLUE;\n    int *ptr = &marks[1];\n    printf(\"%d %d\\n\", pt.x, pt.y);\n    printf(\"%d\\n\", c);\n    printf(\"%d\\n\", *ptr);\n    printf(\"%zu\\n\", sizeof(marks));\n    return 0;\n}",
+     "lang": "c",
+     "out": "3 4\n2\n75\n12",
+     "cap": "An `enum` value is just an `int`. `*ptr` reads the value at the address. The array takes 3 times 4 bytes."
+    },
+    {
+     "t": "note",
+     "k": "gotcha",
+     "x": "C has no string type. A string is an array of `char` that ends with a zero byte, written `'\\0'`. So `\"hi\"` takes 3 bytes, not 2. Forgetting room for that last byte is a classic C bug."
+    },
+    {
+     "t": "qa",
+     "q": "Why is `sizeof(long)` 8 on Linux but 4 on Windows?",
+     "a": "The C standard only says that `long` is at least 32 bits and at least as big as `int`. Each platform picks its own model. 64-bit Linux and macOS use one called LP64, where `long` and pointers are 64 bits. 64-bit Windows uses LLP64, where only `long long` and pointers are 64 bits. When you need an exact size, use `int32_t` or `int64_t` from `<stdint.h>`."
+    },
+    {
+     "t": "note",
+     "k": "tip",
+     "x": "For exact sizes include `<stdint.h>` and use `int8_t`, `int16_t`, `int32_t`, `int64_t` and the `uint` versions. In C and C++ contest code, use `long long` for anything that can pass about 2 billion."
+    }
+   ]
+  },
+  {
+   "id": "pf-types-cpp",
+   "title": "Data types in C++",
+   "blurb": "All of C, plus a real bool, references and a library of containers.",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "C++ began as \"C with classes\", so every C type works in C++ with the same size. C++ adds a real `bool`, more character types, type inference with `auto`, references, and a large standard library of ready-made non-primitive types: strings, dynamic arrays, maps and sets."
+    },
+    {
+     "t": "h",
+     "x": "Primitive types added by C++"
+    },
+    {
+     "t": "table",
+     "head": [
+      "Type",
+      "Added in",
+      "What it is"
+     ],
+     "rows": [
+      [
+       "`bool`",
+       "C++98, the first standard",
+       "`true` or `false`, a real built-in type, almost always 1 byte"
+      ],
+      [
+       "`wchar_t`",
+       "C++98",
+       "a \"wide\" character: 4 bytes on Linux and macOS, 2 on Windows"
+      ],
+      [
+       "`char16_t`",
+       "C++11",
+       "one UTF-16 code unit, 2 bytes"
+      ],
+      [
+       "`char32_t`",
+       "C++11",
+       "one Unicode code point, 4 bytes"
+      ],
+      [
+       "`char8_t`",
+       "C++20",
+       "one UTF-8 code unit, 1 byte"
+      ]
+     ]
+    },
+    {
+     "t": "code",
+     "x": "#include <iostream>\n\nint main() {\n    bool ok = 3 > 2;\n    std::cout << ok << \"\\n\";\n    std::cout << std::boolalpha << ok << \"\\n\";\n    std::cout << sizeof(char8_t) << \" \"\n              << sizeof(char16_t) << \" \"\n              << sizeof(char32_t) << \"\\n\";\n    return 0;\n}",
+     "lang": "cpp",
+     "out": "1\ntrue\n1 2 4",
+     "cap": "`cout` prints a `bool` as `1` or `0` unless you ask for words with `std::boolalpha`."
+    },
+    {
+     "t": "h",
+     "x": "auto"
+    },
+    {
+     "t": "p",
+     "x": "`auto` asks the compiler to work out a variable's type from the value you give it. The type is still fixed when the program is compiled; you just don't have to write it. It saves typing on long names such as iterator types."
+    },
+    {
+     "t": "code",
+     "x": "auto n = 42;                  // int\nauto pi = 3.14;               // double\nauto big = 42LL;              // long long\nauto name = std::string(\"Ada\");\nauto it = scores.begin();     // std::map<std::string, int>::iterator",
+     "lang": "cpp"
+    },
+    {
+     "t": "note",
+     "k": "gotcha",
+     "x": "`auto s = \"hi\";` makes `s` a `const char*`, a C-style string, not a `std::string`. It has no `.size()` and `+` does not join it. Write `std::string s = \"hi\";` instead."
+    },
+    {
+     "t": "h",
+     "x": "References"
+    },
+    {
+     "t": "p",
+     "x": "A **reference** is a second name for an existing variable. Unlike a pointer it cannot be null and cannot be moved to another variable later. Functions take references to change the caller's variable, or to avoid copying a big object."
+    },
+    {
+     "t": "code",
+     "x": "#include <iostream>\n\nvoid addOne(int& n) { n = n + 1; }\n\nint main() {\n    int x = 5;\n    int& r = x;     // r is another name for x\n    r = 10;\n    std::cout << x << \"\\n\";\n    addOne(x);\n    std::cout << x << \"\\n\";\n    return 0;\n}",
+     "lang": "cpp",
+     "out": "10\n11"
+    },
+    {
+     "t": "h",
+     "x": "Classes and the standard library"
+    },
+    {
+     "t": "p",
+     "x": "Non-primitive types in C++ are classes: your own, or ones from the **standard library**, often called the STL. These are the ones you will meet in DSA solutions."
+    },
+    {
+     "t": "table",
+     "head": [
+      "Type",
+      "Header",
+      "What it is",
+      "Nearest in Python"
+     ],
+     "rows": [
+      [
+       "`std::string`",
+       "`<string>`",
+       "text that can grow and change",
+       "`str`"
+      ],
+      [
+       "`std::vector<T>`",
+       "`<vector>`",
+       "dynamic array",
+       "`list`"
+      ],
+      [
+       "`std::array<T, N>`",
+       "`<array>`",
+       "fixed-size array that knows its size",
+       "`tuple`, but read-only"
+      ],
+      [
+       "`std::unordered_map<K, V>`",
+       "`<unordered_map>`",
+       "hash map, O(1) on average",
+       "`dict`"
+      ],
+      [
+       "`std::map<K, V>`",
+       "`<map>`",
+       "map kept sorted by key, O(log n)",
+       "none built in"
+      ],
+      [
+       "`std::unordered_set<T>`, `std::set<T>`",
+       "`<unordered_set>`, `<set>`",
+       "hash set, and sorted set",
+       "`set`"
+      ],
+      [
+       "`std::deque<T>`, `std::stack<T>`, `std::queue<T>`",
+       "`<deque>`, `<stack>`, `<queue>`",
+       "double-ended queue, stack, queue",
+       "`collections.deque`"
+      ],
+      [
+       "`std::priority_queue<T>`",
+       "`<queue>`",
+       "heap, largest first",
+       "`heapq`, smallest first"
+      ],
+      [
+       "`std::pair<A, B>`",
+       "`<utility>`",
+       "two values together",
+       "a tuple of two"
+      ]
+     ]
+    },
+    {
+     "t": "code",
+     "x": "#include <iostream>\n#include <map>\n#include <string>\n#include <vector>\n\nint main() {\n    std::string s = \"hello\";\n    s[0] = 'J';                         // a std::string can change\n    std::vector<int> v = {3, 1, 2};\n    v.push_back(5);\n    std::map<std::string, int> age = {{\"bo\", 30}, {\"al\", 25}};\n    std::cout << s << \"\\n\" << v.size() << \"\\n\";\n    for (auto& [name, a] : age)         // keys come out sorted\n        std::cout << name << \" \" << a << \"\\n\";\n    return 0;\n}",
+     "lang": "cpp",
+     "out": "Jello\n4\nal 25\nbo 30"
+    },
+    {
+     "t": "qa",
+     "q": "What is the difference between a pointer and a reference in C++?",
+     "a": "A pointer is a variable that holds an address. It can be null, it can be changed to point somewhere else, and you reach the value with `*p`. A reference is another name for a variable. It must be set when it is created, cannot be null, cannot be moved to another variable, and you use it exactly like the variable. Prefer references for function parameters. Use a pointer when \"nothing\" is a valid answer or the target has to change."
+    },
+    {
+     "t": "note",
+     "k": "perf",
+     "x": "Pass big objects as `const std::vector<int>&` or `const std::string&`. Passing by value copies every element, and doing that inside a loop or a recursive function can turn an O(n) solution into O(n^2)."
+    }
+   ]
+  },
+  {
+   "id": "pf-types-java",
+   "title": "Data types in Java",
+   "blurb": "Exactly 8 primitives; everything else is a reference to an object.",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "Java draws a sharp line. There are exactly **8 primitive types**, and their sizes are the same on every machine, because Java programs run on the Java Virtual Machine rather than directly on the hardware. Every other type is a **reference type**: the variable holds a reference to an object."
+    },
+    {
+     "t": "table",
+     "head": [
+      "Type",
+      "Size",
+      "Range",
+      "Default"
+     ],
+     "rows": [
+      [
+       "`byte`",
+       "8 bits",
+       "-128 to 127",
+       "`0`"
+      ],
+      [
+       "`short`",
+       "16 bits",
+       "-32,768 to 32,767",
+       "`0`"
+      ],
+      [
+       "`int`",
+       "32 bits",
+       "-2,147,483,648 to 2,147,483,647",
+       "`0`"
+      ],
+      [
+       "`long`",
+       "64 bits",
+       "-9,223,372,036,854,775,808 to 9,223,372,036,854,775,807; write `5L`",
+       "`0L`"
+      ],
+      [
+       "`float`",
+       "32 bits",
+       "decimal, about 7 significant digits; write `1.5f`",
+       "`0.0f`"
+      ],
+      [
+       "`double`",
+       "64 bits",
+       "decimal, about 15 to 16 significant digits",
+       "`0.0`"
+      ],
+      [
+       "`char`",
+       "16 bits",
+       "`'\\u0000'` to `'\\uffff'`, that is 0 to 65,535: one UTF-16 code unit",
+       "`'\\u0000'`"
+      ],
+      [
+       "`boolean`",
+       "not fixed by the specification",
+       "`true` or `false`",
+       "`false`"
+      ]
+     ]
+    },
+    {
+     "t": "note",
+     "k": "gotcha",
+     "x": "The defaults apply to **fields**, which are variables declared in a class, and to array elements. A local variable inside a method gets no default. Reading it before you assign it is a compile error."
+    },
+    {
+     "t": "code",
+     "x": "public class Main {\n    static int count;\n    static double price;\n    static boolean done;\n    static String name;\n\n    public static void main(String[] args) {\n        System.out.println(count + \" \" + price + \" \" + done + \" \" + name);\n        System.out.println(Byte.MIN_VALUE + \" \" + Byte.MAX_VALUE);\n        System.out.println(Integer.MAX_VALUE);\n        System.out.println(Integer.MAX_VALUE + 1);\n        System.out.println(Long.MAX_VALUE);\n        char c = 'A';\n        System.out.println(c + 1);\n        System.out.println((char) (c + 1));\n    }\n}",
+     "lang": "java",
+     "out": "0 0.0 false null\n-128 127\n2147483647\n-2147483648\n9223372036854775807\n66\nB",
+     "cap": "`int` overflow wraps around in Java with no error, just a wrong number. A `char` is a number underneath, so `c + 1` is the `int` 66 until you cast it back."
+    },
+    {
+     "t": "h",
+     "x": "Reference types"
+    },
+    {
+     "t": "p",
+     "x": "Every type that is not one of the 8 primitives is a reference type. The object lives in a part of memory called the **heap**, the variable holds a reference to it, and the variable can be `null`, which means it refers to nothing."
+    },
+    {
+     "t": "table",
+     "head": [
+      "Kind",
+      "Example",
+      "What it is"
+     ],
+     "rows": [
+      [
+       "Class",
+       "`String s = \"hi\";`",
+       "a blueprint for objects; `String` is a class"
+      ],
+      [
+       "Array",
+       "`int[] a = new int[5];`",
+       "a fixed-size object that knows its `.length`"
+      ],
+      [
+       "Interface",
+       "`List<Integer> list = new ArrayList<>();`",
+       "a set of methods a class promises to have"
+      ],
+      [
+       "Enum",
+       "`enum Day { MON, TUE }`",
+       "a fixed set of named constants"
+      ],
+      [
+       "Record",
+       "`record Point(int x, int y) {}`",
+       "a short class for plain data, added in Java 16; `equals` and `toString` are written for you"
+      ]
+     ]
+    },
+    {
+     "t": "h",
+     "x": "Wrapper classes and autoboxing"
+    },
+    {
+     "t": "p",
+     "x": "Collections such as `ArrayList` and `HashMap` can hold only objects, never primitives, so `List<int>` is not allowed. Each primitive therefore has a **wrapper class**: `Byte`, `Short`, `Integer`, `Long`, `Float`, `Double`, `Character` and `Boolean`. Java converts between the two by itself. Turning an `int` into an `Integer` is **autoboxing**, and turning it back is **unboxing**."
+    },
+    {
+     "t": "code",
+     "x": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        List<Integer> list = new ArrayList<>();\n        list.add(5);              // autoboxing: int 5 becomes an Integer\n        int first = list.get(0);  // unboxing: Integer becomes an int\n        System.out.println(first * 2);\n        Map<String, Integer> count = new HashMap<>();\n        Integer missing = count.get(\"x\");\n        System.out.println(missing);\n        try {\n            int n = count.get(\"x\");   // unboxing null\n        } catch (NullPointerException e) {\n            System.out.println(\"NullPointerException\");\n        }\n    }\n}",
+     "lang": "java",
+     "out": "10\nnull\nNullPointerException",
+     "cap": "A wrapper can be `null`, a primitive cannot. Unboxing `null` throws. Use `count.getOrDefault(\"x\", 0)` for counters."
+    },
+    {
+     "t": "h",
+     "x": "The Integer cache trap"
+    },
+    {
+     "t": "guess",
+     "code": "public class Main {\n    public static void main(String[] args) {\n        Integer a = 127, b = 127;\n        Integer c = 128, d = 128;\n        System.out.println(a == b);\n        System.out.println(c == d);\n        System.out.println(c.equals(d));\n    }\n}",
+     "out": "true\nfalse\ntrue",
+     "why": "`==` on objects asks \"is this the same object?\", not \"is this the same value?\". Java keeps ready-made `Integer` objects for -128 to 127, so boxing 127 twice gives the same cached object. 128 is outside the cache, so each boxing makes a new object. Compare wrapper objects with `equals`, or unbox them to `int` first.",
+     "lang": "java"
+    },
+    {
+     "t": "note",
+     "k": "ask",
+     "x": "\"Why does `a == b` work for small Integers but fail for big ones?\" Explain the cache from -128 to 127. Its upper end can be raised with a JVM option, so never rely on it. The bug usually hides in `map.get(x) == map.get(y)` or `list.get(i) == list.get(j)`, which pass small tests and fail on big numbers. The same trap appears in \"Comparison and equality\" in the operators chapter."
+    },
+    {
+     "t": "qa",
+     "q": "Why does Java have primitives at all, if everything else is an object?",
+     "a": "Speed and memory. An `int` is 4 bytes stored directly in the variable or array. An `Integer` is an object with a header, about 16 bytes, reached through a reference. An `int[]` of a million numbers is about 4 MB in one block; an `ArrayList<Integer>` of the same numbers is several times bigger and slower to walk through."
+    },
+    {
+     "t": "note",
+     "k": "perf",
+     "x": "In DSA code prefer `int[]` over `ArrayList<Integer>` when you know the size, and `int` over `Integer` for counters and loop variables. Boxing inside a hot loop creates many small objects."
+    }
+   ]
+  },
+  {
+   "id": "pf-types-js",
+   "title": "Data types in JavaScript",
+   "blurb": "Seven primitives and one object type; values have types, variables don't.",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "JavaScript has **7 primitive types** and one non-primitive type, `object`. A primitive is a single value that can never be changed. Everything else, including arrays, functions, dates, `Map` and `Set`, is an object. Variables have no type in JavaScript; only values do, so one variable can hold a number now and a string later."
+    },
+    {
+     "t": "table",
+     "head": [
+      "Type",
+      "Example",
+      "Notes"
+     ],
+     "rows": [
+      [
+       "`number`",
+       "`42`, `3.14`, `NaN`, `Infinity`",
+       "every number, whole or not, is a 64-bit float"
+      ],
+      [
+       "`bigint`",
+       "`10n`, `2n ** 64n`",
+       "whole numbers of any size; cannot be mixed with `number`"
+      ],
+      [
+       "`string`",
+       "`\"hi\"`, `'hi'`",
+       "text; can never be changed in place"
+      ],
+      [
+       "`boolean`",
+       "`true`, `false`",
+       ""
+      ],
+      [
+       "`undefined`",
+       "`undefined`",
+       "the value of a variable that was never given one"
+      ],
+      [
+       "`null`",
+       "`null`",
+       "\"no value\", set on purpose"
+      ],
+      [
+       "`symbol`",
+       "`Symbol(\"id\")`",
+       "a value that is always unique, used as a hidden object key"
+      ],
+      [
+       "`object`",
+       "`{}`, `[]`, `function () {}`, `new Map()`",
+       "the only non-primitive type"
+      ]
+     ]
+    },
+    {
+     "t": "h",
+     "x": "typeof"
+    },
+    {
+     "t": "p",
+     "x": "The `typeof` operator gives a value's type as a string. It has two surprises."
+    },
+    {
+     "t": "table",
+     "head": [
+      "Expression",
+      "Result",
+      "Why"
+     ],
+     "rows": [
+      [
+       "`typeof 42`",
+       "`\"number\"`",
+       ""
+      ],
+      [
+       "`typeof 10n`",
+       "`\"bigint\"`",
+       ""
+      ],
+      [
+       "`typeof \"hi\"`",
+       "`\"string\"`",
+       ""
+      ],
+      [
+       "`typeof true`",
+       "`\"boolean\"`",
+       ""
+      ],
+      [
+       "`typeof undefined`",
+       "`\"undefined\"`",
+       ""
+      ],
+      [
+       "`typeof Symbol()`",
+       "`\"symbol\"`",
+       ""
+      ],
+      [
+       "`typeof {}`",
+       "`\"object\"`",
+       ""
+      ],
+      [
+       "`typeof [1, 2]`",
+       "`\"object\"`",
+       "arrays are objects"
+      ],
+      [
+       "`typeof null`",
+       "`\"object\"`",
+       "a bug from the first version of JavaScript, kept so old pages keep working"
+      ],
+      [
+       "`typeof function () {}`",
+       "`\"function\"`",
+       "functions are objects, but `typeof` names them on their own"
+      ]
+     ]
+    },
+    {
+     "t": "guess",
+     "code": "console.log(typeof null);\nconsole.log(typeof []);\nconsole.log(Array.isArray([]));\nconsole.log(typeof typeof 1);",
+     "out": "object\nobject\ntrue\nstring",
+     "why": "`typeof` cannot tell `null`, arrays and plain objects apart. `Array.isArray` can. And `typeof` always returns a string, so `typeof typeof 1` is `typeof \"number\"`, which is `\"string\"`.",
+     "lang": "js"
+    },
+    {
+     "t": "note",
+     "k": "tip",
+     "x": "To test for `null`, write `x === null`. To test for an array, write `Array.isArray(x)`. Use `typeof` for the other primitives and for functions."
+    },
+    {
+     "t": "h",
+     "x": "Every number is a float"
+    },
+    {
+     "t": "p",
+     "x": "JavaScript has one `number` type for both `5` and `5.5`: a 64-bit floating-point number, the same as `double` in C and Java. Whole numbers are exact only up to `Number.MAX_SAFE_INTEGER`, which is 2 to the power 53, minus 1. Past that, use `bigint`."
+    },
+    {
+     "t": "code",
+     "x": "console.log(7 / 2);\nconsole.log(0.1 + 0.2);\nconsole.log(Number.MAX_SAFE_INTEGER);\nconsole.log(2 ** 53 === 2 ** 53 + 1);\nconsole.log(2n ** 64n);",
+     "lang": "js",
+     "out": "3.5\n0.30000000000000004\n9007199254740991\ntrue\n18446744073709551616n",
+     "cap": "Past 2 to the power 53, adding 1 can give back the same number. Node shows a `bigint` with an `n` on the end."
+    },
+    {
+     "t": "note",
+     "k": "gotcha",
+     "x": "Mixing `bigint` and `number` throws a `TypeError`: `10n + 1` fails, write `10n + 1n` or `Number(10n) + 1`. And because there is no integer type, `7 / 2` is `3.5`. The \"Arithmetic and integer division\" section shows how to round it."
+    },
+    {
+     "t": "h",
+     "x": "Arrays and functions are objects"
+    },
+    {
+     "t": "p",
+     "x": "Arrays, functions, dates, `Map` and `Set` are all objects. So they are passed around by reference, they can carry properties, and two different objects are never `===`, even with the same contents."
+    },
+    {
+     "t": "code",
+     "x": "const a = [1, 2];\nconst b = [1, 2];\nconsole.log(a === b);\nconsole.log(a === a);\nfunction greet() {}\ngreet.calls = 3;            // a function can hold properties\nconsole.log(greet.calls);\nconsole.log(a instanceof Object, greet instanceof Object);",
+     "lang": "js",
+     "out": "false\ntrue\n3\ntrue true"
+    },
+    {
+     "t": "qa",
+     "q": "What is the difference between `undefined` and `null`?",
+     "a": "`undefined` means a value was never set: a declared variable with no value, a missing object property, a missing function argument, or the result of a function with no `return`. `null` is a value you assign on purpose to say \"nothing here\". `null == undefined` is true, but `null === undefined` is false, and `typeof` gives `\"undefined\"` for one and `\"object\"` for the other."
+    },
+    {
+     "t": "note",
+     "k": "ask",
+     "x": "\"How many data types does JavaScript have?\" Eight: 7 primitives, `number`, `bigint`, `string`, `boolean`, `undefined`, `null` and `symbol`, plus `object`. Then mention that `typeof null` is `\"object\"` because of an old bug, and that arrays and functions are objects."
+    }
+   ]
+  },
+  {
+   "id": "pf-types-python",
+   "title": "Data types in Python",
+   "blurb": "No primitives: every value is an object.",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "In Python **everything is an object**: numbers, strings, functions, even classes. There are no true primitives. The number `5` is an object of type `int` with its own methods. A variable is only a name that refers to an object, as \"Names are not boxes\" explains."
+    },
+    {
+     "t": "code",
+     "x": "print(type(5), type(5.0), type(\"a\"), type(None))\nprint((255).bit_length())      # an int has methods\nprint(isinstance(5, object))   # every value is an object\nprint(2 ** 100)                # int has no size limit",
+     "out": "<class 'int'> <class 'float'> <class 'str'> <class 'NoneType'>\n8\nTrue\n1267650600228229401496703205376"
+    },
+    {
+     "t": "h",
+     "x": "The built-in types"
+    },
+    {
+     "t": "table",
+     "head": [
+      "Type",
+      "Example",
+      "Nearest in C, C++, Java or JavaScript"
+     ],
+     "rows": [
+      [
+       "`int`",
+       "`42`, `2 ** 100`",
+       "any size, like Java `BigInteger` or JavaScript `bigint`"
+      ],
+      [
+       "`float`",
+       "`3.14`, `1e-9`",
+       "`double`, a 64-bit float"
+      ],
+      [
+       "`complex`",
+       "`2 + 3j`",
+       "none built in to Java or JavaScript"
+      ],
+      [
+       "`bool`",
+       "`True`, `False`",
+       "`bool` or `boolean`; in Python it is a kind of `int`"
+      ],
+      [
+       "`str`",
+       "`\"hi\"`, `'a'`",
+       "Java `String`; there is no separate `char`"
+      ],
+      [
+       "`bytes`",
+       "`b\"hi\"`",
+       "a read-only array of bytes, like `unsigned char` values in C"
+      ],
+      [
+       "`NoneType`",
+       "`None`",
+       "`null`"
+      ],
+      [
+       "`list`",
+       "`[1, 2, 3]`",
+       "`ArrayList`, `std::vector`, a JavaScript array"
+      ],
+      [
+       "`tuple`",
+       "`(1, 2)`",
+       "a fixed, read-only sequence"
+      ],
+      [
+       "`range`",
+       "`range(0, 10, 2)`",
+       "a sequence of numbers made on demand, used by `for` loops"
+      ],
+      [
+       "`set`, `frozenset`",
+       "`{1, 2}`, `frozenset({1, 2})`",
+       "`HashSet`, `std::unordered_set`, JavaScript `Set`; a `frozenset` cannot change"
+      ],
+      [
+       "`dict`",
+       "`{\"a\": 1}`",
+       "`HashMap`, `std::unordered_map`, JavaScript `Map`"
+      ]
+     ]
+    },
+    {
+     "t": "note",
+     "k": "gotcha",
+     "x": "There is no `char` type. `\"a\"` is a `str` of length 1, and `s[0]` is a `str` too. Use `ord(\"a\")` to get the code 97, and `chr(97)` to go back."
+    },
+    {
+     "t": "guess",
+     "code": "s = \"hello\"\nprint(type(s[0]).__name__)\nprint(len(s[0]))\nprint(ord(\"a\"), chr(98))",
+     "out": "str\n1\n97 b",
+     "why": "Indexing a string gives a one-character string, not a separate character type. `ord` and `chr` convert between a character and its code."
+    },
+    {
+     "t": "h",
+     "x": "The split that matters: mutable or immutable"
+    },
+    {
+     "t": "p",
+     "x": "Since Python has no primitives, the useful question is not \"primitive or not\" but \"can this object change after it is made?\". `int`, `float`, `bool`, `str`, `bytes`, `tuple`, `frozenset` and `None` are **immutable**. `list`, `dict`, `set` and most classes you write are **mutable**. This decides what can be a `dict` key and what happens when two names share one object. The Python part's \"Data Types\" chapter covers each type, conversions and truthiness."
+    },
+    {
+     "t": "note",
+     "k": "ask",
+     "x": "\"Does Python have primitive types?\" Not in the Java sense: every value is an object reached through a name. Numbers and strings behave like primitives only because they are immutable, so sharing them is always safe."
+    },
+    {
+     "t": "qa",
+     "q": "Why can a tuple be a `dict` key when a list cannot?",
+     "a": "A `dict` finds a key by its hash, a number worked out from its value. If a key could change after it was stored, its hash would change and the `dict` could no longer find it. So keys must be hashable, which for built-in types means immutable: `int`, `str`, `frozenset`, and a `tuple` whose items are all immutable. A `list` key raises `TypeError`.",
+     "code": "d = {(1, 2): \"ok\"}\nprint(d[(1, 2)])      # ok"
+    }
+   ]
+  },
+  {
+   "id": "pf-types-compare",
+   "title": "Side by side",
+   "blurb": "The same idea under five different names.",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "The same idea has a different name in each language. Use this table when you read a solution written in another language and want the Python version, or the other way round."
+    },
+    {
+     "t": "table",
+     "head": [
+      "Concept",
+      "C",
+      "C++",
+      "Java",
+      "JavaScript",
+      "Python"
+     ],
+     "rows": [
+      [
+       "Integer",
+       "`int`, `long long`",
+       "`int`, `long long`",
+       "`int`, `long`",
+       "`number`",
+       "`int`"
+      ],
+      [
+       "Big integer",
+       "none built in",
+       "none built in",
+       "`BigInteger`",
+       "`bigint`, like `10n`",
+       "`int`, always any size"
+      ],
+      [
+       "Decimal number",
+       "`float`, `double`",
+       "`float`, `double`",
+       "`float`, `double`; `BigDecimal` for exact",
+       "`number`",
+       "`float`; `decimal.Decimal` for exact"
+      ],
+      [
+       "Character",
+       "`char`, 1 byte",
+       "`char`, `char32_t`",
+       "`char`, 16 bits",
+       "none: a string of length 1",
+       "none: a `str` of length 1"
+      ],
+      [
+       "String",
+       "`char` array ending in `'\\0'`",
+       "`std::string`",
+       "`String`; `StringBuilder` to build",
+       "`string`",
+       "`str`"
+      ],
+      [
+       "Boolean",
+       "`bool` from `<stdbool.h>`",
+       "`bool`",
+       "`boolean`",
+       "`boolean`",
+       "`bool`"
+      ],
+      [
+       "\"No value\"",
+       "`NULL` pointer; `void` return",
+       "`nullptr`; `std::optional`",
+       "`null`, references only",
+       "`undefined`, `null`",
+       "`None`"
+      ],
+      [
+       "Fixed array",
+       "`int a[10]`",
+       "`std::array<int, 10>`",
+       "`int[] a = new int[10]`",
+       "none; typed arrays such as `Int32Array`",
+       "none; `tuple` is fixed and read-only"
+      ],
+      [
+       "Dynamic array",
+       "none: `malloc` and `realloc` by hand",
+       "`std::vector`",
+       "`ArrayList`",
+       "`Array`",
+       "`list`"
+      ],
+      [
+       "Hash map",
+       "none built in",
+       "`std::unordered_map`",
+       "`HashMap`",
+       "`Map`, or a plain object",
+       "`dict`"
+      ],
+      [
+       "Hash set",
+       "none built in",
+       "`std::unordered_set`",
+       "`HashSet`",
+       "`Set`",
+       "`set`"
+      ]
+     ]
+    },
+    {
+     "t": "note",
+     "k": "tip",
+     "x": "For DSA in Python you need only a few of these: `int`, `float`, `str`, `bool`, `None`, `list`, `tuple`, `dict` and `set`, plus `collections.deque`, `collections.Counter` and `heapq` from the standard library."
+    },
+    {
+     "t": "h",
+     "x": "Integer size and overflow"
+    },
+    {
+     "t": "table",
+     "head": [
+      "Language",
+      "What happens when an integer gets too big"
+     ],
+     "rows": [
+      [
+       "C, C++",
+       "`unsigned` wraps around to 0; `signed` overflow is undefined behaviour"
+      ],
+      [
+       "Java",
+       "wraps around silently: `Integer.MAX_VALUE + 1` is `Integer.MIN_VALUE`; `Math.addExact` throws instead"
+      ],
+      [
+       "JavaScript",
+       "`number` starts losing precision after 2 to the power 53; `bigint` never overflows"
+      ],
+      [
+       "Python",
+       "`int` never overflows; it just uses more memory"
+      ]
+     ]
+    },
+    {
+     "t": "code",
+     "x": "public class Main {\n    public static void main(String[] args) {\n        int a = 50000;\n        System.out.println(a * a);\n        System.out.println((long) a * a);\n    }\n}",
+     "lang": "java",
+     "out": "-1794967296\n2500000000",
+     "cap": "2.5 billion does not fit in an `int`, so the first result wraps around to a negative number. Casting one side to `long` first makes the whole multiplication 64-bit."
+    },
+    {
+     "t": "code",
+     "x": "a = 50000\nprint(a * a)",
+     "out": "2500000000",
+     "cap": "Python's `int` grows as needed, so this bug cannot happen."
+    },
+    {
+     "t": "note",
+     "k": "ask",
+     "x": "\"You sum 100,000 numbers, each up to a billion. Which type do you use?\" The total can reach 10 to the power 14, far past the `int` limit of about 2.1 billion. Use `long` in Java and `long long` in C or C++. In Python, `int` is fine. Interviewers want to see that you notice overflow before it happens."
+    },
+    {
+     "t": "h",
+     "x": "Characters and strings"
+    },
+    {
+     "t": "p",
+     "x": "A C `char` is one byte. Java's `char` and JavaScript strings use UTF-16, where some characters, such as most emoji, take two 16-bit units. Python's `str` counts whole characters, called code points."
+    },
+    {
+     "t": "code",
+     "x": "console.log(\"😀\".length);\nconsole.log(\"é\".length);",
+     "lang": "js",
+     "out": "2\n1"
+    },
+    {
+     "t": "code",
+     "x": "print(len(\"😀\"))\nprint(len(\"é\"))",
+     "out": "1\n1",
+     "cap": "The same emoji has length 2 in JavaScript and Java, and length 1 in Python."
+    },
+    {
+     "t": "qa",
+     "q": "What is the Python version of C++ `std::map`?",
+     "a": "There is no built-in sorted map. A `dict` is a hash map that remembers insertion order, not sorted order. Sort the keys when you need them in order with `sorted(d)`, keep a sorted list of keys with the `bisect` module, or use `SortedDict` from the third-party `sortedcontainers` package."
+    }
+   ]
+  }
+ ]
+}

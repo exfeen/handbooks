@@ -1,0 +1,189 @@
+{
+ "id": "py-conditionals",
+ "title": "Conditionals and match",
+ "kicker": "if, elif, else, the ternary, and pattern matching with match",
+ "sections": [
+  {
+   "id": "conditionals",
+   "title": "Statements and conditionals",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "Python uses **indentation** instead of braces. A block is introduced by a colon and defined by consistent indentation, four spaces by PEP 8. Mixing tabs and spaces is a `TabError`."
+    },
+    {
+     "t": "code",
+     "x": "score = 73\n\nif score >= 90:\n    grade = \"A\"\nelif score >= 75:\n    grade = \"B\"\nelif score >= 60:\n    grade = \"C\"\nelse:\n    grade = \"F\"\n\n# conditional expression\nlabel = \"pass\" if score >= 60 else \"fail\"\n\n# chained comparison reads like maths\nif 0 <= score <= 100:\n    pass\n\n# pass is a no-op placeholder that keeps a block syntactically valid\nif score < 0:\n    pass          # TODO\n...               # Ellipsis also works as a placeholder"
+    },
+    {
+     "t": "note",
+     "k": "tip",
+     "x": "There is no `switch`. Before 3.10 people used a dict of callables, which is still the fastest dispatch: `handlers = {\"add\": do_add, \"del\": do_del}` then `handlers[cmd]()`."
+    },
+    {
+     "t": "h",
+     "x": "match: structural pattern matching (3.10+)"
+    },
+    {
+     "t": "p",
+     "x": "`match` is not a switch on values; it **destructures shapes**. That is what makes it worth learning."
+    },
+    {
+     "t": "code",
+     "x": "def handle(event):\n    match event:\n        case {\"type\": \"click\", \"pos\": (x, y)}:        # dict + tuple pattern, binds x,y\n            return f\"click at {x},{y}\"\n        case {\"type\": \"key\", \"code\": code} if code > 100:   # guard\n            return f\"big key {code}\"\n        case [first, *rest]:                          # sequence pattern\n            return f\"list starting {first}, {len(rest)} more\"\n        case str() as s:                              # class pattern with capture\n            return f\"string {s}\"\n        case Point(x=0, y=0):                         # matches attributes\n            return \"origin\"\n        case 1 | 2 | 3:                               # or-pattern\n            return \"small number\"\n        case _:                                       # wildcard, always last\n            return \"unknown\""
+    },
+    {
+     "t": "note",
+     "k": "gotcha",
+     "x": "A bare name in a `case` **captures** rather than compares. `case RED:` binds every value to the name `RED`. To compare against a constant, use a dotted name: `case Color.RED:`."
+    }
+   ]
+  },
+  {
+   "id": "match",
+   "title": "match and case",
+   "blurb": "Pattern matching one pattern at a time: values, shapes, dicts, classes and guards.",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "A `match` statement takes one value, called the **subject**, and compares it with a list of `case` patterns from top to bottom. The first pattern that fits runs its block, and then the whole `match` is finished. It arrived in **Python 3.10**; older versions report a `SyntaxError`. The overview in \"Statements and conditionals\" shows every kind of pattern in one box. Here they come one at a time, with the traps."
+    },
+    {
+     "t": "h",
+     "x": "Literal patterns, or and the wildcard"
+    },
+    {
+     "t": "code",
+     "x": "def describe(status):\n    match status:\n        case 200:\n            return \"OK\"\n        case 301 | 302:\n            return \"redirect\"\n        case 404:\n            return \"not found\"\n        case _:\n            return \"something else\"\n\nfor code in [200, 302, 404, 500]:\n    print(code, describe(code))",
+     "out": "200 OK\n302 redirect\n404 not found\n500 something else"
+    },
+    {
+     "t": "ul",
+     "x": [
+      "A **literal pattern** is a fixed value such as `200`, `\"quit\"`, `True` or `None`. It matches when the subject is equal to it (`None`, `True` and `False` are compared with `is`).",
+      "`|` means \"or\": `301 | 302` matches either value.",
+      "`_` is the **wildcard**. It matches anything and keeps nothing. Put it last, like `else`.",
+      "If no case fits and there is no `_`, nothing happens. There is no error."
+     ]
+    },
+    {
+     "t": "h",
+     "x": "No fall-through, unlike switch"
+    },
+    {
+     "t": "p",
+     "x": "In C, Java and JavaScript a `switch` jumps to the matching `case` and then keeps running into the cases below until it meets `break`. That is called **fall-through**, and a forgotten `break` is a classic bug. Python's `match` never falls through: exactly one case runs."
+    },
+    {
+     "t": "code",
+     "x": "#include <stdio.h>\n\nint main(void) {\n    int day = 2;\n    switch (day) {\n        case 1: printf(\"one\\n\");\n        case 2: printf(\"two\\n\");\n        case 3: printf(\"three\\n\"); break;\n        default: printf(\"other\\n\");\n    }\n    return 0;\n}",
+     "out": "two\nthree",
+     "cap": "No break after case 2, so case 3 runs too. A Python match with the same cases prints only two.",
+     "lang": "c"
+    },
+    {
+     "t": "table",
+     "head": [
+      "",
+      "C switch",
+      "Python match",
+      "if and elif"
+     ],
+     "rows": [
+      [
+       "Checks",
+       "one integer value against constants",
+       "values, types and shapes",
+       "any true or false expression"
+      ],
+      [
+       "Falls through",
+       "yes, until `break`",
+       "never",
+       "never"
+      ],
+      [
+       "Default branch",
+       "`default:`",
+       "`case _:`",
+       "`else:`"
+      ],
+      [
+       "Pulls values out",
+       "no",
+       "yes, into names",
+       "no"
+      ],
+      [
+       "Nothing matches",
+       "nothing runs",
+       "nothing runs",
+       "nothing runs"
+      ]
+     ]
+    },
+    {
+     "t": "h",
+     "x": "Capture patterns and the bare name trap"
+    },
+    {
+     "t": "p",
+     "x": "A plain name in a `case` is a **capture pattern**. It does not compare anything: it matches every value and binds the value to that name. That is useful inside bigger patterns, as you will see below. On its own it is a trap."
+    },
+    {
+     "t": "guess",
+     "code": "RED = \"red\"\ncolor = \"blue\"\n\nmatch color:\n    case RED:\n        print(\"it is red\")\n\nprint(RED)",
+     "out": "it is red\nblue",
+     "why": "`case RED:` does not mean \"equal to RED\". It is a capture pattern, so it matches `\"blue\"` and assigns it to the name `RED`, overwriting the constant. (If more cases followed it, Python would refuse to run the code with a `SyntaxError` about unreachable patterns.) To compare with a constant, use a **dotted name** such as `Color.RED` below: a name with a dot is always compared with `==`, never captured."
+    },
+    {
+     "t": "code",
+     "x": "from enum import Enum\n\nclass Color(Enum):\n    RED = \"red\"\n    BLUE = \"blue\"\n\ndef mood(c):\n    match c:\n        case Color.RED:\n            return \"stop\"\n        case Color.BLUE:\n            return \"calm\"\n        case _:\n            return \"unknown\"\n\nprint(mood(Color.BLUE), mood(\"red\"))",
+     "out": "calm unknown"
+    },
+    {
+     "t": "h",
+     "x": "Sequence and mapping patterns"
+    },
+    {
+     "t": "p",
+     "x": "A pattern in square brackets matches a list or a tuple of exactly that length and captures the items; `*rest` collects any number of items into a list. A pattern in curly braces matches a dict that has those keys. Extra keys are ignored, which suits JSON data where you only care about some fields. In both, each part can be a literal to compare or a name to capture."
+    },
+    {
+     "t": "code",
+     "x": "def run(command):\n    match command.split():\n        case []:\n            return \"empty\"\n        case [\"hello\"]:\n            return \"hi\"\n        case [\"hello\", name]:\n            return f\"hi {name}\"\n        case [\"add\", *nums]:\n            return sum(int(n) for n in nums)\n        case _:\n            return \"unknown\"\n\nprint(run(\"\"), run(\"hello\"), run(\"hello Ana\"))\nprint(run(\"add 1 2 3\"), run(\"jump\"))",
+     "out": "empty hi hi Ana\n6 unknown"
+    },
+    {
+     "t": "code",
+     "x": "def handle(event):\n    match event:\n        case {\"type\": \"move\", \"x\": x, \"y\": y}:\n            return f\"move to {x},{y}\"\n        case {\"type\": \"quit\"}:\n            return \"bye\"\n        case _:\n            return \"ignored\"\n\nprint(handle({\"type\": \"move\", \"x\": 1, \"y\": 2, \"time\": 9}))\nprint(handle({\"type\": \"quit\", \"reason\": \"done\"}))\nprint(handle({\"x\": 1}))",
+     "out": "move to 1,2\nbye\nignored"
+    },
+    {
+     "t": "h",
+     "x": "Class patterns and guards"
+    },
+    {
+     "t": "p",
+     "x": "`Point(x=0, y=0)` matches an object that is an instance of `Point` whose attributes equal those values. `Point()` with nothing inside is just a type check, like `isinstance`. Built-in types work too: `int()` matches any int. A **guard** is an `if` after the pattern. It is checked only after the pattern fits, and if it is false Python moves on to the next case."
+    },
+    {
+     "t": "code",
+     "x": "from dataclasses import dataclass\n\n@dataclass\nclass Point:\n    x: int\n    y: int\n\ndef where(p):\n    match p:\n        case Point(x=0, y=0):\n            return \"origin\"\n        case Point(x=0, y=y):\n            return f\"on the y axis at {y}\"\n        case Point(x=x, y=y) if x == y:\n            return \"on the diagonal\"\n        case Point():\n            return \"somewhere else\"\n        case int() | float():\n            return \"a number, not a point\"\n\nfor v in [Point(0, 0), Point(0, 5), Point(3, 3), Point(1, 2), 7]:\n    print(where(v))",
+     "out": "origin\non the y axis at 5\non the diagonal\nsomewhere else\na number, not a point"
+    },
+    {
+     "t": "note",
+     "k": "ask",
+     "x": "**When would you use match instead of if and elif?** When you branch on the **shape** of data (a command split into words, a parsed JSON message, a tuple, a tree node) and want to pull values out in the same step. For range checks like `score >= 90`, `if` and `elif` read better. To map a key straight to an action, a dict of functions is still simplest. `match` does not build a jump table: the cases are tried one by one, so it is not faster than `if` and `elif`."
+    },
+    {
+     "t": "qa",
+     "q": "Does `case [a, b]:` match the string `\"ab\"`?",
+     "a": "No. Sequence patterns match lists, tuples and other sequences, but strings, `bytes` and `bytearray` are deliberately left out, because treating a word as a list of letters is almost never what you meant. To match a string, use a literal pattern or `str()`.",
+     "code": "match \"ab\":\n    case [a, b]:\n        print(\"two items\")\n    case str():\n        print(\"a string\")\n# a string"
+    }
+   ]
+  }
+ ]
+}

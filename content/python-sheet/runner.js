@@ -629,7 +629,7 @@
     return d && { key, title, starter: d.starter, sample: d.sample, prelude: d.prelude, tests: d.tests, bench: d.bench, best: d.best };
   }
 
-  // FNV-1a over the characters; build_python_sheet.py makes the same number.
+  // FNV-1a over the characters; build_python_book.py makes the same number.
   function hash(text) {
     let x = 2166136261;
     for (const ch of text) x = Math.imul(x ^ ch.codePointAt(0), 16777619) >>> 0;

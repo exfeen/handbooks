@@ -1,0 +1,562 @@
+{
+ "id": "pf-how-code-runs",
+ "title": "How Code Runs",
+ "kicker": "Compilers, interpreters, bytecode and JIT in C, C++, Java, JavaScript and Python",
+ "sections": [
+  {
+   "id": "pf-source",
+   "title": "From source code to a running program",
+   "blurb": "A CPU only understands numbers. Everything else is translation.",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "A computer's processor, the **CPU**, can only run **machine code**: instructions stored as binary numbers, such as \"add these two numbers\" or \"jump back to this step\". Nobody writes that by hand any more. You write **source code**, text like `print(\"hi\")` that people can read, and a program translates it into something the machine can run. How a language does that translation decides how fast it runs, when you see your mistakes, and whether the same file works on another machine."
+    },
+    {
+     "t": "h",
+     "x": "Machine code"
+    },
+    {
+     "t": "p",
+     "x": "Each family of CPUs has its own set of instructions. The chips in most laptops and servers speak **x86-64**; phones, Apple Silicon Macs and many servers speak **ARM**. Machine code built for one family does not run on the other. So translation always has to end in the right machine code for the CPU that runs it, either before the program starts or while it runs."
+    },
+    {
+     "t": "h",
+     "x": "The words you will hear"
+    },
+    {
+     "t": "table",
+     "head": [
+      "Word",
+      "What it means"
+     ],
+     "rows": [
+      [
+       "Compiler",
+       "A program that translates the whole source file into another form before it runs, for example C into machine code, or Java into bytecode."
+      ],
+      [
+       "Interpreter",
+       "A program that reads instructions and carries them out one at a time, while your program runs."
+      ],
+      [
+       "Bytecode",
+       "A simple, compact instruction set made for a virtual machine, not for a real CPU. Easier to run than source text, but not machine code."
+      ],
+      [
+       "Virtual machine",
+       "A program that acts like a made-up CPU: it reads bytecode and carries it out. The JVM and the Python virtual machine are examples."
+      ],
+      [
+       "JIT",
+       "Just-in-time compiler. While the program runs, it notices code that runs often (hot code) and compiles that part to real machine code."
+      ],
+      [
+       "Runtime",
+       "Everything that has to be there while your program runs: the virtual machine, the memory manager, the standard library."
+      ],
+      [
+       "Executable",
+       "A file of machine code the operating system can start directly, like `hello` or `hello.exe`."
+      ]
+     ]
+    },
+    {
+     "t": "h",
+     "x": "Three ways to run source code"
+    },
+    {
+     "t": "table",
+     "head": [
+      "Approach",
+      "How it works",
+      "Examples"
+     ],
+     "rows": [
+      [
+       "Compiled ahead of time",
+       "A compiler turns source into machine code once. You run the result.",
+       "C, C++, Rust, Go"
+      ],
+      [
+       "Interpreted",
+       "An interpreter reads the source and acts on it as it goes.",
+       "Shell scripts in `bash`"
+      ],
+      [
+       "Hybrid",
+       "Compile to bytecode, then a virtual machine runs it, often with a JIT for hot code.",
+       "Java, Python, JavaScript, C#"
+      ]
+     ]
+    },
+    {
+     "t": "code",
+     "x": "C       hello.c   -> compiler -> machine code -> CPU\nJava    Main.java -> javac -> bytecode -> JVM: interpret + JIT -> CPU\nPython  hello.py  -> CPython -> bytecode -> Python VM -> CPU\nJS      app.js    -> engine -> bytecode -> interpret + JIT -> CPU",
+     "lang": "text",
+     "cap": "Every route ends in machine code on the CPU. The difference is when the translation happens and who does it."
+    },
+    {
+     "t": "note",
+     "k": "why",
+     "x": "\"Compiled\" and \"interpreted\" describe an **implementation**, not a language. Python is usually run by CPython, which compiles to bytecode and interprets it, but PyPy runs the same Python with a JIT. Most popular languages today are hybrids."
+    },
+    {
+     "t": "p",
+     "x": "You can see the compile step even in Python. Before running a single line, Python compiles the whole text. If any part does not make sense, nothing runs."
+    },
+    {
+     "t": "guess",
+     "code": "src = 'print(\"one\")\\nprint(\"two\"'\ntry:\n    exec(src)\nexcept SyntaxError:\n    print(\"syntax error\")",
+     "out": "syntax error",
+     "why": "`exec` first compiles the whole string to bytecode. The second line is missing a `)`, so compiling fails and `print(\"one\")` never runs, even though it is correct and comes first."
+    },
+    {
+     "t": "qa",
+     "q": "What is the difference between a compiler and an interpreter?",
+     "a": "A compiler translates the whole program into another form before it runs and reports errors it can find up front. An interpreter carries out instructions while the program runs. Compiled code usually runs faster because the translation cost is paid once. Many real systems mix both: they compile to bytecode, interpret it, and JIT-compile the hot parts."
+    },
+    {
+     "t": "note",
+     "k": "ask",
+     "x": "\"Is Java compiled or interpreted?\" Both: `javac` compiles source to bytecode, then the JVM interprets that bytecode and JIT-compiles the parts that run often. The same kind of answer works for Python and JavaScript."
+    }
+   ]
+  },
+  {
+   "id": "pf-run-c",
+   "title": "C and C++: compiled to machine code",
+   "blurb": "One build step up front, then the CPU runs your program directly.",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "C and C++ are compiled **ahead of time**. You run a compiler once, it produces an **executable** file of machine code, and from then on the operating system runs that file directly. There is no interpreter or virtual machine in between, which is a big reason C and C++ are fast."
+    },
+    {
+     "t": "h",
+     "x": "A first program in each"
+    },
+    {
+     "t": "code",
+     "x": "#include <stdio.h>\n\nint main(void) {\n    printf(\"Hello from C\\n\");\n    return 0;\n}",
+     "lang": "c",
+     "out": "Hello from C",
+     "cap": "`main` is where the program starts. Returning 0 tells the operating system it finished without errors."
+    },
+    {
+     "t": "code",
+     "x": "#include <iostream>\n\nint main() {\n    std::cout << \"Hello from C++\\n\";\n    return 0;\n}",
+     "lang": "cpp",
+     "out": "Hello from C++"
+    },
+    {
+     "t": "h",
+     "x": "The four steps of a build"
+    },
+    {
+     "t": "p",
+     "x": "One command such as `cc hello.c` hides four separate steps. You can run them one at a time to see what each makes."
+    },
+    {
+     "t": "ul",
+     "x": [
+      "**Preprocess.** Lines starting with `#` are handled first. `#include <stdio.h>` pastes in the text of that header file, and `#define` replaces names with text. The result is still C, just longer.",
+      "**Compile.** The C code becomes **assembly**: a readable text form of machine instructions for one CPU family.",
+      "**Assemble.** The assembly becomes an **object file** (`.o`): real machine code, but with holes where it calls functions defined elsewhere, such as `printf`.",
+      "**Link.** The **linker** joins your object files with the libraries you use and fills in those holes. The result is one executable."
+     ],
+     "ord": true
+    },
+    {
+     "t": "code",
+     "x": "cc -E hello.c -o hello.i    # 1. preprocess: hello.i is plain C\ncc -S hello.i -o hello.s    # 2. compile: hello.s is assembly\ncc -c hello.s -o hello.o    # 3. assemble: hello.o is machine code\ncc hello.o -o hello         # 4. link: hello is the executable\n./hello                     # run it",
+     "lang": "bash"
+    },
+    {
+     "t": "code",
+     "x": "cc -std=c17 -O2 hello.c -o hello        # C, all four steps at once\nc++ -std=c++20 -O2 hello.cpp -o hello   # C++, the same idea\n./hello",
+     "lang": "bash",
+     "cap": "`-O2` asks the compiler to optimise. `cc` and `c++` are usually GCC or Clang under another name."
+    },
+    {
+     "t": "h",
+     "x": "Platform specific and fast"
+    },
+    {
+     "t": "p",
+     "x": "The executable holds machine code for one CPU family and in one operating system's file format. A program built on an Intel Linux machine will not start on an ARM Mac or on Windows. To run it there, you take the source code and compile it again on, or for, that platform."
+    },
+    {
+     "t": "note",
+     "k": "perf",
+     "x": "Since all the translation is done before the program starts, nothing is spent on it while it runs, and the compiler has time to optimise hard. Online judges compile C++ with optimisation turned on, which is why C++ is the usual choice in competitive programming."
+    },
+    {
+     "t": "p",
+     "x": "The preprocessor is plain text replacement, done before the compiler sees any C. That is the reason for this classic trap."
+    },
+    {
+     "t": "guess",
+     "code": "#include <stdio.h>\n#define SQUARE(x) x * x\n\nint main(void) {\n    printf(\"%d\\n\", SQUARE(1 + 2));\n    return 0;\n}",
+     "out": "5",
+     "why": "The macro pastes text, so `SQUARE(1 + 2)` becomes `1 + 2 * 1 + 2`, which is 1 + 2 + 2 = 5, not 9. Writing `((x) * (x))` fixes it, and in C++ a normal function is better still.",
+     "lang": "c"
+    },
+    {
+     "t": "qa",
+     "q": "What does the linker do, and what does an \"undefined reference\" error mean?",
+     "a": "The compiler handles one source file at a time. When your code calls a function from another file or a library, the compiler leaves a note saying \"fill this in later\". The linker joins all the pieces and fills in those notes. \"Undefined reference to `foo`\" means the linker looked everywhere it was told to and found no body for `foo`: you declared it but never defined it, or forgot to compile or link the file that has it."
+    },
+    {
+     "t": "note",
+     "k": "ask",
+     "x": "\"What happens between writing `hello.c` and seeing the output?\" Preprocess, compile to assembly, assemble to an object file, link into an executable. Then the operating system loads the executable into memory and starts it at `main`."
+    }
+   ]
+  },
+  {
+   "id": "pf-run-java",
+   "title": "Java: bytecode on the JVM",
+   "blurb": "Compile once to bytecode, then a virtual machine runs it on any platform.",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "Java takes a middle road. The compiler, `javac`, does not make machine code. It makes **bytecode**, stored in `.class` files. A separate program, the **Java Virtual Machine** or **JVM**, runs that bytecode. The JVM is what you start when you type `java`."
+    },
+    {
+     "t": "code",
+     "x": "public class Main {\n    public static void main(String[] args) {\n        System.out.println(\"Hello from Java\");\n    }\n}",
+     "lang": "java",
+     "out": "Hello from Java",
+     "cap": "Every Java program lives in a class. The JVM starts at `public static void main(String[] args)`."
+    },
+    {
+     "t": "code",
+     "x": "javac Main.java     # compile: makes Main.class (bytecode)\njava Main           # start the JVM and run the class Main\njavap -c Main       # optional: print the bytecode inside Main.class",
+     "lang": "bash"
+    },
+    {
+     "t": "h",
+     "x": "What the JVM does"
+    },
+    {
+     "t": "ul",
+     "x": [
+      "**Loads** the classes your program needs, when they are first used.",
+      "**Verifies** the bytecode, checking it is well formed and safe before running it.",
+      "**Interprets** the bytecode at first, one instruction at a time, and counts how often each method and loop runs.",
+      "**JIT-compiles** the hot parts into machine code for the CPU it is running on. From then on, those parts run at close to native speed.",
+      "**Manages memory** with a garbage collector, which frees objects your program can no longer reach."
+     ],
+     "ord": true
+    },
+    {
+     "t": "note",
+     "k": "perf",
+     "x": "Because of the JIT, a Java program starts slowly and speeds up as it runs. This is called **warm-up**. Short programs spend much of their time before the JIT has kicked in, while long-running servers get close to C++ speed."
+    },
+    {
+     "t": "h",
+     "x": "Write once, run anywhere"
+    },
+    {
+     "t": "p",
+     "x": "The `.class` files are the same on every operating system and CPU. What differs is the JVM: there is a JVM built for Windows on x86-64, another for Linux on ARM, and so on. So you compile once and ship the bytecode, and each machine's JVM turns it into its own machine code. Compare that with C, where you rebuild the program for each platform."
+    },
+    {
+     "t": "h",
+     "x": "Single-file mode"
+    },
+    {
+     "t": "p",
+     "x": "Since Java 11 you can skip the separate `javac` step for a program that fits in one file. `java Main.java` compiles the file in memory and runs it straight away, without writing a `.class` file. This book runs its Java examples that way, so each one is a single file with a `public class Main`."
+    },
+    {
+     "t": "code",
+     "x": "java Main.java      # compile in memory, then run",
+     "lang": "bash"
+    },
+    {
+     "t": "qa",
+     "q": "What is the difference between the JDK, the JRE and the JVM?",
+     "a": "The **JVM** is the virtual machine that runs bytecode. The **JRE** (Java Runtime Environment) is the JVM plus the standard library: everything needed to run Java programs. The **JDK** (Java Development Kit) is the JRE plus the tools to write them, such as `javac` and `javap`. To write and run code you install a JDK."
+    },
+    {
+     "t": "note",
+     "k": "ask",
+     "x": "\"Why is Java called platform independent if the JVM is platform specific?\" The bytecode is platform independent. The JVM is the part that is rewritten for each platform, so your program does not have to be."
+    }
+   ]
+  },
+  {
+   "id": "pf-run-python",
+   "title": "Python: bytecode on a virtual machine",
+   "blurb": "Like Java, but the compile step is hidden and there is usually no JIT.",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "The standard Python, called **CPython** because it is written in C, works much like Java with the build step hidden. Each time you run `python hello.py`, CPython first compiles the file to bytecode, then runs that bytecode on the **Python virtual machine**, a loop that carries out one instruction after another. You never run a compiler yourself."
+    },
+    {
+     "t": "code",
+     "x": "hello.py -> compile, done for you -> bytecode\n         -> Python virtual machine runs it -> output",
+     "lang": "text"
+    },
+    {
+     "t": "p",
+     "x": "The built-in `compile` function shows the first half on its own: it turns text into a **code object** holding bytecode, which `exec` then runs."
+    },
+    {
+     "t": "code",
+     "x": "code = compile(\"print(6 * 7)\", \"demo\", \"exec\")\nprint(type(code).__name__)\nexec(code)",
+     "out": "code\n42"
+    },
+    {
+     "t": "h",
+     "x": "How it differs from Java"
+    },
+    {
+     "t": "ul",
+     "x": [
+      "There is no separate build step and no file you ship. You hand people the `.py` source.",
+      "CPython does not JIT-compile by default, so bytecode is interpreted every time. Python 3.13 added an experimental JIT, but it is off unless you turn it on. **PyPy**, another Python implementation, does use a JIT.",
+      "Types are checked as each line runs, not before. A mistake on a line that never runs is never reported."
+     ]
+    },
+    {
+     "t": "guess",
+     "code": "def describe(x):\n    if x > 0:\n        return \"positive\"\n    return x + \" is not positive\"\n\nprint(describe(5))",
+     "out": "positive",
+     "why": "Adding a number and a string is a type error, but Python only finds it when that line runs. With `5` the function returns early, so the bad line is never reached. A Java or C++ compiler would reject the whole program before it ran."
+    },
+    {
+     "t": "note",
+     "k": "tip",
+     "x": "The details, from the tokenizer and parser to reading bytecode with `dis` and the `__pycache__` folder, are in the chapter How Python Runs in the Python fundamentals part."
+    }
+   ]
+  },
+  {
+   "id": "pf-run-js",
+   "title": "JavaScript: engines and JIT",
+   "blurb": "The program that runs JavaScript is called an engine, and it compiles as it goes.",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "JavaScript was made to run inside web browsers, so every browser ships a program to run it, called a **JavaScript engine**. Early engines were simple interpreters. Modern ones are hybrids with very good JIT compilers, which is why JavaScript is fast for a language that checks types while it runs."
+    },
+    {
+     "t": "table",
+     "head": [
+      "Engine",
+      "Made by",
+      "Used in"
+     ],
+     "rows": [
+      [
+       "V8",
+       "Google",
+       "Chrome, Edge, Node.js, Deno"
+      ],
+      [
+       "SpiderMonkey",
+       "Mozilla",
+       "Firefox"
+      ],
+      [
+       "JavaScriptCore",
+       "Apple",
+       "Safari, Bun"
+      ]
+     ]
+    },
+    {
+     "t": "h",
+     "x": "Inside an engine"
+    },
+    {
+     "t": "ul",
+     "x": [
+      "**Parse.** The source text becomes a tree that describes the program.",
+      "**Bytecode.** The tree becomes bytecode, and an interpreter starts running it at once, so the page or script starts quickly.",
+      "**Watch.** While it runs, the engine records what kinds of values each piece of code sees, for example \"this function always gets two numbers\".",
+      "**Optimise.** Hot functions are compiled to machine code that assumes those types hold, which makes them much faster.",
+      "**Deoptimise.** If an assumption breaks, say the function suddenly gets a string, the engine throws the fast code away and goes back to bytecode."
+     ],
+     "ord": true
+    },
+    {
+     "t": "code",
+     "x": "app.js -> parse -> tree -> bytecode -> interpreter\n                                         |  hot code\n                                         v\n                          optimising JIT -> machine code\n                                         |  types change\n                                         v\n                          deoptimise: back to bytecode",
+     "lang": "text"
+    },
+    {
+     "t": "note",
+     "k": "perf",
+     "x": "Keep types steady in code that runs often. A function that always gets numbers stays on the fast path; one that gets numbers, strings and `undefined` in turn keeps falling back to the slow one."
+    },
+    {
+     "t": "h",
+     "x": "Browsers and Node.js"
+    },
+    {
+     "t": "p",
+     "x": "The engine runs the language. The **runtime** around it decides what else your code can use. In a browser you get `document` and `window` to work with the page. **Node.js** wraps V8 in a runtime for servers and the command line, with files, the network and `process` instead of a page."
+    },
+    {
+     "t": "code",
+     "x": "console.log(\"Hello from JavaScript\");",
+     "lang": "js",
+     "out": "Hello from JavaScript"
+    },
+    {
+     "t": "code",
+     "x": "node hello.js",
+     "lang": "bash",
+     "cap": "Node.js runs a file from the terminal. In a browser, the same line prints to the developer console."
+    },
+    {
+     "t": "guess",
+     "code": "console.log(typeof process);\nconsole.log(typeof document);",
+     "out": "object\nundefined",
+     "why": "This runs in Node.js. `process` is part of the Node runtime, so it exists. `document` belongs to browsers, so in Node it is not defined at all. Same engine, different runtime.",
+     "lang": "js"
+    },
+    {
+     "t": "qa",
+     "q": "Is JavaScript an interpreted language?",
+     "a": "It started out interpreted, and people still call it that, but modern engines such as V8 parse it to bytecode, interpret that, and JIT-compile hot functions to machine code. So like Java and Python, it is a hybrid. JavaScript is also unrelated to Java apart from the name and some syntax."
+    }
+   ]
+  },
+  {
+   "id": "pf-run-compare",
+   "title": "Side by side",
+   "blurb": "How the five languages differ, and why the algorithm still matters most.",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "The way a language runs shapes how fast it is, when you find bugs and who cleans up memory. Here are the five languages of this part next to each other. Typing and memory get chapters of their own later; this is the overview."
+    },
+    {
+     "t": "table",
+     "head": [
+      "",
+      "C and C++",
+      "Java",
+      "JavaScript",
+      "Python"
+     ],
+     "rows": [
+      [
+       "Translation",
+       "Compiled ahead of time to machine code",
+       "Compiled to bytecode, then the JVM interprets and JIT-compiles",
+       "Engine compiles to bytecode, interprets and JIT-compiles",
+       "CPython compiles to bytecode, then interprets it"
+      ],
+      [
+       "Typing",
+       "Static: types checked when compiling",
+       "Static",
+       "Dynamic: types checked while running",
+       "Dynamic"
+      ],
+      [
+       "Memory",
+       "Manual (`malloc` and `free`), C++ adds automatic cleanup through destructors",
+       "Garbage collector",
+       "Garbage collector",
+       "Reference counting plus a garbage collector for cycles"
+      ],
+      [
+       "Typical speed",
+       "Fastest",
+       "Close to C++ once warmed up",
+       "Fast for a dynamic language",
+       "Often 10 to 100 times slower than C++ on plain loops"
+      ],
+      [
+       "You ship",
+       "An executable per platform",
+       "Bytecode (`.class` or `.jar`)",
+       "Source",
+       "Source"
+      ]
+     ]
+    },
+    {
+     "t": "p",
+     "x": "**Static typing** means every variable has a fixed type known before the program runs, so the compiler catches many mistakes early. **Dynamic typing** means values carry their types and the check happens when a line runs."
+    },
+    {
+     "t": "h",
+     "x": "What this means for DSA"
+    },
+    {
+     "t": "p",
+     "x": "Online judges run your code against a **time limit**, often 1 or 2 seconds. A rough budget for simple steps per second, the kind used to judge whether an algorithm is fast enough:"
+    },
+    {
+     "t": "table",
+     "head": [
+      "Language",
+      "Simple steps per second, roughly"
+     ],
+     "rows": [
+      [
+       "C++",
+       "10^8 to 10^9"
+      ],
+      [
+       "Java",
+       "a little under C++"
+      ],
+      [
+       "Python",
+       "about 10^7"
+      ]
+     ]
+    },
+    {
+     "t": "p",
+     "x": "The gap is a **constant factor**: the same algorithm, with the same Big-O, does each step more slowly in Python because each bytecode instruction is dispatched by a loop and every value is an object whose type is checked at run time. So an O(n^2) solution with n = 10,000 does about 10^8 steps: usually fine in C++, but well over the limit in Python."
+    },
+    {
+     "t": "p",
+     "x": "A better algorithm beats a faster language. Here are two ways to ask whether any two numbers in a list add up to a target, with the number of steps each needs for 100,000 numbers."
+    },
+    {
+     "t": "code",
+     "x": "def has_pair_slow(a, target):      # check every pair: O(n^2)\n    for i in range(len(a)):\n        for j in range(i + 1, len(a)):\n            if a[i] + a[j] == target:\n                return True\n    return False\n\ndef has_pair_fast(a, target):      # remember what you saw: O(n)\n    seen = set()\n    for x in a:\n        if target - x in seen:\n            return True\n        seen.add(x)\n    return False\n\na = [3, 9, 14, 20]\nprint(has_pair_slow(a, 23), has_pair_fast(a, 23))\nn = 100_000\nprint(f\"pairs to check: {n * (n - 1) // 2:,}\")\nprint(f\"single pass:    {n:,}\")",
+     "out": "True True\npairs to check: 4,999,950,000\nsingle pass:    100,000"
+    },
+    {
+     "t": "p",
+     "x": "Five billion steps is too slow even in C++. One hundred thousand steps is instant even in Python. Choosing the right algorithm moves you by factors of thousands; switching language moves you by tens at most."
+    },
+    {
+     "t": "note",
+     "k": "perf",
+     "x": "When Python is too slow with the right algorithm: read input fast with `sys.stdin`, lean on built-ins written in C such as `sorted`, `sum`, `collections` and `heapq`, avoid work inside the innermost loop, and submit with PyPy if the judge offers it. The Python competitive programming part covers these."
+    },
+    {
+     "t": "guess",
+     "code": "n = 10_000\nsteps = n * n\nprint(steps / 10**7, \"seconds in Python\")\nprint(steps / 10**9, \"seconds in C++\")",
+     "out": "10.0 seconds in Python\n0.1 seconds in C++",
+     "why": "An O(n^2) loop at n = 10,000 is 10^8 steps. At about 10^7 steps per second Python needs around 10 seconds; at 10^9 C++ needs about a tenth of one. These are rough budgets, not measurements, but they are how you decide if an approach can pass."
+    },
+    {
+     "t": "qa",
+     "q": "My Python solution gets Time Limit Exceeded, but the same idea in C++ passes. What should I do?",
+     "a": "First check the complexity against the limits: if n is 10^5 and you are O(n^2), no language will save you, so find a better algorithm. If the complexity is already right, cut the constant factor: fast input, built-in functions instead of hand-written loops, fewer function calls in the hot loop, local variables, and PyPy if the judge allows it."
+    },
+    {
+     "t": "note",
+     "k": "ask",
+     "x": "In interviews nobody times your code. They ask for the time and space complexity in Big-O, which is the same in every language. Language speed only matters on judges with tight time limits."
+    }
+   ]
+  }
+ ]
+}

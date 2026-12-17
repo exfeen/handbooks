@@ -1,0 +1,419 @@
+{
+ "id": "complexity",
+ "title": "Reasoning About Complexity",
+ "kicker": "How to derive Big-O yourself instead of memorising it",
+ "sections": [
+  {
+   "id": "cx-what",
+   "title": "What Big-O actually measures",
+   "blurb": "Read this before the practice chapters. Everything after depends on it.",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "Big-O does **not** tell you how many seconds your code takes. It tells you how the work **grows** as the input grows. That is the only thing that survives a change of machine, language, or compiler."
+    },
+    {
+     "t": "p",
+     "x": "The procedure is always the same: count how many times the **innermost repeated operation** runs, as a function of `n`. Then throw away constants and lower-order terms, because for large `n` they stop mattering."
+    },
+    {
+     "t": "code",
+     "x": "def f(arr):            # n = len(arr)\n    total = 0          # 1 operation\n    for x in arr:      # runs n times\n        total += x     #   1 operation each -> n operations\n    return total       # 1 operation\n\n# exact count: 2n + 2   (each loop iteration does an add and a bind)\n# drop the constant multiplier and the +2  ->  O(n)"
+    },
+    {
+     "t": "note",
+     "k": "why",
+     "x": "**Why drop constants?** Because `2n` and `100n` both double when `n` doubles. The shape of the growth is identical; only the machine-dependent constant differs. Big-O captures shape. When two algorithms have the same shape, *then* you measure constants."
+    },
+    {
+     "t": "table",
+     "head": [
+      "Notation",
+      "Means",
+      "In practice"
+     ],
+     "rows": [
+      [
+       "**O(f)**",
+       "upper bound: grows no faster than f",
+       "what interviewers mean when they say 'complexity'"
+      ],
+      [
+       "**Ω(f)**",
+       "lower bound: grows at least as fast as f",
+       "rarely asked"
+      ],
+      [
+       "**Θ(f)**",
+       "tight bound: both",
+       "what you usually actually mean"
+      ],
+      [
+       "worst case",
+       "the input that maximises work",
+       "the default; state this unless told otherwise"
+      ],
+      [
+       "average case",
+       "expected over random inputs",
+       "hash tables: O(1) average, O(n) worst"
+      ],
+      [
+       "amortised",
+       "average per operation over a long sequence",
+       "`list.append` is amortised O(1)"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "cx-read",
+   "title": "Reading complexity off the code",
+   "blocks": [
+    {
+     "t": "h",
+     "x": "Rule 1: sequential blocks add, so the biggest wins"
+    },
+    {
+     "t": "code",
+     "x": "for x in arr:      # O(n)\n    ...\narr.sort()         # O(n log n)\nfor x in arr:      # O(n)\n    ...\n# total: O(n) + O(n log n) + O(n) = O(n log n)"
+    },
+    {
+     "t": "p",
+     "x": "`n + n log n + n` is `O(n log n)` because for large `n`, `n log n` dominates. You do not add complexities together in the final answer; you keep the largest."
+    },
+    {
+     "t": "h",
+     "x": "Rule 2: nested loops multiply"
+    },
+    {
+     "t": "code",
+     "x": "for i in range(n):        # outer: n times\n    for j in range(n):    # inner: n times, FOR EACH outer\n        ...               # body runs n * n times\n# O(n^2)\n\nfor i in range(n):        # n times\n    for j in range(m):    # m times\n        ...\n# O(n * m)  -- NOT O(n^2). Two different inputs get two different letters."
+    },
+    {
+     "t": "h",
+     "x": "Rule 3: a triangular loop is still quadratic"
+    },
+    {
+     "t": "code",
+     "x": "for i in range(n):\n    for j in range(i + 1, n):    # runs n-1, then n-2, then n-3, ... then 0\n        ...\n\n# total = (n-1) + (n-2) + ... + 1 = n(n-1)/2 = n^2/2 - n/2\n# drop the constant 1/2 and the lower-order term  ->  O(n^2)"
+    },
+    {
+     "t": "note",
+     "k": "gotcha",
+     "x": "Beginners often call this O(n log n) or 'half of n²': it is plain **O(n²)**. Doing half the work of a quadratic algorithm is still a quadratic algorithm. It matters for the constant, not the class."
+    },
+    {
+     "t": "h",
+     "x": "Rule 4: halving means log"
+    },
+    {
+     "t": "code",
+     "x": "lo, hi = 0, n\nwhile lo < hi:\n    mid = (lo + hi) // 2\n    ...                 # the search range halves every iteration\n# n -> n/2 -> n/4 -> ... -> 1\n# how many halvings until we reach 1?  the k where n / 2^k = 1  ->  k = log2(n)\n# O(log n)\n\ni = 1\nwhile i < n:\n    i *= 2              # doubling is the same thing from the other end\n# O(log n)"
+    },
+    {
+     "t": "note",
+     "k": "why",
+     "x": "**Why does log grow so slowly?** log₂(1 000 000) ≈ 20. Going from a million items to a *billion* raises it only to 30. That is why binary search and balanced trees are the workhorses of large-scale code."
+    },
+    {
+     "t": "h",
+     "x": "Rule 5: a loop that does log work inside is n log n"
+    },
+    {
+     "t": "code",
+     "x": "for x in arr:                # n iterations\n    bisect.insort(sorted_list, x)   # O(log n) to find + O(n) to shift!\n# careful: insort is O(n) because of the list shift -> this is O(n^2)\n\nfor x in arr:                # n iterations\n    heapq.heappush(h, x)     # genuinely O(log n)\n# O(n log n)"
+    },
+    {
+     "t": "note",
+     "k": "gotcha",
+     "x": "Always ask what a library call costs. `x in list` is O(n). `list.insert(0, x)` is O(n). `arr[1:]` copies, so it is O(n). Putting any of those inside a loop silently adds a factor of n."
+    }
+   ]
+  },
+  {
+   "id": "cx-recursion",
+   "title": "Complexity of recursion",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "For recursion, draw the **recursion tree** and ask two questions: how many nodes are there, and how much work happens at each node?"
+    },
+    {
+     "t": "code",
+     "x": "def fib(n):\n    if n < 2: return n\n    return fib(n-1) + fib(n-2)\n\n#                    fib(5)\n#              /              \\\n#          fib(4)            fib(3)\n#         /     \\           /     \\\n#     fib(3)  fib(2)    fib(2)  fib(1)\n#     ...\n# each node spawns 2 children, depth is n  ->  roughly 2^n nodes\n# work per node is O(1)  ->  O(2^n) time\n# the call stack goes at most n deep       ->  O(n) space"
+    },
+    {
+     "t": "code",
+     "x": "def binary_search(a, target, lo, hi):\n    if lo >= hi: return -1\n    mid = (lo + hi) // 2\n    if a[mid] == target: return mid\n    if a[mid] < target:  return binary_search(a, target, mid+1, hi)\n    return binary_search(a, target, lo, mid)\n\n# each call makes ONE recursive call on HALF the range\n# depth = log n, work per level = O(1)  ->  O(log n) time, O(log n) space (stack)"
+    },
+    {
+     "t": "h",
+     "x": "The pattern to memorise"
+    },
+    {
+     "t": "table",
+     "head": [
+      "Recurrence",
+      "Meaning",
+      "Result"
+     ],
+     "rows": [
+      [
+       "T(n) = T(n−1) + O(1)",
+       "one call, one element removed",
+       "O(n): linear scan"
+      ],
+      [
+       "T(n) = T(n−1) + O(n)",
+       "one call, linear work each",
+       "O(n²): e.g. recursive selection sort"
+      ],
+      [
+       "T(n) = 2·T(n−1) + O(1)",
+       "two calls, one element removed",
+       "O(2ⁿ): naive fib, subsets"
+      ],
+      [
+       "T(n) = T(n/2) + O(1)",
+       "one call, half the input",
+       "O(log n): binary search"
+      ],
+      [
+       "T(n) = 2·T(n/2) + O(1)",
+       "two calls, half each",
+       "O(n): tree traversal"
+      ],
+      [
+       "T(n) = 2·T(n/2) + O(n)",
+       "two calls, linear merge",
+       "O(n log n): merge sort"
+      ],
+      [
+       "T(n) = n·T(n−1)",
+       "n branches, one removed",
+       "O(n!): permutations"
+      ]
+     ]
+    },
+    {
+     "t": "note",
+     "k": "why",
+     "x": "**Why is merge sort n log n?** The tree has log n levels (you keep halving). At *every* level, across all nodes, the merge step touches all n elements exactly once. So the total is n work × log n levels."
+    },
+    {
+     "t": "h",
+     "x": "Memoisation collapses the tree"
+    },
+    {
+     "t": "code",
+     "x": "@lru_cache(maxsize=None)\ndef fib(n):\n    if n < 2: return n\n    return fib(n-1) + fib(n-2)\n\n# now each DISTINCT n is computed once. There are n distinct values.\n# time  = (number of distinct states) x (work per state) = n * O(1) = O(n)\n# space = cache O(n) + call stack O(n) = O(n)"
+    },
+    {
+     "t": "note",
+     "k": "tip",
+     "x": "This is the universal DP formula: **time = number of states × work per state**. For a 2D DP over `i` and `j` with an O(1) transition, that is `O(n·m)`. If the transition loops over k choices, it is `O(n·m·k)`. Say it in exactly those words in an interview."
+    }
+   ]
+  },
+  {
+   "id": "cx-space",
+   "title": "Space complexity, including the parts people forget",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "Space complexity is the **extra** memory your algorithm needs, beyond the input. Three sources, and candidates routinely forget the third."
+    },
+    {
+     "t": "ul",
+     "ord": true,
+     "x": [
+      "**Explicit structures**: the arrays, dicts and sets you allocate.",
+      "**Output**: sometimes excluded by convention (e.g. 'return all subsets' is inherently O(2ⁿ) output). State your assumption.",
+      "**The call stack**: every pending recursive frame costs memory. A recursion of depth n is O(n) space even with no arrays at all."
+     ]
+    },
+    {
+     "t": "code",
+     "x": "def reverse_iter(a):        # O(1) extra space\n    i, j = 0, len(a) - 1\n    while i < j:\n        a[i], a[j] = a[j], a[i]\n        i += 1; j -= 1\n\ndef reverse_rec(a, i, j):   # O(n) space -- the STACK, even though nothing is allocated\n    if i >= j: return\n    a[i], a[j] = a[j], a[i]\n    reverse_rec(a, i+1, j-1)\n\ndef reverse_copy(a):        # O(n) space -- a new list\n    return a[::-1]"
+    },
+    {
+     "t": "note",
+     "k": "gotcha",
+     "x": "In Python, slicing **copies**. `helper(arr[1:])` inside a recursion turns an O(n) algorithm into O(n²) time and O(n²) space. Pass indices instead: `helper(arr, i+1)`."
+    },
+    {
+     "t": "h",
+     "x": "Rolling arrays: the standard space optimisation"
+    },
+    {
+     "t": "code",
+     "x": "# 2D DP where row i only depends on row i-1\ndp = [[0] * (m+1) for _ in range(n+1)]     # O(n*m) space\nfor i in range(1, n+1):\n    for j in range(1, m+1):\n        dp[i][j] = dp[i-1][j-1] + 1 if match else max(dp[i-1][j], dp[i][j-1])\n\n# keep only two rows -> O(m) space, same O(n*m) time\nprev = [0] * (m+1)\nfor i in range(1, n+1):\n    cur = [0] * (m+1)\n    for j in range(1, m+1):\n        cur[j] = prev[j-1] + 1 if match else max(prev[j], cur[j-1])\n    prev = cur"
+    }
+   ]
+  },
+  {
+   "id": "cx-python",
+   "title": "Hidden costs specific to Python",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "Big-O is language-neutral, but the operations you *choose* have different costs in Python than in C++. These are the ones that turn a correct O(n) solution into an accidental O(n²)."
+    },
+    {
+     "t": "table",
+     "head": [
+      "What you wrote",
+      "True cost",
+      "Fix"
+     ],
+     "rows": [
+      [
+       "`x in my_list`",
+       "O(n)",
+       "`x in my_set` → O(1)"
+      ],
+      [
+       "`s += char` in a loop",
+       "O(n²) total",
+       "collect in a list, `\"\".join(parts)`"
+      ],
+      [
+       "`arr.pop(0)` / `arr.insert(0, x)`",
+       "O(n)",
+       "`collections.deque` → O(1)"
+      ],
+      [
+       "`arr[1:]` inside recursion",
+       "O(n) copy per call",
+       "pass an index"
+      ],
+      [
+       "`list.remove(x)` in a loop",
+       "O(n) each → O(n²)",
+       "build a new list, or use a set"
+      ],
+      [
+       "`max(arr)` inside a loop over arr",
+       "O(n²)",
+       "compute once outside"
+      ],
+      [
+       "`sorted(...)` inside a loop",
+       "O(n² log n)",
+       "sort once before the loop"
+      ],
+      [
+       "`dict.keys()` then indexing",
+       "fine, but `.items()` is one pass",
+       "iterate `.items()`"
+      ],
+      [
+       "string concatenation with `+` in join position",
+       "O(n²)",
+       "`\"\".join()`"
+      ]
+     ]
+    },
+    {
+     "t": "code",
+     "x": "# the classic accidental quadratic\ndef has_duplicate_slow(arr):\n    seen = []\n    for x in arr:\n        if x in seen:        # O(n) scan, inside an O(n) loop -> O(n^2)\n            return True\n        seen.append(x)\n    return False\n\ndef has_duplicate_fast(arr):\n    seen = set()\n    for x in arr:\n        if x in seen:        # O(1) hash probe -> O(n) total\n            return True\n        seen.add(x)\n    return False\n\ndef has_duplicate_shortest(arr):\n    return len(set(arr)) < len(arr)     # O(n), one C-level pass"
+    },
+    {
+     "t": "note",
+     "k": "perf",
+     "x": "Two algorithms with the same Big-O can differ 20× in Python, because builtins loop in C while your `for` loops in bytecode. `sum(arr)` and a manual accumulation are both O(n); the builtin wins massively. Big-O first, then constants."
+    }
+   ]
+  },
+  {
+   "id": "cx-interview",
+   "title": "How to state complexity in an interview",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "Interviewers are not checking whether you memorised a table. They are checking whether you can **derive** it and whether you know what to optimise. Use this script."
+    },
+    {
+     "t": "ul",
+     "ord": true,
+     "x": [
+      "**Define your variables.** 'Let n be the length of the array and m the length of the target string.' Ambiguity here loses points instantly.",
+      "**State the brute force and its complexity first**, even if you will not code it. 'The naive approach checks every pair, which is O(n²).'",
+      "**Name the bottleneck.** 'The repeated inner scan is the problem; I'm doing a linear lookup n times.'",
+      "**Name the fix and the trade.** 'A hash set turns that lookup into O(1), giving O(n) time at the cost of O(n) space.'",
+      "**Say worst case unless told otherwise**, and mention when average differs: hash tables, quickselect.",
+      "**Include the recursion stack** in your space answer. Saying 'O(1) space' about a recursive solution is a common miss."
+     ]
+    },
+    {
+     "t": "table",
+     "head": [
+      "Growth",
+      "n = 10",
+      "n = 1 000",
+      "n = 1 000 000",
+      "Feels like"
+     ],
+     "rows": [
+      [
+       "O(1)",
+       "1",
+       "1",
+       "1",
+       "instant, always"
+      ],
+      [
+       "O(log n)",
+       "3",
+       "10",
+       "20",
+       "instant, always"
+      ],
+      [
+       "O(n)",
+       "10",
+       "1 000",
+       "1 000 000",
+       "fine"
+      ],
+      [
+       "O(n log n)",
+       "33",
+       "10 000",
+       "20 000 000",
+       "fine: the sorting ceiling"
+      ],
+      [
+       "O(n²)",
+       "100",
+       "1 000 000",
+       "10¹²",
+       "dies past ~10 000"
+      ],
+      [
+       "O(2ⁿ)",
+       "1 024",
+       "≫ atoms in the universe",
+       "far too many",
+       "only for n ≤ 20"
+      ],
+      [
+       "O(n!)",
+       "3 628 800",
+       "far too many",
+       "far too many",
+       "only for n ≤ 10"
+      ]
+     ]
+    },
+    {
+     "t": "note",
+     "k": "ask",
+     "x": "**Read the constraints backwards to find the intended solution.** `n ≤ 10⁵` almost always means O(n log n). `n ≤ 10³` means O(n²) is acceptable. `n ≤ 20` is screaming bitmask or backtracking. `n ≤ 10⁹` means the answer is maths or binary search on the answer; you cannot even loop over the input."
+    }
+   ]
+  }
+ ]
+}

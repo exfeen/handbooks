@@ -5,7 +5,7 @@
 //   2. open http://localhost:8000/docs/dsa-and-python.html
 //   3. paste this whole file into the browser console
 //
-// Covers navigation (sidebar, previous/next), search, code copy, puzzles,
+// Covers the start page and the six parts, navigation (sidebar, previous/next), search, code copy, puzzles,
 // practice problems, the DSA Sheet and its done ticks, the practice runner, sidebar fold buttons, the start-page
 // pipeline widget, the phone drawer and layout. Prints one PASS/FAIL line per check.
 
@@ -21,6 +21,9 @@
   const heading = () => ($("main h2") || $("main h1") || {}).textContent?.trim() || "";
   const byText = (sel, text, root = document) => $$(sel, root).find((b) => b.textContent.trim().startsWith(text));
   const chapters = () => $$("aside nav > div > button:first-child");
+  const chapter = (title) => chapters().find((b) => b.textContent.replace(/^\d+/, "").trim().startsWith(title));
+  const PARTS = ["Programming fundamentals", "DSA Sheet", "Python fundamentals", "Python programming", "Python competitive programming", "Python practice"];
+  const CHAPTERS = 45;
   const notCovered = (el) => {
     el.scrollIntoView({ block: "center", behavior: "instant" });
     const r = el.getBoundingClientRect();
@@ -39,13 +42,20 @@
   const aside = $("aside");
   const drawerOpen = () => !aside.classList.contains("hidden");
 
-  // --- opens on the DSA Sheet; the header title leads to the start page
+  // --- opens on the start page, which lists the six parts; the header title leads back to it
   check("app rendered", main && aside && search && toggle);
-  check("opens on chapter 00 DSA Sheet", heading() === "DSA Sheet", heading());
+  check("opens on the start page", /^From how code runs/.test(heading()), heading());
+  const tiles = $$("main .indent-guide > div.serif").map((d) => d.textContent.trim());
+  check("start page lists the six parts", JSON.stringify(tiles) === JSON.stringify(PARTS), tiles.join(" | "));
+  check("start page contents grouped by part", JSON.stringify($$("main h4.home-part").map((h) => h.textContent)) === JSON.stringify(PARTS));
+  check("no chapter marked current on the start page", !chapters().some((b) => b.querySelector('span[style*="600"]')));
+  const startNext = $$("main button").find((b) => /^next/i.test(b.textContent.trim()));
+  check("next on the start page is chapter 01", startNext && /How Code Runs/.test(startNext.textContent), startNext?.textContent);
   const brand = $$("header button").find((b) => b.textContent.includes("DSA & Python Handbook"));
   check("header title button present", !!brand);
+  chapter("Data Types")?.click(); await tick();
   brand?.click(); await tick();
-  check("start page title", /tokenizer/i.test(heading()), heading());
+  check("header title leads to the start page", /^From how code runs/.test(heading()), heading());
   const stages = $$("main button").filter((b) => ["Source", "Tokens", "AST", "Bytecode", "PVM"].includes(b.textContent.trim()));
   check("pipeline has 5 stages", stages.length === 5, stages.length);
   if (stages.length === 5) {
@@ -59,8 +69,11 @@
     toggle.click(); await tick();
     check("menu button opens drawer", drawerOpen());
   }
-  check("21 chapters in sidebar", chapters().length === 21, chapters().length);
-  check("sheet is the first chapter", /^00\s*DSA Sheet/.test(chapters()[0].textContent.trim()), chapters()[0].textContent);
+  check(`${CHAPTERS} chapters in sidebar`, chapters().length === CHAPTERS, chapters().length);
+  const partNames = $$("aside nav > .nav-part").map((p) => p.textContent);
+  check("sidebar shows the six parts in order", JSON.stringify(partNames) === JSON.stringify(PARTS), partNames.join(" | "));
+  check("chapters are numbered in order", chapters().every((b, i) => b.firstElementChild.textContent.trim() === String(i + 1).padStart(2, "0")));
+  check("programming fundamentals come before the sheet", /^01\s*How Code Runs/.test(chapters()[0].textContent.trim()) && chapters().indexOf(chapter("DSA Sheet")) === 11, chapters()[0].textContent);
   check("chapter link clickable", notCovered(chapters()[2]));
   chapters()[2].click(); await tick();
   const ch2 = chapters()[2].textContent.replace(/^\d+/, "").trim();
@@ -71,7 +84,7 @@
   // --- sidebar fold buttons (on phones they live in the drawer)
   if (isPhone && !drawerOpen()) { toggle.click(); await tick(); }
   const folds = $$("aside nav > div > button.nav-fold");
-  check("every chapter has a fold button", folds.length === 21, folds.length);
+  check("every chapter has a fold button", folds.length === CHAPTERS, folds.length);
   const group2 = chapters()[2].parentElement;
   const secs2 = () => group2.querySelectorAll(".nav-sec").length;
   const open2 = secs2();
@@ -83,7 +96,7 @@
   check("fold button clickable", notCovered(folds[2]));
   if (isPhone && drawerOpen()) { toggle.click(); await tick(); }
   if (isPhone) { toggle.click(); await tick(); }
-  const sec = byText(".nav-sec", "Reading the bytecode") || (chapters()[1].click(), await tick(), byText(".nav-sec", "Reading the bytecode"));
+  const sec = byText(".nav-sec", "Reading the bytecode") || (chapter("How Python Runs").click(), await tick(), byText(".nav-sec", "Reading the bytecode"));
   check("section link present", !!sec);
   sec.click(); await tick();
   check("section opens", heading() === "Reading the bytecode", heading());
@@ -119,7 +132,7 @@
   await typeSearch("");
 
   // --- puzzles
-  chapters()[11].click(); await tick();
+  chapter("Predict the Output").click(); await tick();
   const puzzleSec = $$(".nav-sec").find((b) => b.textContent.includes("Mutability"));
   puzzleSec.click(); await tick();
   const reveal = byText("main button", "reveal answer");
@@ -153,9 +166,9 @@
   const savedProgress = localStorage.getItem(STORE);
   localStorage.removeItem(STORE);
   if (isPhone && !drawerOpen()) { toggle.click(); await tick(); }
-  chapters()[0].click(); await tick(); await tick();
+  chapter("DSA Sheet").click(); await tick(); await tick();
   check("sheet chapter opens", heading() === "DSA Sheet", heading());
-  const chapterCount = () => chapters()[0].querySelector(".sheet-count")?.textContent || "";
+  const chapterCount = () => chapter("DSA Sheet").querySelector(".sheet-count")?.textContent || "";
   check("sheet shows a done count", /^\d+\/\d+$/.test(chapterCount()), chapterCount());
   const mathsNav = $$(".nav-sec").find((b) => b.textContent.startsWith("Basic maths"));
   check("sheet topics listed", $$(".nav-sec").filter((b) => b.querySelector(".sheet-count")).length >= 8);
@@ -259,6 +272,16 @@
   const programs = boxes.filter((s) => /^(def|class|from|import) /m.test(source(s)));
   check("tree drawings have no try button", drawings.length > 0 && drawings.every((s) => !s.querySelector(".rn-try")), `${drawings.length} drawings`);
   check("programs have a try button", programs.length > 0 && programs.every((s) => s.querySelector(".rn-try")), `${programs.length} programs`);
+
+  // --- code in other languages: coloured, named, and never given a try button
+  if (isPhone && !drawerOpen()) { toggle.click(); await tick(); }
+  chapter("Data Types in Every Language").click(); await tick();
+  if (isPhone && !drawerOpen()) { toggle.click(); await tick(); }
+  $$(".nav-sec").find((b) => b.textContent.startsWith("Data types in Java"))?.click(); await tick(); await tick();
+  const javaBox = $$("main figure").find((f) => /^Java/.test(f.querySelector("figcaption")?.textContent || ""));
+  check("Java code is named", !!javaBox, heading());
+  check("Java code is coloured", javaBox && javaBox.querySelectorAll(".tok-kw").length > 0);
+  check("Java code has no try button", javaBox && !javaBox.querySelector(".rn-try"));
 
   // --- the floating Python button never covers previous/next at the end of a page
   main.scrollTop = main.scrollHeight; await tick();

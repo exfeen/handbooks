@@ -1,0 +1,420 @@
+{
+ "id": "practice-ds",
+ "title": "Practice · Lists, Stacks, Trees, Graphs",
+ "kicker": "Pointer manipulation, monotonic stacks, traversals, BFS/DFS",
+ "sections": [
+  {
+   "id": "pds-linked",
+   "title": "Linked lists",
+   "blurb": "Python rarely needs them in production, but interviews love them: they test pointer discipline.",
+   "blocks": [
+    {
+     "t": "code",
+     "x": "class ListNode:\n    def __init__(self, val=0, next=None):\n        self.val = val\n        self.next = next\n\ndef build(values):                    # helper for testing\n    head = tail = None\n    for v in values:\n        node = ListNode(v)\n        if head is None: head = tail = node\n        else: tail.next = node; tail = node\n    return head",
+     "cap": "The two universal techniques: a dummy head node (removes edge cases at the front) and slow/fast pointers."
+    },
+    {
+     "t": "drill",
+     "lvl": "easy",
+     "title": "Reverse a linked list",
+     "tag": "LeetCode 206 · asked everywhere",
+     "stmt": "Reverse a singly linked list and return the new head.",
+     "ex": "1->2->3->4  ->  4->3->2->1",
+     "hint": "You need three pointers: previous, current, and a saved copy of next before you overwrite it.",
+     "approaches": [
+      {
+       "name": "Iterative",
+       "idea": "Walk forward, flipping each `next` pointer to point backwards. Save the next node before overwriting or you lose the rest of the list.",
+       "code": "def reverse(head):\n    prev = None\n    cur = head\n    while cur:\n        nxt = cur.next        # SAVE first -- we are about to destroy this link\n        cur.next = prev       # flip\n        prev = cur            # advance both\n        cur = nxt\n    return prev               # prev is the old tail = the new head",
+       "time": "O(n)",
+       "space": "O(1)",
+       "why": "One pass, each node's pointer rewritten exactly once. Constant space: three pointers regardless of list length. This is the answer interviewers want; the four-line loop body is worth having in muscle memory because half a dozen other problems embed it."
+      },
+      {
+       "name": "Recursive",
+       "idea": "Reverse the tail, then attach the head to the end.",
+       "code": "def reverse(head):\n    if head is None or head.next is None:\n        return head\n    new_head = reverse(head.next)     # reverse everything after head\n    head.next.next = head             # make the next node point BACK at head\n    head.next = None                  # head becomes the new tail\n    return new_head",
+       "time": "O(n)",
+       "space": "O(n)",
+       "why": "Same linear time, but the recursion goes n frames deep before unwinding, so space is O(n) for the call stack, and with Python's 1000-frame default limit it crashes on long lists. When an interviewer asks for both versions, this is the space distinction they are checking."
+      }
+     ],
+     "takeaway": "Save the next pointer before you overwrite it. That single habit prevents most linked-list bugs."
+    },
+    {
+     "t": "drill",
+     "lvl": "easy",
+     "title": "Detect a cycle and find its start",
+     "tag": "Floyd's algorithm · LeetCode 141/142 · asked at Amazon, Microsoft",
+     "stmt": "Does the list contain a cycle? If so, return the node where it begins.",
+     "ex": "3->2->0->-4 with -4 pointing back to 2  ->  cycle starts at node 2",
+     "hint": "Two runners on a circular track, one twice as fast, must eventually meet.",
+     "approaches": [
+      {
+       "name": "Hash set",
+       "idea": "Record visited nodes; a repeat means a cycle.",
+       "code": "def detect_cycle(head):\n    seen = set()\n    cur = head\n    while cur:\n        if cur in seen:            # hashes by identity by default\n            return cur\n        seen.add(cur)\n        cur = cur.next\n    return None",
+       "time": "O(n)",
+       "space": "O(n)",
+       "why": "One pass with O(1) set operations. Simple and correct; the interviewer's follow-up is always 'now in O(1) space'."
+      },
+      {
+       "name": "Optimal: Floyd's tortoise and hare",
+       "idea": "Move `slow` one step and `fast` two. If they meet, there is a cycle. Then reset one pointer to the head and advance both one step at a time: they meet at the cycle's entrance.",
+       "code": "def detect_cycle(head):\n    slow = fast = head\n    while fast and fast.next:\n        slow = slow.next\n        fast = fast.next.next\n        if slow is fast:                  # meeting point inside the cycle\n            slow = head\n            while slow is not fast:       # phase 2: both move ONE step\n                slow = slow.next\n                fast = fast.next\n            return slow                   # the cycle entrance\n    return None",
+       "time": "O(n)",
+       "space": "O(1)",
+       "why": "Phase 1: inside a cycle of length C, the gap between the pointers shrinks by one per step, so they meet within C steps: total O(n). Phase 2 is the part worth being able to prove: let `a` be the distance from the head to the cycle entrance and `b` the distance from the entrance to the meeting point. When they meet, slow has travelled `a + b` and fast has travelled twice that, so `2(a+b) = a + b + kC`, giving `a = kC − b`. That means walking `a` steps from the head and `a` steps from the meeting point lands on the same node: the entrance. Two pointers, no memory."
+      }
+     ],
+     "takeaway": "Slow/fast pointers also find the middle of a list (fast reaches the end when slow is at the midpoint) and the nth node from the end (offset the fast pointer by n first)."
+    },
+    {
+     "t": "drill",
+     "lvl": "easy",
+     "title": "Merge two sorted linked lists",
+     "tag": "LeetCode 21 · asked at Amazon, Adobe",
+     "stmt": "Merge two sorted lists into one sorted list by splicing nodes, not copying values.",
+     "ex": "1->2->4  and  1->3->4  ->  1->1->2->3->4->4",
+     "approaches": [
+      {
+       "name": "Dummy head + splice",
+       "idea": "A dummy node removes the 'is this the first element?' special case entirely.",
+       "code": "def merge(a, b):\n    dummy = ListNode()          # sentinel; never part of the answer\n    tail = dummy\n    while a and b:\n        if a.val <= b.val:      # <= keeps the merge STABLE\n            tail.next, a = a, a.next\n        else:\n            tail.next, b = b, b.next\n        tail = tail.next\n    tail.next = a or b          # attach whatever remains\n    return dummy.next",
+       "time": "O(n + m)",
+       "space": "O(1)",
+       "why": "Each node from both lists is visited and relinked exactly once. No allocation beyond the single dummy node, so space is O(1): we are rewiring existing nodes, not building new ones. The dummy is the technique to internalise: without it you need a branch to initialise the head, and that branch is where bugs live."
+      }
+     ],
+     "takeaway": "Use a dummy head whenever the result list is built incrementally. It converts 'special-case the first node' into 'no special case at all'."
+    }
+   ]
+  },
+  {
+   "id": "pds-stack",
+   "title": "Stacks and monotonic stacks",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "A **monotonic stack** keeps its elements sorted (increasing or decreasing). It answers 'what is the next greater/smaller element' for every position in a single O(n) pass, because each element is pushed once and popped once."
+    },
+    {
+     "t": "drill",
+     "lvl": "easy",
+     "title": "Valid parentheses",
+     "tag": "LeetCode 20 · asked everywhere",
+     "stmt": "Given a string of `()[]{}`, decide whether every bracket is correctly closed and nested.",
+     "ex": "\"{[()]}\"  ->  True\n\"([)]\"    ->  False",
+     "approaches": [
+      {
+       "name": "Stack",
+       "idea": "Push openers; on a closer, the top of the stack must be its match.",
+       "code": "def valid(s):\n    pairs = {\")\": \"(\", \"]\": \"[\", \"}\": \"{\"}\n    stack = []\n    for c in s:\n        if c in \"([{\":\n            stack.append(c)\n        elif c in pairs:\n            if not stack or stack.pop() != pairs[c]:\n                return False\n    return not stack          # leftovers = unclosed brackets",
+       "time": "O(n)",
+       "space": "O(n)",
+       "why": "One pass, O(1) per character. Space is O(n) in the worst case `\"(((((\"`. Nesting is inherently last-in-first-out, which is exactly what a stack models; that mapping from problem structure to data structure is what the question tests. The final `not stack` check catches `\"(\"`, which everyone forgets on the first attempt."
+      }
+     ],
+     "takeaway": "Nesting, matching and undo all map to stacks. If the problem says 'most recent unmatched thing', it is a stack."
+    },
+    {
+     "t": "drill",
+     "lvl": "medium",
+     "title": "Next greater element",
+     "tag": "monotonic stack · LeetCode 496/739 · asked at Amazon, Google",
+     "stmt": "For each element, find the next element to its right that is strictly greater. Use −1 when none exists.",
+     "ex": "[2,1,2,4,3]  ->  [4,2,4,-1,-1]",
+     "hint": "Keep a stack of indices whose answer is still unknown. A new bigger element resolves all of them at once.",
+     "approaches": [
+      {
+       "name": "Brute force",
+       "idea": "For each element, scan rightwards.",
+       "code": "def next_greater(a):\n    out = [-1] * len(a)\n    for i in range(len(a)):\n        for j in range(i + 1, len(a)):\n            if a[j] > a[i]:\n                out[i] = a[j]\n                break\n    return out",
+       "time": "O(n²)",
+       "space": "O(1)",
+       "why": "Worst case (a decreasing array) every element scans to the end. The waste: adjacent elements rescan almost the same suffix."
+      },
+      {
+       "name": "Optimal: monotonic decreasing stack",
+       "idea": "Hold indices whose answer is still pending, in decreasing value order. When a bigger value arrives, it is the answer for everything smaller on the stack: pop them all.",
+       "code": "def next_greater(a):\n    out = [-1] * len(a)\n    stack = []                       # indices, values strictly decreasing\n    for i, x in enumerate(a):\n        while stack and a[stack[-1]] < x:\n            out[stack.pop()] = x     # x is the next greater for that index\n        stack.append(i)\n    return out                       # anything left on the stack keeps -1\n\ndef daily_temperatures(t):           # same pattern, answer is the DISTANCE\n    out = [0] * len(t)\n    stack = []\n    for i, x in enumerate(t):\n        while stack and t[stack[-1]] < x:\n            j = stack.pop()\n            out[j] = i - j\n        stack.append(i)\n    return out",
+       "time": "O(n)",
+       "space": "O(n)",
+       "why": "The inner `while` makes it look quadratic, but **each index is pushed exactly once and popped at most once**, so the total number of pop operations across the entire run is at most n. Add the n pushes and you get at most 2n stack operations: amortised O(n). This is the same amortised argument as the sliding window and `list.append`; recognising it is what separates a correct complexity answer from a wrong one here."
+      }
+     ],
+     "takeaway": "'Next/previous greater or smaller' ⇒ monotonic stack, O(n). It also underpins largest-rectangle-in-histogram and trapping rain water."
+    },
+    {
+     "t": "drill",
+     "lvl": "medium",
+     "title": "Min stack: O(1) minimum",
+     "tag": "design · LeetCode 155 · asked at Amazon, Bloomberg",
+     "stmt": "Design a stack supporting push, pop, top and `get_min`, all in O(1).",
+     "approaches": [
+      {
+       "name": "Auxiliary min stack",
+       "idea": "Alongside the values, push the minimum-so-far. The two stacks stay in lockstep.",
+       "code": "class MinStack:\n    def __init__(self):\n        self.stack = []\n        self.mins = []                   # mins[i] = min of stack[0..i]\n\n    def push(self, x):\n        self.stack.append(x)\n        self.mins.append(x if not self.mins else min(x, self.mins[-1]))\n\n    def pop(self):\n        self.mins.pop()\n        return self.stack.pop()\n\n    def top(self):\n        return self.stack[-1]\n\n    def get_min(self):\n        return self.mins[-1]",
+       "time": "O(1) per operation",
+       "space": "O(n)",
+       "why": "Every operation is a constant number of list appends/pops, which are amortised O(1). The insight is that a stack's minimum is *history-dependent*: after popping, the minimum must revert to what it was before that push. Storing a parallel history makes the reversion free rather than requiring an O(n) rescan. Space doubles, which is the trade; you can halve it by only pushing to `mins` when a new minimum appears, at the cost of a comparison in `pop`."
+      }
+     ],
+     "takeaway": "Design questions are usually 'what extra state makes the expensive query cheap?'. Here, storing the min-history turns an O(n) scan into an O(1) peek."
+    },
+    {
+     "t": "drill",
+     "lvl": "hard",
+     "title": "Largest rectangle in a histogram",
+     "tag": "LeetCode 84 · asked at Google, Amazon",
+     "stmt": "Given bar heights of width 1, find the area of the largest rectangle fitting entirely inside the histogram.",
+     "ex": "[2,1,5,6,2,3]  ->  10  (bars of height 5 and 6, width 2)",
+     "hint": "For each bar, the widest rectangle of that height extends until the first shorter bar on each side.",
+     "approaches": [
+      {
+       "name": "Brute force",
+       "idea": "For each bar, expand left and right while bars are at least as tall.",
+       "code": "def largest_rect(h):\n    best = 0\n    for i in range(len(h)):\n        left = right = i\n        while left > 0 and h[left-1] >= h[i]:  left -= 1\n        while right < len(h)-1 and h[right+1] >= h[i]: right += 1\n        best = max(best, h[i] * (right - left + 1))\n    return best",
+       "time": "O(n²)",
+       "space": "O(1)",
+       "why": "Each bar can expand across the whole array. It is a correct baseline, and stating it lets you name the exact waste: finding 'the nearest shorter bar on each side' is being recomputed from scratch for every index, which is precisely what a monotonic stack computes for all indices at once."
+      },
+      {
+       "name": "Optimal: monotonic increasing stack",
+       "idea": "Keep indices of increasing heights. When a shorter bar arrives, every taller bar on the stack has found its right boundary, so pop and compute its area. A sentinel `0` at the end flushes the stack.",
+       "code": "def largest_rect(h):\n    stack = []                     # indices, heights increasing\n    best = 0\n    for i, x in enumerate(h + [0]):        # sentinel forces a full flush\n        while stack and h[stack[-1]] >= x:\n            height = h[stack.pop()]\n            # left boundary is the new stack top; width spans between the boundaries\n            width = i if not stack else i - stack[-1] - 1\n            best = max(best, height * width)\n        stack.append(i)\n    return best",
+       "time": "O(n)",
+       "space": "O(n)",
+       "why": "Each index is pushed once and popped once, so despite the nested `while` the total work is at most 2n operations: amortised linear, the same argument as next-greater-element. When a bar is popped at position `i`, its right boundary is `i` (the first shorter bar) and its left boundary is the element now on top of the stack (the previous shorter bar), so the maximal width is available in O(1). The sentinel `0` is what guarantees every remaining bar gets popped and measured instead of being stranded on the stack."
+      }
+     ],
+     "takeaway": "When a problem needs 'nearest smaller element on both sides' for every index, the monotonic stack gives all 2n boundaries in one linear pass."
+    }
+   ]
+  },
+  {
+   "id": "pds-trees",
+   "title": "Trees",
+   "blocks": [
+    {
+     "t": "code",
+     "x": "class TreeNode:\n    def __init__(self, val=0, left=None, right=None):\n        self.val, self.left, self.right = val, left, right"
+    },
+    {
+     "t": "drill",
+     "lvl": "beginner",
+     "title": "Maximum depth of a binary tree",
+     "tag": "LeetCode 104",
+     "stmt": "Return the number of nodes on the longest root-to-leaf path.",
+     "approaches": [
+      {
+       "name": "Recursive DFS",
+       "idea": "Depth of a node = 1 + max depth of its children.",
+       "code": "def max_depth(root):\n    if not root:\n        return 0\n    return 1 + max(max_depth(root.left), max_depth(root.right))",
+       "time": "O(n)",
+       "space": "O(h)",
+       "why": "Every node is visited exactly once, so time is O(n) regardless of shape. Space is the recursion depth `h`: **O(log n) for a balanced tree, O(n) for a degenerate one shaped like a linked list**. That distinction between n and h is the single most common tree-complexity question, so always answer in terms of h and then say what h is in each case."
+      },
+      {
+       "name": "Iterative BFS",
+       "idea": "Count levels with a queue, so there is no recursion limit.",
+       "code": "from collections import deque\n\ndef max_depth(root):\n    if not root: return 0\n    q = deque([root])\n    depth = 0\n    while q:\n        depth += 1\n        for _ in range(len(q)):         # snapshot the level size FIRST\n            node = q.popleft()\n            if node.left:  q.append(node.left)\n            if node.right: q.append(node.right)\n    return depth",
+       "time": "O(n)",
+       "space": "O(w)",
+       "why": "Same linear time. Space is the maximum queue size, which is the tree's **widest level**: up to n/2 for a complete tree, so O(n) worst case. Note the trade: DFS space is the height, BFS space is the width. For a deep skinny tree BFS wins; for a wide shallow tree DFS wins. The `for _ in range(len(q))` is the standard level-separation idiom."
+      }
+     ],
+     "takeaway": "Tree complexity is O(n) time and O(h) space for DFS, O(w) for BFS. Always state whether h is log n or n for the shape in question."
+    },
+    {
+     "t": "drill",
+     "lvl": "medium",
+     "title": "Validate a binary search tree",
+     "tag": "LeetCode 98 · asked at Amazon, Meta, Microsoft",
+     "stmt": "Is the tree a valid BST? Every node in the left subtree must be strictly less than the node, and every node on the right strictly greater.",
+     "ex": "[5,1,4,null,null,3,6]  ->  False  (3 is right of 5 but less than it)",
+     "hint": "Checking only `node.left.val < node.val` is wrong: the constraint is inherited from every ancestor, not just the parent.",
+     "approaches": [
+      {
+       "name": "Naive local check (wrong)",
+       "idea": "The trap answer. Worth writing so you can explain why it fails.",
+       "code": "def is_bst(root):                       # INCORRECT\n    if not root: return True\n    if root.left and root.left.val >= root.val:  return False\n    if root.right and root.right.val <= root.val: return False\n    return is_bst(root.left) and is_bst(root.right)\n\n#     5\n#    / \\\n#   1   4        <- 4's left child is 3, which is < 4 (locally fine)\n#      / \\         but 3 is in 5's RIGHT subtree and 3 < 5. Invalid.\n#     3   6",
+       "time": "O(n)",
+       "space": "O(h)",
+       "why": "The complexity is fine; the logic is not. A BST constrains every node against a *range* inherited from all its ancestors, not just an immediate comparison. Interviewers use this problem specifically because the local check looks right."
+      },
+      {
+       "name": "Range propagation",
+       "idea": "Pass down the allowed `(low, high)` interval. Going left tightens the upper bound; going right tightens the lower.",
+       "code": "def is_bst(root, low=float(\"-inf\"), high=float(\"inf\")):\n    if not root:\n        return True\n    if not (low < root.val < high):\n        return False\n    return (is_bst(root.left,  low, root.val) and\n            is_bst(root.right, root.val, high))",
+       "time": "O(n)",
+       "space": "O(h)",
+       "why": "Each node is visited once with O(1) work. Space is the recursion depth h. The bounds carry the ancestor constraints downward, which is exactly the information the naive version discards. Strict `<` enforces 'no duplicates'; if the problem allows equal values on one side, relax that comparison accordingly."
+      },
+      {
+       "name": "Inorder traversal",
+       "idea": "An inorder walk of a BST yields strictly increasing values. Check that as you go, without storing the list.",
+       "code": "def is_bst(root):\n    prev = None\n    stack, node = [], root\n    while stack or node:\n        while node:                       # go as far left as possible\n            stack.append(node); node = node.left\n        node = stack.pop()\n        if prev is not None and node.val <= prev:\n            return False                  # order violated\n        prev = node.val\n        node = node.right\n    return True",
+       "time": "O(n)",
+       "space": "O(h)",
+       "why": "Same bounds, iterative so there is no recursion limit, and it short-circuits on the first violation. Only the previous value is stored rather than the whole traversal, keeping space at O(h) for the stack instead of O(n) for a list. This inorder-is-sorted property is the defining characteristic of a BST and shows up in kth-smallest, BST-to-sorted-list and successor problems."
+      }
+     ],
+     "takeaway": "BST ⇒ inorder is sorted. Constraints in trees usually propagate from ancestors; passing bounds downward is the general fix for local-check bugs."
+    },
+    {
+     "t": "drill",
+     "lvl": "medium",
+     "title": "Lowest common ancestor",
+     "tag": "LeetCode 236 · asked at Meta, Amazon, Google",
+     "stmt": "Find the deepest node that has both `p` and `q` as descendants. A node may be its own descendant.",
+     "approaches": [
+      {
+       "name": "Recursive post-order",
+       "idea": "Ask each subtree whether it contains `p` or `q`. If both sides report a hit, the current node is the LCA.",
+       "code": "def lca(root, p, q):\n    if root is None or root is p or root is q:\n        return root                      # found one, or hit the bottom\n\n    left  = lca(root.left,  p, q)\n    right = lca(root.right, p, q)\n\n    if left and right:\n        return root                      # p and q are on opposite sides -> this is it\n    return left or right                 # both on one side -> pass the finding upward",
+       "time": "O(n)",
+       "space": "O(h)",
+       "why": "One post-order visit per node with O(1) work, so O(n). Space is the recursion depth h. The elegance is the return contract: the function returns either the LCA, or whichever of p/q was found in this subtree, or None. That single value carries enough information for the parent to decide, which is why no extra bookkeeping or parent pointers are needed. For a **BST** you can do better: walk down comparing values and go left or right until the target values split, giving O(h) time."
+      }
+     ],
+     "takeaway": "Post-order recursion where each call returns a summary of its subtree solves most 'find something about a subtree' problems in one pass."
+    },
+    {
+     "t": "drill",
+     "lvl": "medium",
+     "title": "Level order traversal",
+     "tag": "BFS · LeetCode 102 · asked at Amazon, Microsoft",
+     "stmt": "Return the node values level by level, as a list of lists.",
+     "ex": "[3,9,20,null,null,15,7]  ->  [[3],[9,20],[15,7]]",
+     "approaches": [
+      {
+       "name": "BFS with level snapshots",
+       "idea": "Record the queue length before processing a level: that is exactly how many nodes belong to it.",
+       "code": "from collections import deque\n\ndef level_order(root):\n    if not root: return []\n    out, q = [], deque([root])\n    while q:\n        level = []\n        for _ in range(len(q)):          # freeze the count BEFORE appending children\n            node = q.popleft()\n            level.append(node.val)\n            if node.left:  q.append(node.left)\n            if node.right: q.append(node.right)\n        out.append(level)\n    return out\n\ndef zigzag(root):                        # alternate direction per level\n    out, q, left_to_right = [], deque([root] if root else []), True\n    while q:\n        level = deque()\n        for _ in range(len(q)):\n            node = q.popleft()\n            level.append(node.val) if left_to_right else level.appendleft(node.val)\n            if node.left:  q.append(node.left)\n            if node.right: q.append(node.right)\n        out.append(list(level))\n        left_to_right = not left_to_right\n    return out",
+       "time": "O(n)",
+       "space": "O(w)",
+       "why": "Every node enters and leaves the queue exactly once, so O(n). Space is the maximum level width w, which for a complete binary tree is about n/2, so O(n) worst case. `len(q)` must be read *before* the inner loop starts appending children, otherwise the loop bleeds into the next level; that is the single bug this problem is designed to catch. Using `deque` matters: `list.pop(0)` would be O(n) and turn this into O(n²)."
+      }
+     ],
+     "takeaway": "BFS + the len(queue) snapshot is the template for every level-based tree question: right-side view, average per level, zigzag, minimum depth."
+    }
+   ]
+  },
+  {
+   "id": "pds-graphs",
+   "title": "Graphs",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "For a graph with `V` vertices and `E` edges, both BFS and DFS are **O(V + E)** with an adjacency list: every vertex is dequeued once and every edge is examined once. With an adjacency *matrix* it becomes O(V²), because finding a vertex's neighbours requires scanning a whole row."
+    },
+    {
+     "t": "drill",
+     "lvl": "medium",
+     "title": "Number of islands",
+     "tag": "grid DFS/BFS · LeetCode 200 · asked at Amazon, Google, Meta",
+     "stmt": "Count connected groups of `'1'` (land) in a grid of `'1'` and `'0'`, connected 4-directionally.",
+     "ex": "11000\n11000\n00100\n00011   ->  3",
+     "hint": "Every unvisited land cell starts a new island; flood-fill it so it is never counted again.",
+     "approaches": [
+      {
+       "name": "DFS flood fill",
+       "idea": "Scan the grid. On each unvisited land cell, increment the count and sink the whole connected component.",
+       "code": "def num_islands(grid):\n    if not grid: return 0\n    R, C = len(grid), len(grid[0])\n    count = 0\n\n    def sink(r, c):\n        if r < 0 or r >= R or c < 0 or c >= C or grid[r][c] != \"1\":\n            return\n        grid[r][c] = \"0\"                     # mark visited by mutating the grid\n        sink(r+1, c); sink(r-1, c); sink(r, c+1); sink(r, c-1)\n\n    for r in range(R):\n        for c in range(C):\n            if grid[r][c] == \"1\":\n                count += 1\n                sink(r, c)\n    return count",
+       "time": "O(R × C)",
+       "space": "O(R × C) recursion worst case",
+       "why": "Every cell is examined by the outer loops once, and sunk by at most one flood fill, after which it is `'0'` and never re-entered. So the total work is proportional to the number of cells, not to cells × components. Space is the recursion depth, which for a grid that is entirely land is the full R×C. That stack depth exceeds Python's limit around a 32×32 all-land grid, which is exactly why the BFS version matters."
+      },
+      {
+       "name": "BFS with a queue",
+       "idea": "Same flood fill, iterative, so there is no recursion limit.",
+       "code": "from collections import deque\n\ndef num_islands(grid):\n    if not grid: return 0\n    R, C = len(grid), len(grid[0])\n    count = 0\n    DIRS = ((1,0),(-1,0),(0,1),(0,-1))\n\n    for r in range(R):\n        for c in range(C):\n            if grid[r][c] != \"1\":\n                continue\n            count += 1\n            grid[r][c] = \"0\"\n            q = deque([(r, c)])\n            while q:\n                cr, cc = q.popleft()\n                for dr, dc in DIRS:\n                    nr, nc = cr + dr, cc + dc\n                    if 0 <= nr < R and 0 <= nc < C and grid[nr][nc] == \"1\":\n                        grid[nr][nc] = \"0\"      # mark WHEN ENQUEUEING, not when dequeuing\n                        q.append((nr, nc))\n    return count",
+       "time": "O(R × C)",
+       "space": "O(min(R, C)) for the queue",
+       "why": "Same linear-in-cells time. The queue holds at most one BFS frontier, which in a grid is bounded by the smaller dimension: a real space improvement over DFS's worst case. Marking cells visited **when you enqueue them** rather than when you dequeue is essential; otherwise the same cell can be added multiple times before being processed, and the queue blows up."
+      }
+     ],
+     "takeaway": "Grid problems are graph problems where neighbours are computed rather than stored. Mutating the grid to mark visits saves O(R×C) space; mention it, and ask whether mutating the input is allowed."
+    },
+    {
+     "t": "drill",
+     "lvl": "medium",
+     "title": "Course schedule: cycle detection in a directed graph",
+     "tag": "topological sort · LeetCode 207 · asked at Amazon, Google, Uber",
+     "stmt": "Given course prerequisites as directed edges, can all courses be finished? Equivalently: is the graph acyclic?",
+     "ex": "n = 2, prerequisites = [[1,0]]        ->  True\nn = 2, prerequisites = [[1,0],[0,1]]  ->  False",
+     "hint": "A valid ordering exists exactly when the graph has no cycle. Kahn's algorithm finds one or proves none exists.",
+     "approaches": [
+      {
+       "name": "Kahn's algorithm (BFS topological sort)",
+       "idea": "Repeatedly remove a node with no remaining prerequisites. If you cannot place every node, a cycle blocked you.",
+       "code": "from collections import deque, defaultdict\n\ndef can_finish(n, prerequisites):\n    adj = defaultdict(list)\n    indeg = [0] * n\n    for course, prereq in prerequisites:\n        adj[prereq].append(course)         # prereq -> course\n        indeg[course] += 1\n\n    q = deque(i for i in range(n) if indeg[i] == 0)\n    placed = 0\n    while q:\n        u = q.popleft()\n        placed += 1\n        for v in adj[u]:\n            indeg[v] -= 1                  # one prerequisite satisfied\n            if indeg[v] == 0:\n                q.append(v)\n    return placed == n                     # fewer placed => a cycle remains",
+       "time": "O(V + E)",
+       "space": "O(V + E)",
+       "why": "Building the adjacency list and in-degree array is O(V + E). Each vertex is enqueued and dequeued at most once, and each edge is relaxed exactly once when its source is processed, so the main loop is also O(V + E). Space is the adjacency list O(E) plus the in-degree array and queue O(V). The correctness argument: a vertex in a cycle can never reach in-degree 0, because every member of the cycle depends on another member, so any cycle leaves its vertices permanently unplaced."
+      },
+      {
+       "name": "DFS with three colours",
+       "idea": "Colour nodes white (unvisited), grey (on the current path), black (fully explored). An edge into a grey node is a back edge: a cycle.",
+       "code": "def can_finish(n, prerequisites):\n    adj = defaultdict(list)\n    for course, prereq in prerequisites:\n        adj[prereq].append(course)\n\n    WHITE, GREY, BLACK = 0, 1, 2\n    colour = [WHITE] * n\n\n    def has_cycle(u):\n        colour[u] = GREY                   # on the current recursion path\n        for v in adj[u]:\n            if colour[v] == GREY:\n                return True                # back edge -> cycle\n            if colour[v] == WHITE and has_cycle(v):\n                return True\n        colour[u] = BLACK                  # fully explored, safe\n        return False\n\n    return not any(colour[i] == WHITE and has_cycle(i) for i in range(n))",
+       "time": "O(V + E)",
+       "space": "O(V + E)",
+       "why": "Each vertex is coloured grey once and each edge inspected once, giving O(V + E). The three colours are essential: two states cannot distinguish 'already finished, harmless' (black) from 'currently on my path, therefore a cycle' (grey). Using a plain visited set would report false cycles on any diamond-shaped DAG. Recursion depth is O(V), so a deep graph needs the iterative Kahn version in Python."
+      }
+     ],
+     "takeaway": "'Can this ordering exist?' ⇒ topological sort. Kahn's gives the order and detects cycles; three-colour DFS detects cycles and gives the reverse order."
+    },
+    {
+     "t": "drill",
+     "lvl": "medium",
+     "title": "Rotting oranges: multi-source BFS",
+     "tag": "LeetCode 994 · asked at Amazon, Microsoft",
+     "stmt": "Each minute, every rotten orange rots its 4-directional fresh neighbours. Return the minutes until none are fresh, or −1 if impossible.",
+     "ex": "[[2,1,1],[1,1,0],[0,1,1]]  ->  4",
+     "hint": "Start the BFS from **all** rotten oranges simultaneously, not one at a time.",
+     "approaches": [
+      {
+       "name": "Multi-source BFS",
+       "idea": "Seed the queue with every rotten cell at once. BFS levels then correspond directly to elapsed minutes.",
+       "code": "from collections import deque\n\ndef oranges_rotting(grid):\n    R, C = len(grid), len(grid[0])\n    q = deque()\n    fresh = 0\n    for r in range(R):\n        for c in range(C):\n            if grid[r][c] == 2: q.append((r, c))    # ALL sources seeded together\n            elif grid[r][c] == 1: fresh += 1\n\n    minutes = 0\n    DIRS = ((1,0),(-1,0),(0,1),(0,-1))\n    while q and fresh:\n        minutes += 1\n        for _ in range(len(q)):                     # process exactly one minute\n            r, c = q.popleft()\n            for dr, dc in DIRS:\n                nr, nc = r + dr, c + dc\n                if 0 <= nr < R and 0 <= nc < C and grid[nr][nc] == 1:\n                    grid[nr][nc] = 2\n                    fresh -= 1\n                    q.append((nr, nc))\n    return -1 if fresh else minutes",
+       "time": "O(R × C)",
+       "space": "O(R × C)",
+       "why": "Every cell enters the queue at most once and each has four neighbour checks, so the work is linear in the number of cells. The multi-source seeding is what makes the level count equal the answer: BFS explores in order of distance from the *nearest* source, so a cell's level is the minute it rots. Running a separate BFS per rotten orange would be O((R×C)²) and would also compute the wrong thing: the minimum over sources, which you would then have to combine manually."
+      }
+     ],
+     "takeaway": "BFS from many sources at once gives the distance to the nearest source for every cell in one linear pass. It solves 'nearest exit', 'walls and gates' and '01 matrix' identically."
+    },
+    {
+     "t": "drill",
+     "lvl": "hard",
+     "title": "Word ladder",
+     "tag": "BFS shortest path · LeetCode 127 · asked at Amazon, Meta, LinkedIn",
+     "stmt": "Transform `begin` into `end`, changing one letter at a time, where every intermediate word must be in the dictionary. Return the shortest transformation length, or 0.",
+     "ex": "begin=\"hit\", end=\"cog\", words=[\"hot\",\"dot\",\"dog\",\"lot\",\"log\",\"cog\"]  ->  5",
+     "hint": "The words are nodes; an edge joins words differing by one letter. Shortest path in an unweighted graph means BFS.",
+     "approaches": [
+      {
+       "name": "Compare all pairs",
+       "idea": "Build the graph explicitly by comparing every pair of words.",
+       "code": "def ladder_length(begin, end, words):\n    # build adjacency by comparing every pair: N^2 comparisons of length L\n    ...",
+       "time": "O(N² × L)",
+       "space": "O(N²)",
+       "why": "N words compared pairwise, each comparison scanning L characters. When the dictionary is large this dominates everything, and it is entirely avoidable: you never actually need the edge list, only the ability to generate neighbours on demand."
+      },
+      {
+       "name": "BFS with wildcard patterns",
+       "idea": "Never build the graph. For a word of length L, generate its L wildcard patterns (`h*t`, `*ot`, `ho*`) and use a precomputed pattern → words map to find neighbours in O(L).",
+       "code": "from collections import deque, defaultdict\n\ndef ladder_length(begin, end, words):\n    word_set = set(words)\n    if end not in word_set:\n        return 0\n    L = len(begin)\n\n    buckets = defaultdict(list)                  # \"h*t\" -> [\"hit\", \"hot\", ...]\n    for w in word_set:\n        for i in range(L):\n            buckets[w[:i] + \"*\" + w[i+1:]].append(w)\n\n    q = deque([(begin, 1)])\n    seen = {begin}\n    while q:\n        word, steps = q.popleft()\n        for i in range(L):\n            pattern = word[:i] + \"*\" + word[i+1:]\n            for nxt in buckets[pattern]:\n                if nxt == end:\n                    return steps + 1\n                if nxt not in seen:\n                    seen.add(nxt)\n                    q.append((nxt, steps + 1))\n            buckets[pattern] = []                # exhausted: never revisit this bucket\n    return 0",
+       "time": "O(N × L²)",
+       "space": "O(N × L²)",
+       "why": "Preprocessing builds L patterns per word, each costing O(L) to construct as a string slice: N × L × L. The BFS itself visits each word once and does the same L pattern lookups. **BFS finds the shortest path** because it explores in non-decreasing distance order, so the first time `end` is reached the step count is minimal. This is only valid because every edge has weight 1; weighted edges would require Dijkstra. Clearing each bucket after use is the optimisation that prevents re-scanning large buckets and keeps the bound tight."
+      }
+     ],
+     "takeaway": "Shortest path in an unweighted graph is always BFS, never DFS. When the graph is implicit, generate neighbours on demand instead of materialising O(N²) edges."
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,510 @@
+{
+ "id": "py-runs",
+ "title": "How Python Runs",
+ "kicker": "Installing Python, running code, and what CPython does with your file",
+ "sections": [
+  {
+   "id": "py-install",
+   "title": "Installing Python and picking a version",
+   "blurb": "Get one recent Python 3 on your machine and know which command starts it.",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "To run Python on your own computer you need the **interpreter**: the program that reads your `.py` files and runs them. The official one is CPython, free from **python.org** (see Compiled or interpreted? for what it does inside). Installing takes a few minutes. The part that trips beginners up is afterwards: knowing which command starts Python, and which of several installed versions you just got."
+    },
+    {
+     "t": "h",
+     "x": "Check what you already have"
+    },
+    {
+     "t": "p",
+     "x": "Open a terminal (Terminal on macOS, Command Prompt or PowerShell on Windows) and ask for the version. If you get a number that starts with 3, you already have Python 3."
+    },
+    {
+     "t": "code",
+     "x": "python3 --version     # macOS and Linux\npy --version          # Windows\npython --version      # works on some systems, not all",
+     "cap": "A reply such as Python 3.12.4 means it is installed. 'command not found' means it is not installed, or its folder is not on your PATH: the list of folders the terminal searches for commands.",
+     "lang": "bash"
+    },
+    {
+     "t": "h",
+     "x": "Installing on Windows"
+    },
+    {
+     "t": "ul",
+     "x": [
+      "Download Python from **python.org/downloads**. Newer releases offer the **Python install manager**, which adds the `py` command and installs more versions when you ask, for example `py install 3.13`.",
+      "If you use the classic installer instead, tick **Add python.exe to PATH** on the first screen. Forgetting it is the most common reason `python` is not found afterwards.",
+      "Typing `python` on a fresh Windows machine may open the Microsoft Store. That is a shortcut Windows ships, not Python itself.",
+      "Use the **`py` launcher** day to day: `py` starts the newest Python you have, and `py -3.12` picks a particular version."
+     ]
+    },
+    {
+     "t": "h",
+     "x": "Installing on macOS and Linux"
+    },
+    {
+     "t": "ul",
+     "x": [
+      "**macOS:** use the installer from python.org, or Homebrew with `brew install python`. Both give you the `python3` command. The `python3` that macOS offers to install with Apple's Command Line Tools is usually an older version.",
+      "**Linux:** most distributions already include `python3`. On Debian and Ubuntu, `sudo apt install python3 python3-venv python3-pip` adds the parts that are sometimes split out.",
+      "**Never remove or replace the Python your Linux system came with.** Parts of the operating system run on it. Install other versions next to it instead.",
+      "To keep several versions side by side, tools such as **pyenv** or **uv** (`uv python install 3.13`) download and manage them for you."
+     ]
+    },
+    {
+     "t": "h",
+     "x": "python or python3?"
+    },
+    {
+     "t": "table",
+     "head": [
+      "You type",
+      "What usually happens"
+     ],
+     "rows": [
+      [
+       "`python3`",
+       "Python 3 on macOS and Linux. The safe choice there."
+      ],
+      [
+       "`python`",
+       "Python 3 on Windows and inside a virtual environment. On some macOS and Linux machines it does not exist. On very old ones it is Python 2, which stopped getting fixes on 1 January 2020: use `python3` there."
+      ],
+      [
+       "`py`",
+       "Windows only: the launcher, which picks the newest Python 3 you have."
+      ]
+     ]
+    },
+    {
+     "t": "h",
+     "x": "How Python versions work"
+    },
+    {
+     "t": "p",
+     "x": "A version like **3.12.4** has three parts. **3** is the major version, which has not changed since 2008. **12** is the minor version: a new one comes out **every October**, with new features, and it can remove things that were deprecated (marked for removal) earlier. **4** is the bugfix release: these come every few months, only fix problems, and are always safe to install over the previous one."
+    },
+    {
+     "t": "p",
+     "x": "Each minor version gets about two years of regular bug fixes, then security fixes only, and is retired about **five years** after release. After that date, nothing gets fixed, not even security holes."
+    },
+    {
+     "t": "table",
+     "head": [
+      "Version",
+      "Released",
+      "Bug fixes until",
+      "Retired"
+     ],
+     "rows": [
+      [
+       "3.10",
+       "October 2021",
+       "2023",
+       "October 2026, so no longer safe to use"
+      ],
+      [
+       "3.11",
+       "October 2022",
+       "2024",
+       "October 2027"
+      ],
+      [
+       "3.12",
+       "October 2023",
+       "2025",
+       "October 2028"
+      ],
+      [
+       "3.13",
+       "October 2024",
+       "2026",
+       "October 2029"
+      ],
+      [
+       "3.14",
+       "October 2025",
+       "2027",
+       "October 2030"
+      ],
+      [
+       "3.15",
+       "October 2026",
+       "2028",
+       "October 2031"
+      ]
+     ]
+    },
+    {
+     "t": "code",
+     "x": "import sys\n\nprint(sys.version_info.major)\nprint(sys.version_info >= (3, 12))",
+     "out": "3\nTrue",
+     "cap": "A program can check the version it runs on. sys.version_info compares like a tuple, which is how libraries refuse to run on a Python that is too old."
+    },
+    {
+     "t": "h",
+     "x": "Which version to choose"
+    },
+    {
+     "t": "ul",
+     "x": [
+      "Pick the **newest version that the libraries you need already support**. For learning and interview practice, that is simply the newest release on python.org.",
+      "A brand new version is sometimes a few weeks ahead of big libraries. If a package will not install, the version from the year before is the practical fallback.",
+      "Every example in this handbook runs on **Python 3.12 or newer**.",
+      "Coding interview sites run a recent Python 3. Old syntax habits from Python 2, such as `print x` without brackets, fail there."
+     ]
+    },
+    {
+     "t": "h",
+     "x": "An editor to start with"
+    },
+    {
+     "t": "ul",
+     "x": [
+      "**VS Code** with the Python extension from Microsoft: free, runs on every system, and shows errors as you type. The usual first choice.",
+      "**PyCharm**: an editor built only for Python, with strong refactoring and debugging.",
+      "**IDLE**: the small editor that comes with the python.org installers. Enough for your first hour, too limited after that.",
+      "Whichever you pick, set it to insert **4 spaces when you press Tab** (see Lines, statements and indentation)."
+     ]
+    },
+    {
+     "t": "qa",
+     "q": "Why can `python --version` and `pip --version` disagree about which Python they belong to?",
+     "a": "Each command is found separately on PATH, so they can come from two different installs. Then `pip install` puts a package into one Python while `python` runs the other, and the import fails. Running pip as `python -m pip` ties it to the exact Python you run. See Installing packages with pip."
+    },
+    {
+     "t": "note",
+     "k": "ask",
+     "x": "'Which Python version do you use, and why?' A good answer names a recent 3.x, says it is still receiving fixes, and mentions checking that your key libraries support it. Knowing that a new minor version comes every October and is supported for about five years shows you understand the release cycle."
+    }
+   ]
+  },
+  {
+   "id": "py-repl",
+   "title": "The REPL, scripts and the command line",
+   "blurb": "Three ways to run Python code, and how a program reports success or failure.",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "There are three everyday ways to run Python: type lines into the **interactive prompt** and see each answer at once, save code in a **file** and run the whole file, or pass a short command straight to `python` from the **command line**. Knowing all three makes it much faster to test an idea, check a method name or run a tool."
+    },
+    {
+     "t": "h",
+     "x": "The interactive prompt"
+    },
+    {
+     "t": "p",
+     "x": "Type `python3` (or `py` on Windows) with nothing after it. You get the **REPL**: Read a line, Evaluate it, Print the result, Loop. The `>>>` prompt waits for a statement. When a statement needs more lines, such as an `if` or a `for`, the prompt changes to `...` until you finish with an empty line."
+    },
+    {
+     "t": "code",
+     "x": ">>> 2 + 3\n5\n>>> name = \"Ada\"\n>>> name.upper()\n'ADA'\n>>> _ * 2\n'ADAADA'\n>>> for i in range(2):\n...     print(i)\n...\n0\n1\n>>> exit()",
+     "cap": "The REPL shows the value of every expression you type. _ holds the last value it showed.",
+     "lang": "text"
+    },
+    {
+     "t": "ul",
+     "x": [
+      "The REPL **echoes** the value of a bare expression, using its `repr()`, which is why `'ADA'` appears with quotes. A value of `None` is not shown.",
+      "`_` is the last echoed value. It exists only in the interactive prompt.",
+      "Leave with `exit()`, or press Ctrl+D on macOS and Linux, or Ctrl+Z then Enter on Windows.",
+      "Since Python 3.13 the prompt has colour and multi-line editing, and `exit` works without the brackets."
+     ]
+    },
+    {
+     "t": "guess",
+     "code": "x = 10\nx * 2\nprint(x)",
+     "out": "10",
+     "why": "In a file, a bare expression such as `x * 2` is worked out and thrown away. Nothing is printed and `x` does not change. Only the REPL echoes expressions; a script must call `print()`."
+    },
+    {
+     "t": "h",
+     "x": "help() and dir()"
+    },
+    {
+     "t": "p",
+     "x": "Two built-in functions turn the REPL into a reference book. `help(thing)` shows the documentation for a function, type or module. `dir(thing)` lists the names it has, so you can find a method without searching the web. In the terminal, `help()` opens a pager: press **q** to get back to `>>>`."
+    },
+    {
+     "t": "code",
+     "x": "methods = [n for n in dir(\"\") if not n.startswith(\"_\")]\nprint(methods[:5])",
+     "out": "['capitalize', 'casefold', 'center', 'count', 'encode']",
+     "cap": "The names that start with _ are dunder methods used by Python itself; leaving them out shows the ones you call."
+    },
+    {
+     "t": "h",
+     "x": "Running files, python -c and python -m"
+    },
+    {
+     "t": "p",
+     "x": "To run a saved file, pass its path: `python3 hello.py`. The path is relative to the folder your terminal is in, so a 'can't open file' error usually means you are in the wrong folder. Adding `-i` runs the file and then leaves you at `>>>` with its variables still there. `-c` runs a string of code, handy for a one-line check. `-m` runs a **module** by its import name instead of a file path. Python finds the module the same way `import` does (see Modules, packages, imports), so `python3 -m timeit` works from any folder."
+    },
+    {
+     "t": "code",
+     "x": "python3 hello.py\npython3 -i hello.py\npython3 -c \"print(2 ** 100)\"\npython3 -m http.server 8000     # serve this folder at localhost:8000\npython3 -m json.tool data.json  # pretty-print a JSON file\npython3 -m timeit \"sum(range(1000))\"\npython3 -m pip install requests\npython3 -m venv .venv",
+     "lang": "bash"
+    },
+    {
+     "t": "p",
+     "x": "Words typed after the script name reach the program as strings in `sys.argv`: `python3 greet.py Ada` gives `sys.argv == ['greet.py', 'Ada']`. See os, sys and command-line arguments."
+    },
+    {
+     "t": "h",
+     "x": "Why if __name__ == \"__main__\": exists"
+    },
+    {
+     "t": "p",
+     "x": "Every module has a `__name__`. When you **run** a file, Python sets it to `\"__main__\"`. When another file **imports** it, `__name__` is the module's own name. So code under the guard runs when the file is the program, and stays quiet when the file is used as a library. What happens when you run a script shows the full sequence."
+    },
+    {
+     "t": "guess",
+     "code": "print(__name__)",
+     "out": "__main__",
+     "why": "This file is the one being run, so its `__name__` is `\"__main__\"`. If another file did `import` it, the same line would print the module's name instead."
+    },
+    {
+     "t": "h",
+     "x": "Exit codes"
+    },
+    {
+     "t": "p",
+     "x": "When a program ends it hands the system a number, the **exit code**. **0 means success**; anything else means failure. Scripts, build tools and test runners read it to decide whether to carry on. Python exits with 0 when the file finishes, with 1 when an exception is not caught, and with whatever you pass to `sys.exit()`."
+    },
+    {
+     "t": "code",
+     "x": "import subprocess\nimport sys\n\nfor src in [\"pass\", \"import sys; sys.exit(3)\", \"1 / 0\",\n            \"import sys; sys.exit('bad input')\"]:\n    run = subprocess.run([sys.executable, \"-c\", src],\n                         capture_output=True)\n    print(run.returncode)",
+     "out": "0\n3\n1\n1",
+     "cap": "sys.exit('message') prints the message to stderr and exits with 1. In a terminal, echo $? shows the last exit code on macOS and Linux."
+    },
+    {
+     "t": "note",
+     "k": "gotcha",
+     "x": "`sys.exit()` works by raising the `SystemExit` exception. A bare `except:` catches it and your program keeps running. Catch `Exception` instead, which does not include `SystemExit`."
+    },
+    {
+     "t": "note",
+     "k": "ask",
+     "x": "Interviewers like 'what is the difference between `python file.py` and `python -m package.module`?'. The first runs a file by path. The second finds the module through the import system and runs it as `__main__`, which is what makes relative imports inside a package work."
+    }
+   ]
+  },
+  {
+   "id": "compiled-or-interpreted",
+   "title": "Compiled or interpreted?",
+   "blurb": "Both. The question is malformed, and interviewers love it.",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "Python is **compiled to bytecode, then interpreted**. When you run `python script.py`, CPython does not hand your text to the CPU. It runs a four-stage pipeline first, and only the last stage looks anything like 'interpreting'."
+    },
+    {
+     "t": "ul",
+     "ord": true,
+     "x": [
+      "**Tokenizer (lexer)**: turns the character stream into tokens: `NAME`, `NUMBER`, `OP`, `NEWLINE`, `INDENT`, `DEDENT`. This is where indentation becomes real syntax.",
+      "**Parser**: builds an Abstract Syntax Tree (AST) from the tokens using a PEG parser (since Python 3.9). Syntax errors are raised here, before a single line executes.",
+      "**Compiler**: walks the AST, builds a control-flow graph, and emits **bytecode**: a flat sequence of instructions for a stack machine. The result is packed into a *code object*.",
+      "**PVM (Python Virtual Machine)**: the evaluation loop in `ceval.c` reads bytecode instructions one at a time and executes them against a value stack. This is the interpreter."
+     ]
+    },
+    {
+     "t": "note",
+     "k": "ask",
+     "x": "'Is Python compiled or interpreted?' The answer that scores: *Python source is compiled to bytecode, and that bytecode is interpreted by the CPython virtual machine. The compilation step is implicit and cached in `__pycache__`, which is why people call it interpreted.*"
+    },
+    {
+     "t": "p",
+     "x": "Crucially, **Python the language** is a specification. **CPython** is the reference implementation written in C. Other implementations make entirely different choices, and the compiled-vs-interpreted answer changes with them."
+    },
+    {
+     "t": "table",
+     "head": [
+      "Implementation",
+      "Written in",
+      "Execution strategy"
+     ],
+     "rows": [
+      [
+       "CPython",
+       "C",
+       "Compile to bytecode → interpret in a loop. The default `python`."
+      ],
+      [
+       "PyPy",
+       "RPython",
+       "Tracing JIT: hot loops compile to machine code. Often 5 to 20× faster."
+      ],
+      [
+       "Jython",
+       "Java",
+       "Compiles to JVM bytecode. No GIL."
+      ],
+      [
+       "IronPython",
+       "C#",
+       "Compiles to .NET CIL."
+      ],
+      [
+       "MicroPython",
+       "C",
+       "Bytecode VM trimmed for microcontrollers."
+      ],
+      [
+       "Cython",
+       "C",
+       "Not an implementation, but a compiler from annotated Python to C."
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "startup",
+   "title": "What happens when you run a script",
+   "blocks": [
+    {
+     "t": "ul",
+     "ord": true,
+     "x": [
+      "The `python` binary starts, initialises the runtime, and builds the `builtins` module.",
+      "`sys.path` is assembled: the script's directory (or `''` for `-c`/REPL), then `PYTHONPATH`, then the standard library, then `site-packages`.",
+      "The target file is read, tokenized, parsed, compiled to a module code object.",
+      "A module object is created; its `__dict__` becomes the global namespace. `__name__` is set to `\"__main__\"` for the entry point.",
+      "The module code object is executed top to bottom. `def` and `class` statements execute: they **create objects and bind names**, they are not declarations.",
+      "On exit, `atexit` handlers run, then the interpreter finalises and frees everything."
+     ]
+    },
+    {
+     "t": "code",
+     "x": "# demo.py\nprint(\"module body runs at import time\")\n\ndef main():\n    print(\"main runs only when asked\")\n\nif __name__ == \"__main__\":\n    main()",
+     "out": "module body runs at import time\nmain runs only when asked",
+     "cap": "python demo.py  ->  __name__ == '__main__'. import demo  ->  __name__ == 'demo', so main() does not fire."
+    },
+    {
+     "t": "note",
+     "k": "why",
+     "x": "This guard is not ceremony. On Windows and macOS, `multiprocessing` spawns children by **re-importing your module**. Without the guard, a script that starts processes at module level forks recursively until the machine gives up."
+    }
+   ]
+  },
+  {
+   "id": "bytecode",
+   "title": "Reading the bytecode",
+   "blurb": "The dis module makes every abstraction in this handbook visible.",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "`dis` disassembles a function into the instruction stream the VM actually walks. It is the single best debugging tool for 'why is this slower' and 'what does this syntax really do'."
+    },
+    {
+     "t": "code",
+     "x": "import dis\n\ndef add(a, b):\n    total = a + b\n    return total\n\ndis.dis(add)",
+     "out": "  2           LOAD_FAST                a\n              LOAD_FAST                b\n              BINARY_OP                0 (+)\n              STORE_FAST               total\n\n  3           LOAD_FAST                total\n              RETURN_VALUE",
+     "cap": "Exact opcode names and formatting vary between versions; the shape does not.",
+     "norun": true
+    },
+    {
+     "t": "p",
+     "x": "Read it as a stack machine. `LOAD_FAST a` pushes the value of local `a`. `BINARY_OP +` pops two, pushes the sum. `STORE_FAST total` pops into a local slot. `RETURN_VALUE` pops and returns."
+    },
+    {
+     "t": "h",
+     "x": "Locals are array slots, globals are dict lookups"
+    },
+    {
+     "t": "p",
+     "x": "This is the mechanical reason local variable access is faster than global access, a classic optimisation question."
+    },
+    {
+     "t": "code",
+     "x": "import dis\n\nx = 10                 # module-level global\n\ndef uses_global():\n    return x\n\ndef uses_local():\n    x = 10\n    return x\n\ndis.dis(uses_global)   # -> LOAD_GLOBAL  x\ndis.dis(uses_local)    # -> LOAD_FAST    x",
+     "cap": "LOAD_FAST indexes a C array. LOAD_GLOBAL hashes a string and probes two dicts (globals, then builtins)."
+    },
+    {
+     "t": "note",
+     "k": "perf",
+     "x": "The classic micro-optimisation `_len = len` inside a hot loop turns a `LOAD_GLOBAL` into a `LOAD_FAST`. In modern CPython (3.11+) globals are cached inline, so the win is much smaller than it used to be; measure before you contort your code."
+    },
+    {
+     "t": "h",
+     "x": "The compiler folds constants"
+    },
+    {
+     "t": "code",
+     "x": "import dis\ndis.dis(compile(\"x = 2 * 60 * 60\", \"<s>\", \"exec\"))\n# LOAD_CONST 7200   <- multiplication already done at compile time",
+     "cap": "Write 24 * 60 * 60 for readability; it costs nothing at runtime."
+    }
+   ]
+  },
+  {
+   "id": "pyc",
+   "title": "Code objects and __pycache__",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "The compiler's output is a **code object**: an immutable object holding bytecode plus everything needed to run it. Every function, every class body, every module has one."
+    },
+    {
+     "t": "code",
+     "x": "def greet(name, punct=\"!\"):\n    msg = \"hi \" + name\n    return msg + punct\n\nc = greet.__code__\nprint(c.co_name)         # greet\nprint(c.co_varnames)     # ('name', 'punct', 'msg')\nprint(c.co_consts)       # (None, 'hi ')\nprint(c.co_argcount)     # 2\nprint(c.co_names)        # ()  names looked up globally\nprint(type(c.co_code))   # <class 'bytes'>  the raw instructions"
+    },
+    {
+     "t": "table",
+     "head": [
+      "Attribute",
+      "Holds"
+     ],
+     "rows": [
+      [
+       "`co_code`",
+       "Raw bytecode as a `bytes` object"
+      ],
+      [
+       "`co_consts`",
+       "Constant pool: literals, docstring, nested code objects"
+      ],
+      [
+       "`co_names`",
+       "Global/attribute names referenced"
+      ],
+      [
+       "`co_varnames`",
+       "Local variable names, in slot order"
+      ],
+      [
+       "`co_freevars` / `co_cellvars`",
+       "Closure plumbing (see Closures)"
+      ],
+      [
+       "`co_flags`",
+       "Bit flags: is it a generator, does it use `*args`, etc."
+      ]
+     ]
+    },
+    {
+     "t": "h",
+     "x": "Why __pycache__ exists"
+    },
+    {
+     "t": "p",
+     "x": "Compiling costs time. When you **import** a module, CPython caches the marshalled code object as a `.pyc` file under `__pycache__/module.cpython-312.pyc`. Next import, if the source timestamp and size still match the header, the parse and compile stages are skipped entirely."
+    },
+    {
+     "t": "ul",
+     "x": [
+      "The script you run directly is **never** cached; only imported modules are.",
+      "The interpreter tag (`cpython-312`) is in the filename, so caches from different versions coexist.",
+      "`.pyc` is not obfuscation or protection. `dis` reads it back happily.",
+      "`python -B` or `PYTHONDONTWRITEBYTECODE=1` suppresses writing them."
+     ]
+    },
+    {
+     "t": "note",
+     "k": "gotcha",
+     "x": "A stale `.pyc` whose source file has been deleted used to be importable and caused ghost modules. Since PEP 3147 the cache lives in `__pycache__/` and is ignored without its source, which fixed that class of bug."
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,328 @@
+{
+ "id": "practice-search",
+ "title": "Practice · Searching, Sorting, Greedy",
+ "kicker": "Binary search templates, heaps, and when greedy is provably right",
+ "sections": [
+  {
+   "id": "ps-binary",
+   "title": "Binary search, properly",
+   "blurb": "Most people can describe it and still write it wrong. Learn one template.",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "Binary search is not about finding a value in a sorted array. It is about **any monotone predicate**: a boolean function that is `False, False, …, False, True, True, …, True` over the search space. Once you can phrase your problem that way, the template never changes."
+    },
+    {
+     "t": "code",
+     "x": "# THE template: find the first index where predicate(i) is True\nlo, hi = 0, n                 # hi is EXCLUSIVE -> the answer lives in [lo, hi]\nwhile lo < hi:\n    mid = (lo + hi) // 2\n    if predicate(mid):\n        hi = mid              # mid might be the answer, so keep it\n    else:\n        lo = mid + 1          # mid is definitely not, discard it\nreturn lo                     # lo == hi == first True (or n if none)",
+     "cap": "Loop invariant: everything below lo is False, everything at or above hi is True. It terminates because hi - lo strictly shrinks every iteration."
+    },
+    {
+     "t": "note",
+     "k": "gotcha",
+     "x": "The three bugs, in order of frequency: using `lo <= hi` with an exclusive `hi` (infinite loop), writing `hi = mid - 1` when `mid` could be the answer (skips it), and computing `mid = lo + (hi - lo) // 2` out of overflow habit, which is harmless but unnecessary in Python, where ints never overflow."
+    },
+    {
+     "t": "drill",
+     "lvl": "beginner",
+     "title": "Classic binary search",
+     "tag": "LeetCode 704",
+     "stmt": "Return the index of `target` in a sorted array, or −1.",
+     "ex": "[-1,0,3,5,9,12], target = 9  ->  4",
+     "approaches": [
+      {
+       "name": "Linear scan",
+       "idea": "The baseline that sortedness lets you beat.",
+       "code": "def search(a, target):\n    for i, x in enumerate(a):\n        if x == target:\n            return i\n    return -1",
+       "time": "O(n)",
+       "space": "O(1)",
+       "why": "Every element in the worst case. This is the correct answer for *unsorted* data: no comparison-based method beats O(n) there, because you cannot rule out any unexamined element."
+      },
+      {
+       "name": "Binary search",
+       "idea": "Halve the search range each step by comparing against the middle.",
+       "code": "def search(a, target):\n    lo, hi = 0, len(a) - 1\n    while lo <= hi:                # INCLUSIVE hi -> use <=\n        mid = (lo + hi) // 2\n        if a[mid] == target:\n            return mid\n        if a[mid] < target:\n            lo = mid + 1\n        else:\n            hi = mid - 1\n    return -1\n\nimport bisect\ndef search(a, target):             # stdlib version\n    i = bisect.bisect_left(a, target)\n    return i if i < len(a) and a[i] == target else -1",
+       "time": "O(log n)",
+       "space": "O(1)",
+       "why": "The range starts at size n and halves every iteration: n → n/2 → n/4 → … → 1. The number of halvings until the range is empty is the k satisfying n/2ᵏ = 1, so k = log₂ n. For n = 10⁶ that is 20 comparisons instead of a million. Space is O(1) because the loop is iterative; a recursive version would be O(log n) for the call stack."
+      }
+     ],
+     "takeaway": "Sortedness is information. Binary search converts it into a log factor. Match your loop condition to your bound convention and stick to one."
+    },
+    {
+     "t": "drill",
+     "lvl": "easy",
+     "title": "First and last occurrence of a target",
+     "tag": "LeetCode 34 · asked at Amazon, Microsoft",
+     "stmt": "In a sorted array with duplicates, return the first and last index of `target`, or `[-1,-1]`.",
+     "ex": "[5,7,7,8,8,10], target = 8  ->  [3,4]",
+     "hint": "Two separate binary searches: one biased left, one biased right.",
+     "approaches": [
+      {
+       "name": "Find then expand",
+       "idea": "Binary search once, then walk outward. Tempting and wrong on complexity.",
+       "code": "def search_range(a, target):\n    i = bisect.bisect_left(a, target)\n    if i == len(a) or a[i] != target:\n        return [-1, -1]\n    j = i\n    while j + 1 < len(a) and a[j+1] == target:    # linear walk!\n        j += 1\n    return [i, j]",
+       "time": "O(log n + k) → O(n) worst case",
+       "space": "O(1)",
+       "why": "The expansion walks over every duplicate, so if the array is all one value it degrades to O(n). Interviewers ask this exact follow-up: 'what if the array is `[8]*10**6`?'"
+      },
+      {
+       "name": "Optimal: two biased searches",
+       "idea": "`bisect_left` gives the first position where target could go; `bisect_right` gives the position after the last one.",
+       "code": "import bisect\n\ndef search_range(a, target):\n    lo = bisect.bisect_left(a, target)    # first index >= target\n    if lo == len(a) or a[lo] != target:\n        return [-1, -1]\n    hi = bisect.bisect_right(a, target)   # first index > target\n    return [lo, hi - 1]\n\n# by hand, using the one template twice\ndef first_true(n, pred):\n    lo, hi = 0, n\n    while lo < hi:\n        mid = (lo + hi) // 2\n        if pred(mid): hi = mid\n        else:         lo = mid + 1\n    return lo\n\ndef search_range_manual(a, t):\n    lo = first_true(len(a), lambda i: a[i] >= t)\n    hi = first_true(len(a), lambda i: a[i] > t)\n    return [lo, hi - 1] if lo < len(a) and a[lo] == t else [-1, -1]",
+       "time": "O(log n)",
+       "space": "O(1)",
+       "why": "Two independent binary searches, each O(log n), so 2 log n = O(log n) regardless of how many duplicates exist. The count of occurrences comes free as `hi - lo`. This is why the 'first index satisfying a monotone predicate' framing is worth internalising: both bounds are the same template with a different predicate."
+      }
+     ],
+     "takeaway": "`a[i] >= t` and `a[i] > t` are both monotone predicates. One template, two predicates, both boundaries."
+    },
+    {
+     "t": "drill",
+     "lvl": "medium",
+     "title": "Search in a rotated sorted array",
+     "tag": "LeetCode 33 · asked at Amazon, Meta, Microsoft",
+     "stmt": "A sorted array was rotated at an unknown pivot. Find `target` in O(log n). No duplicates.",
+     "ex": "[4,5,6,7,0,1,2], target = 0  ->  4",
+     "hint": "At any midpoint, at least one half is still perfectly sorted. Determine which, then check whether the target lies inside it.",
+     "approaches": [
+      {
+       "name": "Linear scan",
+       "idea": "Ignore the structure entirely.",
+       "code": "def search(a, target):\n    return a.index(target) if target in a else -1",
+       "time": "O(n)",
+       "space": "O(1)",
+       "why": "Correct but discards the sortedness the problem deliberately preserved. The rotation only breaks the order at one point; the rest of the structure is still exploitable."
+      },
+      {
+       "name": "Optimal: modified binary search",
+       "idea": "Compare `a[mid]` with `a[lo]` to identify which half is sorted, then use the ordinary range test to decide where the target must be.",
+       "code": "def search(a, target):\n    lo, hi = 0, len(a) - 1\n    while lo <= hi:\n        mid = (lo + hi) // 2\n        if a[mid] == target:\n            return mid\n\n        if a[lo] <= a[mid]:                     # LEFT half is sorted\n            if a[lo] <= target < a[mid]:\n                hi = mid - 1                    # target is inside the sorted left\n            else:\n                lo = mid + 1\n        else:                                   # RIGHT half is sorted\n            if a[mid] < target <= a[hi]:\n                lo = mid + 1\n            else:\n                hi = mid - 1\n    return -1",
+       "time": "O(log n)",
+       "space": "O(1)",
+       "why": "Every iteration still discards half the range, so the halving argument is unchanged: log₂ n iterations. The extra work per iteration is a constant number of comparisons, which does not affect the class. The correctness argument is the interesting part: a rotated sorted array cut at any midpoint always leaves at least one contiguous sorted half, and inside a sorted half you can decide membership with a single range check. With duplicates allowed the `a[lo] <= a[mid]` test becomes ambiguous and the worst case degrades to O(n); mention that if asked."
+      }
+     ],
+     "takeaway": "Binary search works whenever you can eliminate half the space with O(1) reasoning. It does not require a fully sorted array, only a decidable half."
+    },
+    {
+     "t": "drill",
+     "lvl": "medium",
+     "title": "Koko eating bananas: binary search on the answer",
+     "tag": "LeetCode 875 · asked at Google, Amazon",
+     "stmt": "Piles of bananas and `h` hours. At speed `k` per hour, a pile of size `p` takes `ceil(p/k)` hours. Find the minimum integer `k` that finishes all piles within `h` hours.",
+     "ex": "piles = [3,6,7,11], h = 8  ->  4",
+     "hint": "You are not searching the array; you are searching the *answer space* 1..max(piles). Is 'can finish at speed k' monotone in k?",
+     "approaches": [
+      {
+       "name": "Brute force",
+       "idea": "Try every speed from 1 upward until one works.",
+       "code": "import math\n\ndef min_speed(piles, h):\n    for k in range(1, max(piles) + 1):\n        if sum(math.ceil(p / k) for p in piles) <= h:\n            return k",
+       "time": "O(n · max(piles))",
+       "space": "O(1)",
+       "why": "Up to max(piles) candidate speeds, each costing an O(n) feasibility check. With piles up to 10⁹ this is hopeless, and that constraint is precisely the hint that the answer space must be searched logarithmically."
+      },
+      {
+       "name": "Optimal: binary search on k",
+       "idea": "`feasible(k)` is monotone: if speed `k` works then every speed above it works too. That is a `False…False True…True` predicate, so the template applies directly to the answer range.",
+       "code": "def min_speed(piles, h):\n    def feasible(k):\n        hours = 0\n        for p in piles:\n            hours += (p + k - 1) // k       # integer ceiling division\n            if hours > h:\n                return False               # early exit\n        return hours <= h\n\n    lo, hi = 1, max(piles)                 # speed 1 is slowest, max(piles) always works\n    while lo < hi:\n        mid = (lo + hi) // 2\n        if feasible(mid):\n            hi = mid                       # mid works, maybe something smaller does too\n        else:\n            lo = mid + 1\n    return lo",
+       "time": "O(n log(max piles))",
+       "space": "O(1)",
+       "why": "The search range is the value range 1..max(piles), so there are log₂(max) iterations, about 30 for 10⁹. Each iteration runs an O(n) feasibility check, giving n log(max). Note the log is over the **magnitude of the answer**, not the array length: this is why the technique scales to enormous value ranges where the array itself is small. The whole method rests on monotonicity: always state why the predicate is monotone, because if it is not, binary search is simply invalid."
+      }
+     ],
+     "takeaway": "'Minimise the maximum' / 'maximum the minimum' / 'find the smallest capacity that works' ⇒ binary search on the answer. Write `feasible(x)`, prove it is monotone, apply the template."
+    }
+   ]
+  },
+  {
+   "id": "ps-sort-heap",
+   "title": "Sorting, selection and heaps",
+   "blocks": [
+    {
+     "t": "drill",
+     "lvl": "medium",
+     "title": "Kth largest element",
+     "tag": "LeetCode 215 · asked at Meta, Amazon, Microsoft",
+     "stmt": "Return the kth largest element in an unsorted array (kth in sorted order, not kth distinct).",
+     "ex": "[3,2,1,5,6,4], k = 2  ->  5",
+     "hint": "You do not need the whole array sorted, only the boundary between the top k and the rest.",
+     "approaches": [
+      {
+       "name": "Sort",
+       "idea": "Sort descending and index.",
+       "code": "def kth_largest(a, k):\n    return sorted(a, reverse=True)[k - 1]",
+       "time": "O(n log n)",
+       "space": "O(n)",
+       "why": "Correct in one line, and often the right production answer. But it computes a total order over all n elements when the question only asks about one position; that surplus work is what the follow-up targets."
+      },
+      {
+       "name": "Min-heap of size k",
+       "idea": "Keep the k largest seen so far in a min-heap. The smallest of those sits at the root, and that is the answer once everything is processed.",
+       "code": "import heapq\n\ndef kth_largest(a, k):\n    h = a[:k]\n    heapq.heapify(h)                   # O(k)\n    for x in a[k:]:\n        if x > h[0]:                   # bigger than our current kth largest\n            heapq.heapreplace(h, x)    # pop-then-push in one sift\n    return h[0]\n\ndef kth_largest_short(a, k):\n    return heapq.nlargest(k, a)[-1]    # same idea, stdlib",
+       "time": "O(n log k)",
+       "space": "O(k)",
+       "why": "Heapify is O(k), then each of the remaining n−k elements does at most one O(log k) sift. When k is small ('top 10 of a billion'), log k is tiny and this crushes the sort. It is also the **streaming** answer: it never needs all n elements in memory at once, which is why it is the standard reply when the interviewer says 'now the data doesn't fit in RAM'."
+      },
+      {
+       "name": "Quickselect: O(n) average",
+       "idea": "Partition like quicksort, but only recurse into the side containing the target position.",
+       "code": "import random\n\ndef kth_largest(a, k):\n    target = len(a) - k                 # kth largest == index (n-k) when ascending\n\n    def select(lo, hi):\n        if lo == hi:\n            return a[lo]\n        p = random.randint(lo, hi)      # random pivot avoids the adversarial worst case\n        a[p], a[hi] = a[hi], a[p]\n        pivot = a[hi]\n        store = lo\n        for i in range(lo, hi):         # Lomuto partition\n            if a[i] < pivot:\n                a[store], a[i] = a[i], a[store]\n                store += 1\n        a[store], a[hi] = a[hi], a[store]\n\n        if store == target: return a[store]\n        if store < target:  return select(store + 1, hi)\n        return select(lo, store - 1)\n\n    return select(0, len(a) - 1)",
+       "time": "O(n) average, O(n²) worst",
+       "space": "O(1) with an iterative loop, O(log n) stack when recursive",
+       "why": "Each partition is O(size). If the pivot splits roughly in half we do n + n/2 + n/4 + … which is a geometric series summing to **2n**. That is why the average is linear rather than n log n: unlike quicksort we discard one side entirely instead of recursing into both. The worst case is O(n²) when every pivot is extremal, which a random pivot makes vanishingly unlikely. Say 'average O(n), worst O(n²), randomised pivot'; the qualifier is the point."
+      }
+     ],
+     "takeaway": "Full sort O(n log n) → heap of size k O(n log k) → quickselect O(n) average. Which is best depends on k, on whether the data streams, and on whether you can tolerate a bad worst case."
+    },
+    {
+     "t": "drill",
+     "lvl": "medium",
+     "title": "Merge k sorted lists",
+     "tag": "heap · LeetCode 23 · asked at Amazon, Google, Uber",
+     "stmt": "Merge `k` sorted lists into one sorted list. Total number of elements is `N`.",
+     "ex": "[[1,4,5],[1,3,4],[2,6]]  ->  [1,1,2,3,4,4,5,6]",
+     "approaches": [
+      {
+       "name": "Concatenate and sort",
+       "idea": "Ignore that the inputs are sorted.",
+       "code": "def merge_k(lists):\n    return sorted(x for lst in lists for x in lst)",
+       "time": "O(N log N)",
+       "space": "O(N)",
+       "why": "Works, and Timsort actually detects the sorted runs and does better than the bound suggests. But it discards the k-way structure, and the interviewer wants the heap."
+      },
+      {
+       "name": "Optimal: k-way merge with a heap",
+       "idea": "Put the head of each list in a min-heap. Repeatedly pop the global minimum and push that list's next element.",
+       "code": "import heapq\n\ndef merge_k(lists):\n    h = []\n    for i, lst in enumerate(lists):\n        if lst:\n            heapq.heappush(h, (lst[0], i, 0))    # (value, which list, index in it)\n\n    out = []\n    while h:\n        val, li, idx = heapq.heappop(h)\n        out.append(val)\n        if idx + 1 < len(lists[li]):\n            heapq.heappush(h, (lists[li][idx + 1], li, idx + 1))\n    return out\n\n# stdlib does exactly this, lazily\nprint(list(heapq.merge(*lists)))",
+       "time": "O(N log k)",
+       "space": "O(k)",
+       "why": "Every one of the N elements is pushed once and popped once, and each heap operation costs O(log k) because the heap never holds more than k items, one per list. So N × log k. Compared with N log N this is a real win when k ≪ N: merging 4 lists of a million elements each gives log 4 = 2 instead of log 4 000 000 ≈ 22. The tuple's second field `i` is a tiebreaker that prevents Python from comparing the third field or raising when values are equal."
+      }
+     ],
+     "takeaway": "'Merge k sorted things' or 'k-th smallest across sorted sources' ⇒ heap of size k. The heap holds one candidate per source, never the whole dataset."
+    },
+    {
+     "t": "drill",
+     "lvl": "medium",
+     "title": "Count inversions",
+     "tag": "merge sort · asked at Goldman Sachs, Amazon",
+     "stmt": "Count pairs `(i, j)` with `i < j` and `a[i] > a[j]`: how far the array is from sorted.",
+     "ex": "[2,4,1,3,5]  ->  3   ((2,1), (4,1), (4,3))",
+     "hint": "During a merge, when you take an element from the right half, it is smaller than everything remaining in the left half, all at once.",
+     "approaches": [
+      {
+       "name": "Brute force",
+       "idea": "Check every pair.",
+       "code": "def inversions(a):\n    return sum(1 for i in range(len(a))\n                 for j in range(i + 1, len(a))\n                 if a[i] > a[j])",
+       "time": "O(n²)",
+       "space": "O(1)",
+       "why": "All n(n−1)/2 pairs. Fine for n ≤ 5 000, dead beyond that."
+      },
+      {
+       "name": "Optimal: merge sort counting",
+       "idea": "Sort with merge sort and count inversions as a side effect. Whenever an element from the right half is placed before `len(left) - i` remaining left elements, that is exactly that many inversions.",
+       "code": "def inversions(a):\n    def sort_count(arr):\n        if len(arr) <= 1:\n            return arr, 0\n        mid = len(arr) // 2\n        left, x = sort_count(arr[:mid])\n        right, y = sort_count(arr[mid:])\n\n        merged, inv = [], x + y\n        i = j = 0\n        while i < len(left) and j < len(right):\n            if left[i] <= right[j]:\n                merged.append(left[i]); i += 1\n            else:\n                merged.append(right[j]); j += 1\n                inv += len(left) - i        # left[i:] are ALL greater than right[j]\n        merged += left[i:]\n        merged += right[j:]\n        return merged, inv\n\n    return sort_count(a)[1]",
+       "time": "O(n log n)",
+       "space": "O(n)",
+       "why": "The recursion tree has log n levels because the array halves each time, and at every level the merges together touch all n elements once: n work per level × log n levels. The counting adds no extra factor: `inv += len(left) - i` records up to n inversions in a single O(1) operation, which is the whole trick. Space is O(n) for the merged buffers plus O(log n) recursion stack. A Fenwick tree over compressed values gives the same O(n log n) iteratively if recursion depth is a concern."
+      }
+     ],
+     "takeaway": "When a problem counts pairs with an order relation, ask whether merge sort or a Fenwick tree can count them in bulk during a pass that was happening anyway."
+    }
+   ]
+  },
+  {
+   "id": "ps-greedy",
+   "title": "Greedy, and how to know it works",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "Greedy takes the locally best choice and never revisits it. It is only correct when the problem has the **greedy-choice property**: some optimal solution contains the choice you just made. If you cannot argue that, greedy is a guess and DP is the safe answer."
+    },
+    {
+     "t": "drill",
+     "lvl": "easy",
+     "title": "Best time to buy and sell stock",
+     "tag": "LeetCode 121 · asked at Amazon, Bloomberg",
+     "stmt": "One buy and one sell, sell must come after buy. Maximise profit; return 0 if no profit is possible.",
+     "ex": "[7,1,5,3,6,4]  ->  5   (buy at 1, sell at 6)",
+     "approaches": [
+      {
+       "name": "Brute force",
+       "idea": "Try every buy/sell pair.",
+       "code": "def max_profit(prices):\n    best = 0\n    for i in range(len(prices)):\n        for j in range(i + 1, len(prices)):\n            best = max(best, prices[j] - prices[i])\n    return best",
+       "time": "O(n²)",
+       "space": "O(1)",
+       "why": "All ordered pairs. The waste: for a fixed sell day `j`, we re-scan every earlier day to find the cheapest, but the cheapest-so-far can be carried forward."
+      },
+      {
+       "name": "Optimal: track the running minimum",
+       "idea": "Scan once, remembering the lowest price seen. At each day, the best profit selling today is `today − min_so_far`.",
+       "code": "def max_profit(prices):\n    best = 0\n    lowest = float(\"inf\")\n    for p in prices:\n        lowest = min(lowest, p)       # cheapest buy day so far\n        best = max(best, p - lowest)  # best profit if we sell today\n    return best",
+       "time": "O(n)",
+       "space": "O(1)",
+       "why": "One pass, two variables, O(1) work per day. The greedy choice is provably safe: for any sell day, buying at the minimum price before it is at least as good as any other buy day, so we never lose an optimal solution by keeping only the minimum. This is the same 'answer ending here depends on one carried value' structure as Kadane; in fact, running Kadane on the array of daily differences gives the identical answer."
+      }
+     ],
+     "takeaway": "Before writing a nested loop, ask what the inner loop is computing. If it is 'min/max/sum of everything before me', it can be carried in a variable."
+    },
+    {
+     "t": "drill",
+     "lvl": "medium",
+     "title": "Non-overlapping intervals / activity selection",
+     "tag": "greedy · LeetCode 435 · asked at Google, Adobe",
+     "stmt": "Remove the minimum number of intervals so the rest do not overlap. Equivalently: keep the maximum number of mutually non-overlapping intervals.",
+     "ex": "[[1,2],[2,3],[3,4],[1,3]]  ->  1  (remove [1,3])",
+     "hint": "Which interval should you definitely keep first: the one that starts earliest, is shortest, or ends earliest?",
+     "approaches": [
+      {
+       "name": "DP",
+       "idea": "Sort, then longest-chain DP. Correct but heavier than needed.",
+       "code": "def erase_overlap(intervals):\n    intervals.sort()\n    n = len(intervals)\n    dp = [1] * n                            # dp[i] = longest chain ending at i\n    for i in range(n):\n        for j in range(i):\n            if intervals[j][1] <= intervals[i][0]:\n                dp[i] = max(dp[i], dp[j] + 1)\n    return n - max(dp, default=0)",
+       "time": "O(n²)",
+       "space": "O(n)",
+       "why": "A nested loop over all pairs after sorting. It always works for chain problems, which is why it is the fallback when you cannot justify a greedy rule."
+      },
+      {
+       "name": "Optimal: greedy by earliest end time",
+       "idea": "Sort by **end** time and always keep the interval that finishes soonest. Finishing early leaves the most room for everything after it.",
+       "code": "def erase_overlap(intervals):\n    if not intervals:\n        return 0\n    intervals.sort(key=lambda iv: iv[1])     # sort by END, not start\n    kept = 1\n    last_end = intervals[0][1]\n    for start, end in intervals[1:]:\n        if start >= last_end:                # no overlap -> keep it\n            kept += 1\n            last_end = end\n    return len(intervals) - kept",
+       "time": "O(n log n)",
+       "space": "O(1) extra",
+       "why": "The sort dominates; the sweep is O(n) with O(1) work per interval. **Why earliest-end is provably optimal** (this is the part that earns the marks): take any optimal solution and look at its first interval. Swapping it for the globally earliest-ending interval cannot cause a conflict, because the replacement finishes no later, so the rest of the solution still fits. Repeating the argument shows a greedy solution matching the optimal size exists; this is an *exchange argument*, the standard proof technique for greedy correctness. Sorting by start time instead fails on `[[1,100],[2,3],[4,5]]`."
+      }
+     ],
+     "takeaway": "Interval scheduling ⇒ sort by end time. If you cannot construct an exchange argument for your greedy rule, fall back to DP; an unjustified greedy is the most common wrong answer in interviews."
+    },
+    {
+     "t": "drill",
+     "lvl": "medium",
+     "title": "Jump game",
+     "tag": "greedy · LeetCode 55 · asked at Amazon, Meta",
+     "stmt": "Each `a[i]` is the maximum jump length from index `i`. Can you reach the last index?",
+     "ex": "[2,3,1,1,4]  ->  True\n[3,2,1,0,4]  ->  False",
+     "approaches": [
+      {
+       "name": "DP / backtracking",
+       "idea": "Mark reachability from the end backwards.",
+       "code": "def can_jump(a):\n    n = len(a)\n    good = [False] * n\n    good[-1] = True\n    for i in range(n - 2, -1, -1):\n        for step in range(1, a[i] + 1):\n            if i + step < n and good[i + step]:\n                good[i] = True\n                break\n    return good[0]",
+       "time": "O(n²)",
+       "space": "O(n)",
+       "why": "Each index tries up to n jump lengths. Correct, and the natural first DP formulation, worth writing before optimising."
+      },
+      {
+       "name": "Optimal: furthest reach",
+       "idea": "Sweep left to right carrying the furthest index reachable so far. If you ever stand beyond that reach, you are stuck.",
+       "code": "def can_jump(a):\n    reach = 0\n    for i, jump in enumerate(a):\n        if i > reach:            # cannot even get here\n            return False\n        reach = max(reach, i + jump)\n        if reach >= len(a) - 1:\n            return True\n    return True",
+       "time": "O(n)",
+       "space": "O(1)",
+       "why": "One pass, O(1) per index. The DP's inner loop asked 'is any of my landing spots good?', but reachability is an **interval**, not a scattered set: if index i is reachable then so is everything between the start and `i + a[i]`. Tracking a single frontier value therefore captures the entire reachable set, collapsing the inner loop into a `max`. Recognising that a set of states is a contiguous interval is the general move that turns many O(n²) DPs into O(n) greedies."
+      }
+     ],
+     "takeaway": "If the set of reachable states is always a contiguous prefix or interval, you can represent it with one number and drop a loop."
+    }
+   ]
+  }
+ ]
+}

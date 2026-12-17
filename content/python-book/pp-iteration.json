@@ -1,0 +1,322 @@
+{
+ "id": "pp-iteration",
+ "title": "Iterators and Comprehensions",
+ "kicker": "Comprehensions, the iterator protocol, itertools and functools",
+ "sections": [
+  {
+   "id": "comprehensions",
+   "title": "Comprehensions",
+   "blocks": [
+    {
+     "t": "code",
+     "x": "# [expression for item in iterable if condition]\nsquares  = [x * x for x in range(6)]                  # [0,1,4,9,16,25]\nevens    = [x for x in range(10) if x % 2 == 0]\nlabelled = [\"even\" if x % 2 == 0 else \"odd\" for x in range(4)]\n#           ^ ternary goes BEFORE 'for'; filter goes AFTER\n\npairs  = [(x, y) for x in \"ab\" for y in range(2)]     # nested loops, outer first\nflat   = [v for row in matrix for v in row]           # flatten\ngrid   = [[0] * 3 for _ in range(3)]                  # independent rows\n\nsq_set  = {x * x for x in [-2, 2]}                    # {4}\nsq_dict = {x: x * x for x in range(4)}\ngen     = (x * x for x in range(10**9))               # lazy, allocates nothing"
+    },
+    {
+     "t": "note",
+     "k": "why",
+     "x": "Order of clauses mirrors the nested loops you would write, left to right, outermost first. `[v for row in m for v in row]` is `for row in m: for v in row: emit v`."
+    },
+    {
+     "t": "code",
+     "x": "# generator expression vs list comprehension\nprint(sum([x * x for x in range(10_000_000)]))   # builds a 10M list first\nprint(sum(x * x for x in range(10_000_000)))     # streams, constant memory\n\n# bare genexp as sole argument needs no extra parens\nprint(any(x > 5 for x in nums))\nprint(all(isinstance(x, int) for x in nums))\nprint(max((len(w), w) for w in words))\n\n# any/all short-circuit — they stop at the first decisive element"
+    },
+    {
+     "t": "note",
+     "k": "perf",
+     "x": "Use a **generator expression** when you only consume the result once (`sum`, `any`, `max`, a `for` loop). Use a **list comprehension** when you need to index it, take `len`, or iterate more than once: a generator is exhausted after one pass."
+    },
+    {
+     "t": "note",
+     "k": "gotcha",
+     "x": "Deeply nested comprehensions are write-only code. If it needs more than two `for`s or you have to re-read it, use a plain loop. Readability beats one-liner points in a real interview."
+    }
+   ]
+  },
+  {
+   "id": "iterators",
+   "title": "The iterator protocol",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "`for x in obj` is sugar. Python calls `iter(obj)` to get an **iterator**, then calls `next()` on it repeatedly until `StopIteration` is raised."
+    },
+    {
+     "t": "code",
+     "x": "xs = [1, 2, 3]\nit = iter(xs)              # calls xs.__iter__()\nprint(next(it))            # 1\nprint(next(it))            # 2\nprint(next(it))            # 3\n# next(it)                 -> StopIteration\nprint(next(it, \"done\"))    # 'done' — default suppresses the exception\n\n# the desugared for loop\nit = iter(xs)\nwhile True:\n    try:\n        x = next(it)\n    except StopIteration:\n        break\n    print(x)"
+    },
+    {
+     "t": "table",
+     "head": [
+      "Term",
+      "Must define",
+      "Examples"
+     ],
+     "rows": [
+      [
+       "**Iterable**",
+       "`__iter__` (or `__getitem__`)",
+       "list, str, dict, set, file, range"
+      ],
+      [
+       "**Iterator**",
+       "`__iter__` **and** `__next__`",
+       "generator, `enumerate`, `zip`, `map`, file object"
+      ]
+     ]
+    },
+    {
+     "t": "note",
+     "k": "ask",
+     "x": "Every iterator is an iterable (its `__iter__` returns itself) but **not every iterable is an iterator**. A list can be iterated many times; a generator is consumed once and then empty."
+    },
+    {
+     "t": "code",
+     "x": "xs = [1, 2, 3]\nprint(sum(xs), sum(xs))          # 6 6 — a list re-iterates fine\n\ng = (x for x in xs)\nprint(sum(g), sum(g))            # 6 0 — the generator is exhausted!\n\nz = zip([1,2],[3,4])\nprint(list(z), list(z))          # [(1,3),(2,4)] []  — same trap with zip/map/filter"
+    },
+    {
+     "t": "h",
+     "x": "Writing your own iterable"
+    },
+    {
+     "t": "code",
+     "x": "class Countdown:\n    def __init__(self, n):\n        self.n = n\n\n    def __iter__(self):              # returns a FRESH iterator each time\n        return CountdownIter(self.n)\n\nclass CountdownIter:\n    def __init__(self, n): self.n = n\n    def __iter__(self): return self\n    def __next__(self):\n        if self.n <= 0:\n            raise StopIteration\n        self.n -= 1\n        return self.n + 1\n\nprint(list(Countdown(3)))     # [3, 2, 1]\nprint(list(Countdown(3)))     # [3, 2, 1] again — because __iter__ makes a new one\n\n# a generator collapses all of that into four lines\nclass Countdown2:\n    def __init__(self, n): self.n = n\n    def __iter__(self):\n        for i in range(self.n, 0, -1):\n            yield i"
+    }
+   ]
+  },
+  {
+   "id": "itertools",
+   "title": "itertools and the functional builtins",
+   "blocks": [
+    {
+     "t": "code",
+     "x": "nums = [1, 2, 3, 4]\n\nprint(list(map(str, nums)))                  # ['1','2','3','4']\nprint(list(map(lambda a, b: a + b, [1,2], [10,20])))   # multi-iterable map\nprint(list(filter(lambda x: x % 2, nums)))   # [1, 3]\nprint(list(filter(None, [0, 1, \"\", \"a\"])))   # [1, 'a'] — filter(None) drops falsy\n\nfrom functools import reduce\nprint(reduce(lambda a, b: a + b, nums))      # 10\nprint(reduce(lambda a, b: a * b, nums, 1))   # 24, with an initial value\n\nprint(sum(nums), min(nums), max(nums), len(nums))\nprint(sorted(nums, reverse=True))\nprint(list(reversed(nums)))\nprint(any(x > 3 for x in nums), all(x > 0 for x in nums))"
+    },
+    {
+     "t": "table",
+     "head": [
+      "itertools",
+      "Yields"
+     ],
+     "rows": [
+      [
+       "`count(10, 2)`",
+       "10, 12, 14, … forever"
+      ],
+      [
+       "`cycle('ab')`",
+       "a, b, a, b, … forever"
+      ],
+      [
+       "`repeat(7, 3)`",
+       "7, 7, 7"
+      ],
+      [
+       "`chain(a, b)`",
+       "all of a then all of b"
+      ],
+      [
+       "`chain.from_iterable(lists)`",
+       "flatten one level, lazily"
+      ],
+      [
+       "`islice(it, 2, 8, 2)`",
+       "slicing for iterators (no negative indices)"
+      ],
+      [
+       "`accumulate([1,2,3])`",
+       "1, 3, 6: running totals; takes any binary func"
+      ],
+      [
+       "`pairwise('abc')`",
+       "(a,b), (b,c); needs 3.10+"
+      ],
+      [
+       "`groupby(sorted(x), key)`",
+       "runs of consecutive equal keys; **sort first**"
+      ],
+      [
+       "`product('ab', repeat=2)`",
+       "aa, ab, ba, bb: nested loops as an iterator"
+      ],
+      [
+       "`permutations([1,2,3], 2)`",
+       "ordered arrangements"
+      ],
+      [
+       "`combinations([1,2,3], 2)`",
+       "unordered, no repeats"
+      ],
+      [
+       "`combinations_with_replacement`",
+       "unordered, repeats allowed"
+      ],
+      [
+       "`takewhile` / `dropwhile`",
+       "prefix while true / rest after first false"
+      ],
+      [
+       "`compress(data, mask)`",
+       "select where the mask is truthy"
+      ],
+      [
+       "`tee(it, 2)`",
+       "duplicate one iterator into n"
+      ]
+     ]
+    },
+    {
+     "t": "code",
+     "x": "from itertools import accumulate, groupby, product, combinations, pairwise, chain\n\nprint(list(accumulate([3, 1, 4, 1])))                 # [3, 4, 8, 9] prefix sums\nprint(list(accumulate([3, 1, 4], max)))               # [3, 3, 4] running maximum\n\ndata = [(\"a\", 1), (\"a\", 2), (\"b\", 3)]\nfor key, grp in groupby(data, key=lambda t: t[0]):\n    print(key, [g[1] for g in grp])                   # a [1,2] / b [3]\n\nprint(list(product([0,1], repeat=3)))                 # all 3-bit patterns\nprint(list(combinations(\"abc\", 2)))                   # ab ac bc\nprint(list(pairwise([1,2,3,4])))                      # (1,2) (2,3) (3,4)\nprint(list(chain.from_iterable([[1,2],[3]])))         # [1,2,3]"
+    },
+    {
+     "t": "note",
+     "k": "gotcha",
+     "x": "`groupby` groups **consecutive** equal keys, like Unix `uniq`. Sort by the same key first or you get fragmented groups. This catches people out constantly."
+    }
+   ]
+  },
+  {
+   "id": "functools",
+   "title": "functools: caching, partial and reduce",
+   "blurb": "Memoisation with cache, fixing arguments with partial, folding with reduce, and custom sort orders.",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "`functools` is a standard module of tools that take functions and give back improved ones. Three of them matter most in DSA: `cache` for **memoisation** (remembering answers so each one is computed once), `cmp_to_key` for custom sort orders, and `reduce` for folding a list into one value. The rest help you write cleaner classes and decorators."
+    },
+    {
+     "t": "h",
+     "x": "cache and lru_cache"
+    },
+    {
+     "t": "p",
+     "x": "A plain recursive Fibonacci calls itself again and again with the same `n`. With `@cache` the first call for each `n` computes the answer and stores it in a dict keyed by the arguments; every later call with the same arguments returns the stored answer."
+    },
+    {
+     "t": "code",
+     "x": "from functools import cache\n\ncalls = 0\n\ndef fib(n):\n    global calls\n    calls += 1\n    return n if n < 2 else fib(n - 1) + fib(n - 2)\n\nfib(25)\nprint(\"plain calls:\", calls)\n\n@cache\ndef fast_fib(n):\n    return n if n < 2 else fast_fib(n - 1) + fast_fib(n - 2)\n\nprint(fast_fib(30))\nprint(fast_fib.cache_info())",
+     "out": "plain calls: 242785\n832040\nCacheInfo(hits=28, misses=31, maxsize=None, currsize=31)",
+     "cap": "misses counts calls that had to compute, one for each n from 0 to 30. hits counts calls answered from the cache. currsize is how many answers are stored, and cache_clear() empties it. The work drops from exponential to O(n)."
+    },
+    {
+     "t": "table",
+     "head": [
+      "",
+      "`@cache`",
+      "`@lru_cache(maxsize=128)`"
+     ],
+     "rows": [
+      [
+       "Added in",
+       "Python 3.9",
+       "Python 3.2"
+      ],
+      [
+       "Size",
+       "unlimited",
+       "at most `maxsize` answers"
+      ],
+      [
+       "When full",
+       "never full",
+       "drops the **least recently used** answer"
+      ],
+      [
+       "Same as",
+       "`lru_cache(maxsize=None)`",
+       "itself"
+      ],
+      [
+       "Use for",
+       "DP and recursion in DSA",
+       "long-running programs where memory must stay bounded"
+      ]
+     ]
+    },
+    {
+     "t": "note",
+     "k": "gotcha",
+     "x": "Memoised recursion is still recursion: `fast_fib(5000)` called cold goes 5000 calls deep and hits the default limit of 1000 with a `RecursionError`. Raise the limit with `sys.setrecursionlimit`, warm the cache bottom-up, or write the DP as a loop. Arguments must be hashable, so pass tuples, not lists."
+    },
+    {
+     "t": "note",
+     "k": "tip",
+     "x": "In a LeetCode-style `class Solution`, define the cached helper **inside** the method. It then sees the input through its closure, and gets a fresh cache on every call, so answers from one test case never leak into the next."
+    },
+    {
+     "t": "h",
+     "x": "partial"
+    },
+    {
+     "t": "p",
+     "x": "`partial(f, ...)` makes a new function with some arguments of `f` already filled in. It is a named, inspectable alternative to a small `lambda`."
+    },
+    {
+     "t": "code",
+     "x": "from functools import partial\n\nfrom_binary = partial(int, base=2)\nprint(from_binary(\"1010\"), from_binary(\"1111\"))\n\ndef scale(x, factor):\n    return x * factor\n\ndouble = partial(scale, factor=2)\nprint(list(map(double, [1, 2, 3])))\nprint(double.func.__name__, double.keywords)",
+     "out": "10 15\n[2, 4, 6]\nscale {'factor': 2}"
+    },
+    {
+     "t": "h",
+     "x": "reduce"
+    },
+    {
+     "t": "p",
+     "x": "`reduce(f, items)` combines the items two at a time from the left: `f(f(f(a, b), c), d)`. \"itertools and the functional builtins\" shows sums and products. Two details matter: an empty list without a starting value raises `TypeError`, and many common reductions already have a clearer built-in."
+    },
+    {
+     "t": "code",
+     "x": "from functools import reduce\nfrom math import gcd\n\nnums = [12, 18, 30]\nprint(reduce(gcd, nums))\nprint(gcd(*nums))\nprint(reduce(lambda a, b: a * 10 + b, [4, 0, 7]))\nprint(reduce(max, [], 0))",
+     "out": "6\n6\n407\n0",
+     "cap": "math.gcd takes any number of arguments since Python 3.9. The third line turns digits into a number. The last line shows a start value making an empty list safe."
+    },
+    {
+     "t": "h",
+     "x": "wraps"
+    },
+    {
+     "t": "p",
+     "x": "A decorator replaces a function with a wrapper, so without help the result is named `wrapper` and loses its docstring. `@wraps(func)` copies the name, the docstring and other details onto the wrapper, and stores the original in `__wrapped__`. \"Decorators\" covers this in full; the short version is: always use it."
+    },
+    {
+     "t": "code",
+     "x": "from functools import wraps\n\ndef shout(func):\n    @wraps(func)\n    def wrapper(*args, **kwargs):\n        return func(*args, **kwargs).upper()\n    return wrapper\n\n@shout\ndef greet(name):\n    \"\"\"Say hello.\"\"\"\n    return f\"hello {name}\"\n\nprint(greet(\"ana\"), greet.__name__, greet.__doc__)\nprint(greet.__wrapped__(\"ana\"))",
+     "out": "HELLO ANA greet Say hello.\nhello ana"
+    },
+    {
+     "t": "h",
+     "x": "cmp_to_key for custom sort orders"
+    },
+    {
+     "t": "p",
+     "x": "`sorted` takes a `key` function, not a comparison. Sometimes the order can only be described by comparing two items, as in the problem **Largest Number**: arrange numbers so that joined together they form the biggest number. A **comparator** takes `a` and `b` and returns a negative number if `a` goes first, a positive number if `b` goes first, and 0 if either order is fine. `cmp_to_key` turns it into a key."
+    },
+    {
+     "t": "code",
+     "x": "from functools import cmp_to_key\n\ndef largest_number(nums):\n    strs = [str(n) for n in nums]\n\n    def order(a, b):\n        if a + b > b + a:\n            return -1\n        if a + b < b + a:\n            return 1\n        return 0\n\n    strs.sort(key=cmp_to_key(order))\n    joined = \"\".join(strs)\n    return \"0\" if joined[0] == \"0\" else joined\n\nprint(largest_number([3, 30, 34, 5, 9]))\nprint(largest_number([0, 0]))",
+     "out": "9534330\n0",
+     "cap": "The comparator runs for every comparison the sort makes, so cmp_to_key is slower than a plain key. Use it only when no key function can express the order."
+    },
+    {
+     "t": "h",
+     "x": "total_ordering and cached_property"
+    },
+    {
+     "t": "p",
+     "x": "`@total_ordering` on a class fills in the missing comparison methods: define `__eq__` and one of `__lt__`, `__le__`, `__gt__` or `__ge__`, and it writes the other three. `@cached_property` turns a method into an attribute that is computed on first use and then stored on the object."
+    },
+    {
+     "t": "code",
+     "x": "from functools import total_ordering, cached_property\n\n@total_ordering\nclass Version:\n    def __init__(self, major, minor):\n        self.major, self.minor = major, minor\n    def __eq__(self, other):\n        return (self.major, self.minor) == (other.major, other.minor)\n    def __lt__(self, other):\n        return (self.major, self.minor) < (other.major, other.minor)\n    def __repr__(self):\n        return f\"v{self.major}.{self.minor}\"\n\na, b = Version(1, 2), Version(1, 10)\nprint(a >= b, b > a, max(a, b), sorted([b, a]))\n\nclass Report:\n    def __init__(self, nums):\n        self.nums = nums\n    @cached_property\n    def total(self):\n        print(\"adding up\")\n        return sum(self.nums)\n\nr = Report([1, 2, 3])\nprint(r.total, r.total)",
+     "out": "False True v1.10 [v1.2, v1.10]\nadding up\n6 6",
+     "cap": "A cached_property is not recalculated if self.nums changes later. Use del r.total to make it compute again."
+    },
+    {
+     "t": "qa",
+     "q": "How do you memoise a recursive function, and do you pick cache or lru_cache?",
+     "a": "Put `@cache` on it, or `@lru_cache(maxsize=None)` before Python 3.9, and mention the limits: arguments must be hashable, and deep recursion still needs a higher recursion limit or a loop. `cache` is `lru_cache(maxsize=None)`: it keeps every answer forever and is a little faster, because it never has to track which answer was used least recently. `lru_cache(maxsize=n)` keeps at most n answers and throws away the least recently used one when full. The default `maxsize` of `lru_cache` is 128, which can quietly slow down a big DP, so in DSA write `@cache`."
+    }
+   ]
+  }
+ ]
+}

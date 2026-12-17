@@ -1,0 +1,342 @@
+{
+ "id": "py-modules",
+ "title": "Modules, Packages, pip and venv",
+ "kicker": "Imports, packages, installing libraries and keeping projects apart",
+ "sections": [
+  {
+   "id": "modules",
+   "title": "Modules, packages, imports",
+   "blocks": [
+    {
+     "t": "code",
+     "x": "import math                       # bind the module name\nimport numpy as np                # alias\nfrom math import sqrt, pi         # bind names directly\nfrom math import sqrt as sq\nfrom . import sibling             # relative import, inside a package only\nfrom .models import User\n# from math import *              # avoid: pollutes the namespace silently\n\nprint(math.__file__, math.__name__)\nprint(dir(math)[:5])"
+    },
+    {
+     "t": "p",
+     "x": "A **module** is a single `.py` file. A **package** is a directory that Python treats as a module namespace, historically requiring `__init__.py`, which is now optional for namespace packages but still recommended."
+    },
+    {
+     "t": "code",
+     "x": "myapp/\n├── __init__.py         # runs on 'import myapp'; can re-export and set __all__\n├── __main__.py         # runs on 'python -m myapp'\n├── core.py\n└── utils/\n    ├── __init__.py\n    └── text.py"
+    },
+    {
+     "t": "ul",
+     "ord": true,
+     "x": [
+      "Python checks `sys.modules`: **already-imported modules are never re-executed**.",
+      "Otherwise it searches `sys.path` in order: script directory, `PYTHONPATH`, stdlib, `site-packages`.",
+      "The module is compiled (or its `.pyc` reused), executed top to bottom, and cached in `sys.modules`.",
+      "The resulting module object is bound to the name in your namespace."
+     ]
+    },
+    {
+     "t": "code",
+     "x": "import sys\nprint(sys.path)\nprint(\"math\" in sys.modules)\n\nimport importlib\nimportlib.reload(mymodule)         # force re-execution (mostly for REPL work)\n\n# circular imports: a imports b, b imports a\n# fixes, in order of preference:\n#   1. move the shared code into a third module\n#   2. import inside the function that needs it (deferred)\n#   3. 'import a' instead of 'from a import thing' — the module object is enough\n\n# __all__ controls 'from module import *' and documents the public API\n__all__ = [\"parse\", \"render\"]"
+    },
+    {
+     "t": "note",
+     "k": "gotcha",
+     "x": "Naming your file `random.py` or `string.py` shadows the stdlib module for your whole project, producing bewildering errors. Same for leftover `.pyc` files and a stray `test.py`."
+    }
+   ]
+  },
+  {
+   "id": "pip",
+   "title": "Installing packages with pip",
+   "blurb": "Getting code other people wrote, and recording exactly which versions your project uses.",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "The standard library covers a lot, but most real projects also use **packages**: code other people published, such as `requests` for web calls or `numpy` for maths on arrays. They live on **PyPI**, the Python Package Index at pypi.org. **pip** is the tool that downloads a package from PyPI, along with every package it depends on, and installs it into your Python. It comes with Python."
+    },
+    {
+     "t": "h",
+     "x": "The everyday commands"
+    },
+    {
+     "t": "code",
+     "x": "python3 -m pip install requests          # newest version\npython3 -m pip install \"requests==2.31.0\"  # one exact version\npython3 -m pip install -U requests       # upgrade to newest\npython3 -m pip uninstall requests\n\npython3 -m pip list                      # everything installed\npython3 -m pip list --outdated           # what has a newer version\npython3 -m pip show requests             # details of one package",
+     "cap": "On Windows, start each line with py -m pip instead. Put quotes around a version specifier, because the shell reads > and < as redirection.",
+     "lang": "bash"
+    },
+    {
+     "t": "code",
+     "x": "Name: requests\nVersion: 2.31.0\nSummary: Python HTTP for Humans.\nLocation: /home/ada/project/.venv/lib/python3.12/site-packages\nRequires: certifi, charset-normalizer, idna, urllib3\nRequired-by:",
+     "cap": "Part of the output of pip show. Requires lists what it pulled in; Location is where it was installed.",
+     "lang": "text"
+    },
+    {
+     "t": "note",
+     "k": "gotcha",
+     "x": "`pip uninstall requests` removes only `requests`. The packages it brought in (`urllib3`, `idna` and the rest) stay installed. This is one reason to give each project its own environment that you can delete and rebuild."
+    },
+    {
+     "t": "h",
+     "x": "Why python -m pip is safer"
+    },
+    {
+     "t": "p",
+     "x": "A machine often has more than one Python. The bare `pip` command is whichever `pip` comes first on your PATH, and it may belong to a different Python than the one `python3` starts. Then `pip install` succeeds, and `import` still fails with `ModuleNotFoundError`. Writing `python3 -m pip` runs pip **as a module of that exact Python**, so the package always lands where that Python looks."
+    },
+    {
+     "t": "h",
+     "x": "Where packages go"
+    },
+    {
+     "t": "p",
+     "x": "Installed packages are copied into a folder called **site-packages** that belongs to one Python installation. Python searches it on every `import` (it is one of the entries in `sys.path`, see Modules, packages, imports). Each Python, and each virtual environment, has its own site-packages, which is why a package installed for one is invisible to another."
+    },
+    {
+     "t": "note",
+     "k": "gotcha",
+     "x": "On recent Linux distributions and on Homebrew's Python, `pip install` outside a virtual environment stops with **error: externally-managed-environment**. The system Python belongs to the operating system's own package manager, and pip refuses to change it. The fix is a virtual environment (see Virtual environments), not the `--break-system-packages` flag."
+    },
+    {
+     "t": "h",
+     "x": "The install name is not always the import name"
+    },
+    {
+     "t": "table",
+     "head": [
+      "You install",
+      "You import"
+     ],
+     "rows": [
+      [
+       "`beautifulsoup4`",
+       "`bs4`"
+      ],
+      [
+       "`Pillow`",
+       "`PIL`"
+      ],
+      [
+       "`scikit-learn`",
+       "`sklearn`"
+      ],
+      [
+       "`opencv-python`",
+       "`cv2`"
+      ],
+      [
+       "`python-dateutil`",
+       "`dateutil`"
+      ]
+     ]
+    },
+    {
+     "t": "h",
+     "x": "Version specifiers"
+    },
+    {
+     "t": "table",
+     "head": [
+      "Write",
+      "Means"
+     ],
+     "rows": [
+      [
+       "`requests==2.31.0`",
+       "exactly this version"
+      ],
+      [
+       "`requests>=2.31`",
+       "this version or newer"
+      ],
+      [
+       "`requests<3`",
+       "anything below 3"
+      ],
+      [
+       "`requests>=2.31,<3`",
+       "both at once: a comma means 'and'"
+      ],
+      [
+       "`requests!=2.30.0`",
+       "any version except this one"
+      ],
+      [
+       "`requests~=2.31`",
+       "compatible release: at least 2.31, but still 2.x"
+      ]
+     ]
+    },
+    {
+     "t": "guess",
+     "code": "print(\"2.10\" > \"2.9\")\nprint((2, 10) > (2, 9))",
+     "out": "False\nTrue",
+     "why": "Strings compare character by character, and `'1'` comes before `'9'`, so as text 2.10 is smaller. Version numbers must be compared part by part as numbers, which is exactly what pip does with specifiers. Never compare versions as strings."
+    },
+    {
+     "t": "h",
+     "x": "requirements.txt"
+    },
+    {
+     "t": "p",
+     "x": "A project lists the packages it needs in a text file, by convention `requirements.txt`, one per line. Anyone can then install the same set with one command. `pip list` is for reading: a table of names and versions. `pip freeze` is for saving: it prints every installed package as a `name==version` line, exactly the format `pip install -r` reads. Run it inside the project's virtual environment, or the file fills up with every package on your machine."
+    },
+    {
+     "t": "code",
+     "x": "python3 -m pip freeze > requirements.txt     # record what is installed\npython3 -m pip install -r requirements.txt   # install all of it elsewhere",
+     "lang": "bash"
+    },
+    {
+     "t": "code",
+     "x": "certifi==2024.2.2\ncharset-normalizer==3.3.2\nidna==3.6\nrequests==2.31.0\nurllib3==2.2.1",
+     "cap": "A frozen requirements.txt. You installed only requests; freeze also lists everything it pulled in, so the setup can be rebuilt exactly.",
+     "lang": "text"
+    },
+    {
+     "t": "qa",
+     "q": "What is the difference between `pip install requests` and `python -m pip install requests`?",
+     "a": "Both install the package, but the bare `pip` is found through PATH and may belong to a different Python. `python -m pip` runs the pip module of the Python that `python` starts, so the package goes into that Python's site-packages. It is also the reliable way to upgrade pip itself on Windows: `python -m pip install --upgrade pip`."
+    },
+    {
+     "t": "note",
+     "k": "ask",
+     "x": "'How do you make sure a teammate gets the same package versions as you?' Pin exact versions in `requirements.txt` with `pip freeze` (or use a lock file from a tool such as uv or poetry), keep that file in version control, and have them install it into a fresh virtual environment."
+    }
+   ]
+  },
+  {
+   "id": "venv",
+   "title": "Virtual environments",
+   "blurb": "A separate set of packages for each project, so projects cannot break each other.",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "Without help, every project on your machine shares one site-packages folder. Then project A needs version 4 of a library, project B needs version 5, and installing one breaks the other. A **virtual environment** solves this: a folder with its own Python command and its own empty site-packages, made for one project. Packages installed there are seen only by that project. The tool for making one, `venv`, comes with Python."
+    },
+    {
+     "t": "h",
+     "x": "Create one"
+    },
+    {
+     "t": "code",
+     "x": "cd my-project\npython3 -m venv .venv        # macOS and Linux\npy -m venv .venv             # Windows",
+     "cap": ".venv is the folder name. Any name works, but .venv is the convention that editors and tools look for.",
+     "lang": "bash"
+    },
+    {
+     "t": "code",
+     "x": "my-project/\n    .venv/\n        pyvenv.cfg          which Python this was made from\n        bin/                Scripts\\ on Windows\n            python          this environment's Python\n            pip\n            activate\n        lib/python3.12/site-packages/   its own packages\n    main.py\n    requirements.txt",
+     "cap": "The environment does not copy the standard library. Its python points back to the Python that created it.",
+     "lang": "text"
+    },
+    {
+     "t": "h",
+     "x": "Activate it"
+    },
+    {
+     "t": "p",
+     "x": "**Activating** makes the environment's `python` and `pip` the ones your terminal finds first, for that terminal window only. The prompt then shows the environment name."
+    },
+    {
+     "t": "table",
+     "head": [
+      "System and shell",
+      "Command"
+     ],
+     "rows": [
+      [
+       "macOS or Linux, bash or zsh",
+       "`source .venv/bin/activate`"
+      ],
+      [
+       "macOS or Linux, fish",
+       "`source .venv/bin/activate.fish`"
+      ],
+      [
+       "Windows, Command Prompt",
+       "`.venv\\Scripts\\activate.bat`"
+      ],
+      [
+       "Windows, PowerShell",
+       "`.venv\\Scripts\\Activate.ps1`"
+      ]
+     ]
+    },
+    {
+     "t": "code",
+     "x": "$ source .venv/bin/activate\n(.venv) $ python -m pip install requests\n(.venv) $ python main.py\n(.venv) $ deactivate\n$",
+     "cap": "Inside an active environment, python means the environment's Python on every system. deactivate switches back.",
+     "lang": "bash"
+    },
+    {
+     "t": "p",
+     "x": "Activation only changes which folder your terminal searches first. It is a convenience: running `.venv/bin/python main.py` (or `.venv\\Scripts\\python main.py` on Windows) uses the environment without activating anything, which is how scripts and scheduled jobs usually do it."
+    },
+    {
+     "t": "code",
+     "x": "import sys\n\nprint(\"in a venv:\", sys.prefix != sys.base_prefix)\nprint(sys.executable)     # the python running this code",
+     "cap": "Inside an environment, sys.prefix is its folder and sys.base_prefix the Python it was made from. Outside, they are equal."
+    },
+    {
+     "t": "h",
+     "x": "Recreate it, never copy it"
+    },
+    {
+     "t": "p",
+     "x": "A virtual environment stores full paths to the folder it was created in, so it breaks if you move or copy it. Treat it as disposable. What you keep is the list of packages; the environment can always be rebuilt from it."
+    },
+    {
+     "t": "code",
+     "x": "python3 -m pip freeze > requirements.txt   # inside the old one\n\n# later, or on another machine:\npython3 -m venv .venv\nsource .venv/bin/activate\npython -m pip install -r requirements.txt",
+     "lang": "bash"
+    },
+    {
+     "t": "ul",
+     "x": [
+      "**Do not commit `.venv` to git.** It is large, it is specific to one operating system and one path, and it can be rebuilt. Add `.venv/` to `.gitignore` and commit `requirements.txt` instead.",
+      "Make one environment per project, inside the project folder, so you always know which belongs to what.",
+      "Point your editor at it. VS Code and PyCharm find a `.venv` folder in the project and offer to use it."
+     ]
+    },
+    {
+     "t": "h",
+     "x": "Other tools"
+    },
+    {
+     "t": "table",
+     "head": [
+      "Tool",
+      "What it adds"
+     ],
+     "rows": [
+      [
+       "**uv**",
+       "A very fast replacement for pip and venv in one program, which can also install Python versions and keep a lock file."
+      ],
+      [
+       "**poetry**",
+       "Manages dependencies in `pyproject.toml` with a lock file, and builds packages for publishing."
+      ],
+      [
+       "**conda**",
+       "Its own package and environment system, common in data science, that can also install non-Python libraries."
+      ],
+      [
+       "**pipx**",
+       "Installs a command-line tool written in Python into its own hidden environment, so it never clashes with projects."
+      ]
+     ]
+    },
+    {
+     "t": "qa",
+     "q": "What does activating a virtual environment actually do?",
+     "a": "It runs a small shell script that puts the environment's `bin` folder (`Scripts` on Windows) at the front of `PATH`, sets the `VIRTUAL_ENV` variable and changes the prompt. Nothing about Python itself changes. That is why calling the environment's `python` by its full path works just as well without activating."
+    },
+    {
+     "t": "qa",
+     "q": "Why not just install everything globally?",
+     "a": "Projects need different versions of the same package, and one global site-packages can hold only one. Upgrading a package for one project can silently break another. On many systems the global Python also belongs to the operating system, and recent pip refuses to install into it. A per-project environment keeps each project's packages separate and makes the setup easy to rebuild from `requirements.txt`."
+    },
+    {
+     "t": "note",
+     "k": "ask",
+     "x": "'How do you set up a Python project so a teammate can run it?' Create a virtual environment, install the dependencies into it, pin them in `requirements.txt` (or `pyproject.toml` with a lock file), commit that file but not `.venv`, and write the setup commands in the README."
+    }
+   ]
+  }
+ ]
+}

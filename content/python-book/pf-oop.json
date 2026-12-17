@@ -1,0 +1,703 @@
+{
+ "id": "pf-oop",
+ "title": "OOP Basics",
+ "kicker": "Classes, objects and the four pillars of OOP, side by side in C++, Java, JavaScript and Python",
+ "sections": [
+  {
+   "id": "pf-class-object",
+   "title": "Classes and objects",
+   "blurb": "A class is the blueprint, an object is one thing built from it.",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "A **class** is a blueprint: it says what data a thing holds and what it can do. An **object** is one thing built from that blueprint, also called an **instance**. `Account` is a class that describes every bank account; Ada's account and Bob's account are two objects, each with its own balance. Classes matter because they keep data together with the code that changes it, so a program can talk about accounts, players or orders instead of loose variables."
+    },
+    {
+     "t": "h",
+     "x": "Fields, methods and constructors"
+    },
+    {
+     "t": "ul",
+     "x": [
+      "A **field** is a piece of data each object holds, such as `owner` and `balance`. Other names: attribute, member variable, instance variable.",
+      "A **method** is a function that belongs to the class and works on one object, such as `deposit`.",
+      "A **constructor** is the special method that runs once when an object is created. Its job is to give the fields their first values.",
+      "Creating an object is called **instantiating** the class. Java, C++ and JavaScript use `new` (C++ can also skip it); Python just calls the class like a function."
+     ]
+    },
+    {
+     "t": "p",
+     "x": "Here is the same small `Account` class in four languages. Each program makes an account with 100, deposits 50 and prints it."
+    },
+    {
+     "t": "code",
+     "x": "public class Main {\n    public static void main(String[] args) {\n        Account a = new Account(\"Ada\", 100);\n        Account b = new Account(\"Bob\", 20);\n        a.deposit(50);\n        System.out.println(a.owner + \" \" + a.balance);\n        System.out.println(b.owner + \" \" + b.balance);\n    }\n}\n\nclass Account {\n    String owner;                 // fields\n    int balance;\n\n    Account(String owner, int balance) {   // constructor\n        this.owner = owner;       // this = the object being built\n        this.balance = balance;\n    }\n\n    void deposit(int amount) {    // method\n        balance += amount;        // same as this.balance\n    }\n}",
+     "lang": "java",
+     "out": "Ada 150\nBob 20",
+     "cap": "Two objects, two separate balances. In a one-file Java program the class with main comes first and the other classes follow it."
+    },
+    {
+     "t": "code",
+     "x": "#include <iostream>\n#include <string>\nusing namespace std;\n\nclass Account {\npublic:\n    string owner;\n    int balance;\n\n    Account(string owner, int balance)\n        : owner(owner), balance(balance) {}  // initializer list\n\n    void deposit(int amount) {\n        this->balance += amount;  // this is a pointer, so ->\n    }\n};\n\nint main() {\n    Account a(\"Ada\", 100);        // built on the stack, no new\n    a.deposit(50);\n    cout << a.owner << \" \" << a.balance << \"\\n\";\n}",
+     "lang": "cpp",
+     "out": "Ada 150"
+    },
+    {
+     "t": "code",
+     "x": "class Account {\n    constructor(owner, balance) {\n        this.owner = owner;\n        this.balance = balance;\n    }\n\n    deposit(amount) {\n        this.balance += amount;   // this. is required in JS\n    }\n}\n\nconst a = new Account(\"Ada\", 100);\na.deposit(50);\nconsole.log(a.owner, a.balance);",
+     "lang": "js",
+     "out": "Ada 150"
+    },
+    {
+     "t": "code",
+     "x": "class Account:\n    def __init__(self, owner, balance):\n        self.owner = owner\n        self.balance = balance\n\n    def deposit(self, amount):\n        self.balance += amount\n\na = Account(\"Ada\", 100)     # no new keyword\na.deposit(50)\nprint(a.owner, a.balance)",
+     "out": "Ada 150"
+    },
+    {
+     "t": "h",
+     "x": "this and self"
+    },
+    {
+     "t": "table",
+     "head": [
+      "Language",
+      "Constructor",
+      "The current object",
+      "Inside a method"
+     ],
+     "rows": [
+      [
+       "C++",
+       "same name as the class",
+       "`this`, a pointer",
+       "`this->balance` or just `balance`"
+      ],
+      [
+       "Java",
+       "same name as the class",
+       "`this`, a reference",
+       "`this.balance` or just `balance`"
+      ],
+      [
+       "JavaScript",
+       "`constructor(...)`",
+       "`this`",
+       "always `this.balance`"
+      ],
+      [
+       "Python",
+       "`__init__(self, ...)`",
+       "`self`, the first parameter",
+       "always `self.balance`"
+      ]
+     ]
+    },
+    {
+     "t": "p",
+     "x": "A method needs to know which object it is working on. In C++, Java and JavaScript the language passes it for you as the hidden `this`. Python passes it openly as the first parameter, named `self` by convention: `a.deposit(50)` runs `Account.deposit(a, 50)`. You need `this.` when a parameter has the same name as a field (`this.owner = owner`), and always in JavaScript and Python."
+    },
+    {
+     "t": "guess",
+     "code": "public class Main {\n    public static void main(String[] args) {\n        Box a = new Box(1);\n        Box b = a;\n        b.value = 99;\n        System.out.println(a.value);\n    }\n}\n\nclass Box {\n    int value;\n    Box(int value) { this.value = value; }\n}",
+     "out": "99",
+     "why": "`Box b = a` copies the reference, not the object, so `a` and `b` are two names for one box. JavaScript and Python behave the same way. C++ is different: `Box b = a;` copies the whole object, as the next box shows.",
+     "lang": "java"
+    },
+    {
+     "t": "code",
+     "x": "#include <iostream>\nusing namespace std;\n\nstruct Box { int value; };\n\nint main() {\n    Box a{1};\n    Box b = a;      // a full copy\n    Box& r = a;     // a reference: another name for a\n    b.value = 50;\n    r.value = 99;\n    cout << a.value << \" \" << b.value << \"\\n\";\n}",
+     "lang": "cpp",
+     "out": "99 50"
+    },
+    {
+     "t": "h",
+     "x": "C has structs, not classes"
+    },
+    {
+     "t": "code",
+     "x": "#include <stdio.h>\n\nstruct Account {\n    const char *owner;\n    int balance;\n};\n\nvoid deposit(struct Account *acc, int amount) {\n    acc->balance += amount;\n}\n\nint main(void) {\n    struct Account a = {\"Ada\", 100};\n    deposit(&a, 50);\n    printf(\"%s %d\\n\", a.owner, a.balance);\n    return 0;\n}",
+     "lang": "c",
+     "out": "Ada 150",
+     "cap": "A struct holds data only. The function takes a pointer to the struct, which is exactly what this does in C++."
+    },
+    {
+     "t": "note",
+     "k": "ask",
+     "x": "**What is a default constructor?** One that takes no arguments. In Java and C++, if you write no constructor at all, the compiler adds an empty one for you. Once you write any constructor, it stops doing that, so `new Account()` fails to compile unless you also write the no-argument version. JavaScript and Python give every class an empty default too.",
+     "title": "Default constructors"
+    },
+    {
+     "t": "p",
+     "x": "For the Python details, such as class attributes shared by all objects and `@classmethod`, see the chapter Object-Oriented Python."
+    }
+   ]
+  },
+  {
+   "id": "pf-encapsulation",
+   "title": "Encapsulation",
+   "blurb": "Hide the data, expose methods that keep it valid.",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "**Encapsulation** means two things: keep an object's data together with the code that changes it, and hide that data so other code can only change it through the object's methods. A bank account should never go negative. If any code anywhere can write `a.balance = -500`, nothing stops it. If the balance is hidden and the only way in is `deposit` and `withdraw`, those two methods can check every change."
+    },
+    {
+     "t": "h",
+     "x": "Access modifiers in Java and C++"
+    },
+    {
+     "t": "table",
+     "head": [
+      "Keyword",
+      "Java: who can use the member",
+      "C++: who can use the member"
+     ],
+     "rows": [
+      [
+       "`public`",
+       "any code",
+       "any code"
+      ],
+      [
+       "`protected`",
+       "subclasses, and any class in the same package",
+       "the class itself and its subclasses"
+      ],
+      [
+       "no keyword",
+       "classes in the same package",
+       "`class`: private, `struct`: public"
+      ],
+      [
+       "`private`",
+       "only code in the same top-level class",
+       "only the class itself"
+      ]
+     ]
+    },
+    {
+     "t": "code",
+     "x": "public class Main {\n    public static void main(String[] args) {\n        Account a = new Account();\n        a.deposit(100);\n        // a.balance = -5;   does not compile: balance is private\n        System.out.println(a.getBalance());\n    }\n}\n\nclass Account {\n    private int balance;          // hidden from other classes\n\n    public void deposit(int amount) {\n        if (amount <= 0) {\n            throw new IllegalArgumentException(\"bad amount\");\n        }\n        balance += amount;\n    }\n\n    public int getBalance() {     // read access only\n        return balance;\n    }\n}",
+     "lang": "java",
+     "out": "100"
+    },
+    {
+     "t": "code",
+     "x": "#include <iostream>\nusing namespace std;\n\nclass Account {\nprivate:\n    int balance = 0;              // only Account's code can touch it\npublic:\n    void deposit(int amount) {\n        if (amount > 0) balance += amount;\n    }\n    int getBalance() const { return balance; }\n};\n\nint main() {\n    Account a;\n    a.deposit(100);\n    a.deposit(-500);              // rejected by the check\n    // a.balance = -5;            error: balance is private\n    cout << a.getBalance() << \"\\n\";\n}",
+     "lang": "cpp",
+     "out": "100"
+    },
+    {
+     "t": "note",
+     "k": "gotcha",
+     "x": "In C++, `class` and `struct` are almost the same thing. The only difference is the default: members of a `class` are private unless you say otherwise, members of a `struct` are public. People use `struct` for plain data and `class` when there are rules to protect.",
+     "title": "class and struct in C++"
+    },
+    {
+     "t": "h",
+     "x": "JavaScript #private fields"
+    },
+    {
+     "t": "code",
+     "x": "class Account {\n    #balance = 0;              // # makes it truly private\n\n    deposit(amount) {\n        if (amount > 0) this.#balance += amount;\n    }\n    get balance() {            // read it like a field\n        return this.#balance;\n    }\n}\n\nconst a = new Account();\na.deposit(100);\na.balance = -5;    // no setter: ignored (TypeError in strict mode)\nconsole.log(a.balance);\n// a.#balance      SyntaxError outside the class",
+     "lang": "js",
+     "out": "100"
+    },
+    {
+     "t": "p",
+     "x": "Before `#` fields arrived (2022), JavaScript code marked private fields with a leading underscore, `_balance`, and trusted callers to leave them alone. You will still see that style in older code."
+    },
+    {
+     "t": "h",
+     "x": "Python: conventions, not locks"
+    },
+    {
+     "t": "code",
+     "x": "class Account:\n    def __init__(self):\n        self._balance = 0      # one underscore: \"internal\"\n        self.__pin = 1234      # two: renamed to _Account__pin\n\na = Account()\nprint(a._balance)              # works: only a convention\ntry:\n    print(a.__pin)\nexcept AttributeError:\n    print(\"AttributeError\")\nprint(a._Account__pin)         # still reachable",
+     "out": "0\nAttributeError\n1234"
+    },
+    {
+     "t": "p",
+     "x": "Python has no `private` keyword. One underscore tells other programmers \"don't touch\". Two underscores make Python rename the field (**name mangling**), mainly so a subclass cannot clash with it by accident. Neither one is a lock. More in Encapsulation and name mangling, in Object-Oriented Python."
+    },
+    {
+     "t": "h",
+     "x": "Getters and setters"
+    },
+    {
+     "t": "p",
+     "x": "A **getter** is a method that returns a hidden field; a **setter** changes it after checking the new value. Java names them `getBalance()` and `setBalance(...)`. JavaScript has `get` and `set` accessors, and Python has `@property`, so callers write `t.celsius` while a method runs behind it. A field with a getter and no setter is read-only from outside."
+    },
+    {
+     "t": "guess",
+     "code": "class Temp {\n    #c = 0;\n    get celsius() { return this.#c; }\n    set celsius(v) {\n        if (v < -273.15) return;   // impossible: ignore it\n        this.#c = v;\n    }\n}\n\nconst t = new Temp();\nt.celsius = 25;\nt.celsius = -500;\nconsole.log(t.celsius);",
+     "out": "25",
+     "why": "`t.celsius = -500` calls the setter, which refuses a temperature below absolute zero. The object protects its own rule; the caller cannot break it.",
+     "lang": "js"
+    },
+    {
+     "t": "note",
+     "k": "ask",
+     "x": "**Why not just make every field public?** Three reasons. The class can check every change (no negative balance). You can change how the data is stored later, say cents instead of dollars, without breaking code that uses the class. And when a value is wrong, only a few methods can have changed it, so bugs are easier to find.",
+     "title": "Why hide fields"
+    }
+   ]
+  },
+  {
+   "id": "pf-inheritance",
+   "title": "Inheritance",
+   "blurb": "A new class takes everything from an old one, then adds or changes.",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "**Inheritance** lets a new class start from an existing one. The new class is the **child** (also subclass or derived class), the existing one is the **parent** (superclass or base class). The child gets the parent's fields and methods for free, then adds its own or replaces some. It models an **is-a** relationship: a dog is an animal, a savings account is an account."
+    },
+    {
+     "t": "h",
+     "x": "The same idea in four languages"
+    },
+    {
+     "t": "table",
+     "head": [
+      "Language",
+      "Inherit",
+      "Call the parent's constructor",
+      "Call the parent's method"
+     ],
+     "rows": [
+      [
+       "Java",
+       "`class Dog extends Animal`",
+       "`super(name);`",
+       "`super.speak()`"
+      ],
+      [
+       "C++",
+       "`class Dog : public Animal`",
+       "`Dog(string n) : Animal(n) {}`",
+       "`Animal::speak()`"
+      ],
+      [
+       "JavaScript",
+       "`class Dog extends Animal`",
+       "`super(name);`",
+       "`super.speak()`"
+      ],
+      [
+       "Python",
+       "`class Dog(Animal):`",
+       "`super().__init__(name)`",
+       "`super().speak()`"
+      ]
+     ]
+    },
+    {
+     "t": "p",
+     "x": "**Overriding** means the child writes its own version of a method the parent already has, with the same name and parameters. The child's version wins for child objects, and it can still call the parent's version through `super`."
+    },
+    {
+     "t": "code",
+     "x": "public class Main {\n    public static void main(String[] args) {\n        Dog d = new Dog(\"Rex\");\n        System.out.println(d.speak());\n        System.out.println(d.name);       // inherited field\n    }\n}\n\nclass Animal {\n    String name;\n    Animal(String name) { this.name = name; }\n    String speak() { return name + \" makes a sound\"; }\n}\n\nclass Dog extends Animal {\n    Dog(String name) { super(name); }     // build the Animal part\n    @Override\n    String speak() {                      // replaces Animal's speak\n        return super.speak() + \": Woof\";\n    }\n}",
+     "lang": "java",
+     "out": "Rex makes a sound: Woof\nRex",
+     "cap": "@Override is optional but useful: the compiler complains if the method does not really override anything."
+    },
+    {
+     "t": "code",
+     "x": "#include <iostream>\n#include <string>\nusing namespace std;\n\nclass Animal {\npublic:\n    string name;\n    Animal(string n) : name(n) {}\n    virtual string speak() { return name + \" makes a sound\"; }\n    virtual ~Animal() = default;\n};\n\nclass Dog : public Animal {\npublic:\n    Dog(string n) : Animal(n) {}       // parent constructor first\n    string speak() override {\n        return Animal::speak() + \": Woof\";\n    }\n};\n\nint main() {\n    Dog d(\"Rex\");\n    cout << d.speak() << \"\\n\";\n}",
+     "lang": "cpp",
+     "out": "Rex makes a sound: Woof",
+     "cap": "virtual is explained under Polymorphism. In C++ the parent is named directly with Animal::, since a class may have several parents."
+    },
+    {
+     "t": "code",
+     "x": "class Animal {\n    constructor(name) { this.name = name; }\n    speak() { return `${this.name} makes a sound`; }\n}\n\nclass Dog extends Animal {\n    constructor(name) {\n        super(name);         // must run before using this\n    }\n    speak() {\n        return super.speak() + \": Woof\";\n    }\n}\n\nconsole.log(new Dog(\"Rex\").speak());",
+     "lang": "js",
+     "out": "Rex makes a sound: Woof"
+    },
+    {
+     "t": "code",
+     "x": "class Animal:\n    def __init__(self, name):\n        self.name = name\n    def speak(self):\n        return f\"{self.name} makes a sound\"\n\nclass Dog(Animal):\n    def __init__(self, name):\n        super().__init__(name)\n    def speak(self):\n        return super().speak() + \": Woof\"\n\nprint(Dog(\"Rex\").speak())",
+     "out": "Rex makes a sound: Woof"
+    },
+    {
+     "t": "guess",
+     "code": "public class Main {\n    public static void main(String[] args) {\n        new C();\n    }\n}\n\nclass A { A() { System.out.println(\"A\"); } }\nclass B extends A { B() { System.out.println(\"B\"); } }\nclass C extends B { C() { System.out.println(\"C\"); } }",
+     "out": "A\nB\nC",
+     "why": "Every constructor first calls its parent's constructor. When you don't write `super()`, Java inserts it for you. So the parent part of the object is built before the child part: A, then B, then C. C++ does the same, and runs destructors in the reverse order. Python does not: a child's `__init__` calls the parent's only if you write `super().__init__()`.",
+     "lang": "java"
+    },
+    {
+     "t": "h",
+     "x": "Multiple inheritance"
+    },
+    {
+     "t": "p",
+     "x": "**Multiple inheritance** means a class has more than one parent. C++ and Python allow it. Java allows only one parent class, but a class can implement any number of **interfaces** (lists of methods, see the next sections). JavaScript allows one `extends`; to share code across unrelated classes it copies methods in, a pattern called a mixin."
+    },
+    {
+     "t": "code",
+     "x": "#include <iostream>\nusing namespace std;\n\nclass Flyer {\npublic:\n    void fly() { cout << \"flying\\n\"; }\n};\nclass Swimmer {\npublic:\n    void swim() { cout << \"swimming\\n\"; }\n};\nclass Duck : public Flyer, public Swimmer {};\n\nint main() {\n    Duck d;\n    d.fly();\n    d.swim();\n}",
+     "lang": "cpp",
+     "out": "flying\nswimming"
+    },
+    {
+     "t": "code",
+     "x": "class Flyer:\n    def move(self): return \"fly\"\n\nclass Swimmer:\n    def move(self): return \"swim\"\n\nclass Duck(Flyer, Swimmer):\n    pass\n\nprint(Duck().move())        # the first parent listed wins\nprint([c.__name__ for c in Duck.__mro__])",
+     "out": "fly\n['Duck', 'Flyer', 'Swimmer', 'object']",
+     "cap": "Python looks for a method along a fixed list of classes, the MRO. See Inheritance, super(), and the MRO in Object-Oriented Python."
+    },
+    {
+     "t": "note",
+     "k": "why",
+     "x": "The **diamond problem**: B and C both inherit from A, and D inherits from both B and C. Does D hold one copy of A or two, and if B and C both override a method, which one does D get? Java avoids the question by allowing one parent class. C++ answers it with `virtual` inheritance (one shared A). Python answers it with the MRO, a single order in which it searches the classes.",
+     "title": "Why Java says no"
+    },
+    {
+     "t": "h",
+     "x": "Is-a or has-a"
+    },
+    {
+     "t": "p",
+     "x": "Use inheritance only for a true **is-a**: a `Dog` is an `Animal`. When one thing **has** another, a `Car` has an `Engine`, give it a field instead. That is **composition**: build a class out of other objects and call their methods."
+    },
+    {
+     "t": "code",
+     "x": "public class Main {\n    public static void main(String[] args) {\n        Car car = new Car(new Engine(150));\n        System.out.println(car.start());\n    }\n}\n\nclass Engine {\n    int power;\n    Engine(int power) { this.power = power; }\n    String run() { return power + \" hp engine running\"; }\n}\n\nclass Car {                          // a Car HAS an Engine\n    private final Engine engine;\n    Car(Engine engine) { this.engine = engine; }\n    String start() { return \"Car: \" + engine.run(); }\n}",
+     "lang": "java",
+     "out": "Car: 150 hp engine running"
+    },
+    {
+     "t": "note",
+     "k": "ask",
+     "x": "**\"Prefer composition over inheritance\": what does it mean?** Inheritance ties the child to the parent's inner workings, so a change in the parent can quietly break every child. And it is fixed when you write the code. Composition keeps the parts separate: a `Car` can be given a different engine, even while the program runs, and `Engine` can change inside without touching `Car`. Reach for inheritance only when the child really is a kind of the parent and should work wherever the parent works.",
+     "title": "Composition over inheritance"
+    }
+   ]
+  },
+  {
+   "id": "pf-polymorphism",
+   "title": "Polymorphism",
+   "blurb": "One name, different behaviour depending on the type.",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "**Polymorphism** means \"many forms\": one name that does different things depending on the types involved. `shape.area()` gives a circle's area for a circle and a square's area for a square. Code can then work with \"any shape\" without a long `if` chain asking which kind it has. There are two kinds."
+    },
+    {
+     "t": "table",
+     "head": [
+      "Kind",
+      "Also called",
+      "Decided",
+      "How"
+     ],
+     "rows": [
+      [
+       "compile-time",
+       "static, early binding",
+       "when the code is compiled",
+       "**overloading**: same name, different parameters"
+      ],
+      [
+       "runtime",
+       "dynamic, late binding",
+       "while the program runs",
+       "**overriding**: a child replaces a parent's method"
+      ]
+     ]
+    },
+    {
+     "t": "h",
+     "x": "Compile-time: overloading"
+    },
+    {
+     "t": "p",
+     "x": "**Overloading** means several methods with the same name but different parameter lists: different number of parameters, or different types. The compiler looks at the arguments and picks one before the program runs. Java and C++ support it; C++ can also overload operators such as `+`. A different return type alone is not enough: from a call like `add(2, 3)` the compiler could not tell which version you meant."
+    },
+    {
+     "t": "code",
+     "x": "public class Main {\n    static int add(int a, int b) { return a + b; }\n    static double add(double a, double b) { return a + b; }\n    static int add(int a, int b, int c) { return a + b + c; }\n\n    public static void main(String[] args) {\n        System.out.println(add(2, 3));       // add(int, int)\n        System.out.println(add(2.5, 1.0));   // add(double, double)\n        System.out.println(add(1, 2, 3));    // three ints\n    }\n}",
+     "lang": "java",
+     "out": "5\n3.5\n6"
+    },
+    {
+     "t": "guess",
+     "code": "def area(r):\n    return 3 * r * r\n\ndef area(w, h):\n    return w * h\n\nprint(area(2, 3))\ntry:\n    area(2)\nexcept TypeError:\n    print(\"TypeError\")",
+     "out": "6\nTypeError",
+     "why": "Python has no overloading. A second `def` with the same name simply replaces the first, so only `area(w, h)` exists. JavaScript works the same way. Both use default values or optional parameters instead: `def area(w, h=None)`."
+    },
+    {
+     "t": "h",
+     "x": "Runtime: overriding and dynamic dispatch"
+    },
+    {
+     "t": "p",
+     "x": "A variable of the parent type can hold any child object. When you call an overridden method through it, the **real class of the object** decides which version runs, not the type of the variable. This is **dynamic dispatch**. In Java every normal method works this way; only `static`, `private` and `final` methods are fixed at compile time."
+    },
+    {
+     "t": "code",
+     "x": "public class Main {\n    public static void main(String[] args) {\n        Shape[] shapes = { new Circle(), new Square(), new Shape() };\n        for (Shape s : shapes) {\n            System.out.println(s.name());   // picked at run time\n        }\n    }\n}\n\nclass Shape {\n    String name() { return \"shape\"; }\n}\nclass Circle extends Shape {\n    @Override String name() { return \"circle\"; }\n}\nclass Square extends Shape {\n    @Override String name() { return \"square\"; }\n}",
+     "lang": "java",
+     "out": "circle\nsquare\nshape"
+    },
+    {
+     "t": "h",
+     "x": "C++ needs virtual"
+    },
+    {
+     "t": "p",
+     "x": "C++ does the fast thing by default: it picks the method from the type of the pointer, at compile time. Only methods marked `virtual` are chosen from the real object at run time. Writing `override` on the child's method makes the compiler check that it really overrides a virtual one."
+    },
+    {
+     "t": "code",
+     "x": "#include <iostream>\n#include <string>\nusing namespace std;\n\nstruct Animal {\n    string plain() { return \"animal\"; }        // not virtual\n    virtual string speak() { return \"...\"; }  // virtual\n    virtual ~Animal() = default;\n};\nstruct Dog : Animal {\n    string plain() { return \"dog\"; }\n    string speak() override { return \"Woof\"; }\n};\n\nint main() {\n    Animal* p = new Dog();\n    cout << p->plain() << \"\\n\";   // chosen by the pointer type\n    cout << p->speak() << \"\\n\";   // chosen by the real object\n    delete p;\n}",
+     "lang": "cpp",
+     "out": "animal\nWoof"
+    },
+    {
+     "t": "guess",
+     "code": "#include <iostream>\n#include <string>\nusing namespace std;\n\nstruct Animal {\n    virtual string speak() const { return \"...\"; }\n    virtual ~Animal() = default;\n};\nstruct Dog : Animal {\n    string speak() const override { return \"Woof\"; }\n};\n\nint main() {\n    Dog d;\n    Animal& ref = d;\n    Animal copy = d;\n    cout << ref.speak() << \" \" << copy.speak() << \"\\n\";\n}",
+     "out": "Woof ...",
+     "why": "`ref` is another name for the Dog, so the virtual call finds `Dog::speak`. `copy` is a brand new `Animal` built from only the Animal part of `d`; the Dog part is cut off. This is called **object slicing**. In C++, dynamic dispatch works only through pointers and references.",
+     "lang": "cpp"
+    },
+    {
+     "t": "note",
+     "k": "ask",
+     "x": "**How does dynamic dispatch work underneath?** In C++ (and in most Java machines), each class with virtual methods has a hidden table of function pointers, the **vtable**, and each object carries a pointer to its class's table. A virtual call follows that pointer and calls whatever the table holds. That costs one extra lookup per call, which is why C++ makes it opt-in. Follow-up: a class used through a base pointer needs a `virtual` destructor, or `delete` on the base pointer is undefined behaviour.",
+     "title": "vtables"
+    },
+    {
+     "t": "h",
+     "x": "Duck typing in Python and JavaScript"
+    },
+    {
+     "t": "p",
+     "x": "Python and JavaScript don't check types before running, so they don't need a shared parent at all. Any object that has the method works. This is **duck typing**: if it walks like a duck and quacks like a duck, treat it as a duck."
+    },
+    {
+     "t": "code",
+     "x": "class Duck { speak() { return \"Quack\"; } }\nclass Robot { speak() { return \"Beep\"; } }\n\nconst things = [new Duck(), new Robot(), { speak: () => \"Hi\" }];\nfor (const t of things) {\n    console.log(t.speak());     // no common parent needed\n}",
+     "lang": "js",
+     "out": "Quack\nBeep\nHi"
+    },
+    {
+     "t": "code",
+     "x": "class Duck:\n    def speak(self): return \"Quack\"\n\nclass Robot:\n    def speak(self): return \"Beep\"\n\nfor thing in [Duck(), Robot()]:\n    print(thing.speak())",
+     "out": "Quack\nBeep",
+     "cap": "More, including how len() and + work on your own classes, in Polymorphism and duck typing in Object-Oriented Python."
+    }
+   ]
+  },
+  {
+   "id": "pf-abstraction",
+   "title": "Abstraction, interfaces and abstract classes",
+   "blurb": "Say what an object can do, and leave the how to each class.",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "**Abstraction** means showing what something does and hiding how it does it. You call `list.sort()` without knowing the sorting algorithm. In OOP the tool for this is an **abstract type**: a class or interface that lists methods without (all of) their code. You cannot create an object of it directly; each concrete subclass fills in the missing parts. Code written against the abstract type then works with every subclass, even ones written later."
+    },
+    {
+     "t": "h",
+     "x": "Java: interface and abstract class"
+    },
+    {
+     "t": "p",
+     "x": "A Java **interface** is a pure contract: a list of methods a class promises to have. An **abstract class** is a half-built class: it can have fields, a constructor and finished methods, plus `abstract` methods with no body that each subclass must write. Interface methods are `public` automatically, so the class that implements them must mark them `public` too."
+    },
+    {
+     "t": "code",
+     "x": "public class Main {\n    public static void main(String[] args) {\n        Shape s = new Square(3);\n        System.out.println(s.describe());\n        Printable p = new Square(2);\n        p.print();\n        // new Shape();   does not compile: Shape is abstract\n    }\n}\n\ninterface Printable {             // what it can do, no state\n    void print();\n}\n\nabstract class Shape {            // shared code plus gaps\n    abstract double area();       // no body: subclass fills it in\n    String describe() { return \"area \" + area(); }\n}\n\nclass Square extends Shape implements Printable {\n    double side;\n    Square(double side) { this.side = side; }\n    double area() { return side * side; }\n    public void print() { System.out.println(\"square \" + side); }\n}",
+     "lang": "java",
+     "out": "area 9.0\nsquare 2.0"
+    },
+    {
+     "t": "table",
+     "head": [
+      "",
+      "interface",
+      "abstract class"
+     ],
+     "rows": [
+      [
+       "Fields",
+       "only constants (`public static final`)",
+       "any fields"
+      ],
+      [
+       "Constructor",
+       "none",
+       "yes, run by the subclass through `super(...)`"
+      ],
+      [
+       "Methods with code",
+       "`default` and `static` methods (Java 8), `private` ones (Java 9)",
+       "any"
+      ],
+      [
+       "How many a class can have",
+       "many: `implements A, B`",
+       "one: `extends A`"
+      ],
+      [
+       "Good for",
+       "a capability unrelated classes share",
+       "a family of related classes sharing code"
+      ]
+     ]
+    },
+    {
+     "t": "h",
+     "x": "C++: pure virtual functions"
+    },
+    {
+     "t": "code",
+     "x": "#include <iostream>\nusing namespace std;\n\nclass Shape {\npublic:\n    virtual double area() const = 0;   // pure virtual: no body\n    virtual ~Shape() = default;\n};\n\nclass Square : public Shape {\n    double s;\npublic:\n    Square(double s) : s(s) {}\n    double area() const override { return s * s; }\n};\n\nint main() {\n    Square sq(3);\n    const Shape& shape = sq;     // used through the abstract type\n    cout << shape.area() << \"\\n\";\n    // Shape x;   error: Shape is abstract\n}",
+     "lang": "cpp",
+     "out": "9"
+    },
+    {
+     "t": "p",
+     "x": "`= 0` marks a **pure virtual** function. A class with at least one of them is abstract, and a subclass stays abstract until it overrides all of them. C++ has no `interface` keyword: a class with only pure virtual functions and no fields plays that role, and since C++ allows multiple inheritance, a class can inherit several of them."
+    },
+    {
+     "t": "h",
+     "x": "Python: abc.ABC"
+    },
+    {
+     "t": "guess",
+     "code": "from abc import ABC, abstractmethod\n\nclass Shape(ABC):\n    @abstractmethod\n    def area(self): ...\n\nclass Square(Shape):\n    def __init__(self, s):\n        self.s = s\n    def area(self):\n        return self.s ** 2\n\nclass Forgot(Shape):\n    pass\n\nprint(Square(3).area())\ntry:\n    Forgot()\nexcept TypeError:\n    print(\"TypeError\")",
+     "out": "9\nTypeError",
+     "why": "`Forgot` did not write `area`, so it is still abstract and Python refuses to create it. The check happens when you try to create the object, not when the class is defined. Many Python programs skip `ABC` and rely on duck typing; `typing.Protocol` describes an interface for type checkers only."
+    },
+    {
+     "t": "h",
+     "x": "JavaScript conventions"
+    },
+    {
+     "t": "code",
+     "x": "class Shape {\n    constructor() {\n        if (new.target === Shape) {\n            throw new Error(\"Shape is abstract\");\n        }\n    }\n    area() { throw new Error(\"subclass must write area\"); }\n    describe() { return `area ${this.area()}`; }\n}\n\nclass Square extends Shape {\n    constructor(s) { super(); this.s = s; }\n    area() { return this.s * this.s; }\n}\n\nconsole.log(new Square(3).describe());\ntry { new Shape(); } catch (e) { console.log(e.message); }",
+     "lang": "js",
+     "out": "area 9\nShape is abstract",
+     "cap": "new.target is the class that new was called on. TypeScript adds real interface and abstract keywords, checked only when compiling."
+    },
+    {
+     "t": "h",
+     "x": "Interface or abstract class"
+    },
+    {
+     "t": "ul",
+     "x": [
+      "Choose an **interface** when unrelated classes share one ability: anything `Comparable`, anything `Printable`. A class can have many.",
+      "Choose an **abstract class** when related classes share code or fields: every `Shape` has `describe()`, only `area()` differs.",
+      "A common design uses both: an interface for the contract, and an abstract class that implements the common parts of it."
+     ]
+    },
+    {
+     "t": "note",
+     "k": "ask",
+     "x": "**Can an abstract class have a constructor?** Yes. You cannot call `new Shape()`, but when you create a `Square`, its constructor calls `super(...)`, which runs the `Shape` constructor to set up the fields that live in the `Shape` part. An interface has no constructor because it has no fields to set up.",
+     "title": "Constructors in abstract classes"
+    }
+   ]
+  },
+  {
+   "id": "pf-oop-interview",
+   "title": "The four pillars in an interview",
+   "blurb": "The summary to say out loud, and the questions that come up most.",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "Almost every interview has an OOP question, and it often starts with \"What are the four pillars of OOP?\" A good answer names each one, gives a one-line example, and says why it helps."
+    },
+    {
+     "t": "table",
+     "head": [
+      "Pillar",
+      "In one line",
+      "Example"
+     ],
+     "rows": [
+      [
+       "Encapsulation",
+       "hide the data, change it only through methods",
+       "`balance` is private; `deposit()` refuses negative amounts"
+      ],
+      [
+       "Inheritance",
+       "a child class reuses and extends a parent",
+       "`Dog extends Animal` gets `name` for free"
+      ],
+      [
+       "Polymorphism",
+       "one call, behaviour picked by the real type",
+       "`shape.area()` works for circles and squares"
+      ],
+      [
+       "Abstraction",
+       "show what it does, hide how",
+       "`Shape` declares `area()`; each subclass writes it"
+      ]
+     ]
+    },
+    {
+     "t": "note",
+     "k": "tip",
+     "x": "Give a short example for every definition. \"Encapsulation is data hiding\" is weak; \"`balance` is private, so the only way to change it is `deposit()`, which checks the amount\" shows you understand it.",
+     "title": "How to answer"
+    },
+    {
+     "t": "qa",
+     "q": "What is the difference between a class and an object?",
+     "a": "A class is the blueprint: it defines fields and methods but holds no data of its own. An object is one instance built from it, with its own values for the fields. One class, many objects: `Account` is a class, Ada's account and Bob's account are two objects. A class is written once in the code; objects are created while the program runs and take up memory."
+    },
+    {
+     "t": "qa",
+     "q": "What is the difference between overloading and overriding?",
+     "a": "Overloading: same method name, different parameter lists, usually in the same class. The compiler picks one from the arguments, so it is compile-time polymorphism. Overriding: a child class writes a method with the same name and parameters as one in its parent. The real object's class picks the version while the program runs, so it is runtime polymorphism. Python and JavaScript have overriding but no overloading."
+    },
+    {
+     "t": "qa",
+     "q": "What is the difference between an interface and an abstract class?",
+     "a": "Both cannot be instantiated and both can declare methods without bodies. An abstract class can have fields, a constructor and finished methods, and a class can extend only one. An interface (in Java) has only constants, no constructor, and a class can implement many. Use an interface for an ability unrelated classes share, and an abstract class for related classes that share code. In C++ both are classes with pure virtual functions."
+    },
+    {
+     "t": "qa",
+     "q": "Composition or inheritance: which do you prefer, and why?",
+     "a": "Composition, unless the child truly is a kind of the parent. Inheritance couples the child to the parent's internals and is fixed in the code; a change in the parent can break every child. Composition (an object holding other objects) keeps parts independent and swappable. Classic example: a `Car` has an `Engine`, it is not an `Engine`. A quick test: would the child make sense everywhere the parent is used? If not, use composition."
+    },
+    {
+     "t": "qa",
+     "q": "What does static mean?",
+     "a": "A `static` member belongs to the class, not to any one object. A static field has one copy shared by all objects, such as a counter of how many were created. A static method is called on the class (`Math.max(a, b)`) and has no `this`, so it cannot touch instance fields directly. Java, C++ and JavaScript use the `static` keyword. Python uses a class attribute for the shared value and `@staticmethod` or `@classmethod` for the method.",
+     "code": "class Counter:\n    count = 0                  # one copy, shared: like static\n\n    def __init__(self):\n        Counter.count += 1\n\n    @staticmethod\n    def describe():            # no self\n        return f\"{Counter.count} made\"\n\nCounter()\nCounter()\nprint(Counter.describe())      # 2 made"
+    },
+    {
+     "t": "qa",
+     "q": "What is constructor chaining?",
+     "a": "One constructor calling another. Inside a class, Java uses `this(...)` and C++ uses a delegating constructor (`Account() : Account(\"guest\", 0) {}`), so the setup code lives in one place. Across classes, the child's constructor calls the parent's with `super(...)` in Java and JavaScript, or in the initializer list in C++, so the parent part is built first. The trap is Python: a child's `__init__` does not call the parent's unless you write `super().__init__()`.",
+     "code": "class Base:\n    def __init__(self):\n        print(\"Base init\")\n\nclass Child(Base):\n    def __init__(self):\n        print(\"Child init\")    # Base.__init__ never runs\n\nclass Fixed(Base):\n    def __init__(self):\n        super().__init__()     # call it yourself\n        print(\"Fixed init\")\n\nChild()\nFixed()"
+    },
+    {
+     "t": "code",
+     "x": "public class Main {\n    public static void main(String[] args) {\n        System.out.println(new Account().describe());\n        System.out.println(new Account(\"Ada\").describe());\n    }\n}\n\nclass Account {\n    String owner;\n    int balance;\n\n    Account() { this(\"guest\"); }                // chains on\n    Account(String owner) { this(owner, 0); }   // chains on\n    Account(String owner, int balance) {        // does the work\n        this.owner = owner;\n        this.balance = balance;\n    }\n\n    String describe() { return owner + \" \" + balance; }\n}",
+     "lang": "java",
+     "out": "guest 0\nAda 0",
+     "cap": "Constructor chaining with this(...): the real setup is written once."
+    },
+    {
+     "t": "qa",
+     "q": "Can you override a static or a private method?",
+     "a": "No. A private method is invisible to the child, so a child method with the same name is just a new, unrelated method. A static method belongs to the class, so a child's static method with the same name hides the parent's instead of overriding it: which one runs depends on the type of the variable, not the object. Only instance methods take part in dynamic dispatch."
+    },
+    {
+     "t": "qa",
+     "q": "What does final mean for classes and methods?",
+     "a": "In Java, a `final` class cannot be extended (`String` is final) and a `final` method cannot be overridden. A `final` field can be assigned only once. C++ (since C++11) has `final` for classes and virtual methods with the same meaning. Python and JavaScript have no such keyword in the language itself; Python's `typing.final` is a hint for type checkers only."
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,927 @@
+{
+ "id": "pf-number-systems",
+ "title": "Bits, Bytes and Number Systems",
+ "kicker": "Binary and hex, two's complement, overflow, floating point and text encoding",
+ "sections": [
+  {
+   "id": "pf-binary",
+   "title": "Binary, decimal, hex and octal",
+   "blurb": "Different ways of writing the same number.",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "A number is an amount. Decimal, binary, hexadecimal and octal are just different ways of **writing** that amount down. Computers store everything in **binary**, base 2, because a circuit can easily tell two states apart: on and off, 1 and 0. Programmers also use **hexadecimal**, base 16, because it is a short way to write binary."
+    },
+    {
+     "t": "h",
+     "x": "Place value"
+    },
+    {
+     "t": "p",
+     "x": "In decimal, each place is worth ten times the place to its right: 472 means 4 hundreds, 7 tens and 2 ones. Binary works the same way with powers of 2: the places are worth 1, 2, 4, 8, 16 and so on, and each digit is 0 or 1."
+    },
+    {
+     "t": "code",
+     "x": "binary 1011  =  1*8 + 0*4 + 1*2 + 1*1  =  11\nhex    2f    =  2*16 + 15*1            =  47\noctal  17    =  1*8 + 7*1              =  15",
+     "lang": "text"
+    },
+    {
+     "t": "table",
+     "head": [
+      "Base",
+      "Name",
+      "Digits",
+      "255 written in it"
+     ],
+     "rows": [
+      [
+       "2",
+       "binary",
+       "0 1",
+       "11111111"
+      ],
+      [
+       "8",
+       "octal",
+       "0 to 7",
+       "377"
+      ],
+      [
+       "10",
+       "decimal",
+       "0 to 9",
+       "255"
+      ],
+      [
+       "16",
+       "hexadecimal",
+       "0 to 9, then a to f for 10 to 15",
+       "ff"
+      ]
+     ]
+    },
+    {
+     "t": "h",
+     "x": "Converting by hand"
+    },
+    {
+     "t": "p",
+     "x": "To turn a decimal number into binary, divide by 2 again and again and write down each remainder. The remainders, read from the last one up, are the binary digits."
+    },
+    {
+     "t": "code",
+     "x": "13 / 2 = 6  remainder 1    <- lowest bit\n 6 / 2 = 3  remainder 0\n 3 / 2 = 1  remainder 1\n 1 / 2 = 0  remainder 1    <- highest bit\n\nread upwards: 1101         check: 8 + 4 + 0 + 1 = 13",
+     "lang": "text"
+    },
+    {
+     "t": "p",
+     "x": "Binary to hex is even easier, because one hex digit is exactly 4 bits. Split the bits into groups of four from the right and convert each group: `1101 0110` is `d` and `6`, so `0xd6`, which is 13 * 16 + 6 = 214."
+    },
+    {
+     "t": "h",
+     "x": "In Python"
+    },
+    {
+     "t": "code",
+     "x": "print(bin(13), hex(214), oct(8))      # number to text\nprint(int(\"1101\", 2), int(\"ff\", 16), int(\"17\", 8))\nprint(0b1010, 0xff, 0o17)             # literals are plain ints\nprint(format(13, \"08b\"))              # 8 digits, padded with 0",
+     "out": "0b1101 0xd6 0o10\n13 255 15\n10 255 15\n00001101",
+     "cap": "`bin`, `hex` and `oct` return strings with a prefix. `int(text, base)` goes the other way."
+    },
+    {
+     "t": "h",
+     "x": "Literals in each language"
+    },
+    {
+     "t": "table",
+     "head": [
+      "Language",
+      "Binary",
+      "Hex",
+      "Octal"
+     ],
+     "rows": [
+      [
+       "C",
+       "`0b1010` since C23, and as an extension in GCC and Clang before that",
+       "`0xff`",
+       "`017`"
+      ],
+      [
+       "C++",
+       "`0b1010` since C++14",
+       "`0xff`",
+       "`017`"
+      ],
+      [
+       "Java",
+       "`0b1010`",
+       "`0xff`",
+       "`017`"
+      ],
+      [
+       "JavaScript",
+       "`0b1010`",
+       "`0xff`",
+       "`0o17`"
+      ],
+      [
+       "Python",
+       "`0b1010`",
+       "`0xff`",
+       "`0o17`"
+      ]
+     ]
+    },
+    {
+     "t": "code",
+     "x": "console.log(0b1010, 0xff, 0o17);\nconsole.log((13).toString(2), parseInt(\"ff\", 16));",
+     "lang": "js",
+     "out": "10 255 15\n1101 255"
+    },
+    {
+     "t": "guess",
+     "code": "public class Main {\n    public static void main(String[] args) {\n        System.out.println(010 + 1);\n    }\n}",
+     "out": "9",
+     "why": "In C, C++ and Java a leading zero means **octal**, so `010` is 8, not 10. Python 3 refuses `010` with a syntax error for exactly this reason and asks for `0o10`.",
+     "lang": "java"
+    },
+    {
+     "t": "h",
+     "x": "Why it matters for DSA"
+    },
+    {
+     "t": "p",
+     "x": "Many tricks treat an integer as a row of bits: a **bitmask** can stand for a subset, with bit i set when item i is in it. Reading numbers in binary makes these tricks easy to follow."
+    },
+    {
+     "t": "qa",
+     "q": "How do you check whether a positive integer is a power of two?",
+     "a": "A power of two has exactly one 1 bit, like `1000`. Subtracting 1 turns that bit off and every bit below it on: `0111`. So the two share no bits, and `n & (n - 1)` is 0. Any other positive number keeps its highest bit and gives a non-zero result.",
+     "code": "def is_power_of_two(n):\n    return n > 0 and n & (n - 1) == 0\n\nprint([n for n in range(1, 20) if is_power_of_two(n)])   # [1, 2, 4, 8, 16]"
+    }
+   ]
+  },
+  {
+   "id": "pf-bits-bytes",
+   "title": "Bits and bytes",
+   "blurb": "The units of memory, and how much each can hold.",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "A **bit** is one binary digit: 0 or 1. It is the smallest piece of information a computer stores. A **byte** is 8 bits, and it is the smallest piece of memory that has its own address. Sizes of types, files and memory are all counted in bytes."
+    },
+    {
+     "t": "h",
+     "x": "How many values fit in n bits"
+    },
+    {
+     "t": "p",
+     "x": "One bit has 2 patterns. Each extra bit doubles the count, because every old pattern can now end in 0 or in 1. So **n bits hold 2 to the power n different values**. Counting from 0, the largest is 2^n - 1."
+    },
+    {
+     "t": "code",
+     "x": "for n in (1, 4, 8, 16, 32):\n    print(n, \"bits:\", 2 ** n, \"values, 0 to\", 2 ** n - 1)",
+     "out": "1 bits: 2 values, 0 to 1\n4 bits: 16 values, 0 to 15\n8 bits: 256 values, 0 to 255\n16 bits: 65536 values, 0 to 65535\n32 bits: 4294967296 values, 0 to 4294967295"
+    },
+    {
+     "t": "p",
+     "x": "Four bits, one hex digit, are sometimes called a **nibble**. One byte is two hex digits, which is why colours are written like `#ff8800`: three bytes for red, green and blue, each 0 to 255."
+    },
+    {
+     "t": "p",
+     "x": "The other way round: to give k different values a number each, you need enough bits that 2^n is at least k. Python's `bit_length` tells you how many bits a number needs."
+    },
+    {
+     "t": "code",
+     "x": "print((255).bit_length(), (256).bit_length())\nprint((10**9).bit_length())",
+     "out": "8 9\n30"
+    },
+    {
+     "t": "guess",
+     "code": "print(1 << 10, 2 ** 10)",
+     "out": "1024 1024",
+     "why": "Shifting 1 left by n places puts a 1 bit in place n, which is 2^n. Shifts are the usual way to build bitmasks: `1 << i` is the mask for bit i."
+    },
+    {
+     "t": "h",
+     "x": "KB or KiB"
+    },
+    {
+     "t": "p",
+     "x": "Computer memory comes in powers of two, so 1024 bytes was long called a kilobyte, even though kilo means 1000. To end the confusion, standard names were added for the powers of two."
+    },
+    {
+     "t": "table",
+     "head": [
+      "Name",
+      "Symbol",
+      "Bytes"
+     ],
+     "rows": [
+      [
+       "kilobyte",
+       "KB",
+       "1,000"
+      ],
+      [
+       "kibibyte",
+       "KiB",
+       "1,024 (2^10)"
+      ],
+      [
+       "megabyte",
+       "MB",
+       "1,000,000"
+      ],
+      [
+       "mebibyte",
+       "MiB",
+       "1,048,576 (2^20)"
+      ],
+      [
+       "gigabyte",
+       "GB",
+       "1,000,000,000"
+      ],
+      [
+       "gibibyte",
+       "GiB",
+       "1,073,741,824 (2^30)"
+      ]
+     ]
+    },
+    {
+     "t": "note",
+     "k": "gotcha",
+     "x": "Drive makers count in powers of 10, and some operating systems show powers of 2 but still write \"GB\". That is why a new \"1 TB\" drive shows up as about 931 GB on Windows: 10^12 / 2^30 is about 931."
+    },
+    {
+     "t": "h",
+     "x": "Memory limits in DSA"
+    },
+    {
+     "t": "p",
+     "x": "Judges also set a **memory limit**, often 256 MB. A C++ or Java `int` takes 4 bytes, so an array of 10^7 ints needs about 40 MB. Python is much hungrier: a list stores an 8-byte reference per item on a 64-bit machine, and each distinct `int` object takes about 28 bytes more. Large tables in Python can hit the memory limit long before the same idea would in C++."
+    },
+    {
+     "t": "qa",
+     "q": "How many bits do you need to store any number up to 10^9?",
+     "a": "30, because 2^30 = 1,073,741,824 is more than 10^9 while 2^29 is not. So it fits in a 32-bit signed int, whose largest value is about 2.1 * 10^9. But adding two such numbers can go past that, which is the overflow problem later in this chapter."
+    }
+   ]
+  },
+  {
+   "id": "pf-negatives",
+   "title": "Negative numbers and two's complement",
+   "blurb": "How a row of bits can stand for -5, and why every modern CPU does it the same way.",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "Memory holds only bits, with no room for a minus sign. So a computer needs a rule for which bit patterns mean negative numbers. Almost every computer today uses the same rule, called **two's complement**. Knowing it explains integer ranges, overflow, and what `~x` and `>>` do to negative numbers."
+    },
+    {
+     "t": "h",
+     "x": "The sign bit"
+    },
+    {
+     "t": "p",
+     "x": "The first idea is to use the leftmost bit as a sign: 0 for positive, 1 for negative, and the rest for the size. That is called **sign and magnitude**. It has two problems: there are two zeros, `0000 0000` and `1000 0000`, and adding a negative to a positive needs special circuits. Two's complement keeps the idea that the top bit means negative, but fixes both problems."
+    },
+    {
+     "t": "h",
+     "x": "How two's complement works"
+    },
+    {
+     "t": "p",
+     "x": "In 8 bits, the places are worth 1, 2, 4, 8, 16, 32, 64 as usual, but the top place is worth **-128** instead of +128. To negate a number, **flip every bit, then add 1**."
+    },
+    {
+     "t": "code",
+     "x": " 5          =  0000 0101\nflip bits   =  1111 1010\nadd 1       =  1111 1011   = -5\n\ncheck: -128 + 64 + 32 + 16 + 8 + 2 + 1 = -5\n\n  0000 0101      5\n+ 1111 1011     -5\n= 1 0000 0000    the 9th bit does not fit and is dropped\n=   0000 0000    0",
+     "lang": "text"
+    },
+    {
+     "t": "table",
+     "head": [
+      "Bits",
+      "Value"
+     ],
+     "rows": [
+      [
+       "0111 1111",
+       "127, the largest"
+      ],
+      [
+       "0000 0001",
+       "1"
+      ],
+      [
+       "0000 0000",
+       "0, the only zero"
+      ],
+      [
+       "1111 1111",
+       "-1"
+      ],
+      [
+       "1000 0001",
+       "-127"
+      ],
+      [
+       "1000 0000",
+       "-128, the smallest"
+      ]
+     ]
+    },
+    {
+     "t": "note",
+     "k": "why",
+     "x": "Two's complement is used because ordinary binary addition just works: the same adder circuit handles signed and unsigned numbers, subtraction is adding the negation, and there is only one zero."
+    },
+    {
+     "t": "h",
+     "x": "Signed ranges"
+    },
+    {
+     "t": "p",
+     "x": "With n bits, two's complement covers **-2^(n-1) to 2^(n-1) - 1**. There is one more negative number than positive, because zero takes one of the patterns that start with 0."
+    },
+    {
+     "t": "table",
+     "head": [
+      "Bits",
+      "Smallest",
+      "Largest"
+     ],
+     "rows": [
+      [
+       "8",
+       "-128",
+       "127"
+      ],
+      [
+       "16",
+       "-32,768",
+       "32,767"
+      ],
+      [
+       "32",
+       "-2,147,483,648",
+       "2,147,483,647"
+      ],
+      [
+       "64",
+       "-9,223,372,036,854,775,808",
+       "9,223,372,036,854,775,807"
+      ]
+     ]
+    },
+    {
+     "t": "code",
+     "x": "public class Main {\n    public static void main(String[] args) {\n        System.out.println(Integer.toBinaryString(-5));\n        System.out.println(~5);\n        byte b = (byte) 200;\n        System.out.println(b);\n    }\n}",
+     "lang": "java",
+     "out": "11111111111111111111111111111011\n-6\n-56",
+     "cap": "-5 as a 32-bit int is all ones except the bit worth 4. Forcing 200 into a signed byte keeps the bits `1100 1000`, which read back as 200 - 256 = -56."
+    },
+    {
+     "t": "guess",
+     "code": "public class Main {\n    public static void main(String[] args) {\n        System.out.println(Math.abs(Integer.MIN_VALUE));\n    }\n}",
+     "out": "-2147483648",
+     "why": "+2,147,483,648 does not fit in an `int`, whose largest value is 2,147,483,647. Negating the smallest value wraps straight back to itself, so `Math.abs` returns a negative number.",
+     "lang": "java"
+    },
+    {
+     "t": "h",
+     "x": "In Python"
+    },
+    {
+     "t": "p",
+     "x": "Python integers have no fixed width, but the bitwise operators behave as if every number were written in two's complement with infinitely many sign bits to the left. That gives a handy rule: `~x == -x - 1`."
+    },
+    {
+     "t": "code",
+     "x": "print(~5, ~-1, ~0)\nx = 37\nprint(~x == -x - 1)\nprint(-5 & 0xFF, bin(-5 & 0xFF))     # the low 8 bits of -5",
+     "out": "-6 0 -1\nTrue\n251 0b11111011"
+    },
+    {
+     "t": "guess",
+     "code": "print(bin(-5))",
+     "out": "-0b101",
+     "why": "`bin` shows a minus sign and the size, not the two's complement bits. To see the bits a fixed-width language would store, mask with `& 0xFF` for 8 bits or `& 0xFFFFFFFF` for 32 bits."
+    },
+    {
+     "t": "note",
+     "k": "ask",
+     "x": "\"Why is the range of a 32-bit int -2^31 to 2^31 - 1 and not symmetric?\" There are 2^32 patterns. Half start with 1 and are negative: 2^31 of them. The other half start with 0, and one of those is zero, which leaves 2^31 - 1 positive numbers."
+    }
+   ]
+  },
+  {
+   "id": "pf-overflow",
+   "title": "Integer ranges and overflow",
+   "blurb": "What happens when a number gets too big for its type, in each language.",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "A fixed-width integer has a largest value. **Overflow** is what happens when a result goes past it. Each language reacts differently: some wrap around, some give undefined results, some switch to another kind of number, and Python simply grows. In DSA, overflow causes wrong answers that pass small tests and fail big ones."
+    },
+    {
+     "t": "table",
+     "head": [
+      "Language",
+      "Type",
+      "Size",
+      "On overflow"
+     ],
+     "rows": [
+      [
+       "C, C++",
+       "`int`",
+       "32 bits on all common systems",
+       "Undefined behaviour"
+      ],
+      [
+       "C, C++",
+       "`long long`",
+       "64 bits",
+       "Undefined behaviour"
+      ],
+      [
+       "C, C++",
+       "`unsigned int`",
+       "32 bits, 0 to 4,294,967,295",
+       "Wraps around"
+      ],
+      [
+       "Java",
+       "`int`, `long`",
+       "Always 32 and 64 bits",
+       "Wraps around"
+      ],
+      [
+       "JavaScript",
+       "`number`",
+       "64-bit floating point",
+       "Loses precision past 2^53"
+      ],
+      [
+       "JavaScript",
+       "`BigInt`",
+       "Grows as needed",
+       "Never"
+      ],
+      [
+       "Python",
+       "`int`",
+       "Grows as needed",
+       "Never"
+      ]
+     ]
+    },
+    {
+     "t": "note",
+     "k": "gotcha",
+     "x": "In C and C++, plain `long` is 64 bits on Linux and macOS but only 32 bits on Windows. Use `long long` when you need 64 bits, so the code behaves the same everywhere."
+    },
+    {
+     "t": "h",
+     "x": "Java wraps around"
+    },
+    {
+     "t": "p",
+     "x": "Java defines overflow exactly: the result keeps only the low 32 bits, so one past the largest `int` is the smallest. No error, just a wrong number."
+    },
+    {
+     "t": "code",
+     "x": "public class Main {\n    public static void main(String[] args) {\n        System.out.println(Integer.MAX_VALUE + 1);\n        int a = 50000;\n        System.out.println(a * a);\n        System.out.println((long) a * a);\n    }\n}",
+     "lang": "java",
+     "out": "-2147483648\n-1794967296\n2500000000",
+     "cap": "50,000 squared is 2.5 billion, past the `int` limit of about 2.1 billion. Casting one side to `long` first makes the multiplication happen in 64 bits."
+    },
+    {
+     "t": "h",
+     "x": "C and C++: unsigned wraps, signed is undefined"
+    },
+    {
+     "t": "p",
+     "x": "For **unsigned** types, C and C++ define overflow to wrap around, counting modulo 2^n. For **signed** types such as `int` and `long long`, overflow is **undefined behaviour**: the language makes no promise at all. The compiler is allowed to assume it never happens, so the result can change with the compiler or the optimisation level."
+    },
+    {
+     "t": "code",
+     "x": "#include <stdio.h>\n\nint main(void) {\n    unsigned int u = 0;\n    u = u - 1;                     /* wraps to the largest value */\n    printf(\"%u\\n\", u);\n    int a = 50000;\n    long long sq = (long long) a * a;\n    printf(\"%lld\\n\", sq);\n    return 0;\n}",
+     "lang": "c",
+     "out": "4294967295\n2500000000"
+    },
+    {
+     "t": "code",
+     "x": "int big = 2147483647;\nbig = big + 1;              // undefined behaviour: no safe result\n\nint a = 100000, b = 100000;\nlong long c = a * b;        // still overflows: int * int is int\nlong long d = 1LL * a * b;  // fine: multiplied in 64 bits",
+     "lang": "cpp",
+     "cap": "A fragment, not run here. Widening the result variable is too late; one operand must be 64-bit before the multiplication."
+    },
+    {
+     "t": "h",
+     "x": "JavaScript: doubles and BigInt"
+    },
+    {
+     "t": "p",
+     "x": "Every ordinary JavaScript number is a 64-bit floating point value. It holds whole numbers exactly only up to **2^53 - 1**, called `Number.MAX_SAFE_INTEGER`. Past that, neighbouring integers can no longer be told apart. For bigger exact integers, JavaScript has **BigInt**, written with an `n` at the end."
+    },
+    {
+     "t": "code",
+     "x": "console.log(Number.MAX_SAFE_INTEGER);\nconsole.log(2 ** 53 + 1);\nconsole.log(2 ** 53 === 2 ** 53 + 1);\nconsole.log(2n ** 64n);",
+     "lang": "js",
+     "out": "9007199254740991\n9007199254740992\ntrue\n18446744073709551616n"
+    },
+    {
+     "t": "guess",
+     "code": "console.log(2 ** 31 | 0);",
+     "out": "-2147483648",
+     "why": "JavaScript's bitwise operators first convert their operands to 32-bit signed integers. 2^31 does not fit, so it wraps to the smallest 32-bit value. Bitmask code in JavaScript is limited to 32 bits unless you use BigInt.",
+     "lang": "js"
+    },
+    {
+     "t": "h",
+     "x": "Python never overflows"
+    },
+    {
+     "t": "p",
+     "x": "A Python `int` grows to whatever size it needs, so `50000 * 50000` is simply `2500000000`, and `2 ** 63` is exact. Numbers and Math shows how far that goes. The catch is speed: huge numbers are slower to work with, and libraries such as NumPy use fixed-width integers that can overflow like C."
+    },
+    {
+     "t": "h",
+     "x": "DSA advice"
+    },
+    {
+     "t": "ul",
+     "x": [
+      "Before coding, estimate the biggest value. n up to 10^5 and values up to 10^9 means a sum up to 10^14, which needs 64 bits.",
+      "In C++ use `long long`, in Java use `long`, for sums, products and anything that counts pairs.",
+      "Make the multiplication itself 64-bit: `1LL * a * b` in C++, `(long) a * b` in Java.",
+      "In Python none of this is needed, which is one less class of bug."
+     ]
+    },
+    {
+     "t": "h",
+     "x": "Why answers are taken modulo 10^9 + 7"
+    },
+    {
+     "t": "p",
+     "x": "Some answers are astronomically large, like the number of paths through a grid or the number of subsets. Problems then ask for the answer **modulo 1,000,000,007**: the remainder after dividing by that number. It is chosen with care:"
+    },
+    {
+     "t": "ul",
+     "x": [
+      "It is less than 2^31 - 1, so every remainder fits in a 32-bit signed int.",
+      "Two remainders multiplied are below about 10^18, which fits in a signed 64-bit integer, so `a * b % MOD` is safe in `long long` and `long`.",
+      "It is prime, which makes division possible through modular inverses.",
+      "Every language gets the same answer, so the judge can compare outputs."
+     ]
+    },
+    {
+     "t": "code",
+     "x": "MOD = 10**9 + 7\nfact = 1\nfor i in range(1, 101):\n    fact = fact * i % MOD      # reduce after every step\nprint(fact)                    # 100! mod 1e9+7\nprint(pow(2, 100, MOD))        # 2^100 mod 1e9+7, fast",
+     "out": "437918130\n976371285"
+    },
+    {
+     "t": "qa",
+     "q": "Why reduce after every multiplication instead of once at the end?",
+     "a": "In C++ and Java, the full product would overflow long before the end, and the answer would be wrong. Reducing after each step keeps every number below MOD, so each product stays below 10^18. In Python the exact answer would be right, but carrying a number with hundreds of digits is slow, so you reduce every step there too. This works because `(a * b) % m == ((a % m) * (b % m)) % m`."
+    },
+    {
+     "t": "note",
+     "k": "ask",
+     "x": "\"How would you check that `a + b` will not overflow before computing it?\" For positive values, test `a > INT_MAX - b`, which cannot overflow itself. Java also has `Math.addExact` and `Math.multiplyExact`, which throw an exception instead of wrapping."
+    }
+   ]
+  },
+  {
+   "id": "pf-floats",
+   "title": "Floating point",
+   "blurb": "Numbers with a fractional part, stored as close approximations.",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "Most numbers with a fractional part cannot be stored exactly in a fixed number of bits, so computers store a close approximation called a **floating point** number. Almost every language follows the same standard, **IEEE 754**, so they all share the same surprises."
+    },
+    {
+     "t": "h",
+     "x": "IEEE 754 in plain words"
+    },
+    {
+     "t": "p",
+     "x": "A float is scientific notation in binary. Instead of 6.02 * 10^23 it stores a **sign**, a **fraction** with a fixed number of binary digits, and an **exponent** that says where the point goes. The fixed number of digits is the limit: anything that needs more gets rounded."
+    },
+    {
+     "t": "table",
+     "head": [
+      "",
+      "Bits",
+      "Sign, exponent, fraction",
+      "Precision"
+     ],
+     "rows": [
+      [
+       "single, `float`",
+       "32",
+       "1, 8, 23",
+       "about 7 decimal digits"
+      ],
+      [
+       "double",
+       "64",
+       "1, 11, 52",
+       "about 15 to 17 decimal digits"
+      ]
+     ]
+    },
+    {
+     "t": "table",
+     "head": [
+      "Language",
+      "Double",
+      "Single"
+     ],
+     "rows": [
+      [
+       "C, C++",
+       "`double`",
+       "`float`"
+      ],
+      [
+       "Java",
+       "`double`",
+       "`float`"
+      ],
+      [
+       "JavaScript",
+       "every `number`",
+       "none"
+      ],
+      [
+       "Python",
+       "`float`",
+       "none"
+      ]
+     ]
+    },
+    {
+     "t": "p",
+     "x": "Just as 1/3 is 0.3333... forever in decimal, 0.1 is 0.000110011001100... forever in binary. It has to be cut off somewhere, so the stored value is very slightly off."
+    },
+    {
+     "t": "h",
+     "x": "0.1 + 0.2 in every language"
+    },
+    {
+     "t": "code",
+     "x": "#include <stdio.h>\n\nint main(void) {\n    printf(\"%.17g\\n\", 0.1 + 0.2);\n    printf(\"%d\\n\", 0.1 + 0.2 == 0.3);\n    return 0;\n}",
+     "lang": "c",
+     "out": "0.30000000000000004\n0"
+    },
+    {
+     "t": "code",
+     "x": "public class Main {\n    public static void main(String[] args) {\n        System.out.println(0.1 + 0.2);\n        System.out.println(0.1 + 0.2 == 0.3);\n    }\n}",
+     "lang": "java",
+     "out": "0.30000000000000004\nfalse"
+    },
+    {
+     "t": "code",
+     "x": "console.log(0.1 + 0.2);\nconsole.log(0.1 + 0.2 === 0.3);",
+     "lang": "js",
+     "out": "0.30000000000000004\nfalse"
+    },
+    {
+     "t": "code",
+     "x": "print(0.1 + 0.2)\nprint(0.1 + 0.2 == 0.3)",
+     "out": "0.30000000000000004\nFalse",
+     "cap": "Same bits, same answer in all four. It is not a bug in any language; it is how doubles work."
+    },
+    {
+     "t": "guess",
+     "code": "total = 0.0\nfor _ in range(10):\n    total += 0.1\nprint(total)",
+     "out": "0.9999999999999999",
+     "why": "Each addition rounds a little, and the errors add up. Ten tenths come out just under 1. Looping many times over floats makes the drift bigger."
+    },
+    {
+     "t": "h",
+     "x": "Comparing with a tolerance"
+    },
+    {
+     "t": "p",
+     "x": "Never test floats with `==`. Ask whether they are close enough instead: is the difference smaller than a small tolerance, often called epsilon?"
+    },
+    {
+     "t": "code",
+     "x": "import math\n\na = 0.1 + 0.2\nprint(abs(a - 0.3) < 1e-9)       # the same test in any language\nprint(math.isclose(a, 0.3))      # Python's ready-made version",
+     "out": "True\nTrue",
+     "cap": "In C, C++ and Java write `fabs(a - b) < 1e-9` or `Math.abs(a - b) < 1e-9`. `math.isclose` uses a relative tolerance; Numbers and Math covers its options."
+    },
+    {
+     "t": "note",
+     "k": "tip",
+     "x": "In DSA, stay in integers when you can. Compare fractions a/b and c/d with `a * d < c * b`, use `math.isqrt(n)` for integer square roots, and if a binary search really must run on floats, run a fixed number of steps, say 100, instead of looping until two floats are equal."
+    },
+    {
+     "t": "h",
+     "x": "Why money uses integers"
+    },
+    {
+     "t": "p",
+     "x": "A bank cannot lose a cent to rounding. So money is stored as a whole number of the smallest unit, such as cents, or in a decimal type that works in base 10: `Decimal` in Python, `BigDecimal` in Java."
+    },
+    {
+     "t": "code",
+     "x": "price_cents = 1999 + 1999 + 2          # 19.99 + 19.99 + 0.02\nprint(price_cents // 100, price_cents % 100)\n\nfrom decimal import Decimal\nprint(Decimal(\"0.10\") + Decimal(\"0.20\") == Decimal(\"0.30\"))",
+     "out": "40 0\nTrue"
+    },
+    {
+     "t": "qa",
+     "q": "Why does 0.1 + 0.2 not equal 0.3?",
+     "a": "0.1, 0.2 and 0.3 all repeat forever in binary, so each is stored as the nearest double. The rounding errors of 0.1 and 0.2 add up to a value that is a tiny bit more than the double nearest to 0.3. The two are different doubles, so `==` says they are not equal. Compare with a tolerance, or use integers or `Decimal` when exact answers matter."
+    },
+    {
+     "t": "note",
+     "k": "gotcha",
+     "x": "Doubles hold integers exactly only up to 2^53. Past that, `float(2**53 + 1) == float(2**53)` is `True`. Converting a large Python `int` to `float`, for example with `/` instead of `//`, quietly loses digits."
+    }
+   ]
+  },
+  {
+   "id": "pf-characters",
+   "title": "Characters and text encoding",
+   "blurb": "Text is numbers too: which numbers, and how they are stored as bytes.",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "Memory only holds numbers, so each character is stored as a number. An **encoding** is the agreed table from characters to numbers, and from numbers to bytes. Knowing it explains why `'a' + 1` is 98 in Java, why an emoji has length 2 in JavaScript, and the common DSA trick of counting letters in an array of 26."
+    },
+    {
+     "t": "h",
+     "x": "ASCII"
+    },
+    {
+     "t": "p",
+     "x": "**ASCII** is the old table everyone still builds on: 128 characters numbered 0 to 127, covering English letters, digits, punctuation and a few control codes such as newline. It fits in 7 bits."
+    },
+    {
+     "t": "table",
+     "head": [
+      "Character",
+      "Code",
+      "Character",
+      "Code"
+     ],
+     "rows": [
+      [
+       "`'0'`",
+       "48",
+       "`'9'`",
+       "57"
+      ],
+      [
+       "`'A'`",
+       "65",
+       "`'Z'`",
+       "90"
+      ],
+      [
+       "`'a'`",
+       "97",
+       "`'z'`",
+       "122"
+      ],
+      [
+       "space",
+       "32",
+       "newline",
+       "10"
+      ]
+     ]
+    },
+    {
+     "t": "note",
+     "k": "tip",
+     "x": "The layout is handy. Digits are in order, so `ch - '0'` is the digit's value. Letters are in order, so `ch - 'a'` is 0 to 25. Lowercase is uppercase plus 32."
+    },
+    {
+     "t": "h",
+     "x": "Unicode code points"
+    },
+    {
+     "t": "p",
+     "x": "ASCII has no `é`, no `€`, no Chinese and no emoji. **Unicode** gives every character in every writing system its own number, called a **code point**, written `U+` and the number in hex. There is room for about 1.1 million, from `U+0000` to `U+10FFFF`. The first 128 match ASCII."
+    },
+    {
+     "t": "table",
+     "head": [
+      "Character",
+      "Code point"
+     ],
+     "rows": [
+      [
+       "A",
+       "U+0041"
+      ],
+      [
+       "é",
+       "U+00E9"
+      ],
+      [
+       "€",
+       "U+20AC"
+      ],
+      [
+       "😀",
+       "U+1F600"
+      ]
+     ]
+    },
+    {
+     "t": "h",
+     "x": "UTF-8"
+    },
+    {
+     "t": "p",
+     "x": "A code point is just a number. An encoding decides how it becomes bytes. **UTF-8**, used by almost the whole web, uses **1 to 4 bytes** per character: ASCII stays one byte, so plain English text is unchanged, and other characters take more."
+    },
+    {
+     "t": "code",
+     "x": "for ch in \"Aé€😀\":\n    print(ch, hex(ord(ch)), len(ch.encode(\"utf-8\")), \"bytes\")",
+     "out": "A 0x41 1 bytes\né 0xe9 2 bytes\n€ 0x20ac 3 bytes\n😀 0x1f600 4 bytes"
+    },
+    {
+     "t": "code",
+     "x": "#include <stdio.h>\n#include <string.h>\n\nint main(void) {\n    printf(\"%zu %zu\\n\", strlen(\"e\"), strlen(\"é\"));\n    return 0;\n}",
+     "lang": "c",
+     "out": "1 2",
+     "cap": "A C string is just bytes. With a UTF-8 source file, `é` is two bytes, so `strlen` counts 2."
+    },
+    {
+     "t": "h",
+     "x": "UTF-16: Java char and JavaScript length"
+    },
+    {
+     "t": "p",
+     "x": "**UTF-16** stores text in 2-byte units. Code points up to `U+FFFF` take one unit; anything above, such as most emoji, takes two units called a **surrogate pair**. Java and JavaScript strings are sequences of UTF-16 units, so a Java `char` is one unit, not always one character, and `length` counts units."
+    },
+    {
+     "t": "code",
+     "x": "const s = \"😀\";\nconsole.log(s.length);\nconsole.log([...s].length);\nconsole.log(s.codePointAt(0).toString(16));",
+     "lang": "js",
+     "out": "2\n1\n1f600",
+     "cap": "Spreading a string with `...` walks code points, so it sees one character."
+    },
+    {
+     "t": "code",
+     "x": "public class Main {\n    public static void main(String[] args) {\n        String s = \"\\uD83D\\uDE00\";   // the emoji as two UTF-16 units\n        System.out.println(s.length());\n        System.out.println(s.codePointCount(0, s.length()));\n    }\n}",
+     "lang": "java",
+     "out": "2\n1"
+    },
+    {
+     "t": "p",
+     "x": "Python's `str` counts code points, so `len(\"😀\")` is 1. String details in Python are covered in Strings and Formatting."
+    },
+    {
+     "t": "h",
+     "x": "ord and chr"
+    },
+    {
+     "t": "p",
+     "x": "In Python, `ord` gives a character's code point and `chr` turns a code point back into a character. Together they give the counting trick used in many string problems."
+    },
+    {
+     "t": "code",
+     "x": "print(ord(\"a\"), chr(98))\nprint(chr(ord(\"a\") + 1))\nprint(ord(\"7\") - ord(\"0\"))\n\ncount = [0] * 26\nfor ch in \"banana\":\n    count[ord(ch) - ord(\"a\")] += 1\nprint(count[:3])      # counts for a, b, c",
+     "out": "97 b\nb\n7\n[3, 1, 0]"
+    },
+    {
+     "t": "h",
+     "x": "Adding to a char in C and Java"
+    },
+    {
+     "t": "p",
+     "x": "In C, C++ and Java a `char` is a small integer, so arithmetic on it works on the code. The result is an `int` unless you turn it back into a `char`."
+    },
+    {
+     "t": "code",
+     "x": "#include <stdio.h>\n\nint main(void) {\n    char c = 'a';\n    printf(\"%d\\n\", c + 1);\n    printf(\"%c\\n\", c + 1);\n    return 0;\n}",
+     "lang": "c",
+     "out": "98\nb",
+     "cap": "The same value printed two ways: `%d` as a number, `%c` as a character."
+    },
+    {
+     "t": "guess",
+     "code": "public class Main {\n    public static void main(String[] args) {\n        System.out.println('a' + 'b');\n        System.out.println(\"\" + 'a' + 'b');\n        char c = 'a';\n        c++;\n        System.out.println(c);\n    }\n}",
+     "out": "195\nab\nb",
+     "why": "Two `char` values added are two numbers, 97 + 98 = 195. Starting with a string makes `+` join text instead. `c++` keeps the type `char`, so it prints the next letter.",
+     "lang": "java"
+    },
+    {
+     "t": "qa",
+     "q": "Is the length of a string the number of characters?",
+     "a": "It depends on the language. Python's `len` counts code points. Java's `length()` and JavaScript's `length` count UTF-16 units, so an emoji counts as 2. C's `strlen` counts bytes, so `é` in UTF-8 counts as 2. Even code points are not always what a reader sees as one character: some emoji and accented letters are built from several code points joined together."
+    }
+   ]
+  }
+ ]
+}

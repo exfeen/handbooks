@@ -1,0 +1,251 @@
+{
+ "id": "py-errors",
+ "title": "Errors and Exceptions",
+ "kicker": "Reading a traceback, then try, except, else, finally and raise",
+ "sections": [
+  {
+   "id": "tracebacks",
+   "title": "Reading a traceback",
+   "blurb": "What each line of an error report means, the order to read it in, and the errors you will meet most.",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "When an error is not handled, Python stops the program and prints a **traceback**: a report of which functions were running and on which lines when things went wrong, followed by the type of error and a message. It looks alarming, but it tells you almost exactly where to look. Here is a small program that fails on its second call."
+    },
+    {
+     "t": "code",
+     "x": "def average(nums):\n    return sum(nums) / len(nums)\n\ndef report(scores):\n    avg = average(scores)\n    return f\"average {avg:.1f}\"\n\nprint(report([80, 90]))\nprint(report([]))",
+     "cap": "Saved as report.py and run with python3 report.py."
+    },
+    {
+     "t": "code",
+     "x": "average 85.0\nTraceback (most recent call last):\n  File \"report.py\", line 9, in <module>\n    print(report([]))\n          ~~~~~~^^^^\n  File \"report.py\", line 5, in report\n    avg = average(scores)\n  File \"report.py\", line 2, in average\n    return sum(nums) / len(nums)\n           ~~~~~~~~~~^~~~~~~~~~~\nZeroDivisionError: division by zero",
+     "cap": "The output from Python 3.14. Older versions show fewer markers, and some messages are worded differently.",
+     "lang": "text"
+    },
+    {
+     "t": "h",
+     "x": "The parts"
+    },
+    {
+     "t": "table",
+     "head": [
+      "Line",
+      "What it tells you"
+     ],
+     "rows": [
+      [
+       "`Traceback (most recent call last):`",
+       "A list of the calls in progress follows, oldest first, so the call where the error happened is last."
+      ],
+      [
+       "`File \"report.py\", line 5, in report`",
+       "One **frame**: the file, the line number and the function. `<module>` means the top level of the file, outside any function."
+      ],
+      [
+       "the indented line under it",
+       "The source code of that line."
+      ],
+      [
+       "`~~~~^^^^` markers",
+       "Point at the exact part of the line that failed. Added in Python 3.11."
+      ],
+      [
+       "`ZeroDivisionError: division by zero`",
+       "The type of error, a colon, and a message with the details."
+      ]
+     ]
+    },
+    {
+     "t": "h",
+     "x": "Read it from the bottom up"
+    },
+    {
+     "t": "ul",
+     "x": [
+      "Read the last line first. The error type tells you what kind of problem it is; the message tells you which value or name.",
+      "Look at the last `File` line. That is where the error happened: line 2, the division.",
+      "Walk upwards until you reach code you wrote and understand the values. Here `report([])` on line 9 passed an empty list. Frames inside libraries are rarely where the mistake is.",
+      "Fix the cause, not the place it showed up. The division is correct; the question is what an empty list should give."
+     ],
+     "ord": true
+    },
+    {
+     "t": "note",
+     "k": "tip",
+     "x": "A traceback that contains \"During handling of the above exception, another exception occurred\" or \"The above exception was the direct cause of the following exception\" shows two errors chained together. Read the first one too: it is usually the real cause. \"Exception handling\" explains `raise ... from`."
+    },
+    {
+     "t": "h",
+     "x": "SyntaxError comes before anything runs"
+    },
+    {
+     "t": "p",
+     "x": "Python reads the whole file before running any of it. If the code cannot be understood, nothing runs at all, not even the first `print`. The report has no list of calls, just the file, the line and a marker. When the line looks fine, check the line above it: an unclosed bracket or quote is often reported on the next line."
+    },
+    {
+     "t": "code",
+     "x": "  File \"app.py\", line 2\n    print(\"total:\" total)\n          ^^^^^^^^^^^^^^\nSyntaxError: invalid syntax. Perhaps you forgot a comma?",
+     "cap": "Newer versions often add a hint such as \"Perhaps you forgot a comma?\" or \"Did you mean: 'total'?\". Read it: it is usually right.",
+     "lang": "text"
+    },
+    {
+     "t": "h",
+     "x": "The errors you will meet most"
+    },
+    {
+     "t": "table",
+     "head": [
+      "Error",
+      "Typical cause",
+      "Fix"
+     ],
+     "rows": [
+      [
+       "`SyntaxError`",
+       "missing `:`, bracket or quote; `=` where `==` was meant",
+       "look at the marker and the line before it"
+      ],
+      [
+       "`IndentationError`",
+       "a block not indented after `:`, uneven indents, tabs mixed with spaces",
+       "indent every block with four spaces"
+      ],
+      [
+       "`NameError`",
+       "a typo in a name, a variable used before it is assigned, a missing import",
+       "check the spelling, assign first, add the import"
+      ],
+      [
+       "`TypeError`",
+       "an operation on the wrong type, such as `\"age \" + 5`; wrong number of arguments; calling `None`",
+       "convert with `str()` or `int()`, check the call and what was returned"
+      ],
+      [
+       "`ValueError`",
+       "the right type but a bad value: `int(\"abc\")`, `xs.remove(x)` with `x` missing, unpacking the wrong count",
+       "check the input first, or catch the error"
+      ],
+      [
+       "`IndexError`",
+       "an index past the end: `xs[len(xs)]`, `xs[0]` on an empty list, a loop one step too long",
+       "check the bounds and the `range`"
+      ],
+      [
+       "`KeyError`",
+       "reading a dict key that is not there",
+       "`d.get(k)`, `k in d`, or `defaultdict`"
+      ],
+      [
+       "`AttributeError`",
+       "a method the object does not have: `None.append`, `\"abc\".push`",
+       "check `type(x)`; often a function returned `None`"
+      ],
+      [
+       "`ZeroDivisionError`",
+       "`/`, `//` or `%` by zero, such as the average of an empty list",
+       "test the divisor first"
+      ],
+      [
+       "`RecursionError`",
+       "recursion with no base case, or too deep: the default limit is 1000 calls",
+       "fix the base case, or rewrite as a loop"
+      ],
+      [
+       "`ModuleNotFoundError`",
+       "the package is not installed, a typo in the name, or the wrong environment",
+       "`pip install` it into the environment you run"
+      ]
+     ]
+    },
+    {
+     "t": "guess",
+     "code": "data = {\"a\": [1, 2]}\nfor key in [\"a\", \"b\"]:\n    try:\n        print(data[key][2])\n    except (IndexError, KeyError) as e:\n        print(type(e).__name__)",
+     "out": "IndexError\nKeyError",
+     "why": "For `\"a\"` the key exists but the list has only indexes 0 and 1, so `[2]` raises `IndexError`. For `\"b\"` the key itself is missing, so `data[\"b\"]` fails first with `KeyError`. Both are kinds of `LookupError`."
+    },
+    {
+     "t": "guess",
+     "code": "count = 0\n\ndef bump():\n    count += 1\n\ntry:\n    bump()\nexcept NameError as e:\n    print(type(e).__name__)",
+     "out": "UnboundLocalError",
+     "why": "Because `bump` assigns to `count`, Python treats `count` as local to the whole function, and `count += 1` reads that local before it has a value. `UnboundLocalError` is a kind of `NameError`, so the `except` catches it. The fix is `global count`, or better, pass the value in and return it. See \"Scope: the LEGB rule\"."
+    },
+    {
+     "t": "note",
+     "k": "ask",
+     "x": "**How do you debug an error you have never seen?** Read the last line and the last frame in your own code. Reproduce it with the smallest input you can. Print the values on the failing line, or call `breakpoint()` just before it to stop there and inspect them in the debugger. Only then search for the error type and message."
+    }
+   ]
+  },
+  {
+   "id": "exceptions",
+   "title": "Exception handling",
+   "blocks": [
+    {
+     "t": "code",
+     "x": "try:\n    value = int(input(\"n: \"))\n    result = 10 / value\nexcept ValueError as e:              # bind the exception object\n    print(\"not a number:\", e)\nexcept ZeroDivisionError:\n    print(\"cannot divide by zero\")\nexcept (TypeError, KeyError):        # several types at once\n    print(\"something else\")\nexcept Exception as e:               # broad catch — last, and rarely\n    print(type(e).__name__, e)\n    raise                            # re-raise, preserving the traceback\nelse:\n    print(\"no exception:\", result)   # runs only if try succeeded\nfinally:\n    print(\"always runs\")             # cleanup, even on return or exception"
+    },
+    {
+     "t": "table",
+     "head": [
+      "Clause",
+      "Runs when"
+     ],
+     "rows": [
+      [
+       "`try`",
+       "always: the guarded code"
+      ],
+      [
+       "`except`",
+       "a matching exception was raised"
+      ],
+      [
+       "`else`",
+       "the `try` block completed with **no** exception"
+      ],
+      [
+       "`finally`",
+       "unconditionally, even on `return`, `break` or an unhandled raise"
+      ]
+     ]
+    },
+    {
+     "t": "note",
+     "k": "tip",
+     "x": "Put only the risky line in `try` and everything that depends on success in `else`. That way you never accidentally catch an exception from unrelated code and mask a real bug."
+    },
+    {
+     "t": "h",
+     "x": "The hierarchy"
+    },
+    {
+     "t": "code",
+     "x": "BaseException\n ├── SystemExit            # sys.exit() — do NOT swallow\n ├── KeyboardInterrupt     # Ctrl-C   — do NOT swallow\n ├── GeneratorExit\n └── Exception             # <- catch THIS, never BaseException\n      ├── ArithmeticError -> ZeroDivisionError, OverflowError\n      ├── LookupError     -> IndexError, KeyError\n      ├── OSError         -> FileNotFoundError, PermissionError, TimeoutError\n      ├── ValueError      -> UnicodeDecodeError\n      ├── TypeError\n      ├── AttributeError\n      ├── NameError       -> UnboundLocalError\n      ├── RuntimeError    -> RecursionError\n      ├── ImportError     -> ModuleNotFoundError\n      ├── StopIteration / StopAsyncIteration\n      └── AssertionError"
+    },
+    {
+     "t": "note",
+     "k": "gotcha",
+     "x": "`except:` (bare) catches `BaseException`, which swallows Ctrl-C and `SystemExit` and makes a program unkillable. Always write at least `except Exception:`."
+    },
+    {
+     "t": "h",
+     "x": "Raising and chaining"
+    },
+    {
+     "t": "code",
+     "x": "raise ValueError(\"bad input\")\nraise ValueError(\"bad\") from original_error     # explicit cause\nraise                                            # re-raise the current one\n\nclass InsufficientFunds(Exception):\n    def __init__(self, needed, available):\n        self.needed, self.available = needed, available\n        super().__init__(f\"need {needed}, have {available}\")\n\ntry:\n    raise InsufficientFunds(100, 20)\nexcept InsufficientFunds as e:\n    print(e.needed, e)\n\n# chaining preserves context\ntry:\n    int(\"x\")\nexcept ValueError as e:\n    raise RuntimeError(\"config parse failed\") from e   # 'direct cause' in traceback\n    # 'from None' suppresses the chain when the inner error is noise"
+    },
+    {
+     "t": "code",
+     "x": "# assert is for INVARIANTS, not validation\nassert x > 0, \"x must be positive\"\n# python -O strips every assert. Never use it to check user input or enforce security.\n\n# exception groups (3.11+)\ntry:\n    raise ExceptionGroup(\"many\", [ValueError(\"a\"), TypeError(\"b\")])\nexcept* ValueError as eg:\n    print(\"value errors:\", eg.exceptions)\nexcept* TypeError as eg:\n    print(\"type errors:\", eg.exceptions)"
+    },
+    {
+     "t": "note",
+     "k": "ask",
+     "x": "**EAFP vs LBYL.** *Easier to Ask Forgiveness than Permission* (`try: d[k] except KeyError:`) is the Pythonic default. *Look Before You Leap* (`if k in d:`) costs a second lookup and is race-prone with files and threads. Use LBYL when exceptions are the common case, EAFP when they are rare."
+    }
+   ]
+  }
+ ]
+}

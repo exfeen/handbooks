@@ -1,0 +1,756 @@
+{
+ "id": "pf-arrays-strings",
+ "title": "Arrays and Strings in Memory",
+ "kicker": "How arrays and strings sit in memory, what each operation costs, and the collections every language gives you",
+ "sections": [
+  {
+   "id": "pf-contiguous",
+   "title": "Arrays are contiguous memory",
+   "blurb": "One block of equal slots, so any slot is one sum away.",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "An **array** is a row of slots of the same size, stored one after another in memory with no gaps. **Contiguous** means exactly that: touching, in one unbroken block. Almost every DSA problem hands you an array, and almost every fast trick on arrays comes from this one fact."
+    },
+    {
+     "t": "h",
+     "x": "Finding a slot by arithmetic"
+    },
+    {
+     "t": "p",
+     "x": "Memory is a long numbered row of bytes, and each byte's number is its **address**. If an array starts at address `base` and each element takes `size` bytes, then element `i` lives at `base + i × size`. Take an array of five `int`s (4 bytes each) starting at address 1000. Element 0 is at 1000, element 1 at 1004, and element 3 at 1000 + 3 × 4 = 1012."
+    },
+    {
+     "t": "code",
+     "x": "address:  1000  1004  1008  1012  1016\n         +-----+-----+-----+-----+-----+\nvalue:   | 10  | 20  | 30  | 40  | 50  |\n         +-----+-----+-----+-----+-----+\nindex:     0     1     2     3     4",
+     "lang": "text",
+     "cap": "Five 4-byte ints in one block. The index is the distance from the start, counted in elements."
+    },
+    {
+     "t": "p",
+     "x": "The computer does one multiplication and one addition, whatever the index is. Reading `a[3]` and reading `a[999999]` cost the same, which is why indexing is **O(1)**, constant time. It is also why indexes start at 0: the index is the offset from the first element, and the first element is zero steps away."
+    },
+    {
+     "t": "code",
+     "x": "#include <stdio.h>\n\nint main(void) {\n    int a[5] = {10, 20, 30, 40, 50};\n    printf(\"sizeof(int) = %zu\\n\", sizeof(int));\n    for (int i = 0; i < 5; i++) {\n        long gap = (char *)&a[i] - (char *)&a[0];\n        printf(\"a[%d] = %d, %ld bytes after a[0]\\n\", i, a[i], gap);\n    }\n    return 0;\n}",
+     "lang": "c",
+     "out": "sizeof(int) = 4\na[0] = 10, 0 bytes after a[0]\na[1] = 20, 4 bytes after a[0]\na[2] = 30, 8 bytes after a[0]\na[3] = 40, 12 bytes after a[0]\na[4] = 50, 16 bytes after a[0]",
+     "cap": "C lets you see the layout: each element sits exactly 4 bytes after the one before."
+    },
+    {
+     "t": "p",
+     "x": "A Python `list` is also one contiguous block, but the block holds **references** (addresses, 8 bytes each on a 64-bit machine) to objects stored elsewhere, not the numbers themselves. Indexing is still O(1): find the slot by arithmetic, then follow the reference. Java's `ArrayList<Integer>` works the same way, while Java's `int[]` and C's `int[]` hold the numbers directly."
+    },
+    {
+     "t": "h",
+     "x": "Why arrays are cache friendly"
+    },
+    {
+     "t": "p",
+     "x": "The processor keeps a small, very fast memory called the **cache**. It never fetches one byte from main memory: it fetches a whole **cache line**, usually 64 bytes. Reading `a[0]` of an `int` array brings `a[1]` to `a[15]` into the cache for free, so a loop that walks the array in order finds the next element already waiting. A linked list, whose nodes are scattered around memory, can miss the cache on every step."
+    },
+    {
+     "t": "note",
+     "k": "perf",
+     "x": "Walking an array and walking a linked list are both O(n), but the array is usually several times faster in practice. Big-O counts steps; it does not see the cache. When two answers have the same Big-O, prefer the one that reads memory in order."
+    },
+    {
+     "t": "h",
+     "x": "Going past the end"
+    },
+    {
+     "t": "p",
+     "x": "An array of length n has valid indexes 0 to n - 1. Asking for index n, or -1, is **out of bounds**. What happens next depends on the language, and it is one of the biggest differences between them."
+    },
+    {
+     "t": "table",
+     "head": [
+      "Language",
+      "Reading `a[3]` from a 3-element array"
+     ],
+     "rows": [
+      [
+       "C",
+       "**Undefined behaviour**: the program reads whatever bytes are there, or crashes, or appears to work. Anything may happen."
+      ],
+      [
+       "C++",
+       "`a[3]` on an array or `vector` is undefined behaviour too. `v.at(3)` checks and throws `std::out_of_range`."
+      ],
+      [
+       "Java",
+       "Throws `ArrayIndexOutOfBoundsException` every time."
+      ],
+      [
+       "JavaScript",
+       "Returns `undefined`. No error, so the bug shows up later."
+      ],
+      [
+       "Python",
+       "Raises `IndexError`. Negative indexes count from the end, so `a[-1]` is the last element."
+      ]
+     ]
+    },
+    {
+     "t": "code",
+     "x": "#include <stdio.h>\n\nint main(void) {\n    int a[3] = {10, 20, 30};\n    printf(\"%d\\n\", a[3]);   /* undefined behaviour: never do this */\n    a[5] = 99;              /* may overwrite other variables */\n    return 0;\n}",
+     "lang": "c",
+     "cap": "Do not run this. C does no bounds checks, so the output is not defined. Real security holes (buffer overflows) start exactly like this."
+    },
+    {
+     "t": "code",
+     "x": "public class Main {\n    public static void main(String[] args) {\n        int[] a = {10, 20, 30};\n        try {\n            System.out.println(a[3]);\n        } catch (ArrayIndexOutOfBoundsException e) {\n            System.out.println(\"caught: \" + e.getMessage());\n        }\n    }\n}",
+     "lang": "java",
+     "out": "caught: Index 3 out of bounds for length 3"
+    },
+    {
+     "t": "code",
+     "x": "const a = [10, 20, 30];\nconsole.log(a[3]);      // past the end\nconsole.log(a[-1]);     // no negative indexing with []\nconsole.log(a.at(-1));  // .at() does count from the end",
+     "lang": "js",
+     "out": "undefined\nundefined\n30"
+    },
+    {
+     "t": "code",
+     "x": "a = [10, 20, 30]\nprint(a[-1])            # 30, the last element\ntry:\n    print(a[3])\nexcept IndexError as e:\n    print(\"IndexError:\", e)",
+     "out": "30\nIndexError: list index out of range"
+    },
+    {
+     "t": "qa",
+     "q": "Why is reading `a[i]` O(1) for an array but O(n) for a linked list?",
+     "a": "An array is one contiguous block of equal-size slots, so the address of element i is `base + i × size`: one multiply and one add, whatever i is. A linked list keeps each node at its own address and only stores a pointer to the next node, so reaching node i means following i pointers from the head."
+    }
+   ]
+  },
+  {
+   "id": "pf-static-dynamic-arrays",
+   "title": "Static and dynamic arrays",
+   "blurb": "Fixed size, or a hidden spare block that doubles when it fills up.",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "A **static array** has a size fixed when it is created and never changes. A **dynamic array** grows when you add to it. Both are contiguous blocks; the dynamic one just manages the block for you. In DSA you use dynamic arrays almost all the time, so it pays to know what they do underneath."
+    },
+    {
+     "t": "h",
+     "x": "Fixed-size arrays"
+    },
+    {
+     "t": "p",
+     "x": "In C, `int a[100];` reserves exactly 100 ints. A local C array is not cleared, so it starts with leftover garbage until you set it. In Java, `new int[n]` fixes the length at n when it runs (n can come from input) and fills every slot with 0. Neither can grow: to hold more you make a bigger array and copy."
+    },
+    {
+     "t": "code",
+     "x": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        int[] fixed = new int[3];   // length 3 forever, all zeros\n        fixed[0] = 7;\n        System.out.println(Arrays.toString(fixed));\n\n        List<Integer> list = new ArrayList<>();\n        for (int i = 1; i <= 4; i++) list.add(i * 10);\n        list.add(0, 5);             // insert at the front: O(n)\n        System.out.println(list + \" size \" + list.size());\n    }\n}",
+     "lang": "java",
+     "out": "[7, 0, 0]\n[5, 10, 20, 30, 40] size 5"
+    },
+    {
+     "t": "h",
+     "x": "Growable arrays"
+    },
+    {
+     "t": "table",
+     "head": [
+      "Language",
+      "Dynamic array",
+      "Add to the end",
+      "Length"
+     ],
+     "rows": [
+      [
+       "C",
+       "none: `malloc` and `realloc` it yourself",
+       "write it",
+       "keep a counter"
+      ],
+      [
+       "C++",
+       "`std::vector<int>`",
+       "`v.push_back(x)`",
+       "`v.size()`"
+      ],
+      [
+       "Java",
+       "`ArrayList<Integer>`",
+       "`list.add(x)`",
+       "`list.size()`"
+      ],
+      [
+       "JavaScript",
+       "`Array`",
+       "`a.push(x)`",
+       "`a.length`"
+      ],
+      [
+       "Python",
+       "`list`",
+       "`a.append(x)`",
+       "`len(a)`"
+      ]
+     ]
+    },
+    {
+     "t": "p",
+     "x": "Inside, a dynamic array keeps a block bigger than it needs. **Size** is how many slots are used; **capacity** is how many the block has. Appending while there is room just writes the next slot. When the block is full, it allocates a new block (twice as big, say), copies every element across, and frees the old one."
+    },
+    {
+     "t": "code",
+     "x": "cap, size, copies = 1, 0, 0\nfor x in range(17):\n    if size == cap:          # full: double and copy\n        copies += size\n        cap *= 2\n        print(f\"full at {size}: grow to {cap}\")\n    size += 1\nprint(\"appends:\", size, \"copies:\", copies)",
+     "out": "full at 1: grow to 2\nfull at 2: grow to 4\nfull at 4: grow to 8\nfull at 8: grow to 16\nfull at 16: grow to 32\nappends: 17 copies: 31",
+     "cap": "A model of doubling, counting how many elements get copied."
+    },
+    {
+     "t": "p",
+     "x": "The worked numbers: 17 appends caused 1 + 2 + 4 + 8 + 16 = 31 copies. Each sum of doublings is less than twice the last term, so n appends cause fewer than 2n copies. Add the n writes themselves and the total work is under 3n, which is O(1) per append **on average**. That is called **amortised O(1)**: one append that triggers a grow costs O(n), but it is rare enough that the average stays constant."
+    },
+    {
+     "t": "note",
+     "k": "why",
+     "x": "Growing by a fixed amount, say 10 slots at a time, does not work. The copies would be 10 + 20 + 30 + ... up to n, which is about n² / 20: O(n) per append. Only growth by a **factor** keeps appends cheap. Real libraries use different factors: Java's `ArrayList` grows by about 1.5 times, CPython's `list` by about 1.125 times plus a little, and C++ `vector` depends on the library (2 times in GCC's and Clang's, 1.5 times in Microsoft's)."
+    },
+    {
+     "t": "code",
+     "x": "#include <stdio.h>\n#include <stdlib.h>\n\nint main(void) {\n    int cap = 1, size = 0;\n    int *a = malloc(cap * sizeof(int));\n    for (int x = 1; x <= 6; x++) {\n        if (size == cap) {\n            cap *= 2;\n            a = realloc(a, cap * sizeof(int));\n        }\n        a[size++] = x * x;\n    }\n    for (int i = 0; i < size; i++)\n        printf(i ? \" %d\" : \"%d\", a[i]);\n    printf(\"\\nsize %d, capacity %d\\n\", size, cap);\n    free(a);\n    return 0;\n}",
+     "lang": "c",
+     "out": "1 4 9 16 25 36\nsize 6, capacity 8",
+     "cap": "A dynamic array by hand in C. realloc gets a bigger block and copies the old contents into it."
+    },
+    {
+     "t": "note",
+     "k": "tip",
+     "x": "If you know the final size, say so up front and skip every grow: `v.reserve(n)` in C++, `new ArrayList<>(n)` in Java, `[0] * n` in Python, `new Array(n).fill(0)` in JavaScript."
+    },
+    {
+     "t": "h",
+     "x": "Inserting at the front is O(n)"
+    },
+    {
+     "t": "p",
+     "x": "Putting a value at index 0 means every existing element moves one slot to the right first, so it costs O(n). Removing from the front moves everything one slot left, also O(n). Doing it n times costs O(n²). The methods: C++ `v.insert(v.begin(), x)` and `v.erase(v.begin())`, Java `list.add(0, x)` and `list.remove(0)`, JavaScript `a.unshift(x)` and `a.shift()`, Python `a.insert(0, x)` and `a.pop(0)`. If you need both ends, use a deque (see The standard collections in each language)."
+    },
+    {
+     "t": "note",
+     "k": "ask",
+     "x": "\"What is the time complexity of `append`?\" The full answer is: O(1) amortised, O(n) in the worst case for the single append that triggers a resize. Saying only \"O(1)\" misses what the interviewer is checking."
+    },
+    {
+     "t": "qa",
+     "q": "Why is appending to a dynamic array cheap but inserting at the front expensive, if both may move elements?",
+     "a": "Appending moves elements only when the block is full, and because capacity doubles, that happens rarely: the copies add up to less than 2n over n appends, so O(1) on average. Inserting at the front moves all n elements every single time, so each one is O(n)."
+    }
+   ]
+  },
+  {
+   "id": "pf-2d-arrays",
+   "title": "Two-dimensional arrays",
+   "blurb": "A grid of rows and columns, and how each language stores it.",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "A **two-dimensional array** is a grid: `g[i][j]` is row i, column j. Grids are everywhere in DSA: matrices, game boards, maps for BFS, and the tables of dynamic programming. Memory is still one long row of bytes, so a language has to decide how to lay the grid out in it."
+    },
+    {
+     "t": "h",
+     "x": "Row-major layout"
+    },
+    {
+     "t": "p",
+     "x": "C stores a 2D array **row-major**: all of row 0, then all of row 1, and so on, in one contiguous block. With m columns, `g[i][j]` is `i × m + j` elements from the start, so its address is `base + (i × m + j) × size`. Worked example: a 3 by 4 grid of ints at address 2000. `g[2][1]` is 2 × 4 + 1 = 9 elements in, at 2000 + 9 × 4 = 2036."
+    },
+    {
+     "t": "code",
+     "x": "         col 0  col 1  col 2  col 3\nrow 0      0      1      2      3\nrow 1      4      5      6      7\nrow 2      8      9     10     11     <- g[2][1] is element 9\n\nin memory: [0 1 2 3][4 5 6 7][8 9 10 11]",
+     "lang": "text",
+     "cap": "Each cell's number is its position in the single block."
+    },
+    {
+     "t": "code",
+     "x": "#include <stdio.h>\n\nint main(void) {\n    int g[3][4];\n    for (int i = 0; i < 3; i++) {\n        for (int j = 0; j < 4; j++) {\n            long k = (&g[i][j] - &g[0][0]);\n            printf(j < 3 ? \"%2ld \" : \"%2ld\\n\", k);\n        }\n    }\n    printf(\"g[2][1] is %ld bytes in\\n\",\n           (long)((char *)&g[2][1] - (char *)&g[0][0]));\n    return 0;\n}",
+     "lang": "c",
+     "out": " 0  1  2  3\n 4  5  6  7\n 8  9 10 11\ng[2][1] is 36 bytes in"
+    },
+    {
+     "t": "note",
+     "k": "perf",
+     "x": "Loop over rows on the outside and columns on the inside. That reads memory in order and uses the cache well. Swapping the loops jumps m elements on every step and can be several times slower on big grids, with the same Big-O."
+    },
+    {
+     "t": "note",
+     "k": "ask",
+     "x": "Flattening is a favourite: cell `(i, j)` of a grid with m columns becomes index `k = i * m + j`, and back again with `i = k // m`, `j = k % m`. It turns a grid into a 1D array, which is handy for union-find and for using one number as a key."
+    },
+    {
+     "t": "h",
+     "x": "Declaring a grid in each language"
+    },
+    {
+     "t": "code",
+     "x": "#include <iostream>\n#include <vector>\nusing namespace std;\n\nint main() {\n    int n = 2, m = 3;\n    vector<vector<int>> g(n, vector<int>(m, 0));\n    g[1][2] = 7;\n    for (auto &row : g) {\n        for (int j = 0; j < m; j++)\n            cout << row[j] << (j + 1 < m ? ' ' : '\\n');\n    }\n}",
+     "lang": "cpp",
+     "out": "0 0 0\n0 0 7"
+    },
+    {
+     "t": "code",
+     "x": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        int[][] g = new int[2][3];   // all zeros\n        g[1][2] = 7;\n        System.out.println(Arrays.deepToString(g));\n    }\n}",
+     "lang": "java",
+     "out": "[[0, 0, 0], [0, 0, 7]]"
+    },
+    {
+     "t": "code",
+     "x": "const n = 2, m = 3;\nconst g = Array.from({ length: n }, () => new Array(m).fill(0));\ng[1][2] = 7;\nconsole.log(JSON.stringify(g));",
+     "lang": "js",
+     "out": "[[0,0,0],[0,0,7]]"
+    },
+    {
+     "t": "code",
+     "x": "n, m = 2, 3\ng = [[0] * m for _ in range(n)]   # a new row each time round\ng[1][2] = 7\nprint(g)",
+     "out": "[[0, 0, 0], [0, 0, 7]]"
+    },
+    {
+     "t": "p",
+     "x": "Only C's built-in `int g[n][m]` is one block. A C++ `vector` of `vector`s, a Java `int[][]`, and JavaScript and Python lists of lists are an outer array of references, each pointing to a separate row array. Indexing is still O(1), just two lookups instead of one."
+    },
+    {
+     "t": "h",
+     "x": "The shared row trap"
+    },
+    {
+     "t": "guess",
+     "code": "grid = [[0] * 3] * 2\ngrid[0][0] = 5\nprint(grid)",
+     "out": "[[5, 0, 0], [5, 0, 0]]",
+     "why": "`[[0] * 3] * 2` builds one row and puts two references to that same row in the outer list. Changing it through `grid[0]` changes what `grid[1]` sees too. Build each row separately: `[[0] * 3 for _ in range(2)]`. The inner `[0] * 3` is fine because ints cannot be changed in place."
+    },
+    {
+     "t": "guess",
+     "code": "const g = new Array(2).fill(new Array(3).fill(0));\ng[0][0] = 5;\nconsole.log(JSON.stringify(g));",
+     "out": "[[5,0,0],[5,0,0]]",
+     "why": "The same trap in JavaScript: `fill` evaluates its argument once and puts that one row in every slot. Use `Array.from({ length: n }, () => new Array(m).fill(0))`, which calls the function once per row.",
+     "lang": "js"
+    },
+    {
+     "t": "h",
+     "x": "Jagged arrays in Java"
+    },
+    {
+     "t": "p",
+     "x": "Because a Java 2D array is an array of row references, the rows do not need the same length. Such a grid is called **jagged**. Leave the second size out, `new int[4][]`, and create each row yourself."
+    },
+    {
+     "t": "code",
+     "x": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        int[][] tri = new int[4][];          // 4 rows, no rows yet\n        for (int i = 0; i < 4; i++) {\n            tri[i] = new int[i + 1];         // row i has i + 1 cells\n            tri[i][0] = tri[i][i] = 1;\n            for (int j = 1; j < i; j++)\n                tri[i][j] = tri[i - 1][j - 1] + tri[i - 1][j];\n        }\n        for (int[] row : tri) System.out.println(Arrays.toString(row));\n    }\n}",
+     "lang": "java",
+     "out": "[1]\n[1, 1]\n[1, 2, 1]\n[1, 3, 3, 1]",
+     "cap": "Pascal's triangle as a jagged array: each row is one longer than the last."
+    }
+   ]
+  },
+  {
+   "id": "pf-strings-memory",
+   "title": "Strings in each language",
+   "blurb": "An array of characters, plus two questions: where the length lives, and whether you may change it.",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "A **string** is an array of characters. Languages differ on two things: how the string knows its own length, and whether you may change it after it is made. Both decide how fast your string code runs."
+    },
+    {
+     "t": "h",
+     "x": "C strings end with a zero byte"
+    },
+    {
+     "t": "p",
+     "x": "C has no string type. A string is a `char` array whose end is marked by the **null character** `'\\0'`, a byte with value 0. No length is stored anywhere, so `strlen` walks from the start until it finds that zero byte: O(n). The literal `\"hello\"` therefore needs 6 bytes, 5 letters plus the terminator."
+    },
+    {
+     "t": "code",
+     "x": "#include <stdio.h>\n#include <string.h>\n\nint main(void) {\n    char s[] = \"hello\";\n    printf(\"sizeof: %zu, strlen: %zu\\n\", sizeof s, strlen(s));\n    s[0] = 'j';                 /* a char array can be changed */\n    printf(\"%s\\n\", s);\n    s[2] = '\\0';                /* end the string early */\n    printf(\"%s, strlen now %zu\\n\", s, strlen(s));\n    return 0;\n}",
+     "lang": "c",
+     "out": "sizeof: 6, strlen: 5\njello\nje, strlen now 2",
+     "cap": "sizeof counts the whole array including the terminator; strlen counts up to it."
+    },
+    {
+     "t": "note",
+     "k": "gotcha",
+     "x": "`for (int i = 0; i < strlen(s); i++)` calls the O(n) `strlen` on every pass, so the loop is O(n²). Store the length in a variable first. And always leave room for the `'\\0'`: copying 5 letters into `char buf[5]` writes past the end."
+    },
+    {
+     "t": "h",
+     "x": "std::string in C++"
+    },
+    {
+     "t": "p",
+     "x": "`std::string` stores its length and capacity alongside the characters, so `s.size()` is O(1). It is **mutable**: you can change characters in place, and `s += t` appends into spare capacity, amortised O(1) per character, just like `push_back` on a `vector`. Watch for `s = s + t`, which builds a brand new string every time."
+    },
+    {
+     "t": "code",
+     "x": "#include <iostream>\n#include <string>\nusing namespace std;\n\nint main() {\n    string s = \"hello\";\n    s[0] = 'j';             // fine: std::string is mutable\n    s += \" world\";          // appends in place\n    cout << s << \" \" << s.size() << '\\n';\n    cout << s.substr(0, 5) << '\\n';   // substr copies: O(length)\n}",
+     "lang": "cpp",
+     "out": "jello world 11\njello"
+    },
+    {
+     "t": "h",
+     "x": "Immutable strings in Java, JavaScript and Python"
+    },
+    {
+     "t": "p",
+     "x": "In these three languages a string can never change after it is created: it is **immutable**. Methods that look like they change it, such as `toUpperCase` or `replace`, return a new string and leave the old one alone. That makes strings safe to share and safe to use as hash map keys, but it means building a string piece by piece needs care."
+    },
+    {
+     "t": "guess",
+     "code": "public class Main {\n    public static void main(String[] args) {\n        String s = \"hi\";\n        s.toUpperCase();\n        System.out.println(s);\n    }\n}",
+     "out": "hi",
+     "why": "`toUpperCase` returns a new string, `\"HI\"`, which nobody stored. `s` still names the old one. Write `s = s.toUpperCase();`.",
+     "lang": "java"
+    },
+    {
+     "t": "guess",
+     "code": "let s = \"hello\";\ns[0] = \"H\";\nconsole.log(s);",
+     "out": "hello",
+     "why": "Strings are immutable, so the assignment is silently ignored (in strict mode it throws a `TypeError`). Build a new string instead: `s = \"H\" + s.slice(1)`.",
+     "lang": "js"
+    },
+    {
+     "t": "code",
+     "x": "s = \"hello\"\ntry:\n    s[0] = \"H\"\nexcept TypeError:\n    print(\"str does not support item assignment\")\ns = \"H\" + s[1:]        # build a new string instead\nprint(s)",
+     "out": "str does not support item assignment\nHello"
+    },
+    {
+     "t": "h",
+     "x": "Why += in a loop can be O(n²)"
+    },
+    {
+     "t": "p",
+     "x": "If strings cannot change, `s += c` must make a new string and copy all of `s` into it. Building a string of n characters that way copies 1 + 2 + ... + n = n(n + 1) / 2 characters, which is O(n²). For n = 100,000 that is about 5 × 10^9 copies. The fix is to collect the pieces and join them once, which copies each character once: O(n). CPython can sometimes extend a string in place when nothing else refers to it, and JavaScript engines use tricks too, so `+=` may look fast in a small test, but neither is guaranteed. Use the tools made for it."
+    },
+    {
+     "t": "code",
+     "x": "public class Main {\n    public static void main(String[] args) {\n        StringBuilder sb = new StringBuilder();\n        for (int i = 0; i < 5; i++) {\n            sb.append(i).append(',');   // amortised O(1)\n        }\n        sb.setLength(sb.length() - 1);  // drop the last comma\n        String s = sb.toString();       // one copy at the end\n        System.out.println(s);\n    }\n}",
+     "lang": "java",
+     "out": "0,1,2,3,4",
+     "cap": "StringBuilder is Java's mutable string: a dynamic array of characters."
+    },
+    {
+     "t": "code",
+     "x": "parts = []\nfor i in range(5):\n    parts.append(str(i))     # O(1) amortised each\ns = \",\".join(parts)          # one pass, O(total length)\nprint(s)\nprint(\"\".join(reversed(\"stressed\")))",
+     "out": "0,1,2,3,4\ndesserts",
+     "cap": "The same in Python. In JavaScript, push the pieces to an array and call join the same way."
+    },
+    {
+     "t": "qa",
+     "q": "In Java, why can `a == b` be false for two strings that both hold \"hi\"?",
+     "a": "`==` compares references: are these the same object? Two equal strings built at run time, for example `new String(\"hi\")` and a string read from input, are different objects, so `==` is false. Use `a.equals(b)` to compare characters. String literals are shared (interned), so `\"hi\" == \"hi\"` happens to be true, which is why the bug hides in small tests."
+    }
+   ]
+  },
+  {
+   "id": "pf-array-ops-cost",
+   "title": "What each operation costs",
+   "blurb": "The same five operations, the same costs, different method names.",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "Choosing a data structure means choosing which operations are cheap. A dynamic array costs the same in every language because it is the same idea underneath: one contiguous block with spare room at the end. Only the method names differ."
+    },
+    {
+     "t": "table",
+     "head": [
+      "Operation",
+      "Cost",
+      "C++ `vector`",
+      "Java `ArrayList`",
+      "JavaScript `Array`",
+      "Python `list`"
+     ],
+     "rows": [
+      [
+       "Read or write index i",
+       "O(1)",
+       "`v[i]`",
+       "`get(i)`, `set(i, x)`",
+       "`a[i]`",
+       "`a[i]`"
+      ],
+      [
+       "Search for a value",
+       "O(n)",
+       "`find(v.begin(), v.end(), x)`",
+       "`indexOf(x)`, `contains(x)`",
+       "`indexOf(x)`, `includes(x)`",
+       "`a.index(x)`, `x in a`"
+      ],
+      [
+       "Append at the end",
+       "O(1) amortised",
+       "`push_back(x)`",
+       "`add(x)`",
+       "`push(x)`",
+       "`append(x)`"
+      ],
+      [
+       "Insert in the middle",
+       "O(n)",
+       "`insert(v.begin() + i, x)`",
+       "`add(i, x)`",
+       "`splice(i, 0, x)`",
+       "`insert(i, x)`"
+      ],
+      [
+       "Delete the last",
+       "O(1)",
+       "`pop_back()`",
+       "`remove(size() - 1)`",
+       "`pop()`",
+       "`pop()`"
+      ],
+      [
+       "Delete in the middle",
+       "O(n)",
+       "`erase(v.begin() + i)`",
+       "`remove(i)`",
+       "`splice(i, 1)`",
+       "`pop(i)`, `del a[i]`"
+      ],
+      [
+       "Length",
+       "O(1)",
+       "`size()`",
+       "`size()`",
+       "`length`",
+       "`len(a)`"
+      ]
+     ]
+    },
+    {
+     "t": "p",
+     "x": "Search is O(n) because nothing tells you where a value is: you check slots one by one. If the array is **sorted**, binary search finds a value in O(log n): `lower_bound` in C++, `Collections.binarySearch` in Java, `bisect_left` in Python. JavaScript has no built-in binary search, so you write the loop yourself."
+    },
+    {
+     "t": "h",
+     "x": "Why middle inserts and deletes are O(n)"
+    },
+    {
+     "t": "p",
+     "x": "Inserting at index i shifts the n - i elements after it one slot right to make a gap; deleting at i shifts them left to close it. On average that is about n / 2 moves, which is O(n). If the order of elements does not matter, there is a classic O(1) delete: copy the last element into slot i, then remove the last."
+    },
+    {
+     "t": "code",
+     "x": "def remove_at(a, i):          # O(1), but changes the order\n    a[i] = a[-1]\n    a.pop()\n\na = [10, 20, 30, 40, 50]\nremove_at(a, 1)\nprint(a)",
+     "out": "[10, 50, 30, 40]"
+    },
+    {
+     "t": "h",
+     "x": "The same operations in C++ and JavaScript"
+    },
+    {
+     "t": "code",
+     "x": "#include <algorithm>\n#include <iostream>\n#include <vector>\nusing namespace std;\n\nint main() {\n    vector<int> v = {10, 20, 30};\n    v.push_back(40);              // [10 20 30 40]\n    v.insert(v.begin() + 1, 15);  // [10 15 20 30 40]\n    v.erase(v.begin() + 3);       // [10 15 20 40]\n    bool has = find(v.begin(), v.end(), 20) != v.end();\n    for (int x : v) cout << x << ' ';\n    cout << \"| has 20: \" << has << '\\n';\n}",
+     "lang": "cpp",
+     "out": "10 15 20 40 | has 20: 1"
+    },
+    {
+     "t": "code",
+     "x": "const a = [10, 20, 30];\na.push(40);            // [10, 20, 30, 40]\na.splice(1, 0, 15);    // insert 15 at index 1\na.splice(3, 1);        // delete 1 element at index 3\nconsole.log(a, a.includes(20), a.indexOf(99));",
+     "lang": "js",
+     "out": "[ 10, 15, 20, 40 ] true -1"
+    },
+    {
+     "t": "guess",
+     "code": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        List<Integer> list = new ArrayList<>(List.of(5, 1, 7));\n        list.remove(1);\n        System.out.println(list);\n    }\n}",
+     "out": "[5, 7]",
+     "why": "`ArrayList` has two `remove` methods. With an `int` argument, `remove(int index)` wins, so index 1 (the value 1) goes. To remove the value 7 you would write `list.remove(Integer.valueOf(7))`.",
+     "lang": "java"
+    },
+    {
+     "t": "note",
+     "k": "gotcha",
+     "x": "In JavaScript, `delete a[i]` does not remove anything: it leaves an empty hole at index i and the length stays the same. Use `a.splice(i, 1)`."
+    },
+    {
+     "t": "note",
+     "k": "ask",
+     "x": "\"What is wrong with taking items off the front of a list in a loop?\" Each `pop(0)`, `shift()` or `remove(0)` is O(n), so n of them is O(n²). Use a deque, or keep an index that points at the current front and move it forward."
+    },
+    {
+     "t": "qa",
+     "q": "Given an array and a target, how do you check whether any two numbers add up to the target, and what does it cost?",
+     "a": "Checking every pair, or calling `x in a` (O(n)) inside a loop, costs O(n²). Instead, walk the array once and keep a hash set of numbers already seen: for each x, ask whether `target - x` is in the set, which is O(1) on average. Total O(n) time and O(n) extra space.",
+     "code": "def has_pair(a, target):\n    seen = set()\n    for x in a:\n        if target - x in seen:\n            return True\n        seen.add(x)\n    return False\n\nprint(has_pair([3, 8, 1, 5], 9))   # True: 8 + 1\nprint(has_pair([3, 8, 1, 5], 2))   # False"
+    }
+   ]
+  },
+  {
+   "id": "pf-collections-map",
+   "title": "The standard collections in each language",
+   "blurb": "Same structures, different names: a translation table for DSA.",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "Every language except C ships ready-made data structures, and they are the same handful everywhere. Once you know what a structure does, using it in another language is mostly a matter of knowing its name. This table is the translation you need for the DSA Sheet and for reading solutions written in other languages."
+    },
+    {
+     "t": "table",
+     "head": [
+      "Structure",
+      "C++",
+      "Java",
+      "JavaScript",
+      "Python"
+     ],
+     "rows": [
+      [
+       "Dynamic array",
+       "`vector`",
+       "`ArrayList`",
+       "`Array`",
+       "`list`"
+      ],
+      [
+       "Linked list",
+       "`list`, `forward_list`",
+       "`LinkedList`",
+       "none",
+       "none built in"
+      ],
+      [
+       "Stack",
+       "`stack`",
+       "`ArrayDeque` with `push`, `pop`",
+       "`Array` with `push`, `pop`",
+       "`list` with `append`, `pop`"
+      ],
+      [
+       "Queue",
+       "`queue`",
+       "`ArrayDeque` with `offer`, `poll`",
+       "none: an array plus a head index",
+       "`collections.deque` with `append`, `popleft`"
+      ],
+      [
+       "Deque",
+       "`deque`",
+       "`ArrayDeque`",
+       "none",
+       "`collections.deque`"
+      ],
+      [
+       "Hash map",
+       "`unordered_map`",
+       "`HashMap`",
+       "`Map`",
+       "`dict`"
+      ],
+      [
+       "Hash set",
+       "`unordered_set`",
+       "`HashSet`",
+       "`Set`",
+       "`set`"
+      ],
+      [
+       "Sorted map",
+       "`map`",
+       "`TreeMap`",
+       "none",
+       "none"
+      ],
+      [
+       "Sorted set",
+       "`set`",
+       "`TreeSet`",
+       "none",
+       "none"
+      ],
+      [
+       "Priority queue",
+       "`priority_queue`: max first",
+       "`PriorityQueue`: min first",
+       "none",
+       "`heapq`: min first"
+      ]
+     ]
+    },
+    {
+     "t": "p",
+     "x": "C has none of these. Its standard library gives you arrays, `malloc`, and `qsort` and `bsearch` for sorting and binary search; everything else you write yourself. In Java, prefer `ArrayDeque` over the old `Stack` class for stacks and queues."
+    },
+    {
+     "t": "h",
+     "x": "Which one to reach for"
+    },
+    {
+     "t": "ul",
+     "x": [
+      "**Count things, or look things up by key**: hash map. O(1) average per operation.",
+      "**Remember what you have seen**: hash set.",
+      "**Undo, brackets, depth-first search without recursion**: stack.",
+      "**Breadth-first search, process in arrival order**: queue.",
+      "**Always take the smallest or largest next** (Dijkstra, top k, merging sorted lists): priority queue. O(log n) per push and pop.",
+      "**Keys in sorted order, or the nearest key above or below x**: sorted map. O(log n) per operation."
+     ]
+    },
+    {
+     "t": "h",
+     "x": "Priority queues point different ways"
+    },
+    {
+     "t": "code",
+     "x": "#include <functional>\n#include <iostream>\n#include <queue>\n#include <vector>\nusing namespace std;\n\nint main() {\n    priority_queue<int> mx;                   // max first\n    priority_queue<int, vector<int>, greater<int>> mn;   // min first\n    for (int x : {3, 9, 1}) { mx.push(x); mn.push(x); }\n    cout << mx.top() << \" \" << mn.top() << '\\n';\n}",
+     "lang": "cpp",
+     "out": "9 1"
+    },
+    {
+     "t": "code",
+     "x": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        PriorityQueue<Integer> mn = new PriorityQueue<>();\n        PriorityQueue<Integer> mx =\n            new PriorityQueue<>(Collections.reverseOrder());\n        for (int x : new int[]{3, 9, 1}) { mn.add(x); mx.add(x); }\n        System.out.println(mn.peek() + \" \" + mx.peek());\n    }\n}",
+     "lang": "java",
+     "out": "1 9"
+    },
+    {
+     "t": "code",
+     "x": "import heapq\n\nh = []\nfor x in [3, 9, 1]:\n    heapq.heappush(h, x)       # min-heap on a plain list\nprint(h[0])                    # smallest: 1\n\nmx = []\nfor x in [3, 9, 1]:\n    heapq.heappush(mx, -x)     # store negatives for a max-heap\nprint(-mx[0])                  # largest: 9",
+     "out": "1\n9"
+    },
+    {
+     "t": "note",
+     "k": "gotcha",
+     "x": "C++ `priority_queue` gives the **largest** first; Java's `PriorityQueue` and Python's `heapq` give the **smallest** first. Translating a solution between languages without flipping this is a classic silent bug."
+    },
+    {
+     "t": "h",
+     "x": "A queue in JavaScript"
+    },
+    {
+     "t": "p",
+     "x": "JavaScript has no queue type, and `shift()` removes from the front of an array by moving the rest, which can be O(n). For BFS, keep a `head` index instead: push to the back, read at `head`, and move `head` forward. Each step is O(1)."
+    },
+    {
+     "t": "code",
+     "x": "const q = [1];\nlet head = 0;\nconst order = [];\nwhile (head < q.length) {\n    const x = q[head++];          // dequeue in O(1)\n    order.push(x);\n    if (x < 4) q.push(2 * x, 2 * x + 1);\n}\nconsole.log(order.join(\" \"));",
+     "lang": "js",
+     "out": "1 2 3 4 5 6 7",
+     "cap": "Breadth-first order over a small implicit tree."
+    },
+    {
+     "t": "h",
+     "x": "Hash maps and sorted maps"
+    },
+    {
+     "t": "code",
+     "x": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        String[] words = \"to be or not to be\".split(\" \");\n        Map<String, Integer> count = new TreeMap<>();\n        for (String w : words) count.merge(w, 1, Integer::sum);\n        System.out.println(count);\n        TreeMap<Integer, String> t = new TreeMap<>(Map.of(10, \"a\", 20, \"b\"));\n        System.out.println(t.floorKey(15) + \" \" + t.ceilingKey(15));\n    }\n}",
+     "lang": "java",
+     "out": "{be=2, not=1, or=1, to=2}\n10 20",
+     "cap": "A TreeMap keeps keys sorted, and floorKey and ceilingKey find the nearest key below or above in O(log n). Swap in HashMap for O(1) average operations in no promised order."
+    },
+    {
+     "t": "note",
+     "k": "tip",
+     "x": "Order matters when you print or iterate. Python's `dict` and JavaScript's `Map` keep **insertion order**. Java's `HashMap`, `HashSet` and C++'s `unordered_map` promise **no order** at all. `TreeMap` and C++ `map` keep keys **sorted**."
+    },
+    {
+     "t": "qa",
+     "q": "Python has no sorted map. What do you use when a problem needs one?",
+     "a": "It depends on what you need from it. For only the smallest or largest, use `heapq`. For a list that rarely changes, sort it once and use `bisect` for O(log n) lookups; inserting into it with `bisect.insort` is O(n), which is fine for small inputs. Some judges, LeetCode among them, have the third-party `sortedcontainers` package with `SortedList` and `SortedDict`; most contest judges do not, so check before relying on it."
+    }
+   ]
+  }
+ ]
+}

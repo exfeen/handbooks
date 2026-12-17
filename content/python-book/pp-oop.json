@@ -1,0 +1,862 @@
+{
+ "id": "pp-oop",
+ "title": "Object-Oriented Python",
+ "kicker": "Classes, __init__ and self, properties, inheritance, polymorphism, dunders, dataclasses",
+ "sections": [
+  {
+   "id": "classes",
+   "title": "Classes and instances",
+   "blocks": [
+    {
+     "t": "code",
+     "x": "class Account:\n    bank = \"Acme\"                  # CLASS attribute — shared by all instances\n\n    def __init__(self, owner, balance=0):\n        self.owner = owner         # INSTANCE attributes — per object\n        self.balance = balance\n\n    def deposit(self, amount):     # instance method: self is passed implicitly\n        self.balance += amount\n        return self.balance\n\n    def __repr__(self):\n        return f\"Account({self.owner!r}, {self.balance})\"\n\na = Account(\"Ada\", 100)\nprint(a.deposit(50))               # 150\nprint(a, a.bank, Account.bank)\nprint(a.__dict__)                  # {'owner': 'Ada', 'balance': 150}"
+    },
+    {
+     "t": "note",
+     "k": "ask",
+     "x": "**What is `self`?** Nothing magic: just the conventional name of the first parameter. `a.deposit(50)` is sugar for `Account.deposit(a, 50)`; the attribute lookup produces a *bound method* that carries `a` along. You could name it anything, and shouldn't."
+    },
+    {
+     "t": "h",
+     "x": "Class vs instance attributes"
+    },
+    {
+     "t": "code",
+     "x": "class C:\n    shared = []            # DANGEROUS: one list for every instance\n    count = 0\n\nx, y = C(), C()\nx.shared.append(1)\nprint(y.shared)            # [1]  <- mutation leaked between instances\n\nx.count += 1               # reads the class attr, then creates an INSTANCE attr\nprint(x.count, y.count, C.count)   # 1 0 0\n\nclass D:\n    def __init__(self):\n        self.items = []    # correct: a fresh list per instance"
+    },
+    {
+     "t": "p",
+     "x": "Attribute lookup order on `obj.name`: data descriptors on the type, then `obj.__dict__`, then the type's `__dict__` and its MRO, then non-data descriptors, then `__getattr__` as a last resort."
+    },
+    {
+     "t": "code",
+     "x": "print(getattr(a, \"owner\"), getattr(a, \"nope\", \"default\"))\nsetattr(a, \"tier\", \"gold\")\nprint(hasattr(a, \"tier\"), vars(a))\ndelattr(a, \"tier\")\n\nclass Dyn:\n    def __getattr__(self, name):        # only called when normal lookup FAILS\n        return f\"<no {name}>\"\n    def __setattr__(self, name, value): # called on EVERY assignment\n        object.__setattr__(self, name, value)\n\nprint(Dyn().anything)     # <no anything>"
+    }
+   ]
+  },
+  {
+   "id": "init-self",
+   "title": "__init__ and self, step by step",
+   "blurb": "What really happens between Point(1, 2) and the object you get back.",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "Writing `Point(1, 2)` looks like one step, but Python does two jobs. First `__new__` makes a new, empty object. Then `__init__` fills it in by setting its attributes. Knowing which job is which explains most of the confusing errors beginners hit with classes."
+    },
+    {
+     "t": "code",
+     "x": "class Point:\n    def __new__(cls, *args):\n        print(\"1. __new__ makes an empty object\")\n        return super().__new__(cls)\n\n    def __init__(self, x, y):\n        print(\"2. __init__ fills it in\")\n        self.x = x\n        self.y = y\n\np = Point(1, 2)\nprint(\"3. back in your code:\", p.x, p.y)",
+     "out": "1. __new__ makes an empty object\n2. __init__ fills it in\n3. back in your code: 1 2"
+    },
+    {
+     "t": "ul",
+     "x": [
+      "Python calls `Point.__new__(Point, 1, 2)`, which returns a new empty object.",
+      "Python calls `Point.__init__(that_object, 1, 2)`. Inside, `self` is that object.",
+      "`__init__` sets `self.x` and `self.y` and returns nothing.",
+      "The finished object is handed back and the name `p` is bound to it."
+     ],
+     "ord": true
+    },
+    {
+     "t": "h",
+     "x": "self is the object, passed in for you"
+    },
+    {
+     "t": "p",
+     "x": "`self` is not a keyword. It is the first parameter of every normal method, and Python fills it with the object the method was called on. So `p.move(1, 1)` and `Point.move(p, 1, 1)` are the same call: the first form is a shortcut for the second."
+    },
+    {
+     "t": "code",
+     "x": "class Point:\n    def __init__(self, x, y):\n        self.x, self.y = x, y\n\n    def move(self, dx, dy):\n        print(\"self is p:\", self is p)\n        self.x += dx\n        self.y += dy\n\np = Point(1, 2)\np.move(1, 1)            # the usual way\nPoint.move(p, 1, 1)     # what Python does underneath\nprint(p.x, p.y)",
+     "out": "self is p: True\nself is p: True\n3 4"
+    },
+    {
+     "t": "guess",
+     "code": "class Counter:\n    def __init__(self):\n        self.n = 0\n\n    def add():          # forgot self\n        self.n += 1\n\nc = Counter()\ntry:\n    c.add()\nexcept TypeError as e:\n    print(type(e).__name__)",
+     "out": "TypeError",
+     "why": "`c.add()` always passes `c` as the first argument, but `add` was written to take none. The message reads like \"add() takes 0 positional arguments but 1 was given\". When you see \"but 1 was given\" for a method you called with no arguments, a missing `self` is almost always the reason."
+    },
+    {
+     "t": "code",
+     "x": "class Point:\n    def __init__(self, x, y):\n        x = x           # a local variable, thrown away\n        self.y = y\n\np = Point(1, 2)\nprint(p.y)\nprint(hasattr(p, \"x\"))",
+     "out": "2\nFalse",
+     "cap": "The other common slip: without self. in front, x = x makes a local variable that disappears when __init__ returns."
+    },
+    {
+     "t": "h",
+     "x": "__init__ must return None"
+    },
+    {
+     "t": "code",
+     "x": "class Bad:\n    def __init__(self):\n        self.ok = True\n        return self       # not allowed\n\ntry:\n    Bad()\nexcept TypeError as e:\n    print(type(e).__name__)",
+     "out": "TypeError",
+     "cap": "By the time __init__ runs the object already exists, so returning anything but None is an error. To build and return an object in a special way, write a @classmethod (see instance, class, and static methods)."
+    },
+    {
+     "t": "h",
+     "x": "Default values"
+    },
+    {
+     "t": "guess",
+     "code": "class Cart:\n    def __init__(self, items=[]):\n        self.items = items\n\na, b = Cart(), Cart()\na.items.append(\"tea\")\nprint(b.items)",
+     "out": "['tea']",
+     "why": "`__init__` defaults behave like any function's defaults, including the mutable default trap (see Every kind of parameter). The default list is made once, when the `def` runs, so both carts share it and a change through `a` shows up in `b`. Use `None` as the default and make a new list inside: `self.items = [] if items is None else list(items)`."
+    },
+    {
+     "t": "h",
+     "x": "Attributes are created by assignment"
+    },
+    {
+     "t": "p",
+     "x": "A Python class has no list of declared fields. An attribute exists from the moment something assigns it: inside `__init__`, inside another method, or even from outside the class. Reading one before it is assigned raises `AttributeError`."
+    },
+    {
+     "t": "code",
+     "x": "class User:\n    def __init__(self, name):\n        self.name = name\n\n    def login(self):\n        self.logged_in = True      # created only now\n\nu = User(\"ada\")\nprint(vars(u))\nu.login()\nu.nickname = \"A\"                   # from outside: also allowed\nprint(vars(u))\nprint(hasattr(User(\"bo\"), \"logged_in\"))",
+     "out": "{'name': 'ada'}\n{'name': 'ada', 'logged_in': True, 'nickname': 'A'}\nFalse"
+    },
+    {
+     "t": "note",
+     "k": "tip",
+     "x": "Create every attribute in `__init__`, even if it starts as `None` or `False`. Then every object has the same set of attributes and readers of your code find them all in one place. To forbid new attributes entirely, use `__slots__` (see the Dunder methods section)."
+    },
+    {
+     "t": "note",
+     "k": "ask",
+     "x": "**Is `__init__` the constructor?** Not quite. `__new__` creates the object and `__init__` initialises it. People still call `__init__` the constructor in everyday speech, and interviewers accept that, but the follow-up is often \"when would you write `__new__`?\" Answer: when subclassing an immutable type such as `str`, `int` or `tuple`, because its value is fixed before `__init__` runs, or to control which object is returned at all."
+    },
+    {
+     "t": "qa",
+     "q": "Why does changing the text in `__init__` not work when you subclass `str`?",
+     "a": "A `str` is immutable, so its value is set inside `__new__`. When `__init__` runs, the text is already final. Override `__new__` instead and pass the changed value up.",
+     "code": "class Upper(str):\n    def __new__(cls, text):\n        return super().__new__(cls, text.upper())\n\nprint(Upper(\"hi\"))    # HI"
+    }
+   ]
+  },
+  {
+   "id": "attributes",
+   "title": "Class attributes, instance attributes and properties",
+   "blurb": "Where an attribute lives decides who shares it.",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "An **instance attribute** belongs to one object, like each dog's name. A **class attribute** is stored once on the class and seen by every object of it, like the species all dogs share. The basics and the shared list trap are in Classes and instances. This section shows how lookup decides which one you get, and how properties let an attribute run code."
+    },
+    {
+     "t": "code",
+     "x": "class Dog:\n    species = \"canine\"            # class attribute: one copy\n\n    def __init__(self, name):\n        self.name = name          # instance attribute: one per dog\n\na, b = Dog(\"Rex\"), Dog(\"Fido\")\nprint(a.species, b.species)\nprint(vars(a))                    # only what is stored on a\nDog.species = \"wolf\"              # change it on the class...\nprint(a.species, b.species)       # ...and every dog sees it",
+     "out": "canine canine\n{'name': 'Rex'}\nwolf wolf"
+    },
+    {
+     "t": "h",
+     "x": "How lookup works"
+    },
+    {
+     "t": "p",
+     "x": "To read `a.species`, Python looks in the object's own dictionary (`vars(a)`) first, then in the class, then in the parent classes in MRO order. The first match wins. Writing `a.species = ...` always stores into the object's own dictionary and never changes the class. The new instance attribute then hides, or **shadows**, the class one for that object only."
+    },
+    {
+     "t": "code",
+     "x": "class Dog:\n    species = \"canine\"\n\na, b = Dog(), Dog()\na.species = \"robot\"        # a new instance attribute on a only\nprint(a.species, b.species, Dog.species)\ndel a.species              # remove the shadow...\nprint(a.species)           # ...and the class value shows again",
+     "out": "robot canine canine\ncanine"
+    },
+    {
+     "t": "guess",
+     "code": "class Post:\n    tags = []\n\n    def tag(self, t):\n        self.tags += [t]\n\na, b = Post(), Post()\na.tag(\"python\")\nprint(b.tags)\nprint(\"tags\" in vars(a))",
+     "out": "['python']\nTrue",
+     "why": "`self.tags += [t]` first reads `self.tags`, which finds the class list. For a list, `+=` changes it in place, so the one shared list grows. Then the result is also stored on `a` as an instance attribute. With `self.tags = self.tags + [t]` a new list would be made and `b` would be untouched."
+    },
+    {
+     "t": "note",
+     "k": "gotcha",
+     "x": "Use class attributes for constants and for data that really is shared, such as a counter. Anything that should be separate per object belongs in `__init__`."
+    },
+    {
+     "t": "h",
+     "x": "Counting instances"
+    },
+    {
+     "t": "code",
+     "x": "class Ticket:\n    count = 0                     # shared by all tickets\n\n    def __init__(self):\n        Ticket.count += 1         # write through the class\n        self.number = Ticket.count\n\nt1, t2, t3 = Ticket(), Ticket(), Ticket()\nprint(t1.number, t3.number, Ticket.count)",
+     "out": "1 3 3",
+     "cap": "Writing self.count += 1 instead would give each ticket its own count of 1 and leave Ticket.count at 0."
+    },
+    {
+     "t": "h",
+     "x": "Properties: attributes with code behind them"
+    },
+    {
+     "t": "p",
+     "x": "A **property** looks like a plain attribute to the caller, but reading, setting or deleting it runs a method. The getter and setter basics are in instance, class, and static methods. Here is the full pattern with a deleter, and with the setter also guarding `__init__`."
+    },
+    {
+     "t": "code",
+     "x": "class Account:\n    def __init__(self, balance):\n        self.balance = balance       # goes through the setter\n\n    @property\n    def balance(self):\n        return self._balance\n\n    @balance.setter\n    def balance(self, value):\n        if value < 0:\n            raise ValueError(\"balance cannot be negative\")\n        self._balance = value\n\n    @balance.deleter\n    def balance(self):\n        print(\"closing account\")\n        del self._balance\n\na = Account(50)\na.balance = 80\nprint(a.balance)\ntry:\n    Account(-5)\nexcept ValueError as e:\n    print(\"refused:\", e)\ndel a.balance",
+     "out": "80\nrefused: balance cannot be negative\nclosing account"
+    },
+    {
+     "t": "note",
+     "k": "why",
+     "x": "The value is stored under a different name, `_balance`. If the setter wrote `self.balance = value`, that would call the setter again, which calls it again, until Python raises `RecursionError`."
+    },
+    {
+     "t": "h",
+     "x": "Computed and read-only attributes"
+    },
+    {
+     "t": "code",
+     "x": "class Rect:\n    def __init__(self, w, h):\n        self.w, self.h = w, h\n\n    @property\n    def area(self):              # worked out on every read\n        return self.w * self.h\n\nr = Rect(3, 4)\nprint(r.area)\nr.w = 10\nprint(r.area)                    # never out of date\ntry:\n    r.area = 99                  # no setter, so read-only\nexcept AttributeError as e:\n    print(type(e).__name__)",
+     "out": "12\n40\nAttributeError"
+    },
+    {
+     "t": "code",
+     "x": "from functools import cached_property\n\nclass Report:\n    def __init__(self, rows):\n        self.rows = rows\n\n    @cached_property\n    def total(self):\n        print(\"adding up...\")\n        return sum(self.rows)\n\nr = Report([1, 2, 3])\nprint(r.total)\nprint(r.total)          # no second \"adding up\"",
+     "out": "adding up...\n6\n6",
+     "cap": "For a computed value that is slow and never changes, functools.cached_property runs the method once, then stores the result on the object like a normal attribute."
+    },
+    {
+     "t": "table",
+     "head": [
+      "Use",
+      "When"
+     ],
+     "rows": [
+      [
+       "plain attribute",
+       "a simple stored value with no rules: start here"
+      ],
+      [
+       "`@property` with a setter",
+       "the value needs checking or converting when set"
+      ],
+      [
+       "`@property` without a setter",
+       "read-only, or computed from other attributes"
+      ],
+      [
+       "`@cached_property`",
+       "computed once, slow, and does not change afterwards"
+      ],
+      [
+       "a method",
+       "it takes arguments, or does real work the caller should notice"
+      ]
+     ]
+    },
+    {
+     "t": "note",
+     "k": "ask",
+     "x": "**What happens when you assign to a class attribute through an instance?** The class is not changed. `obj.x = 5` creates an instance attribute `x` on `obj` that shadows the class attribute for that object only. Other objects and the class keep the old value. To change the shared value, assign through the class: `Cls.x = 5`."
+    }
+   ]
+  },
+  {
+   "id": "methods",
+   "title": "instance, class, and static methods",
+   "blocks": [
+    {
+     "t": "code",
+     "x": "class Pizza:\n    def __init__(self, toppings):\n        self.toppings = toppings\n\n    def describe(self):                   # instance method: needs the object\n        return f\"pizza with {self.toppings}\"\n\n    @classmethod\n    def margherita(cls):                  # alternative constructor\n        return cls([\"tomato\", \"mozzarella\"])   # cls, not Pizza -> subclass-friendly\n\n    @staticmethod\n    def is_vegetarian(toppings):          # neither self nor cls; just namespaced\n        return \"pepperoni\" not in toppings\n\np = Pizza.margherita()\nprint(p.describe(), Pizza.is_vegetarian(p.toppings))\n\nclass DeepDish(Pizza): pass\nprint(type(DeepDish.margherita()))        # <class 'DeepDish'> because of cls"
+    },
+    {
+     "t": "table",
+     "head": [
+      "",
+      "First arg",
+      "Called on",
+      "Typical use"
+     ],
+     "rows": [
+      [
+       "instance method",
+       "`self`",
+       "instance",
+       "behaviour that needs the object's state"
+      ],
+      [
+       "`@classmethod`",
+       "`cls`",
+       "class or instance",
+       "alternative constructors, registry, factory"
+      ],
+      [
+       "`@staticmethod`",
+       "none",
+       "class or instance",
+       "a helper that logically belongs here"
+      ]
+     ]
+    },
+    {
+     "t": "h",
+     "x": "Properties"
+    },
+    {
+     "t": "code",
+     "x": "class Temp:\n    def __init__(self, c):\n        self._c = c\n\n    @property\n    def celsius(self):                 # read like an attribute\n        return self._c\n\n    @celsius.setter\n    def celsius(self, value):          # validate on write\n        if value < -273.15:\n            raise ValueError(\"below absolute zero\")\n        self._c = value\n\n    @property\n    def fahrenheit(self):              # computed, no storage\n        return self._c * 9 / 5 + 32\n\nt = Temp(25)\nprint(t.celsius, t.fahrenheit)   # 25 77.0\nt.celsius = 30                   # goes through the setter\n# t.celsius = -300               -> ValueError"
+    },
+    {
+     "t": "note",
+     "k": "tip",
+     "x": "Python has no need for Java-style `getX`/`setX` on every field. Start with a plain public attribute; convert it to a `property` later if validation becomes necessary. The call sites do not change; that is the whole point."
+    }
+   ]
+  },
+  {
+   "id": "encapsulation",
+   "title": "Encapsulation and name mangling",
+   "blocks": [
+    {
+     "t": "code",
+     "x": "class Vault:\n    def __init__(self):\n        self.public = 1\n        self._internal = 2      # convention: \"please don't touch\"  (no enforcement)\n        self.__private = 3      # NAME MANGLED to _Vault__private\n\nv = Vault()\nprint(v.public, v._internal)\n# print(v.__private)           -> AttributeError\nprint(v._Vault__private)       # 3 — still reachable; nothing is truly private\nprint([a for a in vars(v)])    # ['public', '_internal', '_Vault__private']"
+    },
+    {
+     "t": "note",
+     "k": "ask",
+     "x": "**Why does `__x` exist if it isn't private?** Name mangling prevents *accidental* collisions in subclasses, not access. A subclass defining its own `__cache` cannot clobber the parent's `__cache`, because they mangle to different names. Python's model is 'we are all consenting adults'."
+    }
+   ]
+  },
+  {
+   "id": "inheritance",
+   "title": "Inheritance, super(), and the MRO",
+   "blocks": [
+    {
+     "t": "code",
+     "x": "class Animal:\n    def __init__(self, name):\n        self.name = name\n    def speak(self):\n        raise NotImplementedError\n\nclass Dog(Animal):\n    def __init__(self, name, breed):\n        super().__init__(name)      # cooperative call up the MRO\n        self.breed = breed\n    def speak(self):\n        return f\"{self.name} says woof\"\n\nd = Dog(\"Rex\", \"corgi\")\nprint(d.speak(), isinstance(d, Animal), issubclass(Dog, Animal))\nprint(Dog.__mro__)"
+    },
+    {
+     "t": "p",
+     "x": "Python allows **multiple inheritance**, resolved by the **C3 linearisation** algorithm. The MRO guarantees each class appears once, children precede parents, and the order of bases is preserved."
+    },
+    {
+     "t": "code",
+     "x": "class A:\n    def who(self): return \"A\"\nclass B(A):\n    def who(self): return \"B -> \" + super().who()\nclass C(A):\n    def who(self): return \"C -> \" + super().who()\nclass D(B, C):\n    def who(self): return \"D -> \" + super().who()\n\nprint(D().who())          # D -> B -> C -> A\nprint([k.__name__ for k in D.__mro__])   # ['D', 'B', 'C', 'A', 'object']",
+     "cap": "The diamond problem. super() in B jumps to C, not to A; super means 'next in the MRO', not 'my parent'."
+    },
+    {
+     "t": "note",
+     "k": "ask",
+     "x": "**What does `super()` actually do?** It returns a proxy that dispatches to the **next class in the instance's MRO after the current one**. In single inheritance that is the parent; in multiple inheritance it is what makes cooperative `__init__` chains work. Never hardcode `Parent.__init__(self, ...)` in a class that might be mixed in."
+    },
+    {
+     "t": "code",
+     "x": "# an inconsistent hierarchy is rejected at class-creation time\nclass X: pass\nclass Y(X): pass\n# class Z(X, Y): pass\n# TypeError: Cannot create a consistent method resolution order (MRO)\n\n# mixins: small behaviour-only classes, listed BEFORE the base\nclass JsonMixin:\n    def to_json(self):\n        import json; return json.dumps(vars(self))\n\nclass User(JsonMixin, Animal):\n    pass"
+    },
+    {
+     "t": "h",
+     "x": "Abstract base classes"
+    },
+    {
+     "t": "code",
+     "x": "from abc import ABC, abstractmethod\n\nclass Shape(ABC):\n    @abstractmethod\n    def area(self): ...\n\n    def describe(self):            # concrete methods are fine in an ABC\n        return f\"area={self.area()}\"\n\n# Shape()          -> TypeError: Can't instantiate abstract class\nclass Square(Shape):\n    def __init__(self, s): self.s = s\n    def area(self): return self.s ** 2\n\nprint(Square(3).describe())"
+    }
+   ]
+  },
+  {
+   "id": "polymorphism",
+   "title": "Polymorphism and duck typing",
+   "blurb": "One call, the right behaviour for each object.",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "**Polymorphism** means \"many forms\": the same method call does the right thing for each kind of object. You write `shape.area()` once, and a circle and a square each work out their own area. Code that uses objects this way does not need an `if` for every type."
+    },
+    {
+     "t": "code",
+     "x": "import math\n\nclass Circle:\n    def __init__(self, r): self.r = r\n    def area(self): return round(math.pi * self.r ** 2, 2)\n\nclass Square:\n    def __init__(self, s): self.s = s\n    def area(self): return self.s * self.s\n\nfor shape in [Circle(1), Square(3)]:\n    print(type(shape).__name__, shape.area())",
+     "out": "Circle 3.14\nSquare 9",
+     "cap": "Circle and Square share no parent class. Python only needs each object to have an area method."
+    },
+    {
+     "t": "h",
+     "x": "Overriding a parent's method"
+    },
+    {
+     "t": "code",
+     "x": "class Animal:\n    def speak(self):\n        return \"...\"\n\n    def intro(self):\n        return f\"I say {self.speak()}\"   # uses the object's version\n\nclass Dog(Animal):\n    def speak(self):\n        return \"woof\"\n\nclass Puppy(Dog):\n    def speak(self):\n        return super().speak() + \", but tiny\"\n\nfor a in [Animal(), Dog(), Puppy()]:\n    print(a.intro())",
+     "out": "I say ...\nI say woof\nI say woof, but tiny"
+    },
+    {
+     "t": "note",
+     "k": "why",
+     "x": "A subclass **overrides** a method by defining one with the same name (more in Inheritance, super(), and the MRO). `self.speak()` is looked up on the real object when the line runs, not when `Animal` was written. So code in the parent automatically uses any override in a child. This is what makes a base class with a few methods to fill in so useful."
+    },
+    {
+     "t": "h",
+     "x": "Duck typing"
+    },
+    {
+     "t": "p",
+     "x": "\"If it walks like a duck and quacks like a duck, it is a duck.\" Python never checks an object's type before calling a method. It only checks, at the moment of the call, that the method exists. A function that calls `.read()` works with a real file, an in-memory `io.StringIO`, or your own class: if it has `.read()`, it is a file as far as that function cares."
+    },
+    {
+     "t": "code",
+     "x": "import io\n\ndef count_lines(source):\n    return len(source.read().splitlines())\n\nclass FakeFile:\n    def read(self):\n        return \"one\\ntwo\\nthree\"\n\nprint(count_lines(io.StringIO(\"a\\nb\")))\nprint(count_lines(FakeFile()))",
+     "out": "2\n3"
+    },
+    {
+     "t": "guess",
+     "code": "def total_len(items):\n    return sum(len(x) for x in items)\n\nprint(total_len([\"ab\", (1, 2, 3), {\"k\": 1}]))\ntry:\n    print(total_len([\"ab\", 5]))\nexcept TypeError as e:\n    print(type(e).__name__)",
+     "out": "6\nTypeError",
+     "why": "`len()` works on anything that has a `__len__` method: a string, a tuple and a dict all do, so the first call gives 2 + 3 + 1. An `int` has no length, and the error appears only when the loop reaches it. Duck typing fails late, at the call, not when the list is built."
+    },
+    {
+     "t": "p",
+     "x": "Operators are polymorphic too. `+` adds numbers, joins strings and joins lists. Each type defines what `+` means through a special method (`__add__`), and `len()` asks the object through `__len__`. Your own classes can join in the same way: see the Dunder methods section."
+    },
+    {
+     "t": "h",
+     "x": "No overloading by signature"
+    },
+    {
+     "t": "p",
+     "x": "Java and C++ let you write several methods with the same name and different parameters, and pick one by the arguments. Python does not. A `def` simply assigns a function to a name, so a second `def` with the same name replaces the first. The last one wins."
+    },
+    {
+     "t": "guess",
+     "code": "class Calc:\n    def add(self, a, b):\n        return a + b\n\n    def add(self, a, b, c):\n        return a + b + c\n\nc = Calc()\ntry:\n    print(c.add(1, 2))\nexcept TypeError as e:\n    print(type(e).__name__)\nprint(c.add(1, 2, 3))",
+     "out": "TypeError\n6",
+     "why": "Only the second `add` exists. It needs three numbers, so the call with two fails. In Python you get the same effect with default values or `*args`: `def add(self, *nums): return sum(nums)` handles any count."
+    },
+    {
+     "t": "h",
+     "x": "singledispatch: pick by argument type"
+    },
+    {
+     "t": "code",
+     "x": "from functools import singledispatch\n\n@singledispatch\ndef describe(x):\n    return f\"something else: {x!r}\"\n\n@describe.register\ndef _(x: int):\n    return f\"an int, doubled is {x * 2}\"\n\n@describe.register\ndef _(x: list):\n    return f\"a list of {len(x)} items\"\n\nprint(describe(21))\nprint(describe([1, 2, 3]))\nprint(describe(\"hi\"))",
+     "out": "an int, doubled is 42\na list of 3 items\nsomething else: 'hi'",
+     "cap": "singledispatch picks the function by the type of the first argument, so each case stays separate instead of one long isinstance chain. For methods, use functools.singledispatchmethod."
+    },
+    {
+     "t": "table",
+     "head": [
+      "Kind",
+      "How Python does it"
+     ],
+     "rows": [
+      [
+       "overriding",
+       "a subclass defines a method with the same name"
+      ],
+      [
+       "duck typing",
+       "any object with the right methods works, no shared parent needed"
+      ],
+      [
+       "operators",
+       "special methods such as `__add__` and `__len__`"
+      ],
+      [
+       "by argument type",
+       "`functools.singledispatch`, or default values and `*args`"
+      ]
+     ]
+    },
+    {
+     "t": "note",
+     "k": "ask",
+     "x": "**Does Python support method overloading?** Not by signature: the last `def` with a name replaces the earlier ones. Use default arguments, `*args` and `**kwargs`, or `functools.singledispatch` to choose by type. **Does Python support polymorphism?** Yes, through overriding and, above all, duck typing: Python asks what an object can do, not what class it is."
+    },
+    {
+     "t": "note",
+     "k": "gotcha",
+     "x": "A function full of `if isinstance(x, A): ... elif isinstance(x, B): ...` throws polymorphism away: every new class means editing that function. Usually it is better to give each class the method and just call it."
+    }
+   ]
+  },
+  {
+   "id": "abstract",
+   "title": "Abstract classes",
+   "blurb": "A template that says what subclasses must provide.",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "An **abstract class** is a class that exists only to be inherited from. It lists methods that every subclass must write, and you cannot create an object of the abstract class itself. Python builds this with the `abc` module: inherit from `ABC` and mark the required methods with `@abstractmethod`. A first `Shape` example is in Inheritance, super(), and the MRO."
+    },
+    {
+     "t": "code",
+     "x": "from abc import ABC, abstractmethod\n\nclass Payment(ABC):\n    @abstractmethod\n    def pay(self, amount):\n        \"\"\"Each payment type says how it pays.\"\"\"\n\n    def receipt(self, amount):        # a normal, shared method\n        return f\"paid {amount} by {self.pay(amount)}\"\n\nclass Card(Payment):\n    def pay(self, amount):\n        return \"card\"\n\nprint(Card().receipt(20))\ntry:\n    Payment()\nexcept TypeError as e:\n    print(type(e).__name__)",
+     "out": "paid 20 by card\nTypeError",
+     "cap": "The message says something like \"Can't instantiate abstract class Payment\", but its exact wording has changed between Python versions."
+    },
+    {
+     "t": "h",
+     "x": "Why creating one fails"
+    },
+    {
+     "t": "p",
+     "x": "When the class is built, Python collects the names of abstract methods that are still not implemented into a set called `__abstractmethods__`. Creating an object checks that set: if it is not empty, you get `TypeError`. So a subclass that forgets even one method cannot be created either, and the error comes when you create the object, not when you write the class."
+    },
+    {
+     "t": "code",
+     "x": "from abc import ABC, abstractmethod\n\nclass Shape(ABC):\n    @abstractmethod\n    def area(self): ...\n\n    @abstractmethod\n    def perimeter(self): ...\n\nclass Square(Shape):\n    def __init__(self, s):\n        self.s = s\n\n    def area(self):\n        return self.s ** 2\n\nprint(sorted(Square.__abstractmethods__))\ntry:\n    Square(2)\nexcept TypeError as e:\n    print(type(e).__name__)",
+     "out": "['perimeter']\nTypeError"
+    },
+    {
+     "t": "guess",
+     "code": "from abc import abstractmethod\n\nclass Base:                 # no ABC here\n    @abstractmethod\n    def run(self): ...\n\nb = Base()\nprint(b.run())",
+     "out": "None",
+     "why": "`@abstractmethod` only has an effect when the class inherits from `ABC` (or uses `ABCMeta`). Without it, nothing checks anything: the object is created and `run` is an ordinary method whose body `...` returns `None`."
+    },
+    {
+     "t": "h",
+     "x": "Abstract properties"
+    },
+    {
+     "t": "code",
+     "x": "from abc import ABC, abstractmethod\n\nclass Animal(ABC):\n    @property\n    @abstractmethod\n    def sound(self): ...\n\n    def speak(self):\n        return f\"{type(self).__name__} says {self.sound}\"\n\nclass Cat(Animal):\n    @property\n    def sound(self):\n        return \"meow\"\n\nclass Cow(Animal):\n    sound = \"moo\"           # a plain class attribute also counts\n\nprint(Cat().speak())\nprint(Cow().speak())",
+     "out": "Cat says meow\nCow says moo",
+     "cap": "To require an attribute, stack @property on top of @abstractmethod. The order matters: @abstractmethod must be the innermost decorator, the one closest to def."
+    },
+    {
+     "t": "code",
+     "x": "from abc import ABC, abstractmethod\n\nclass Store(ABC):\n    @abstractmethod\n    def save(self, data):\n        print(\"checking\", data)       # the shared part\n\nclass FileStore(Store):\n    def save(self, data):\n        super().save(data)\n        print(\"saved\", data)\n\nFileStore().save(\"x\")",
+     "out": "checking x\nsaved x",
+     "cap": "Abstract only means a subclass must override it. The abstract method can still hold shared code that subclasses call with super()."
+    },
+    {
+     "t": "h",
+     "x": "Ready-made abstract classes"
+    },
+    {
+     "t": "p",
+     "x": "The `collections.abc` module has abstract classes for containers. Inherit from one, write the few required methods, and you get the rest for free. `Sequence` needs only `__len__` and `__getitem__`, and then supplies `in`, `index`, `count`, iteration and `reversed`."
+    },
+    {
+     "t": "code",
+     "x": "from collections.abc import Sequence\n\nclass Countdown(Sequence):\n    def __init__(self, n):\n        self.n = n\n\n    def __len__(self):\n        return self.n\n\n    def __getitem__(self, i):\n        if not 0 <= i < self.n:\n            raise IndexError(i)\n        return self.n - i\n\nc = Countdown(3)\nprint(list(c), 2 in c, c.index(1), list(reversed(c)))",
+     "out": "[3, 2, 1] True 2 [1, 2, 3]"
+    },
+    {
+     "t": "h",
+     "x": "ABC or Protocol"
+    },
+    {
+     "t": "p",
+     "x": "An ABC is **nominal**: a class counts only if it inherits from it. `typing.Protocol` is **structural**: any class with the right methods counts, with no inheritance at all. That is duck typing written down so a type checker such as mypy can check it. Protocols are covered in Protocols, TypedDict, generics and mypy."
+    },
+    {
+     "t": "code",
+     "x": "from typing import Protocol, runtime_checkable\n\n@runtime_checkable\nclass Readable(Protocol):\n    def read(self) -> str: ...\n\nclass FakeFile:                  # inherits from nothing\n    def read(self) -> str:\n        return \"data\"\n\nprint(isinstance(FakeFile(), Readable))\nprint(isinstance(42, Readable))",
+     "out": "True\nFalse",
+     "cap": "@runtime_checkable allows isinstance, but it only checks that the method names exist, not their parameters."
+    },
+    {
+     "t": "table",
+     "head": [
+      "",
+      "`raise NotImplementedError`",
+      "`ABC` + `@abstractmethod`",
+      "`typing.Protocol`"
+     ],
+     "rows": [
+      [
+       "Subclass must inherit",
+       "yes",
+       "yes",
+       "no"
+      ],
+      [
+       "Missing method found",
+       "only when it is called",
+       "when an object is created",
+       "by the type checker, before running"
+      ],
+      [
+       "Can hold shared code",
+       "yes",
+       "yes",
+       "yes, but it is rarely used"
+      ],
+      [
+       "Best for",
+       "quick scripts",
+       "a family of classes you control",
+       "accepting any object that fits"
+      ]
+     ]
+    },
+    {
+     "t": "note",
+     "k": "ask",
+     "x": "**What is the difference between an abstract class and an interface?** Python has no `interface` keyword. An ABC with only abstract methods plays the role of a Java interface, and since Python allows multiple inheritance a class can inherit several. Unlike an interface, an ABC can also hold state and normal methods. For \"anything with these methods\" without inheritance, use `typing.Protocol`."
+    },
+    {
+     "t": "qa",
+     "q": "Can an abstract class have an `__init__` and normal methods?",
+     "a": "Yes. Only the methods marked `@abstractmethod` must be overridden. The abstract class can set up attributes in `__init__`, and subclasses call it with `super().__init__(...)`. What you cannot do is create an object of the abstract class itself."
+    }
+   ]
+  },
+  {
+   "id": "inner-classes",
+   "title": "Inner classes",
+   "blurb": "A class inside a class, and why it is less special than in Java.",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "An **inner class** (or nested class) is a class written inside another class's body. It is stored as a class attribute of the outer class, so you reach it as `Outer.Inner`. It is a way to group a small helper class with the one class that uses it."
+    },
+    {
+     "t": "code",
+     "x": "class LinkedList:\n    class Node:\n        def __init__(self, value, next=None):\n            self.value = value\n            self.next = next\n\n    def __init__(self):\n        self.head = None\n\n    def push(self, value):\n        self.head = self.Node(value, self.head)\n\n    def __iter__(self):\n        node = self.head\n        while node:\n            yield node.value\n            node = node.next\n\nlst = LinkedList()\nfor v in [3, 2, 1]:\n    lst.push(v)\nprint(list(lst))\nprint(LinkedList.Node.__qualname__)",
+     "out": "[1, 2, 3]\nLinkedList.Node"
+    },
+    {
+     "t": "p",
+     "x": "Inside the outer class's methods, write `self.Node` or `LinkedList.Node`. A bare `Node` does not work, because a class body is not a scope that its methods can see. It is the same reason methods must write `self.x` to reach an attribute."
+    },
+    {
+     "t": "guess",
+     "code": "class Outer:\n    class Inner:\n        pass\n\n    def make(self):\n        return Inner()\n\ntry:\n    Outer().make()\nexcept NameError as e:\n    print(type(e).__name__)\nprint(type(Outer.Inner()).__qualname__)",
+     "out": "NameError\nOuter.Inner",
+     "why": "`make` looks for `Inner` in its own local names, then the module, then the built-ins. The class body is skipped, so `Inner` is not found. `Outer.Inner()` or `self.Inner()` works."
+    },
+    {
+     "t": "h",
+     "x": "No link to an outer object"
+    },
+    {
+     "t": "p",
+     "x": "In Java, an object of a non-static inner class carries a hidden reference to the outer object, so its methods can read the outer object's fields directly. Python has nothing like that. An inner class object knows nothing about any outer object: Python inner classes behave like Java's static nested classes."
+    },
+    {
+     "t": "code",
+     "x": "public class Main {\n    int total = 10;\n\n    class Inner {\n        int peek() { return total; }   // reads Main.this.total\n    }\n\n    public static void main(String[] args) {\n        Main outer = new Main();\n        Main.Inner in = outer.new Inner();\n        System.out.println(in.peek());\n    }\n}",
+     "out": "10",
+     "lang": "java"
+    },
+    {
+     "t": "code",
+     "x": "class Outer:\n    def __init__(self):\n        self.total = 10\n\n    class Inner:\n        def peek(self):\n            return self.total    # self is the Inner object\n\ntry:\n    Outer.Inner().peek()\nexcept AttributeError as e:\n    print(type(e).__name__)",
+     "out": "AttributeError",
+     "cap": "The same idea in Python fails: an Inner object has no total, and there is no hidden outer object to ask."
+    },
+    {
+     "t": "h",
+     "x": "Passing the outer object in"
+    },
+    {
+     "t": "p",
+     "x": "When the inner object needs its outer object, hand it over explicitly, usually in `__init__`."
+    },
+    {
+     "t": "code",
+     "x": "class Car:\n    def __init__(self, name):\n        self.name = name\n        self.engine = Car.Engine(self)    # pass the link in\n\n    class Engine:\n        def __init__(self, car):\n            self.car = car\n\n        def start(self):\n            return f\"{self.car.name}: engine running\"\n\nprint(Car(\"Mini\").engine.start())",
+     "out": "Mini: engine running"
+    },
+    {
+     "t": "p",
+     "x": "Another common use is an error type that belongs to one class. Callers then catch exactly that class's errors."
+    },
+    {
+     "t": "code",
+     "x": "class Parser:\n    class Error(Exception):\n        pass\n\n    def parse(self, text):\n        if not text:\n            raise Parser.Error(\"empty input\")\n        return text.split()\n\ntry:\n    Parser().parse(\"\")\nexcept Parser.Error as e:\n    print(\"caught:\", e)",
+     "out": "caught: empty input"
+    },
+    {
+     "t": "h",
+     "x": "When to nest and when not to"
+    },
+    {
+     "t": "ul",
+     "x": [
+      "Nest when the helper only makes sense with the outer class and nobody else uses it: a `Node` inside a `LinkedList` or `Tree`, an `Error` for one class, a small settings class such as Django's `class Meta`.",
+      "Use a normal module-level class when other code needs it, when it is large, or when nesting would go more than one level deep.",
+      "A common middle way is a module-level class with a leading underscore, such as `_Node`, which marks it as private to the module. The pure-Python `OrderedDict` in the standard library's `collections` module keeps its nodes in a module-level `_Link` class."
+     ]
+    },
+    {
+     "t": "table",
+     "head": [
+      "",
+      "Java non-static inner class",
+      "Java static nested class",
+      "Python inner class"
+     ],
+     "rows": [
+      [
+       "Linked to an outer object",
+       "yes, automatically",
+       "no",
+       "no"
+      ],
+      [
+       "Reads outer object's fields",
+       "directly",
+       "only through a reference",
+       "only through a reference you pass"
+      ],
+      [
+       "Created as",
+       "`outer.new Inner()`",
+       "`new Outer.Inner()`",
+       "`Outer.Inner()`"
+      ]
+     ]
+    },
+    {
+     "t": "note",
+     "k": "ask",
+     "x": "**Can a Python inner class use the outer object's attributes?** Not by itself. Nesting a class only puts its name inside the outer class. There is no hidden reference to an outer object, so you pass the outer object in when the inner one needs it."
+    }
+   ]
+  },
+  {
+   "id": "dunder",
+   "title": "Dunder methods: the protocols",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "Python's operators and builtins are dispatch tables over special methods. Implementing them is how your class becomes indistinguishable from a built-in type; this is 'duck typing' made formal."
+    },
+    {
+     "t": "table",
+     "head": [
+      "Dunder",
+      "Triggered by"
+     ],
+     "rows": [
+      [
+       "`__init__` / `__new__`",
+       "construction (`__new__` allocates, `__init__` initialises)"
+      ],
+      [
+       "`__repr__` / `__str__`",
+       "`repr()` / `str()` and `print`"
+      ],
+      [
+       "`__len__`",
+       "`len(x)`, and truthiness fallback"
+      ],
+      [
+       "`__getitem__` / `__setitem__` / `__delitem__`",
+       "`x[k]`, `x[k]=v`, `del x[k]`"
+      ],
+      [
+       "`__contains__`",
+       "`in`"
+      ],
+      [
+       "`__iter__` / `__next__`",
+       "`for`, `iter`, `next`"
+      ],
+      [
+       "`__call__`",
+       "`x()`: makes the instance callable"
+      ],
+      [
+       "`__eq__` `__lt__` `__le__` `__gt__` `__ge__` `__ne__`",
+       "`==` `<` `<=` `>` `>=` `!=`"
+      ],
+      [
+       "`__hash__`",
+       "`hash()`, dict keys, set members"
+      ],
+      [
+       "`__add__` `__sub__` `__mul__` `__truediv__` `__mod__` `__pow__`",
+       "arithmetic operators"
+      ],
+      [
+       "`__radd__` etc.",
+       "the reflected form, when the left operand can't handle it"
+      ],
+      [
+       "`__iadd__` etc.",
+       "`+=` in place"
+      ],
+      [
+       "`__enter__` / `__exit__`",
+       "`with`"
+      ],
+      [
+       "`__getattr__` / `__setattr__` / `__getattribute__`",
+       "attribute access"
+      ],
+      [
+       "`__bool__`",
+       "`bool(x)`, `if x:`"
+      ],
+      [
+       "`__format__`",
+       "`f\"{x:spec}\"`"
+      ],
+      [
+       "`__index__`",
+       "use as a list index or in `bin()`/`hex()`"
+      ]
+     ]
+    },
+    {
+     "t": "code",
+     "x": "import math\n\nclass Vec:\n    __slots__ = (\"x\", \"y\")            # no per-instance __dict__ -> less memory, faster\n\n    def __init__(self, x, y):\n        self.x, self.y = x, y\n\n    def __repr__(self):  return f\"Vec({self.x}, {self.y})\"\n    def __str__(self):   return f\"<{self.x}, {self.y}>\"\n    def __eq__(self, o): return isinstance(o, Vec) and (self.x, self.y) == (o.x, o.y)\n    def __hash__(self):  return hash((self.x, self.y))\n    def __add__(self, o):return Vec(self.x + o.x, self.y + o.y)\n    def __mul__(self, k):return Vec(self.x * k, self.y * k)\n    def __rmul__(self, k): return self * k          # enables  3 * v\n    def __neg__(self):   return self * -1\n    def __abs__(self):   return math.hypot(self.x, self.y)\n    def __len__(self):   return 2\n    def __getitem__(self, i): return (self.x, self.y)[i]\n    def __iter__(self):  yield self.x; yield self.y\n    def __bool__(self):  return bool(self.x or self.y)\n    def __format__(self, spec): return f\"({self.x:{spec}}, {self.y:{spec}})\"\n\nv = Vec(3, 4)\nprint(v + Vec(1, 1), 3 * v, abs(v), list(v), v[0], f\"{v:.2f}\")"
+    },
+    {
+     "t": "note",
+     "k": "tip",
+     "x": "Define `__repr__` before `__str__`. `str()` falls back to `__repr__`, but not the reverse, and containers always use `repr` on their items. A good `__repr__` should ideally be valid Python that recreates the object."
+    },
+    {
+     "t": "note",
+     "k": "perf",
+     "x": "`__slots__` replaces the per-instance `__dict__` with a fixed array of descriptors: typically **40 to 50% less memory** and faster attribute access. The cost is no dynamic attributes and awkward multiple inheritance. Worth it for millions of small objects."
+    }
+   ]
+  },
+  {
+   "id": "dataclasses",
+   "title": "dataclasses and modern value types",
+   "blocks": [
+    {
+     "t": "code",
+     "x": "from dataclasses import dataclass, field, asdict, replace\n\n@dataclass(frozen=True, slots=True, order=True)\nclass Point:\n    x: int\n    y: int = 0\n    tags: list = field(default_factory=list)   # NOT tags: list = []\n    _cache: dict = field(default_factory=dict, compare=False, repr=False)\n\np = Point(1, 2)\nprint(p)                    # Point(x=1, y=2, tags=[])   <- __repr__ generated\nprint(p == Point(1, 2))     # True                       <- __eq__ generated\nprint(Point(1,1) < Point(2,0))   # True                  <- order=True\nprint(asdict(p))\nq = replace(p, y=9)         # copy with changes (frozen instances are immutable)\n# p.x = 5                   -> FrozenInstanceError"
+    },
+    {
+     "t": "table",
+     "head": [
+      "Option",
+      "Effect"
+     ],
+     "rows": [
+      [
+       "`frozen=True`",
+       "immutable and hashable"
+      ],
+      [
+       "`order=True`",
+       "generates `<`, `<=`, `>`, `>=` from field order"
+      ],
+      [
+       "`slots=True`",
+       "adds `__slots__` (3.10+)"
+      ],
+      [
+       "`kw_only=True`",
+       "all fields become keyword-only (3.10+)"
+      ],
+      [
+       "`field(default_factory=list)`",
+       "the safe way to default to a mutable"
+      ],
+      [
+       "`__post_init__`",
+       "hook that runs after the generated `__init__`"
+      ]
+     ]
+    },
+    {
+     "t": "note",
+     "k": "gotcha",
+     "x": "`tags: list = []` in a dataclass raises `ValueError: mutable default`; the language now catches the trap for you. Use `field(default_factory=list)`."
+    },
+    {
+     "t": "code",
+     "x": "# choosing a value type\nfrom typing import NamedTuple\nclass P1(NamedTuple):        # immutable, tuple-like, unpackable, very light\n    x: int; y: int\n\n@dataclass                   # mutable, named access, easy defaults\nclass P2:\n    x: int; y: int\n\n# plain dict: no schema, no autocomplete, no validation — fine for JSON at the edges"
+    }
+   ]
+  }
+ ]
+}

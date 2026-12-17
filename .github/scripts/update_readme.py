@@ -90,7 +90,7 @@ CURATED_METADATA = {
     "dsa-and-python.html": {
         "name": "DSA & Python Handbook",
         "category": "languages",
-        "description": "Beginner DSA sheet with an in-browser Python practice runner that measures the time and space complexity of your code, pattern printing, maths, arrays, hashing, sorting, binary search, strings, recursion and backtracking, bit manipulation, greedy, sliding window, stacks and queues, trees and BSTs, heaps, graphs, dynamic programming, tries, advanced string algorithms, the sieve of Eratosthenes, Python 3 data structures & algorithms, CPython internals, Bytecode execution, Memory & GIL, Generators & Iterators, Decorators, Concurrency (asyncio, threading, multiprocessing), and Contest-level drills."
+        "description": "Programming fundamentals side by side in C, C++, Java, JavaScript and Python (how code runs, number systems, data types, memory, operators, control flow, functions and the call stack, arrays and strings, OOP), then a beginner DSA sheet with an in-browser Python practice runner that measures the time and space complexity of your code, pattern printing, maths, arrays, hashing, sorting, binary search, strings, recursion and backtracking, bit manipulation, greedy, sliding window, stacks and queues, trees and BSTs, heaps, graphs, dynamic programming, tries, advanced string algorithms, the sieve of Eratosthenes, Python from how it runs to every basic (syntax, types, casting, strings, match, loops, collections, functions, errors, pip and virtual environments), Python in depth (OOP, files, dates, JSON, regex, type hints, concurrency, testing), CPython internals, competitive programming and company-wise practice."
     },
     "react-nextjs.html": {
         "name": "React & Next.js",

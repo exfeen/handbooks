@@ -1,0 +1,353 @@
+{
+ "id": "py-numbers",
+ "title": "Numbers and Math",
+ "kicker": "int, float, Decimal and Fraction, the math module and random numbers",
+ "sections": [
+  {
+   "id": "numbers",
+   "title": "Numbers: int, float, Decimal, Fraction",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "Python's `int` is **arbitrary precision**: it grows to whatever fits in memory, so there is no overflow and no `long` type. This is a genuine advantage in interviews and contests."
+    },
+    {
+     "t": "code",
+     "x": "print(2 ** 1000)             # 302 digits, no overflow\nprint((1 << 64) - 1)         # exact\nimport math\nprint(math.factorial(50))    # exact\nprint(10 ** 20 + 1)          # exact — a C long would have wrapped"
+    },
+    {
+     "t": "h",
+     "x": "Floats are IEEE-754 doubles, with the usual consequences"
+    },
+    {
+     "t": "code",
+     "x": "print(0.1 + 0.2)              # 0.30000000000000004\nprint(0.1 + 0.2 == 0.3)       # False\nprint(f\"{0.1:.20f}\")          # 0.10000000000000000555\n\nimport math\nprint(math.isclose(0.1 + 0.2, 0.3))               # True\nprint(math.isclose(1e-10, 0, abs_tol=1e-9))       # True (rel_tol alone fails near 0)\n\nprint(0.1 + 0.2 == 0.3)                     # False\nprint(round(0.1 + 0.2, 10) == round(0.3, 10))     # True"
+    },
+    {
+     "t": "note",
+     "k": "why",
+     "x": "0.1 has no exact binary representation, exactly as 1/3 has no exact decimal one. The stored value is the nearest double, and errors accumulate. **Never use floats for money.**"
+    },
+    {
+     "t": "code",
+     "x": "from decimal import Decimal, getcontext, ROUND_HALF_UP\nprint(Decimal(\"0.1\") + Decimal(\"0.2\") == Decimal(\"0.3\"))    # True\nprint(Decimal(0.1))            # 0.1000000000000000055511151231257827  <- passing a float\n                               #    already lost the precision. Always pass a STRING.\ngetcontext().prec = 28\nprint(Decimal(\"1\") / Decimal(\"7\"))\nprint(Decimal(\"2.675\").quantize(Decimal(\"0.01\"), rounding=ROUND_HALF_UP))  # 2.68\n\nfrom fractions import Fraction\nprint(Fraction(1, 3) + Fraction(1, 6))     # 1/2  exact rational arithmetic\nprint(Fraction(\"0.25\"))                    # 1/4"
+    },
+    {
+     "t": "h",
+     "x": "Special float values and the math module"
+    },
+    {
+     "t": "code",
+     "x": "inf = float(\"inf\")\nnan = float(\"nan\")\nprint(nan == nan)          # False! NaN is not equal to anything, including itself\nprint(math.isnan(nan), math.isinf(inf))\nprint([nan] .count(nan))   # 1 — list.count uses 'is' first, so identity wins\n\nmath.sqrt(16); math.isqrt(17)      # 4.0 ; 4  (exact integer sqrt, no float error)\nmath.floor(-2.5); math.ceil(-2.5)  # -3 ; -2\nmath.gcd(12, 18); math.lcm(4, 6)   # 6 ; 12\nmath.comb(5, 2); math.perm(5, 2)   # 10 ; 20\nmath.log(1000, 10); math.log10(1000)  # 2.9999999999999996 ; 3.0 exact\nmath.hypot(3, 4)                   # 5.0\nmath.dist((0,0), (3,4))            # 5.0\nmath.inf; math.tau; math.e; math.pi"
+    },
+    {
+     "t": "note",
+     "k": "gotcha",
+     "x": "Prefer `math.isqrt(n)` over `int(n ** 0.5)`. For large `n` the float route is off by one and silently breaks primality tests. Same for `math.log2` over `math.log(x, 2)`."
+    }
+   ]
+  },
+  {
+   "id": "math-module",
+   "title": "The math module",
+   "blurb": "Roots, rounding, gcd, counting and logs, with the DSA problems each one solves.",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "`math` is a built-in module of maths functions: square roots, rounding, greatest common divisors, factorials, logarithms and constants. Write `import math` once, then call `math.sqrt(x)` and so on. It works on `int` and `float`. \"Numbers: int, float, Decimal, Fraction\" gave a quick tour; here is what each function returns, the traps, and where it helps in DSA problems."
+    },
+    {
+     "t": "h",
+     "x": "Constants"
+    },
+    {
+     "t": "code",
+     "x": "import math\nprint(math.pi, math.e)\nprint(math.tau == 2 * math.pi)\nprint(math.inf > 10 ** 300, -math.inf < -10 ** 300)\nprint(math.isnan(math.nan), math.nan == math.nan)",
+     "out": "3.141592653589793 2.718281828459045\nTrue\nTrue True\nTrue False",
+     "cap": "math.inf is the same as float(\"inf\"): a safe starting value for a minimum. nan is not equal even to itself, so test it with math.isnan."
+    },
+    {
+     "t": "h",
+     "x": "sqrt and isqrt"
+    },
+    {
+     "t": "p",
+     "x": "`math.sqrt(x)` returns a `float`. `math.isqrt(n)` takes a non-negative `int` and returns the **integer square root**: the largest whole number whose square is at most `n`, worked out exactly. For big numbers the float route can be off by one, which quietly breaks a perfect square test or a prime test that loops up to `isqrt(n)`."
+    },
+    {
+     "t": "code",
+     "x": "import math\nprint(math.sqrt(17), math.isqrt(17))\nn = 67108865 ** 2 - 1          # just below a perfect square\nprint(int(math.sqrt(n)), math.isqrt(n))\n\ndef is_square(n):\n    r = math.isqrt(n)\n    return r * r == n\n\nprint(is_square(49), is_square(50), is_square(n))",
+     "out": "4.123105625617661 4\n67108865 67108864\nTrue False False"
+    },
+    {
+     "t": "h",
+     "x": "floor, ceil and trunc"
+    },
+    {
+     "t": "p",
+     "x": "`floor` goes down, `ceil` goes up, `trunc` cuts toward zero like `int()`: for `-2.5` they give `-3`, `-2` and `-2`. All three return an `int`. A common need is **ceiling division**, such as \"how many boxes of size `b` hold `a` items\". `math.ceil(a / b)` goes through a float and breaks for big numbers; the integer form `-(-a // b)` is always exact."
+    },
+    {
+     "t": "code",
+     "x": "import math\na, b = 10 ** 18 + 1, 2\nprint(math.ceil(a / b))\nprint(-(-a // b))\nprint((a + b - 1) // b)     # the same, for positive numbers",
+     "out": "500000000000000000\n500000000000000001\n500000000000000001"
+    },
+    {
+     "t": "h",
+     "x": "gcd and lcm"
+    },
+    {
+     "t": "code",
+     "x": "import math\nprint(math.gcd(12, 18), math.lcm(4, 6))\nprint(math.gcd(12, 18, 30), math.lcm(2, 3, 4))\nprint(math.gcd(0, 5), math.gcd(-12, 18))\ndy, dx = 6, -4\ng = math.gcd(dy, dx)\nprint(dy // g, dx // g)      # slope 6/-4 in lowest terms",
+     "out": "6 12\n6 12\n5 6\n3 -2",
+     "cap": "gcd is the greatest common divisor, lcm the least common multiple; both take any number of arguments. Dividing by the gcd puts a slope in lowest terms, as in Max Points on a Line."
+    },
+    {
+     "t": "h",
+     "x": "Counting: factorial, comb and perm"
+    },
+    {
+     "t": "code",
+     "x": "import math\nprint(math.factorial(5))\nprint(math.comb(5, 2))      # pick 2 of 5, order ignored\nprint(math.perm(5, 2))      # pick 2 of 5, order matters\nprint(math.comb(3, 5))      # can't pick 5 of 3\nm, n = 3, 7\nprint(math.comb(m + n - 2, m - 1))   # paths in a 3 x 7 grid",
+     "out": "120\n10\n20\n0\n28",
+     "cap": "A right-or-down path across an m by n grid makes m - 1 down moves among m + n - 2 moves, so the last line solves Unique Paths with no dynamic programming."
+    },
+    {
+     "t": "h",
+     "x": "Logarithms"
+    },
+    {
+     "t": "code",
+     "x": "import math\nprint(math.log(math.e), math.log2(1024))\nprint(math.log(1000, 10))      # tiny float error\nprint(math.log10(1000))\nn = 1000\nprint((n).bit_length() - 1, len(str(n)))",
+     "out": "1.0 10.0\n2.9999999999999996\n3.0\n9 4",
+     "cap": "math.log(x, b) divides two logs and can land just below a whole number, so int() of it may be one too small. Prefer log2 and log10. For integers, bit_length() - 1 is the exact floor of log2 and len(str(n)) counts digits."
+    },
+    {
+     "t": "h",
+     "x": "pow and **"
+    },
+    {
+     "t": "table",
+     "head": [
+      "Form",
+      "Result",
+      "Use for"
+     ],
+     "rows": [
+      [
+       "`a ** b`",
+       "`int` for whole numbers, exact",
+       "ordinary powers"
+      ],
+      [
+       "`pow(a, b)`",
+       "the same as `a ** b`",
+       "rarely needed"
+      ],
+      [
+       "`pow(a, b, m)`",
+       "`(a ** b) % m`, fast",
+       "modular arithmetic"
+      ],
+      [
+       "`math.pow(a, b)`",
+       "always a `float`",
+       "almost never in DSA"
+      ]
+     ]
+    },
+    {
+     "t": "code",
+     "x": "import math\nprint(2 ** 10, pow(2, 10), math.pow(2, 10))\nprint(math.pow(3, 40) == 3 ** 40)     # float loses digits\nprint(pow(3, 200, 10 ** 9 + 7))\nprint(pow(3, -1, 7))                  # inverse: 3 * 5 % 7 == 1",
+     "out": "1024 1024 1024.0\nFalse\n136318165\n5"
+    },
+    {
+     "t": "note",
+     "k": "perf",
+     "x": "`pow(a, b, m)` uses **fast exponentiation**: it squares and multiplies, so it needs about `log2(b)` steps, and it takes `% m` after each one so the numbers stay small. `3 ** 200 % m` first builds a 96-digit number. With `-1` as the power it finds the modular inverse, the number `x` with `a * x % m == 1`."
+    },
+    {
+     "t": "h",
+     "x": "Distances, floats and products"
+    },
+    {
+     "t": "code",
+     "x": "import math\nprint(math.fabs(-3), abs(-3))\nprint(math.hypot(3, 4), math.dist((1, 1), (4, 5)))\nprint(math.isclose(0.1 + 0.2, 0.3))\nprint(math.prod([1, 2, 3, 4]), math.prod([]))\ntotal = 0.0\nfor x in [0.1] * 10:\n    total += x\nprint(total, math.fsum([0.1] * 10))",
+     "out": "3.0 3\n5.0 5.0\nTrue\n24 1\n0.9999999999999999 1.0"
+    },
+    {
+     "t": "p",
+     "x": "`fabs` always gives a `float`; the built-in `abs` keeps the type. `hypot` and `dist` give straight-line distance. `prod` multiplies, as `sum` adds. `fsum` adds floats while tracking the lost digits, so the result is as close as a float can get. Since Python 3.12 the built-in `sum` of floats is also more careful than a plain loop, but only `fsum` promises the best possible answer. Tip for \"K closest points to origin\": compare `x * x + y * y` instead of the real distance; squares keep the same order and stay exact."
+    },
+    {
+     "t": "qa",
+     "q": "How many zeros does `100!` end with? And why not just compute it?",
+     "a": "24. Each trailing zero comes from a factor 10, which is 2 times 5, and there are always more 2s than 5s, so count the 5s: `100 // 5 + 100 // 25`. For `n` near `10**18` the factorial is far too big to build, but this loop takes about 26 steps.",
+     "code": "def trailing_zeros(n):\n    count = 0\n    while n:\n        n //= 5\n        count += n\n    return count\n\nprint(trailing_zeros(100))   # 24"
+    }
+   ]
+  },
+  {
+   "id": "random-module",
+   "title": "Random numbers",
+   "blurb": "Dice, shuffles and samples you can repeat, and when to use secrets instead.",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "The `random` module makes numbers that look random: dice rolls, shuffled cards, random test data, a random pivot for quicksort. In DSA practice its best use is **stress testing**: throw thousands of random inputs at your solution and a slow but surely correct one, and compare."
+    },
+    {
+     "t": "h",
+     "x": "Pseudo-random numbers and the seed"
+    },
+    {
+     "t": "p",
+     "x": "A computer follows instructions, so it cannot flip a real coin. `random` uses a formula, the **Mersenne Twister**, that turns a starting number, the **seed**, into a long sequence that looks random. This is called **pseudo-random**. The same seed always gives the same sequence. Without a seed, Python picks one from the operating system at start-up, so each run differs. Call `random.seed(n)` when you need the same results again, for example to reproduce a failing test."
+    },
+    {
+     "t": "code",
+     "x": "import random\nrandom.seed(7)\na = [random.randint(1, 6) for _ in range(5)]\nrandom.seed(7)\nb = [random.randint(1, 6) for _ in range(5)]\nprint(a)\nprint(a == b)",
+     "out": "[3, 2, 4, 6, 1]\nTrue"
+    },
+    {
+     "t": "h",
+     "x": "The main functions"
+    },
+    {
+     "t": "table",
+     "head": [
+      "Call",
+      "Gives",
+      "Notes"
+     ],
+     "rows": [
+      [
+       "`random()`",
+       "a float from 0.0 up to, not including, 1.0",
+       "the building block of the rest"
+      ],
+      [
+       "`uniform(a, b)`",
+       "a float between `a` and `b`",
+       ""
+      ],
+      [
+       "`randint(a, b)`",
+       "a whole number from `a` to `b`",
+       "**both ends included**"
+      ],
+      [
+       "`randrange(start, stop, step)`",
+       "a whole number from `range(start, stop, step)`",
+       "`stop` is left out, as in `range`"
+      ],
+      [
+       "`choice(seq)`",
+       "one item",
+       "error on an empty sequence"
+      ],
+      [
+       "`choices(seq, k=n)`",
+       "a list of `n` items, repeats allowed",
+       "optional `weights`"
+      ],
+      [
+       "`sample(seq, k)`",
+       "a list of `k` different positions, no repeats",
+       "the original is untouched"
+      ],
+      [
+       "`shuffle(lst)`",
+       "`None`",
+       "shuffles the list in place"
+      ]
+     ]
+    },
+    {
+     "t": "code",
+     "x": "import random\nrandom.seed(1)\nprint(round(random.random(), 4))\nprint(round(random.uniform(1, 10), 2))\nprint(random.randint(1, 6))\nprint(random.randrange(0, 10, 2))    # 0, 2, 4, 6 or 8",
+     "out": "0.1344\n8.63\n1\n4"
+    },
+    {
+     "t": "note",
+     "k": "gotcha",
+     "x": "`randint(1, 6)` can return 6. `randrange(1, 6)` cannot, because it follows `range`. Mixing them up is an off-by-one bug that random tests may take a long time to show."
+    },
+    {
+     "t": "h",
+     "x": "Picking from a list"
+    },
+    {
+     "t": "code",
+     "x": "import random\nrandom.seed(3)\ncolors = [\"red\", \"green\", \"blue\"]\nprint(random.choice(colors))\nprint(random.choices(colors, k=5))\nprint(random.choices(colors, weights=[8, 1, 1], k=5))\nprint(random.sample(range(1, 50), 6))",
+     "out": "red\n['green', 'red', 'blue', 'green', 'green']\n['red', 'blue', 'red', 'red', 'red']\n[46, 31, 35, 36, 48, 26]",
+     "cap": "choices may repeat an item; weights make red eight times as likely as each other colour. sample never repeats, like drawing lottery balls."
+    },
+    {
+     "t": "guess",
+     "code": "import random\nrandom.seed(0)\ncards = [1, 2, 3, 4, 5]\nresult = random.shuffle(cards)\nprint(result)\nprint(sorted(cards))",
+     "out": "None\n[1, 2, 3, 4, 5]",
+     "why": "`shuffle` changes the list in place and returns `None`, like `list.sort()`. The cards are all still there, just in a new order. To get a shuffled copy and keep the original, use `random.sample(cards, len(cards))`."
+    },
+    {
+     "t": "h",
+     "x": "Stress testing a solution"
+    },
+    {
+     "t": "code",
+     "x": "import random\n\ndef brute(a):          # try every subarray\n    return max(sum(a[i:j]) for i in range(len(a))\n               for j in range(i + 1, len(a) + 1))\n\ndef kadane(a):\n    best = cur = a[0]\n    for x in a[1:]:\n        cur = max(x, cur + x)\n        best = max(best, cur)\n    return best\n\nrandom.seed(42)\nfor _ in range(500):\n    a = [random.randint(-10, 10) for _ in range(random.randint(1, 8))]\n    assert brute(a) == kadane(a), a\nprint(\"500 random tests passed\")",
+     "out": "500 random tests passed",
+     "cap": "Small random inputs find edge cases you did not think of, such as all-negative arrays. If an assert fails, it prints the input that broke it."
+    },
+    {
+     "t": "h",
+     "x": "secrets for passwords and tokens"
+    },
+    {
+     "t": "p",
+     "x": "The Mersenne Twister is **predictable**: someone who sees enough of its outputs can work out its state and predict every number after that. That is fine for games and tests, never for security. For passwords, login tokens and reset links, use the `secrets` module, which takes its randomness from the operating system's secure source."
+    },
+    {
+     "t": "code",
+     "x": "import secrets\nimport string\n\nprint(secrets.token_hex(16))        # 32 hex characters\nprint(secrets.token_urlsafe(16))    # safe to put in a URL\nalphabet = string.ascii_letters + string.digits\npassword = \"\".join(secrets.choice(alphabet) for _ in range(12))\nprint(len(password))\nprint(secrets.randbelow(10))        # 0 to 9"
+    },
+    {
+     "t": "table",
+     "head": [
+      "",
+      "`random`",
+      "`secrets`"
+     ],
+     "rows": [
+      [
+       "Repeatable with a seed",
+       "yes",
+       "no"
+      ],
+      [
+       "Safe for passwords and tokens",
+       "no",
+       "yes"
+      ],
+      [
+       "Good for",
+       "games, simulations, tests, random pivots",
+       "passwords, tokens, keys, reset links"
+      ]
+     ]
+    },
+    {
+     "t": "qa",
+     "q": "How do you pick one item uniformly at random from a stream whose length you don't know, using O(1) memory?",
+     "a": "**Reservoir sampling.** Keep one pick. When the `i`-th item arrives (counting from 1), replace the pick with it with chance `1/i`. Each item ends up chosen with chance `1/n`: the last item has `1/n` directly, and every earlier item survives all the later replacements in the same proportion. This is LeetCode \"Linked list random node\".",
+     "code": "import random\n\ndef reservoir(stream):\n    pick = None\n    for i, x in enumerate(stream, 1):\n        if random.randrange(i) == 0:   # chance 1/i\n            pick = x\n    return pick\n\nprint(reservoir(iter(range(100))) in range(100))   # True"
+    },
+    {
+     "t": "note",
+     "k": "ask",
+     "x": "\"Is `random.random()` truly random?\" No: it is pseudo-random, a formula started from a seed. Say why that is useful (repeatable tests with `random.seed`) and when it is dangerous (anything secret, where you use `secrets`)."
+    }
+   ]
+  }
+ ]
+}

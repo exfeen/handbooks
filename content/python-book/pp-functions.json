@@ -1,0 +1,296 @@
+{
+ "id": "pp-functions",
+ "title": "Functions in Depth",
+ "kicker": "Every kind of parameter, lambdas, closures, decorators, generators, recursion",
+ "sections": [
+  {
+   "id": "args",
+   "title": "Every kind of parameter",
+   "blocks": [
+    {
+     "t": "code",
+     "x": "def demo(pos1, pos2, /, standard, *args, kwonly, kwdefault=0, **kwargs):\n    ...\n#          ^^^^^^^^^^^ ^        ^^^^^^^^ ^^^^^  ^^^^^^  ^^^^^^^^^^^^^^^^^^\n#          positional-only      var-positional  keyword-only    var-keyword\n#                       everything before / must be positional\n#                       everything after * must be keyword",
+     "cap": "The full grammar. You will rarely use all of it at once, but interviewers ask what each marker means."
+    },
+    {
+     "t": "table",
+     "head": [
+      "Form",
+      "Called as",
+      "Notes"
+     ],
+     "rows": [
+      [
+       "`def f(a)`",
+       "`f(1)` or `f(a=1)`",
+       "positional-or-keyword, the default"
+      ],
+      [
+       "`def f(a, /)`",
+       "`f(1)` only",
+       "positional-only (3.8+); frees the name for `**kwargs`"
+      ],
+      [
+       "`def f(*, a)`",
+       "`f(a=1)` only",
+       "keyword-only; forces readable call sites"
+      ],
+      [
+       "`def f(*args)`",
+       "`f(1, 2, 3)`",
+       "extra positionals arrive as a **tuple**"
+      ],
+      [
+       "`def f(**kw)`",
+       "`f(x=1, y=2)`",
+       "extra keywords arrive as a **dict**"
+      ],
+      [
+       "`def f(a=[])`",
+       "`f()`",
+       "**dangerous**: see the mutable default trap"
+      ]
+     ]
+    },
+    {
+     "t": "code",
+     "x": "def stats(*nums, precision=2, **opts):\n    print(nums, precision, opts)\n\nstats(1, 2, 3)                       # (1,2,3) 2 {}\nstats(1, 2, precision=4, unit=\"kg\")  # (1,2) 4 {'unit': 'kg'}\n\n# unpacking at the CALL site — the same * and ** mean 'spread'\nargs = [1, 2, 3]\nkw = {\"precision\": 3}\nstats(*args, **kw)\n\n# forcing keywords for clarity\ndef connect(host, *, timeout=30, retries=3): ...\n# connect(\"db\", 60)      -> TypeError: takes 1 positional argument\nconnect(\"db\", timeout=60)"
+    },
+    {
+     "t": "note",
+     "k": "ask",
+     "x": "**Is Python pass-by-value or pass-by-reference?** Neither. It is **pass-by-object-reference** (also called pass-by-assignment): the parameter name is bound to the *same* object the caller passed. Mutating that object is visible outside; rebinding the parameter is not."
+    },
+    {
+     "t": "code",
+     "x": "def mutate(lst, num):\n    lst.append(4)      # mutates the caller's list\n    num += 1           # rebinds a local name only\n    lst = [99]         # rebinds the local name too — caller unaffected\n\nxs, n = [1, 2, 3], 10\nmutate(xs, n)\nprint(xs, n)           # [1, 2, 3, 4] 10"
+    },
+    {
+     "t": "h",
+     "x": "The mutable default argument trap"
+    },
+    {
+     "t": "code",
+     "x": "def add(item, bucket=[]):        # BUG\n    bucket.append(item)\n    return bucket\n\nprint(add(1))     # [1]\nprint(add(2))     # [1, 2]   <- same list reused!\nprint(add(3))     # [1, 2, 3]\n\ndef add_ok(item, bucket=None):  # FIX\n    if bucket is None:\n        bucket = []\n    bucket.append(item)\n    return bucket\n\nprint(add_ok(1), add_ok(2))     # [1] [2]"
+    },
+    {
+     "t": "note",
+     "k": "why",
+     "x": "Defaults are evaluated **once, when `def` executes**, and stored in `func.__defaults__`. They are not re-created per call. Inspect it yourself: `print(add.__defaults__)` shows the growing list."
+    }
+   ]
+  },
+  {
+   "id": "lambda",
+   "title": "Lambdas and higher-order functions",
+   "blocks": [
+    {
+     "t": "code",
+     "x": "square = lambda x: x * x           # a single EXPRESSION, no statements\nprint(square(4))\n\n# where lambdas belong: as a throwaway key/callback\nsorted(words, key=lambda w: w.lower())\nsorted(pts, key=lambda p: (p[1], -p[0]))\nmax(d, key=d.get)\nfilter(lambda x: x > 0, nums)\n\n# no assignments, no return, no try — those need def\n# lambda x: (y := x + 1)   works via walrus, but don't"
+    },
+    {
+     "t": "note",
+     "k": "tip",
+     "x": "PEP 8 says do not assign a lambda to a name: `def square(x): return x * x` is the same thing with a real `__name__` for tracebacks. Use lambdas inline, or reach for `operator.itemgetter` / `attrgetter`, which are faster."
+    },
+    {
+     "t": "code",
+     "x": "from operator import itemgetter, attrgetter, methodcaller\nrows = [(\"bo\", 30), (\"al\", 25)]\nsorted(rows, key=itemgetter(1))            # by index\nsorted(rows, key=itemgetter(1, 0))         # multi-key\nsorted(objs, key=attrgetter(\"age\"))        # by attribute\nsorted(strs, key=methodcaller(\"lower\"))\n\nfrom functools import partial\ndef power(base, exp): return base ** exp\ncube = partial(power, exp=3)\nprint(cube(2))                             # 8"
+    }
+   ]
+  },
+  {
+   "id": "closures",
+   "title": "Closures",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "A **closure** is a nested function that remembers names from its enclosing scope even after that scope has returned. CPython implements this with *cells*, visible on `__closure__`."
+    },
+    {
+     "t": "code",
+     "x": "def multiplier(n):\n    def times(x):\n        return x * n            # n is a free variable, captured in a cell\n    return times\n\ndouble = multiplier(2)\nprint(double(5))                # 10\nprint(double.__closure__[0].cell_contents)    # 2\nprint(double.__code__.co_freevars)            # ('n',)"
+    },
+    {
+     "t": "h",
+     "x": "Late binding: the classic loop-closure bug"
+    },
+    {
+     "t": "code",
+     "x": "fs = [lambda: i for i in range(3)]\nprint([f() for f in fs])        # [2, 2, 2]  <- NOT [0, 1, 2]\n\n# closures capture the VARIABLE, not its value at creation time.\n# By the time the lambdas run, i is 2.\n\nfs = [lambda i=i: i for i in range(3)]     # bind now via a default argument\nprint([f() for f in fs])                   # [0, 1, 2]\n\nfrom functools import partial\nfs = [partial(lambda i: i, i) for i in range(3)]   # same idea, explicit"
+    },
+    {
+     "t": "note",
+     "k": "ask",
+     "x": "This exact snippet appears in interviews constantly. Say the words **late binding**: the free variable is looked up when the closure is *called*, not when it is *defined*."
+    }
+   ]
+  },
+  {
+   "id": "decorators",
+   "title": "Decorators",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "A decorator is a callable that takes a function and returns a replacement. `@deco` above `def f` is pure sugar for `f = deco(f)`."
+    },
+    {
+     "t": "code",
+     "x": "import functools, time\n\ndef timed(func):\n    @functools.wraps(func)              # copy __name__, __doc__, __wrapped__\n    def wrapper(*args, **kwargs):       # accept ANY signature\n        t0 = time.perf_counter()\n        result = func(*args, **kwargs)\n        print(f\"{func.__name__} took {time.perf_counter()-t0:.4f}s\")\n        return result                   # don't forget to return!\n    return wrapper\n\n@timed\ndef work(n):\n    return sum(range(n))\n\nwork(1_000_000)\nprint(work.__name__)     # 'work' thanks to @wraps; without it you'd see 'wrapper'"
+    },
+    {
+     "t": "note",
+     "k": "gotcha",
+     "x": "Without `functools.wraps`, the decorated function loses its name, docstring and signature, which breaks `help()`, debuggers, and any framework that introspects (Flask routes, pytest fixtures). Always use it."
+    },
+    {
+     "t": "h",
+     "x": "Decorators that take arguments"
+    },
+    {
+     "t": "code",
+     "x": "def repeat(times):                       # decorator FACTORY: three levels\n    def decorator(func):\n        @functools.wraps(func)\n        def wrapper(*a, **kw):\n            for _ in range(times):\n                result = func(*a, **kw)\n            return result\n        return wrapper\n    return decorator\n\n@repeat(3)\ndef hello(): print(\"hi\")\n# equivalent to:  hello = repeat(3)(hello)\n\n# stacking: bottom-most is applied first\n@timed\n@repeat(2)\ndef job(): ...\n# job = timed(repeat(2)(job))"
+    },
+    {
+     "t": "table",
+     "head": [
+      "Built-in decorator",
+      "Effect"
+     ],
+     "rows": [
+      [
+       "`@staticmethod`",
+       "no implicit first argument; a plain function living in a class"
+      ],
+      [
+       "`@classmethod`",
+       "receives the class as `cls`; used for alternative constructors"
+      ],
+      [
+       "`@property`",
+       "attribute-style access backed by a method"
+      ],
+      [
+       "`@functools.cache` / `@lru_cache(maxsize=None)`",
+       "memoise on the argument tuple"
+      ],
+      [
+       "`@functools.wraps`",
+       "preserve metadata on a wrapper"
+      ],
+      [
+       "`@functools.total_ordering`",
+       "derive all comparisons from `__eq__` and one other"
+      ],
+      [
+       "`@dataclasses.dataclass`",
+       "generate `__init__`, `__repr__`, `__eq__`"
+      ],
+      [
+       "`@abc.abstractmethod`",
+       "force subclasses to implement"
+      ],
+      [
+       "`@contextlib.contextmanager`",
+       "turn a generator into a `with`-usable object"
+      ]
+     ]
+    },
+    {
+     "t": "code",
+     "x": "from functools import lru_cache\n\n@lru_cache(maxsize=None)\ndef fib(n):\n    return n if n < 2 else fib(n-1) + fib(n-2)\n\nprint(fib(200))            # instant; without the cache this is exponential\nprint(fib.cache_info())    # CacheInfo(hits=..., misses=201, ...)\nfib.cache_clear()"
+    },
+    {
+     "t": "note",
+     "k": "gotcha",
+     "x": "`lru_cache` requires **hashable** arguments: you cannot pass a list. It also keeps strong references to arguments and results, so caching methods on instances leaks memory. Convert lists to tuples, and prefer `@cache` on module-level pure functions."
+    }
+   ]
+  },
+  {
+   "id": "generators",
+   "title": "Generators and yield",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "Any function containing `yield` becomes a **generator function**. Calling it runs no code: it returns a generator object. Each `next()` runs to the next `yield` and **freezes the entire frame**: locals, instruction pointer, everything."
+    },
+    {
+     "t": "code",
+     "x": "def counter(n):\n    print(\"start\")\n    i = 0\n    while i < n:\n        yield i          # execution pauses HERE and resumes here next time\n        i += 1\n    print(\"done\")\n\ng = counter(3)           # nothing printed yet\nprint(next(g))           # 'start' then 0\nprint(next(g))           # 1\nprint(list(g))           # [2] then 'done'"
+    },
+    {
+     "t": "table",
+     "head": [
+      "",
+      "Function returning a list",
+      "Generator"
+     ],
+     "rows": [
+      [
+       "Memory",
+       "O(n): all items live at once",
+       "O(1): one item at a time"
+      ],
+      [
+       "First result available",
+       "after the whole computation",
+       "immediately"
+      ],
+      [
+       "Infinite sequences",
+       "impossible",
+       "natural"
+      ],
+      [
+       "Re-iterable",
+       "yes",
+       "no, exhausted after one pass"
+      ],
+      [
+       "`len()`",
+       "yes",
+       "no"
+      ]
+     ]
+    },
+    {
+     "t": "code",
+     "x": "# read a 10GB file without loading it\ndef lines(path):\n    with open(path) as f:\n        for line in f:\n            yield line.rstrip()\n\n# infinite generator\ndef naturals():\n    n = 0\n    while True:\n        yield n\n        n += 1\n\nfrom itertools import islice\nprint(list(islice(naturals(), 5)))        # [0,1,2,3,4]\n\n# pipelines compose lazily — nothing is materialised\nnums   = (int(l) for l in lines(\"data.txt\"))\nevens  = (n for n in nums if n % 2 == 0)\nprint(sum(evens))"
+    },
+    {
+     "t": "h",
+     "x": "yield from, send, and return"
+    },
+    {
+     "t": "code",
+     "x": "def inner():\n    yield 1\n    yield 2\n    return \"inner result\"        # becomes the value of 'yield from'\n\ndef outer():\n    got = yield from inner()     # delegate, and capture the return value\n    print(\"inner said:\", got)\n    yield 3\n\nprint(list(outer()))             # [1, 2, 3] plus the print\n\n# generators are coroutines: send() pushes a value INTO the paused yield\ndef accumulator():\n    total = 0\n    while True:\n        x = yield total          # yield out, receive in\n        total += x\n\na = accumulator()\nnext(a)                          # prime it — run to the first yield\nprint(a.send(10))                # 10\nprint(a.send(5))                 # 15\na.close()                        # raises GeneratorExit inside"
+    },
+    {
+     "t": "note",
+     "k": "why",
+     "x": "A generator's frame is heap-allocated instead of living on the C stack, which is exactly what makes pause/resume possible. `gi_frame.f_locals` lets you inspect a suspended generator's variables."
+    }
+   ]
+  },
+  {
+   "id": "recursion",
+   "title": "Recursion",
+   "blocks": [
+    {
+     "t": "code",
+     "x": "def fact(n):\n    if n <= 1:           # base case FIRST — always\n        return 1\n    return n * fact(n - 1)\n\ndef fib(n, memo={}):     # memo dict as a (deliberately) mutable default\n    if n < 2: return n\n    if n not in memo:\n        memo[n] = fib(n-1, memo) + fib(n-2, memo)\n    return memo[n]\n\n# tree/graph recursion\ndef depth(node):\n    if node is None: return 0\n    return 1 + max(depth(node.left), depth(node.right))"
+    },
+    {
+     "t": "note",
+     "k": "ask",
+     "x": "**Does Python optimise tail calls?** No. Guido rejected TCO deliberately, because it destroys tracebacks and hides the recursive structure. Deep recursion hits `RecursionError` at a default limit of 1000 frames. Convert to iteration, or raise the limit and enlarge the thread stack."
+    },
+    {
+     "t": "code",
+     "x": "import sys, threading\n\nsys.setrecursionlimit(300_000)          # limit only — the C stack can still overflow\nthreading.stack_size(1 << 27)           # 128MB stack for a worker thread\nt = threading.Thread(target=main)       # run deep recursion there\nt.start(); t.join()\n\n# or convert to an explicit stack\ndef dfs_iter(root):\n    stack, order = [root], []\n    while stack:\n        node = stack.pop()\n        order.append(node.val)\n        stack.extend(reversed(node.children))\n    return order"
+    }
+   ]
+  }
+ ]
+}

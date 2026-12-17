@@ -1,0 +1,236 @@
+{
+ "id": "interview-qa",
+ "title": "Interview Questions",
+ "kicker": "Conceptual questions with answers that actually score",
+ "sections": [
+  {
+   "id": "qa-core",
+   "title": "Language and runtime",
+   "blurb": "Click any question to reveal the answer.",
+   "blocks": [
+    {
+     "t": "qa",
+     "q": "Is Python compiled or interpreted?",
+     "a": "Both, in sequence. CPython compiles source to **bytecode** (tokenize → parse to AST → compile), then a virtual machine interprets that bytecode. The compile step is implicit and cached in `__pycache__`. Other implementations differ: PyPy JIT-compiles hot paths to machine code, Jython emits JVM bytecode."
+    },
+    {
+     "t": "qa",
+     "q": "What is the GIL and how do you work around it?",
+     "a": "The Global Interpreter Lock is a CPython mutex that lets only one thread execute bytecode at a time, because reference counting is not thread-safe. Consequences: threads give no speedup for CPU-bound pure Python, but do help I/O-bound work since the GIL is released around blocking calls. Work around it with `multiprocessing` for CPU work, `asyncio` for high-concurrency I/O, or C extensions like NumPy that release it. It is an implementation detail, not part of the language."
+    },
+    {
+     "t": "qa",
+     "q": "How does Python manage memory?",
+     "a": "Primarily **reference counting**: every object tracks how many references point at it, and is freed the instant that hits zero. A **generational garbage collector** runs alongside to break reference cycles that refcounting alone would leak. It has three generations; new objects are scanned often, survivors rarely. CPython also uses a private small-object allocator with arenas and pools rather than calling `malloc` per object."
+    },
+    {
+     "t": "qa",
+     "q": "Is Python pass-by-value or pass-by-reference?",
+     "a": "Neither: it is **pass-by-object-reference**. The parameter is bound to the same object the caller holds. If the object is mutable and you mutate it, the caller sees the change. If you rebind the parameter name, the caller does not.",
+     "code": "def f(lst, n):\n    lst.append(1)     # visible outside\n    lst = [99]        # NOT visible outside\n    n += 1            # NOT visible outside\n\nxs, k = [], 0\nf(xs, k)\nprint(xs, k)          # [1] 0"
+    },
+    {
+     "t": "qa",
+     "q": "Explain `is` vs `==`.",
+     "a": "`==` compares **values** via `__eq__`. `is` compares **identity**: whether two names point at the same object. Use `is` only for `None`, `True`, `False` and sentinel objects. Small integers (−5..256) and compile-time string literals are cached, so `is` can accidentally look correct on them, which makes it a dangerous habit."
+    },
+    {
+     "t": "qa",
+     "q": "What is the difference between a shallow and a deep copy?",
+     "a": "A shallow copy (`list(x)`, `x[:]`, `copy.copy`) makes a new outer container that still references the **same** inner objects. A deep copy (`copy.deepcopy`) recursively duplicates everything, handling cycles via a memo dict. Nested mutable structures are where the difference bites."
+    },
+    {
+     "t": "qa",
+     "q": "What are `*args` and `**kwargs`?",
+     "a": "In a definition they collect extra arguments: `*args` gathers surplus positionals into a **tuple**, `**kwargs` gathers surplus keywords into a **dict**. At a call site the same symbols mean the opposite: they *unpack* an iterable or mapping into arguments. Parameters after a bare `*` are keyword-only; parameters before a `/` are positional-only."
+    },
+    {
+     "t": "qa",
+     "q": "What is a decorator?",
+     "a": "A callable that takes a function and returns a replacement. `@deco` above `def f` is exactly `f = deco(f)`. The wrapper usually takes `*args, **kwargs` so it works with any signature, and should carry `@functools.wraps(func)` to preserve `__name__`, `__doc__` and the signature. A decorator that takes arguments is a factory: three nested levels."
+    },
+    {
+     "t": "qa",
+     "q": "What is a closure, and what is late binding?",
+     "a": "A closure is a nested function that keeps access to names from its enclosing scope after that scope has returned; CPython stores them in cells (`func.__closure__`). **Late binding** means the free variable is looked up when the closure is *called*, not when it is defined, which is why `[lambda: i for i in range(3)]` yields three functions that all return 2. Fix with a default argument: `lambda i=i: i`."
+    },
+    {
+     "t": "qa",
+     "q": "Explain the LEGB rule.",
+     "a": "Name resolution order: **Local**, **Enclosing** function scopes, **Global** (module), **Builtins**. Assignment anywhere in a function makes the name local for the whole body, even before that line, which is why reading it first raises `UnboundLocalError`. Use `global` to rebind a module name and `nonlocal` to rebind the nearest enclosing function's name."
+    },
+    {
+     "t": "qa",
+     "q": "What does `if __name__ == \"__main__\":` do?",
+     "a": "`__name__` is `\"__main__\"` when a file is run directly and the module's own name when it is imported. The guard lets a file be both an executable script and an importable library. It is also load-bearing for `multiprocessing` on Windows/macOS, where child processes re-import the module and would otherwise spawn recursively."
+    }
+   ]
+  },
+  {
+   "id": "qa-data",
+   "title": "Data structures",
+   "blocks": [
+    {
+     "t": "qa",
+     "q": "list vs tuple: when do you use each?",
+     "a": "`list` is mutable, over-allocates for cheap appends, and models a homogeneous sequence. `tuple` is immutable, exactly sized, **hashable** (so it can be a dict key or set member), faster to construct, and models a fixed-size record. Immutability also serves as a correctness guarantee that nobody downstream will modify your data."
+    },
+    {
+     "t": "qa",
+     "q": "How is a Python dict implemented, and why is lookup O(1)?",
+     "a": "It is an open-addressing hash table. `hash(key)` selects a slot; collisions are resolved by probing. Since 3.6 it uses a **compact layout**: a dense array of entries in insertion order plus a sparse array of indices, which is why dicts became smaller and ordered simultaneously. Average lookup is O(1); the worst case is O(n) under adversarial collisions, which is why string hashing is randomised per process by default."
+    },
+    {
+     "t": "qa",
+     "q": "Are dicts ordered?",
+     "a": "Yes. Insertion order became an implementation detail in CPython 3.6 and a **language guarantee in 3.7**. `OrderedDict` is still useful for `move_to_end`, `popitem(last=False)`, and order-sensitive equality."
+    },
+    {
+     "t": "qa",
+     "q": "Why can't a list be a dict key?",
+     "a": "Dict keys must be hashable, and hashability requires the hash to stay constant for the object's lifetime. Lists are mutable, so their hash could change after insertion and the entry would become unreachable in its bucket. `list.__hash__` is therefore set to `None`. Use a tuple, or `frozenset` for an unordered key."
+    },
+    {
+     "t": "qa",
+     "q": "What is the `__hash__`/`__eq__` contract?",
+     "a": "If `a == b` then `hash(a)` must equal `hash(b)`. The reverse is not required: unequal objects may collide. Defining `__eq__` on a class automatically sets `__hash__ = None`, making instances unhashable, precisely so you cannot break the contract by accident. Restore it explicitly, usually as `hash((self.a, self.b))` over the same fields you compare."
+    },
+    {
+     "t": "qa",
+     "q": "What sorting algorithm does Python use?",
+     "a": "**Timsort**: a hybrid of merge sort and insertion sort that detects existing sorted runs. Worst and average case O(n log n), best case O(n) on nearly-sorted data, O(n) extra space, and crucially **stable**. Stability is what makes multi-key sorting work by sorting on the least significant key first."
+    },
+    {
+     "t": "qa",
+     "q": "How do you remove duplicates while preserving order?",
+     "a": "`list(dict.fromkeys(xs))`: dicts are ordered and keys are unique, so this is a one-line O(n) solution. `list(set(xs))` is O(n) too but loses order. A manual `seen` set with a loop is the version to write if the interviewer wants to see the mechanism.",
+     "code": "xs = [3, 1, 3, 2, 1]\nprint(list(dict.fromkeys(xs)))    # [3, 1, 2]\n\nseen, out = set(), []\nfor x in xs:\n    if x not in seen:\n        seen.add(x); out.append(x)"
+    },
+    {
+     "t": "qa",
+     "q": "When would you use a deque instead of a list?",
+     "a": "When you push or pop at the **front**. `list.pop(0)` and `list.insert(0, x)` are O(n) because everything shifts; `deque.popleft()` and `appendleft()` are O(1). Use it for queues, BFS frontiers and sliding windows. The trade-off is that indexing into the middle of a deque is O(n)."
+    },
+    {
+     "t": "qa",
+     "q": "What does `__slots__` do?",
+     "a": "It replaces the per-instance `__dict__` with a fixed array of descriptors. You get roughly 40 to 50% memory savings and slightly faster attribute access, at the cost of not being able to add attributes dynamically and some multiple-inheritance restrictions. Worth it when you allocate millions of small objects."
+    }
+   ]
+  },
+  {
+   "id": "qa-oop",
+   "title": "OOP and functions",
+   "blocks": [
+    {
+     "t": "qa",
+     "q": "Explain the MRO and what `super()` really does.",
+     "a": "The Method Resolution Order is the linearised list of classes Python searches for an attribute, computed by the **C3 linearisation** algorithm: a class precedes its parents, base order is preserved, and each class appears once. `super()` does not mean 'my parent'; it returns a proxy to the **next class in the instance's MRO after the current one**, which is what makes cooperative multiple inheritance work. Inspect it with `Cls.__mro__`."
+    },
+    {
+     "t": "qa",
+     "q": "Difference between `@staticmethod`, `@classmethod` and an instance method?",
+     "a": "An instance method takes `self` and needs an object. A `@classmethod` takes `cls` and is the standard way to write alternative constructors; using `cls` rather than the hardcoded class name means subclasses get the right type back. A `@staticmethod` takes neither; it is a plain function namespaced inside the class for organisational reasons."
+    },
+    {
+     "t": "qa",
+     "q": "`__new__` vs `__init__`?",
+     "a": "`__new__` is a static method that **allocates and returns** the instance; `__init__` then initialises the already-created object and must return `None`. You almost never override `__new__` except when subclassing an immutable type (`int`, `str`, `tuple`) or implementing a singleton or object cache.",
+     "code": "class Singleton:\n    _inst = None\n    def __new__(cls, *a, **kw):\n        if cls._inst is None:\n            cls._inst = super().__new__(cls)\n        return cls._inst"
+    },
+    {
+     "t": "qa",
+     "q": "Are Python attributes really private?",
+     "a": "No. A single underscore is a convention meaning 'internal'. A double underscore triggers **name mangling** (`__x` inside class `C` becomes `_C__x`), which prevents accidental collisions in subclasses but not deliberate access. Python's model is 'we are all consenting adults'; enforcement is by convention and code review, not the runtime."
+    },
+    {
+     "t": "qa",
+     "q": "What is duck typing?",
+     "a": "Behaviour is determined by which methods an object supports, not by its declared type. If it implements `__iter__` you can iterate it; if it implements `__len__` you can call `len()`. This is why `isinstance` checks are often the wrong tool; prefer the abstract base classes in `collections.abc`, or just call the method and catch `AttributeError` (EAFP)."
+    },
+    {
+     "t": "qa",
+     "q": "Generator vs iterator vs iterable?",
+     "a": "An **iterable** defines `__iter__` (or old-style `__getitem__`) and can produce a fresh iterator on demand: lists, strings, dicts. An **iterator** defines both `__iter__` and `__next__` and is consumed once. A **generator** is the easiest way to write an iterator: any function containing `yield`, or a generator expression. Every generator is an iterator; every iterator is an iterable; the converse fails in both directions."
+    },
+    {
+     "t": "qa",
+     "q": "Why use a generator instead of returning a list?",
+     "a": "Constant memory instead of O(n), the first result is available immediately instead of after the whole computation, infinite sequences become expressible, and pipelines compose lazily so nothing intermediate is materialised. The cost: no `len()`, no indexing, and it is exhausted after a single pass."
+    },
+    {
+     "t": "qa",
+     "q": "What does `yield from` do?",
+     "a": "It delegates iteration to a sub-iterable, forwarding values out and `send`/`throw` calls in, and it evaluates to the sub-generator's `return` value. Without it you would write `for x in sub: yield x`, which does not forward the coroutine protocol or capture the return value."
+    },
+    {
+     "t": "qa",
+     "q": "Explain the mutable default argument problem.",
+     "a": "Default values are evaluated **once**, when the `def` statement runs, and stored in `func.__defaults__`. A `def f(x, acc=[])` therefore shares one list across all calls, and it accumulates. The fix is `acc=None` plus `if acc is None: acc = []` inside. The same trap applies to `{}` and to any object built at definition time, such as `datetime.now()`."
+    },
+    {
+     "t": "qa",
+     "q": "Does Python support method overloading?",
+     "a": "Not by signature: a later `def` simply rebinds the name and the earlier one is lost. You achieve the same effect with default arguments, `*args`, or explicit type dispatch. `functools.singledispatch` gives real single-argument dispatch on type. **Overriding** (redefining a parent's method in a subclass) is fully supported, as is operator overloading via dunder methods."
+    }
+   ]
+  },
+  {
+   "id": "qa-practical",
+   "title": "Practical and performance",
+   "blocks": [
+    {
+     "t": "qa",
+     "q": "Why is `str += x` in a loop slow?",
+     "a": "Strings are immutable, so each `+=` allocates a new string and copies the entire accumulated content, which is O(n²) overall. Collect the pieces in a list and call `\"\".join(parts)` for O(n). CPython has an in-place optimisation when the string has a refcount of 1, but it is fragile and disappears the moment another name references it."
+    },
+    {
+     "t": "qa",
+     "q": "List comprehension vs `for` loop vs `map`: which is fastest?",
+     "a": "A comprehension is usually fastest for building a list, because the append is a dedicated `LIST_APPEND` opcode rather than a method lookup and call per item. `map` wins slightly when the function already exists as a builtin (`map(str, xs)`) and loses when you have to write a lambda. A plain loop is the slowest of the three but the most readable once there is real logic. Differences are small; profile before caring."
+    },
+    {
+     "t": "qa",
+     "q": "How do you profile and time Python code?",
+     "a": "`timeit` for micro-benchmarks (it disables the GC and runs many repetitions), `cProfile` plus `pstats` for function-level hotspots, `tracemalloc` for memory. Use `time.perf_counter()` rather than `time.time()` for elapsed measurements: it is monotonic and higher resolution.",
+     "code": "import timeit, cProfile\nprint(timeit.timeit(\"'-'.join(map(str, range(100)))\", number=10000))\ncProfile.run(\"main()\", sort=\"cumtime\")"
+    },
+    {
+     "t": "qa",
+     "q": "Threads, processes, or asyncio?",
+     "a": "**Processes** for CPU-bound pure-Python work: each has its own interpreter and GIL. **asyncio** for high-concurrency I/O with thousands of sockets: one thread, cooperative scheduling, no context-switch cost. **Threads** for blocking I/O at modest concurrency, or when you must call a blocking library that releases the GIL. Mixing them is normal: `loop.run_in_executor` puts blocking calls on a thread pool."
+    },
+    {
+     "t": "qa",
+     "q": "What is monkey patching?",
+     "a": "Replacing an attribute of a module or class at runtime, for example swapping `requests.get` for a stub in a test. It works because classes and modules are ordinary mutable objects. It is legitimate for testing and emergency patches, and a maintenance hazard everywhere else because the change is invisible at the call site."
+    },
+    {
+     "t": "qa",
+     "q": "What are `*` and `/` in a function signature?",
+     "a": "Everything **before** `/` is positional-only, so callers cannot pass it by keyword, which frees the name for `**kwargs` and lets you rename it later without breaking anyone. Everything **after** a bare `*` is keyword-only, which forces readable call sites for boolean flags and options. Both were added to let pure-Python functions express what C builtins always could."
+    },
+    {
+     "t": "qa",
+     "q": "What does `@lru_cache` do and when does it break?",
+     "a": "It memoises results keyed on the argument tuple, with an LRU eviction bound (`maxsize=None`, or `@cache` in 3.9+, means unbounded). It breaks when arguments are unhashable (lists, dicts), when the function is impure or depends on time or external state, and when applied to methods: the cache holds a strong reference to `self`, so instances never get collected."
+    },
+    {
+     "t": "qa",
+     "q": "What is the difference between `.py`, `.pyc`, `.pyd`, `.pyo`?",
+     "a": "`.py` is source. `.pyc` is cached bytecode under `__pycache__`, tagged with the interpreter version. `.pyd` is a compiled C extension on Windows (a DLL); on Linux the equivalent is a `.so`. `.pyo` was the old optimised bytecode file and was removed in 3.5; optimisation level is now part of the `.pyc` filename."
+    },
+    {
+     "t": "qa",
+     "q": "How do virtual environments work?",
+     "a": "`python -m venv .venv` creates a directory with its own `site-packages` and a `pyvenv.cfg` pointing at a base interpreter. Activating it puts the venv's `bin` first on `PATH`, so `python` and `pip` resolve there and installs stay project-local. It exists because a single global `site-packages` cannot hold two versions of the same library."
+    },
+    {
+     "t": "qa",
+     "q": "What is PEP 8, and which rules matter most?",
+     "a": "The style guide for Python code. The rules that carry real weight: 4-space indentation, `snake_case` for functions and variables, `PascalCase` for classes, `UPPER_SNAKE` for constants, a line limit around 79 to 100 characters, two blank lines between top-level definitions, imports grouped stdlib / third-party / local. In practice you let `black` and `ruff` enforce it rather than arguing about it."
+    }
+   ]
+  }
+ ]
+}

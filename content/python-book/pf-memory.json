@@ -1,0 +1,832 @@
+{
+ "id": "pf-memory",
+ "title": "Variables and Memory",
+ "kicker": "What a variable is, the stack and the heap, pointers, freeing memory, passing arguments, and scope",
+ "sections": [
+  {
+   "id": "pf-variables",
+   "title": "What a variable is",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "A **variable** is a name for a place in memory that holds a value. Every variable has four things: a **name** you write in the code, a **memory location** (an address, a number that says where the bytes are), the **value** stored there, and a **type** that says how many bytes it takes and how to read them."
+    },
+    {
+     "t": "code",
+     "x": "name     address      value    type\n----     -------      -----    ----\nage      0x7ffc1000   25       int, 4 bytes\nprice    0x7ffc1008   9.5      double, 8 bytes\ngrade    0x7ffc1010   'A'      char, 1 byte",
+     "lang": "text",
+     "cap": "A picture of three C variables. The addresses are made up; real ones change on every run."
+    },
+    {
+     "t": "h",
+     "x": "Declaration, initialisation and assignment"
+    },
+    {
+     "t": "ul",
+     "x": [
+      "**Declaration** tells the compiler a name exists and what type it has: `int age;`.",
+      "**Initialisation** gives the variable its first value at the moment it is created: `int age = 25;`.",
+      "**Assignment** replaces the value of a variable that already exists: `age = 26;`."
+     ]
+    },
+    {
+     "t": "code",
+     "x": "#include <stdio.h>\n\nint total;                  // a global: starts at 0\n\nint main(void) {\n    int age;                // declaration only, no value yet\n    age = 25;               // first assignment\n    int score = 90;         // declaration with initialisation\n    score = score + 5;      // assignment replaces the value\n    printf(\"%d %d %d\\n\", age, score, total);\n    printf(\"an int uses %zu bytes\\n\", sizeof age);\n    return 0;\n}",
+     "lang": "c",
+     "out": "25 95 0\nan int uses 4 bytes"
+    },
+    {
+     "t": "table",
+     "head": [
+      "Language",
+      "Declare",
+      "Declare and initialise",
+      "Notes"
+     ],
+     "rows": [
+      [
+       "C",
+       "`int x;`",
+       "`int x = 5;`",
+       "the type is fixed for the life of the variable"
+      ],
+      [
+       "C++",
+       "`int x;`",
+       "`int x = 5;` or `auto x = 5;`",
+       "`auto` lets the compiler work out the type"
+      ],
+      [
+       "Java",
+       "`int x;`",
+       "`int x = 5;` or `var x = 5;`",
+       "`var` works for locals only"
+      ],
+      [
+       "JavaScript",
+       "`let x;`",
+       "`let x = 5;` or `const x = 5;`",
+       "no type is written; the value carries it"
+      ],
+      [
+       "Python",
+       "no separate step",
+       "`x = 5`",
+       "the first assignment creates the name"
+      ]
+     ]
+    },
+    {
+     "t": "p",
+     "x": "In C, C++ and Java the **type belongs to the variable**: an `int` variable can only ever hold ints. In JavaScript and Python the **type belongs to the value**, so one name can hold an int now and a string later. Python's model is explained fully in Names are not boxes."
+    },
+    {
+     "t": "code",
+     "x": "x = 5\nprint(type(x).__name__)\nx = \"five\"          # same name, now a str object\nprint(type(x).__name__)",
+     "out": "int\nstr"
+    },
+    {
+     "t": "h",
+     "x": "Default values"
+    },
+    {
+     "t": "p",
+     "x": "What does a variable hold before you give it a value? The answer depends on the language and on where the variable lives."
+    },
+    {
+     "t": "table",
+     "head": [
+      "Language",
+      "Global, static or field",
+      "Local variable inside a function"
+     ],
+     "rows": [
+      [
+       "C",
+       "set to 0",
+       "**garbage**: whatever bytes were there before"
+      ],
+      [
+       "C++",
+       "set to 0; class types run their constructor",
+       "garbage for `int`, `double`, pointers; `int x{};` gives 0"
+      ],
+      [
+       "Java",
+       "`0`, `0.0`, `false` or `null`",
+       "compile error if read before it is assigned"
+      ],
+      [
+       "JavaScript",
+       "`undefined`",
+       "`undefined` after `let x;`"
+      ],
+      [
+       "Python",
+       "no such thing",
+       "`NameError` until the name is assigned"
+      ]
+     ]
+    },
+    {
+     "t": "code",
+     "x": "#include <stdio.h>\n\nint main(void) {\n    int count;               // never initialised\n    printf(\"%d\\n\", count);   // undefined behaviour: any number\n    return 0;\n}",
+     "lang": "c",
+     "cap": "Do not rely on this. The value is whatever was left in that memory, it can differ on every run, and the compiler may do strange things because reading it is undefined behaviour."
+    },
+    {
+     "t": "guess",
+     "code": "public class Main {\n    static int count;\n    static double price;\n    static boolean done;\n    static String name;\n\n    public static void main(String[] args) {\n        System.out.println(count + \" \" + price + \" \" + done + \" \" + name);\n    }\n}",
+     "out": "0 0.0 false null",
+     "why": "Java fields (variables declared in the class, outside any method) always get a default: 0 for numbers, false for boolean and null for references such as String. Local variables get no default at all, and the compiler refuses to build code that reads one before it is assigned.",
+     "lang": "java"
+    },
+    {
+     "t": "code",
+     "x": "let score;                 // declared, not initialised\nconsole.log(score);\nscore = 10;                // assignment\nconsole.log(score);\n\nconst max = 100;           // const must be initialised here\ntry {\n  max = 200;\n} catch (e) {\n  console.log(e.name);\n}",
+     "lang": "js",
+     "out": "undefined\n10\nTypeError"
+    },
+    {
+     "t": "note",
+     "k": "ask",
+     "x": "**Why does Java reject `int x; System.out.println(x);` inside a method but print 0 for a field?** Java has a rule called definite assignment: the compiler must be able to prove every local is assigned before it is read. Fields can be read from many methods in any order, so the compiler cannot prove that, and Java fills them with a default instead."
+    },
+    {
+     "t": "qa",
+     "q": "What is the difference between declaring and initialising a variable?",
+     "a": "Declaring creates the name and fixes its type (`int x;`). Initialising gives it a first value in the same statement (`int x = 5;`). In C and C++ a declared but uninitialised local holds garbage, so always initialise locals. Python has no declarations: a name exists only once something is assigned to it."
+    }
+   ]
+  },
+  {
+   "id": "pf-stack-heap",
+   "title": "The stack and the heap",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "A running program gets a block of memory from the operating system and splits it into regions. The two you meet every day are the **stack** and the **heap**. Knowing which one a value lives in tells you how long it lasts, how fast it is to create and what error you get when memory runs out."
+    },
+    {
+     "t": "code",
+     "x": "high addresses\n+----------------------+\n|        stack         |  function calls: locals, parameters\n|          |           |  grows down as calls nest\n|          v           |\n|                      |\n|          ^           |\n|          |           |  grows up as you allocate\n|         heap         |  memory asked for at run time\n+----------------------+\n|  globals and statics |  live for the whole program\n+----------------------+\n|     program code     |  the machine instructions\n+----------------------+\nlow addresses",
+     "lang": "text",
+     "cap": "A simplified picture of one process's memory. Real layouts differ in detail between systems."
+    },
+    {
+     "t": "h",
+     "x": "The stack"
+    },
+    {
+     "t": "ul",
+     "x": [
+      "Each function call gets a **stack frame**: a block holding its parameters, its local variables and the address to go back to when it returns.",
+      "Making a frame is just moving one pointer down, and removing it is moving the pointer back, so the stack is **very fast**.",
+      "Frames are freed **automatically** when the function returns. You never free stack memory yourself.",
+      "The stack is **small**: usually 1 to 8 MB per thread. Too many nested calls, or one huge local array, causes a **stack overflow**."
+     ]
+    },
+    {
+     "t": "h",
+     "x": "The heap"
+    },
+    {
+     "t": "ul",
+     "x": [
+      "The heap holds memory asked for **while the program runs**, of any size: `malloc` in C, `new` in C++ and Java, and every object in Python.",
+      "Heap memory lives **until it is freed**, either by you (C, C++) or by the language runtime when nothing uses it any more (Java, JavaScript, Python).",
+      "It is **slower** than the stack: the allocator has to search for a free block, and freed blocks leave gaps (fragmentation).",
+      "It is **large**: limited only by the RAM the system will give you. Running out gives an out-of-memory error."
+     ]
+    },
+    {
+     "t": "table",
+     "head": [
+      "",
+      "Stack",
+      "Heap"
+     ],
+     "rows": [
+      [
+       "Holds",
+       "frames: parameters, locals, return addresses",
+       "objects and arrays created at run time"
+      ],
+      [
+       "Lifetime",
+       "until the function returns",
+       "until freed or no longer reachable"
+      ],
+      [
+       "Speed",
+       "very fast: move one pointer",
+       "slower: find a free block"
+      ],
+      [
+       "Size",
+       "small, fixed per thread",
+       "large, grows as needed"
+      ],
+      [
+       "Who frees it",
+       "automatic on return",
+       "you, or a garbage collector"
+      ],
+      [
+       "When it runs out",
+       "stack overflow",
+       "out of memory"
+      ]
+     ]
+    },
+    {
+     "t": "h",
+     "x": "What lives where in each language"
+    },
+    {
+     "t": "table",
+     "head": [
+      "Language",
+      "On the stack",
+      "On the heap"
+     ],
+     "rows": [
+      [
+       "C",
+       "locals, parameters, fixed arrays like `int a[10];`",
+       "memory from `malloc`, `calloc`, `realloc`"
+      ],
+      [
+       "C++",
+       "locals, including whole objects like `Point p;`",
+       "`new`, and the elements inside a `vector` or `string`"
+      ],
+      [
+       "Java",
+       "primitive locals (`int`, `double`) and reference variables",
+       "every object and every array, made with `new`"
+      ],
+      [
+       "JavaScript",
+       "the engine decides; small values may stay in registers or frames",
+       "objects, arrays, functions and closures"
+      ],
+      [
+       "Python",
+       "the frame holds only names that refer to objects",
+       "every value, even `5` and `True`, is a heap object"
+      ]
+     ]
+    },
+    {
+     "t": "code",
+     "x": "#include <stdio.h>\n#include <stdlib.h>\n\nint *make_squares(int n) {\n    int *a = malloc(n * sizeof(int));   // heap: outlives this call\n    for (int i = 0; i < n; i++) a[i] = i * i;\n    return a;\n}\n\nint main(void) {\n    int local[3] = {1, 2, 3};   // stack: gone when main returns\n    int *sq = make_squares(5);\n    printf(\"%d %d\\n\", local[2], sq[4]);\n    free(sq);                    // heap memory is freed by hand\n    return 0;\n}",
+     "lang": "c",
+     "out": "3 16",
+     "cap": "make_squares has returned, but its heap array is still there for main to use."
+    },
+    {
+     "t": "code",
+     "x": "int[] arr = new int[5];\n\nSTACK: main's frame             HEAP\n+-------------------+          +------------------------+\n| arr : reference --+--------> | int[5] {0, 0, 0, 0, 0} |\n+-------------------+          +------------------------+",
+     "lang": "text",
+     "cap": "In Java the variable arr is on the stack, but it only holds a reference. The array itself is on the heap."
+    },
+    {
+     "t": "note",
+     "k": "perf",
+     "x": "In C and C++ a large local array such as `int a[10000000];` (40 MB) blows the stack at once. Competitive programmers declare big arrays as globals, or use `malloc` or `vector`, which put the data on the heap. In every language, deep recursion uses stack: one frame per call that has not returned yet."
+    },
+    {
+     "t": "qa",
+     "q": "Why is allocating on the stack faster than on the heap?",
+     "a": "A stack allocation is one pointer move, and the frame's size is known in advance. A heap allocation has to ask the allocator to find a free block of the right size, record it, and later free it, either by hand or through a garbage collector. The stack is also used over and over, so it is usually already in the CPU cache."
+    },
+    {
+     "t": "note",
+     "k": "ask",
+     "x": "**Where are Java objects stored?** On the heap, always. A local variable such as `String s` lives in the method's stack frame, but it holds only a reference; the String object it points at is on the heap. Python is similar: every object is on the heap, see Memory: refcounting and the cycle collector."
+    }
+   ]
+  },
+  {
+   "id": "pf-pointers",
+   "title": "Pointers and references",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "A **pointer** is a variable whose value is a memory address: it says where another value lives. A **reference** also leads you to another value, but the language hides the address and does not let you do sums with it. C has pointers, C++ has both, and Java, JavaScript and Python use references for all objects."
+    },
+    {
+     "t": "h",
+     "x": "C pointers"
+    },
+    {
+     "t": "table",
+     "head": [
+      "Syntax",
+      "Meaning"
+     ],
+     "rows": [
+      [
+       "`int *p;`",
+       "declare `p` as a pointer to an int"
+      ],
+      [
+       "`&x`",
+       "the address of `x`"
+      ],
+      [
+       "`*p`",
+       "the value at the address in `p` (dereference)"
+      ],
+      [
+       "`p = NULL;`",
+       "`p` points nowhere"
+      ],
+      [
+       "`p->field`",
+       "a field of the struct `p` points at, same as `(*p).field`"
+      ]
+     ]
+    },
+    {
+     "t": "code",
+     "x": "#include <stdio.h>\n\nint main(void) {\n    int x = 10;\n    int *p = &x;            // p holds the address of x\n    *p = 20;                // change x through p\n    printf(\"x = %d\\n\", x);\n    printf(\"p points at x: %d\\n\", p == &x);\n\n    int *q = NULL;          // points nowhere\n    if (q == NULL) printf(\"q is NULL\\n\");\n    return 0;\n}",
+     "lang": "c",
+     "out": "x = 20\np points at x: 1\nq is NULL"
+    },
+    {
+     "t": "code",
+     "x": "address   name   value\n0x1000    x      20\n0x2000    p      0x1000   ---> points at x",
+     "lang": "text",
+     "cap": "p is a variable of its own, with its own address. Its value is x's address."
+    },
+    {
+     "t": "note",
+     "k": "gotcha",
+     "x": "Dereferencing `NULL` (`*q` when `q` is `NULL`) crashes the program with a segmentation fault. A pointer that was never initialised is worse: it holds a random address, and writing through it can silently corrupt other data. Always initialise pointers, to `NULL` if nothing else."
+    },
+    {
+     "t": "h",
+     "x": "Pointer arithmetic"
+    },
+    {
+     "t": "code",
+     "x": "#include <stdio.h>\n\nint main(void) {\n    int a[] = {10, 20, 30};\n    int *p = a;                     // an array name gives its first address\n    printf(\"%d %d %d\\n\", *p, *(p + 1), p[2]);\n    p++;                            // move to the next int\n    printf(\"%d\\n\", *p);\n    return 0;\n}",
+     "lang": "c",
+     "out": "10 20 30\n20",
+     "cap": "p + 1 moves forward by one int (4 bytes), not by one byte. a[i] is defined as the value at a + i."
+    },
+    {
+     "t": "h",
+     "x": "C++ references"
+    },
+    {
+     "t": "code",
+     "x": "#include <iostream>\nusing namespace std;\n\nint main() {\n    int x = 10;\n    int &r = x;          // r is another name for x\n    r = 99;\n    cout << x << \"\\n\";\n\n    int y = 5;\n    int *p = &x;         // a pointer can be moved to another target\n    p = &y;\n    *p = 7;\n    cout << x << \" \" << y << \"\\n\";\n    p = nullptr;         // and it can point nowhere\n    cout << (p == nullptr) << \"\\n\";\n}",
+     "lang": "cpp",
+     "out": "99\n99 7\n1"
+    },
+    {
+     "t": "table",
+     "head": [
+      "",
+      "C++ pointer",
+      "C++ reference"
+     ],
+     "rows": [
+      [
+       "Can be null",
+       "yes, `nullptr`",
+       "no"
+      ],
+      [
+       "Can be pointed somewhere else",
+       "yes",
+       "no, it is bound once"
+      ],
+      [
+       "Must be initialised",
+       "no, but it should be",
+       "yes"
+      ],
+      [
+       "How you use the value",
+       "`*p`, `p->field`",
+       "just the name, `r`"
+      ],
+      [
+       "Arithmetic",
+       "yes, `p + 1`",
+       "no"
+      ]
+     ]
+    },
+    {
+     "t": "h",
+     "x": "References in Java, JavaScript and Python"
+    },
+    {
+     "t": "p",
+     "x": "In these languages every object variable holds a reference. You can copy it, compare it and set it to the empty value (`null` in Java and JavaScript, `None` in Python), but you cannot see the address or do arithmetic on it. Copying a reference never copies the object, so two names can share one object."
+    },
+    {
+     "t": "code",
+     "x": "public class Main {\n    public static void main(String[] args) {\n        int[] a = {1, 2, 3};\n        int[] b = a;              // copies the reference, not the array\n        b[0] = 100;\n        System.out.println(a[0]);\n\n        String s = null;          // refers to nothing\n        try {\n            System.out.println(s.length());\n        } catch (NullPointerException e) {\n            System.out.println(\"NullPointerException\");\n        }\n    }\n}",
+     "lang": "java",
+     "out": "100\nNullPointerException"
+    },
+    {
+     "t": "code",
+     "x": "let a = { n: 1 };\nlet b = a;          // same object, two names\nb.n = 2;\nconsole.log(a.n);\nb = { n: 3 };       // b now refers to a new object\nconsole.log(a.n);",
+     "lang": "js",
+     "out": "2\n2"
+    },
+    {
+     "t": "code",
+     "x": "class Node:\n    def __init__(self, val, next=None):\n        self.val = val\n        self.next = next      # a reference to another Node, or None\n\nhead = Node(1, Node(2, Node(3)))\np = head                      # p and head refer to the same node\nvals = []\nwhile p is not None:\n    vals.append(p.val)\n    p = p.next                # move the reference along\nprint(vals)\nprint(head.val)               # head did not move",
+     "out": "[1, 2, 3]\n1",
+     "cap": "This is how linked lists and trees work in Python and Java: a node holds references to other nodes, and p = p.next is the same idea as p = p->next in C."
+    },
+    {
+     "t": "qa",
+     "q": "What is the difference between a pointer and a reference?",
+     "a": "A pointer is a value you can see and change: it holds an address, it can be null, it can be moved to another target and you can do arithmetic on it. A C++ reference is a fixed second name for one existing variable: never null, never moved. Java, JavaScript and Python references sit in between: they can be null and can be moved to another object, but they hide the address and allow no arithmetic, which removes a whole class of memory bugs."
+    }
+   ]
+  },
+  {
+   "id": "pf-memory-management",
+   "title": "Who frees memory",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "Stack memory frees itself when a function returns. Heap memory does not: something has to give it back. In C and C++ that something is **you**. In Java, JavaScript and Python the **runtime** does it for you, by noticing when an object can no longer be used."
+    },
+    {
+     "t": "table",
+     "head": [
+      "Language",
+      "Get heap memory",
+      "Give it back"
+     ],
+     "rows": [
+      [
+       "C",
+       "`malloc`, `calloc`, `realloc`",
+       "`free(p)` by hand"
+      ],
+      [
+       "C++",
+       "`new`, `make_unique`, containers",
+       "`delete` by hand, or automatically through RAII"
+      ],
+      [
+       "Java",
+       "`new`",
+       "garbage collector"
+      ],
+      [
+       "JavaScript",
+       "object and array literals, `new`",
+       "garbage collector"
+      ],
+      [
+       "Python",
+       "every object you create",
+       "reference counting, plus a cycle collector"
+      ]
+     ]
+    },
+    {
+     "t": "h",
+     "x": "C: malloc and free"
+    },
+    {
+     "t": "code",
+     "x": "#include <stdio.h>\n#include <stdlib.h>\n\nint main(void) {\n    int n = 5;\n    int *a = malloc(n * sizeof(int));   // ask for 5 ints\n    if (a == NULL) return 1;            // malloc can fail\n    for (int i = 0; i < n; i++) a[i] = i * 10;\n    printf(\"%d\\n\", a[4]);\n    free(a);                            // give it back\n    a = NULL;                           // no dangling pointer left\n    return 0;\n}",
+     "lang": "c",
+     "out": "40"
+    },
+    {
+     "t": "h",
+     "x": "Leaks and dangling pointers"
+    },
+    {
+     "t": "ul",
+     "x": [
+      "A **memory leak** is memory you allocated and never freed. The program keeps working, but it uses more and more memory until it slows down or is killed.",
+      "A **dangling pointer** points at memory that has already been freed, or at a local variable whose function has returned. Using it is undefined behaviour: it may seem to work, print garbage or crash.",
+      "A **double free** is calling `free` twice on the same block. It can corrupt the allocator and crash later, far from the bug."
+     ]
+    },
+    {
+     "t": "code",
+     "x": "void leak(void) {\n    int *p = malloc(100 * sizeof(int));\n    // returns without free(p): those 400 bytes are lost\n}\n\nint *dangling(void) {\n    int x = 5;\n    return &x;            // x dies when this function returns\n}\n\nvoid use_after_free(void) {\n    int *p = malloc(sizeof(int));\n    free(p);\n    *p = 3;               // writes to memory that is no longer yours\n}",
+     "lang": "c",
+     "cap": "Three classic bugs. Do not run these: the results are unpredictable."
+    },
+    {
+     "t": "h",
+     "x": "C++: new, delete and RAII"
+    },
+    {
+     "t": "p",
+     "x": "C++ has `new` and `delete`, but modern code rarely calls them. It uses **RAII** (Resource Acquisition Is Initialisation): an object grabs a resource in its constructor and releases it in its destructor, and C++ always runs the destructor when the object goes out of scope. **Smart pointers** apply this to heap memory."
+    },
+    {
+     "t": "code",
+     "x": "#include <iostream>\n#include <memory>\nusing namespace std;\n\nstruct Buffer {\n    int id;\n    Buffer(int i) : id(i) { cout << \"open \" << id << \"\\n\"; }\n    ~Buffer() { cout << \"close \" << id << \"\\n\"; }\n};\n\nint main() {\n    {\n        Buffer a(1);                        // on the stack\n        auto b = make_unique<Buffer>(2);    // on the heap, owned by b\n        cout << \"working\\n\";\n    }                                       // both freed here\n    cout << \"done\\n\";\n}",
+     "lang": "cpp",
+     "out": "open 1\nopen 2\nworking\nclose 2\nclose 1\ndone",
+     "cap": "Objects are destroyed in the reverse order they were made. No delete is written anywhere."
+    },
+    {
+     "t": "ul",
+     "x": [
+      "`unique_ptr`: exactly one owner. The memory is freed when the owner goes away.",
+      "`shared_ptr`: many owners and a count of them. The memory is freed when the last owner goes away.",
+      "`weak_ptr`: looks at a `shared_ptr` object without owning it, used to break cycles."
+     ]
+    },
+    {
+     "t": "h",
+     "x": "Garbage collection in Java and JavaScript"
+    },
+    {
+     "t": "p",
+     "x": "A **garbage collector** (GC) runs from time to time, starts from the **roots** (variables on the stack and globals), follows every reference and marks what it can reach. Anything not reached can never be used again, so its memory is reclaimed. You cannot say exactly when it runs, and there is no `free` to call."
+    },
+    {
+     "t": "h",
+     "x": "Python: reference counting plus a cycle collector"
+    },
+    {
+     "t": "p",
+     "x": "CPython keeps a count of references on every object and frees the object the moment the count drops to zero. Objects that refer to each other in a loop never reach zero, so a separate cycle collector finds and frees those. The details are in Memory: refcounting and the cycle collector."
+    },
+    {
+     "t": "code",
+     "x": "class Res:\n    def __init__(self, name):\n        self.name = name\n    def __del__(self):          # runs when the object is freed\n        print(\"freed\", self.name)\n\na = Res(\"a\")\nb = a                           # two references\ndel a\nprint(\"still alive\")\ndel b                           # count drops to zero\nprint(\"end\")",
+     "out": "still alive\nfreed a\nend"
+    },
+    {
+     "t": "note",
+     "k": "ask",
+     "x": "**Can a program with a garbage collector leak memory?** Yes. The collector frees only what is **unreachable**, not what is unused. A cache, a global list or a map that keeps growing holds references to objects you will never touch again, and the collector must keep them all."
+    },
+    {
+     "t": "qa",
+     "q": "What is a dangling pointer, and how does modern C++ avoid it?",
+     "a": "A pointer to memory that has been freed or has gone out of scope. Reading or writing through it is undefined behaviour. Modern C++ avoids raw `new` and `delete`: containers and smart pointers own the memory and free it exactly once, when the owner is destroyed, so there is no moment where you hold a pointer to memory you already gave back by hand."
+    }
+   ]
+  },
+  {
+   "id": "pf-passing",
+   "title": "Pass by value and pass by reference",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "When you call a function, its parameters have to get the arguments' values somehow. With **pass by value** the parameter gets a copy, so changing the parameter cannot change the caller's variable. With **pass by reference** the parameter is another name for the caller's variable, so changing it changes the caller's variable."
+    },
+    {
+     "t": "table",
+     "head": [
+      "Language",
+      "What is passed",
+      "Can the function change the caller's variable?"
+     ],
+     "rows": [
+      [
+       "C",
+       "always a copy",
+       "only if you pass a pointer to it"
+      ],
+      [
+       "C++",
+       "a copy, or a reference with `&`",
+       "yes with an `&` parameter"
+      ],
+      [
+       "Java",
+       "always a copy; for objects, a copy of the reference",
+       "no, but it can change the object"
+      ],
+      [
+       "JavaScript",
+       "same as Java",
+       "no, but it can change the object"
+      ],
+      [
+       "Python",
+       "a reference to the same object",
+       "no, but it can change a mutable object"
+      ]
+     ]
+    },
+    {
+     "t": "h",
+     "x": "C: always by value"
+    },
+    {
+     "t": "code",
+     "x": "#include <stdio.h>\n\nvoid swap_copy(int a, int b) {     // gets copies of x and y\n    int t = a; a = b; b = t;\n}\n\nvoid swap_ptr(int *a, int *b) {    // gets the addresses of x and y\n    int t = *a; *a = *b; *b = t;\n}\n\nint main(void) {\n    int x = 1, y = 2;\n    swap_copy(x, y);\n    printf(\"%d %d\\n\", x, y);\n    swap_ptr(&x, &y);\n    printf(\"%d %d\\n\", x, y);\n    return 0;\n}",
+     "lang": "c",
+     "out": "1 2\n2 1",
+     "cap": "swap_ptr still receives copies, but they are copies of addresses, so it can reach the originals."
+    },
+    {
+     "t": "h",
+     "x": "C++: reference parameters"
+    },
+    {
+     "t": "code",
+     "x": "#include <iostream>\n#include <vector>\nusing namespace std;\n\nvoid swap_ref(int &a, int &b) {     // a and b ARE x and y\n    int t = a; a = b; b = t;\n}\n\nint sum(const vector<int> &v) {     // no copy, and read only\n    int s = 0;\n    for (int x : v) s += x;\n    return s;\n}\n\nint main() {\n    int x = 1, y = 2;\n    swap_ref(x, y);\n    cout << x << \" \" << y << \"\\n\";\n    vector<int> v = {1, 2, 3, 4};\n    cout << sum(v) << \"\\n\";\n}",
+     "lang": "cpp",
+     "out": "2 1\n10"
+    },
+    {
+     "t": "note",
+     "k": "perf",
+     "x": "In C++, `void f(vector<int> v)` copies the whole vector on every call: O(n) time and memory each time. Inside a recursive DFS that is a common reason for Time Limit Exceeded. Pass large objects as `const vector<int> &v`, or as `vector<int> &v` if the function must change them."
+    },
+    {
+     "t": "h",
+     "x": "Java: always by value, references are copied"
+    },
+    {
+     "t": "code",
+     "x": "public class Main {\n    static class Box { int v; Box(int v) { this.v = v; } }\n\n    static void swap(Box a, Box b) {   // a, b: copies of references\n        Box t = a; a = b; b = t;\n    }\n\n    static void bump(Box a) {          // follows the copy to the object\n        a.v++;\n    }\n\n    public static void main(String[] args) {\n        Box x = new Box(1), y = new Box(2);\n        swap(x, y);\n        System.out.println(x.v + \" \" + y.v);\n        bump(x);\n        System.out.println(x.v);\n    }\n}",
+     "lang": "java",
+     "out": "1 2\n2"
+    },
+    {
+     "t": "code",
+     "x": "main's frame          heap            swap's frame\nx : ref --------> Box{v=1} <-------- a : ref (a copy)\ny : ref --------> Box{v=2} <-------- b : ref (a copy)\n\nswap() exchanges a and b. x and y never change.\nbump() follows its copy to Box{v=1} and changes the object.",
+     "lang": "text"
+    },
+    {
+     "t": "h",
+     "x": "JavaScript: the same rule"
+    },
+    {
+     "t": "code",
+     "x": "function reassign(arr) {\n  arr = [0];            // only the local copy changes\n}\n\nfunction mutate(arr) {\n  arr.push(4);          // the shared array changes\n}\n\nconst nums = [1, 2, 3];\nreassign(nums);\nconsole.log(nums.join(\",\"));\nmutate(nums);\nconsole.log(nums.join(\",\"));",
+     "lang": "js",
+     "out": "1,2,3\n1,2,3,4"
+    },
+    {
+     "t": "h",
+     "x": "Python: pass by object reference"
+    },
+    {
+     "t": "p",
+     "x": "Python passes a reference to the very object the caller has. Changing that object (append, item assignment) is seen by the caller. Assigning a new value to the parameter only moves the function's own name. The full story, with the mutable default trap, is in Every kind of parameter."
+    },
+    {
+     "t": "guess",
+     "code": "def f(nums, n):\n    nums.append(n)\n    nums = [0]\n    n += 1\n\na, k = [1], 5\nf(a, k)\nprint(a, k)",
+     "out": "[1, 5] 5",
+     "why": "`nums.append(n)` changes the list that `a` also refers to. `nums = [0]` only moves the local name `nums` to a new list. `n += 1` makes a new int and moves the local name `n`, because ints cannot be changed in place, so `k` is still 5."
+    },
+    {
+     "t": "note",
+     "k": "ask",
+     "x": "**Is Java pass by reference?** No. Java is always pass by value. For an object, the value that gets copied is the reference, which is why a method can change the object's fields but can never make the caller's variable point at a different object. A working `swap(a, b)` that swaps the caller's variables cannot be written in Java."
+    },
+    {
+     "t": "qa",
+     "q": "In Python, how can a recursive helper update a counter that belongs to the outer function?",
+     "a": "An int cannot be changed in place, so `count += 1` inside the helper would only make a new local. Return the value and add it up, or keep the counter in the enclosing function and declare it `nonlocal`, or keep it in a mutable holder such as a one-item list.",
+     "code": "def count_nodes(tree):\n    count = 0\n    def visit(node):\n        nonlocal count\n        if node is None:\n            return\n        count += 1\n        visit(node[0])\n        visit(node[1])\n    visit(tree)\n    return count\n\nprint(count_nodes(((None, None), (None, None))))   # 3"
+    }
+   ]
+  },
+  {
+   "id": "pf-scope-lifetime",
+   "title": "Scope and lifetime",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "**Scope** is the part of the code where a name can be used. **Lifetime** is how long the value exists in memory. They often match, but not always: a C `static` local can only be used inside its function, yet it lives for the whole program."
+    },
+    {
+     "t": "h",
+     "x": "Block scope in C and Java"
+    },
+    {
+     "t": "code",
+     "x": "#include <stdio.h>\n\nint main(void) {\n    int x = 1;\n    {\n        int x = 2;               // a new x that hides the outer one\n        printf(\"inner %d\\n\", x);\n    }\n    printf(\"outer %d\\n\", x);\n    for (int i = 0; i < 3; i++) {}\n    // printf(\"%d\\n\", i);        // error: i is not in scope here\n    return 0;\n}",
+     "lang": "c",
+     "out": "inner 2\nouter 1",
+     "cap": "A block is any code between { and }. A variable declared in a block can be used only inside it, and a variable declared in a for header belongs to the loop."
+    },
+    {
+     "t": "code",
+     "x": "public class Main {\n    static int count = 100;              // a field of the class\n\n    public static void main(String[] args) {\n        int total = 0;\n        for (int i = 1; i <= 3; i++) {\n            int sq = i * i;              // lives only in this block\n            total += sq;\n        }\n        int count = 5;                   // a local hides the field\n        System.out.println(total + \" \" + count + \" \" + Main.count);\n    }\n}",
+     "lang": "java",
+     "out": "14 5 100",
+     "cap": "Java is stricter than C: declaring int total again inside the loop would be a compile error, because a local may not hide another local."
+    },
+    {
+     "t": "h",
+     "x": "JavaScript: let, const and var"
+    },
+    {
+     "t": "p",
+     "x": "`let` and `const` have block scope, like C. The older `var` has **function scope**: a `var` declared inside an `if` or a loop can be used anywhere in the function. `var` is also **hoisted**: the declaration moves to the top of the function and the variable reads as `undefined` until it is assigned."
+    },
+    {
+     "t": "code",
+     "x": "function demo() {\n  console.log(a);             // hoisted: exists, but undefined\n  if (true) {\n    var a = 1;                // function scope\n    let b = 2;                // block scope\n  }\n  console.log(a);\n  console.log(typeof b);      // b does not exist out here\n}\ndemo();",
+     "lang": "js",
+     "out": "undefined\n1\nundefined"
+    },
+    {
+     "t": "guess",
+     "code": "for (var i = 0; i < 3; i++) setTimeout(() => console.log(\"var\", i));\nfor (let j = 0; j < 3; j++) setTimeout(() => console.log(\"let\", j));",
+     "out": "var 3\nvar 3\nvar 3\nlet 0\nlet 1\nlet 2",
+     "why": "The timers run after both loops have finished. There is only one `var i` for the whole function, and it is 3 by then. A `let` in a `for` header gets a fresh variable for each pass, so each callback remembers its own `j`.",
+     "lang": "js"
+    },
+    {
+     "t": "h",
+     "x": "Python: no block scope"
+    },
+    {
+     "t": "p",
+     "x": "Python's only scopes are the function, the module (file), the class body and comprehensions. An `if`, `for` or `while` block does not make a new scope, so a name assigned inside one is still there afterwards. The lookup order is in Scope: the LEGB rule."
+    },
+    {
+     "t": "code",
+     "x": "for i in range(3):\n    square = i * i\nprint(i, square)        # both still exist after the loop\n\nif True:\n    msg = \"made inside if\"\nprint(msg)",
+     "out": "2 4\nmade inside if"
+    },
+    {
+     "t": "h",
+     "x": "Globals and shadowing"
+    },
+    {
+     "t": "p",
+     "x": "A **global** is declared outside every function and can be read from anywhere in the file. **Shadowing** means a local with the same name hides the global inside that function. Every language here looks up a name in the nearest scope first, based on where the code is written, not on who called it."
+    },
+    {
+     "t": "guess",
+     "code": "#include <stdio.h>\n\nint x = 1;\n\nvoid show(void) { printf(\"%d \", x); }\n\nint main(void) {\n    int x = 2;\n    show();\n    printf(\"%d\\n\", x);\n    return 0;\n}",
+     "out": "1 2",
+     "why": "`show` was written outside `main`, so the only `x` it can see is the global, which is 1. The local `x = 2` in `main` shadows the global only inside `main`.",
+     "lang": "c"
+    },
+    {
+     "t": "table",
+     "head": [
+      "Language",
+      "Change a global from inside a function"
+     ],
+     "rows": [
+      [
+       "C, C++",
+       "assign to it, as long as no local has the same name"
+      ],
+      [
+       "Java",
+       "there are no globals; use a `static` field, `Main.count = 5`"
+      ],
+      [
+       "JavaScript",
+       "assign to it, as long as no local has the same name"
+      ],
+      [
+       "Python",
+       "declare `global count` first, or the assignment makes a new local"
+      ]
+     ]
+    },
+    {
+     "t": "h",
+     "x": "Lifetime"
+    },
+    {
+     "t": "ul",
+     "x": [
+      "**Automatic** (stack) variables are created when their block starts and destroyed when it ends.",
+      "**Static** and global variables are created once and live until the program ends.",
+      "**Heap** objects live until they are freed by hand or found unreachable by the runtime."
+     ]
+    },
+    {
+     "t": "code",
+     "x": "#include <stdio.h>\n\nint next_id(void) {\n    static int id = 0;     // made once, keeps its value between calls\n    id++;\n    return id;\n}\n\nint main(void) {\n    printf(\"%d \", next_id());\n    printf(\"%d \", next_id());\n    printf(\"%d\\n\", next_id());\n    return 0;\n}",
+     "lang": "c",
+     "out": "1 2 3"
+    },
+    {
+     "t": "note",
+     "k": "ask",
+     "x": "**What is the difference between `var`, `let` and `const`?** `var` is function scoped and hoisted as `undefined`. `let` is block scoped, and using it before its declaration line throws a `ReferenceError`. `const` is block scoped like `let` and cannot be reassigned, though the object it holds can still be changed: `const arr = []; arr.push(1)` is fine."
+    }
+   ]
+  }
+ ]
+}

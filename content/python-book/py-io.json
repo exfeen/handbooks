@@ -1,0 +1,109 @@
+{
+ "id": "py-io",
+ "title": "Output and Input",
+ "kicker": "print() in full and every way to read input",
+ "sections": [
+  {
+   "id": "print",
+   "title": "print() in full",
+   "blurb": "Four keyword arguments most people never learn.",
+   "blocks": [
+    {
+     "t": "code",
+     "x": "print(*objects, sep=' ', end='\\n', file=sys.stdout, flush=False)",
+     "cap": "The complete signature."
+    },
+    {
+     "t": "code",
+     "x": "print(\"a\", \"b\", \"c\")                    # a b c\nprint(\"a\", \"b\", sep=\"-\")                # a-b\nprint(\"a\", \"b\", sep=\"\")                 # ab\nprint(\"no newline\", end=\"\")\nprint(\" <- same line\")\n\nprint(1, 2, 3, sep=\"\\n\")                # one per line\nprint(*[1, 2, 3])                       # 1 2 3   (unpack a list)\nprint(*range(1, 4), sep=\", \")           # 1, 2, 3\n\nimport sys\nprint(\"to stderr\", file=sys.stderr)\nprint(\"live log\", flush=True)           # force the buffer out now"
+    },
+    {
+     "t": "note",
+     "k": "tip",
+     "x": "Output to a pipe or file is block-buffered, so a crashing long-running script can lose its last lines. `flush=True`, `python -u`, or `PYTHONUNBUFFERED=1` fixes it. In competitive programming do the **opposite**: never flush, buffer everything and print once."
+    },
+    {
+     "t": "h",
+     "x": "Escape sequences"
+    },
+    {
+     "t": "table",
+     "head": [
+      "Escape",
+      "Meaning"
+     ],
+     "rows": [
+      [
+       "`\\n`",
+       "newline"
+      ],
+      [
+       "`\\t`",
+       "tab"
+      ],
+      [
+       "`\\r`",
+       "carriage return"
+      ],
+      [
+       "`\\\\`",
+       "a literal backslash"
+      ],
+      [
+       "`\\'` / `\\\"`",
+       "quote inside the same quote style"
+      ],
+      [
+       "`\\0`",
+       "null character"
+      ],
+      [
+       "`\\uXXXX` / `\\N{NAME}`",
+       "unicode by code point or by name"
+      ],
+      [
+       "`\\\\` at end of line",
+       "line continuation inside a string"
+      ]
+     ]
+    },
+    {
+     "t": "code",
+     "x": "print(\"C:\\\\Users\\\\new\")        # C:\\Users\\new\nprint(r\"C:\\Users\\new\")        # C:\\Users\\new   -> raw string, no escaping\nprint(\"\\N{GREEK SMALL LETTER PI} = 3.14\")\nprint(\"-\" * 30)                # a 30-char rule, no loop needed"
+    },
+    {
+     "t": "note",
+     "k": "gotcha",
+     "x": "A raw string still cannot **end** in a backslash: `r\"C:\\\"` is a syntax error, because the backslash still escapes the closing quote at the tokenizer level."
+    }
+   ]
+  },
+  {
+   "id": "input",
+   "title": "Reading input",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "`input()` reads one line from stdin, **strips the trailing newline**, and always returns a `str`. Converting is your job."
+    },
+    {
+     "t": "code",
+     "x": "name = input(\"Your name: \")            # str\nage  = int(input(\"Your age: \"))       # ValueError if not a clean integer\npi   = float(input(\"Pi? \"))\n\n# several values on one line\na, b = map(int, input().split())              # \"3 4\"    -> 3 4\nnums = list(map(int, input().split()))        # \"1 2 3\"  -> [1, 2, 3]\nwords = input().split(\",\")                    # split on a custom separator\n\n# n lines of input\nn = int(input())\nrows = [input().strip() for _ in range(n)]"
+    },
+    {
+     "t": "code",
+     "x": "# validate instead of crashing\nwhile True:\n    raw = input(\"Enter a number: \")\n    try:\n        value = int(raw)\n        break\n    except ValueError:\n        print(\"Not a number, try again.\")"
+    },
+    {
+     "t": "note",
+     "k": "perf",
+     "x": "`input()` is slow: it writes the prompt, flushes, and handles readline. For bulk reading use `sys.stdin`. See the competitive programming chapter for the fast-I/O template."
+    },
+    {
+     "t": "code",
+     "x": "import sys\ndata = sys.stdin.read().split()     # every whitespace-separated token, at once\nline = sys.stdin.readline()         # keeps the trailing '\\n'\nfor line in sys.stdin:              # stream line by line, memory-friendly\n    process(line.rstrip())"
+    }
+   ]
+  }
+ ]
+}

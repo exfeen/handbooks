@@ -1,0 +1,682 @@
+{
+ "id": "py-types",
+ "title": "Data Types",
+ "kicker": "The built-in types, booleans, None, casting and mutability",
+ "sections": [
+  {
+   "id": "types",
+   "title": "The built-in type map",
+   "blocks": [
+    {
+     "t": "table",
+     "head": [
+      "Category",
+      "Types",
+      "Mutable",
+      "Ordered"
+     ],
+     "rows": [
+      [
+       "Numeric",
+       "`int`, `float`, `complex`, `bool`",
+       "no",
+       "n/a"
+      ],
+      [
+       "Text",
+       "`str`",
+       "no",
+       "yes"
+      ],
+      [
+       "Binary",
+       "`bytes`, `bytearray`, `memoryview`",
+       "only `bytearray`",
+       "yes"
+      ],
+      [
+       "Sequence",
+       "`list`, `tuple`, `range`",
+       "only `list`",
+       "yes"
+      ],
+      [
+       "Set",
+       "`set`, `frozenset`",
+       "only `set`",
+       "no"
+      ],
+      [
+       "Mapping",
+       "`dict`",
+       "yes",
+       "insertion order (3.7+)"
+      ],
+      [
+       "None",
+       "`NoneType`",
+       "no",
+       "n/a"
+      ],
+      [
+       "Callable",
+       "function, method, class, generator",
+       "n/a",
+       "n/a"
+      ]
+     ]
+    },
+    {
+     "t": "code",
+     "x": "print(type(3))              # <class 'int'>\nprint(isinstance(3, int))   # True\nprint(isinstance(True, int))# True   <- bool subclasses int!\nprint(type(True) is int)    # False  <- exact-type check\n\n# duck typing beats type checks\nfrom collections.abc import Iterable\nprint(isinstance(\"ab\", Iterable))   # True"
+    },
+    {
+     "t": "note",
+     "k": "ask",
+     "x": "`isinstance` respects inheritance, `type(x) is T` does not. Prefer `isinstance` unless you specifically need to reject subclasses. And remember `True == 1` and `sum([True, True, False]) == 2`: booleans really are integers."
+    },
+    {
+     "t": "h",
+     "x": "Conversions"
+    },
+    {
+     "t": "code",
+     "x": "int(\"42\")          # 42\nint(\"ff\", 16)      # 255      -> parse in any base 2..36\nint(3.99)          # 3        -> truncates toward zero, never rounds\nint(-3.99)         # -3\nround(-3.5)        # -4  ... but round(2.5) == 2  (banker's rounding)\nfloat(\"1e-3\")      # 0.001\nstr(3.0)           # '3.0'\nbool(\"False\")      # True     -> any non-empty string is truthy!\nlist(\"abc\")        # ['a','b','c']\ntuple([1,2])       # (1, 2)\nset([1,1,2])       # {1, 2}\ndict([(\"a\",1)])    # {'a': 1}\n\"\".join(['a','b']) # 'ab'\nbin(10), oct(10), hex(10)      # '0b1010' '0o12' '0xa'\nord('A'), chr(65)              # 65 'A'"
+    },
+    {
+     "t": "note",
+     "k": "gotcha",
+     "x": "`round()` uses **banker's rounding** (round-half-to-even) to avoid statistical bias: `round(0.5)==0`, `round(1.5)==2`, `round(2.5)==2`. For classic half-up use `Decimal` with `ROUND_HALF_UP`."
+    }
+   ]
+  },
+  {
+   "id": "bool-type",
+   "title": "Booleans",
+   "blurb": "Two values, True and False, that secretly count as 1 and 0.",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "A **boolean** is a value that is either true or false. Python has exactly two of them, `True` and `False`, written with a capital first letter. Every `if` and `while` makes a yes-or-no decision, and every comparison produces a boolean, so you use them on almost every line."
+    },
+    {
+     "t": "code",
+     "x": "is_open = True\nprint(is_open, type(is_open))\nprint(5 > 3, 5 == 3)\nprint(type(5 > 3))",
+     "out": "True <class 'bool'>\nTrue False\n<class 'bool'>"
+    },
+    {
+     "t": "h",
+     "x": "Comparisons give booleans"
+    },
+    {
+     "t": "code",
+     "x": "age = 20\nis_adult = age >= 18\nprint(is_adult)\nprint(\"a\" in \"cat\", 3 in [1, 2])\nif is_adult:\n    print(\"can vote\")",
+     "out": "True\nTrue False\ncan vote",
+     "cap": "Every comparison gives True or False. Store the answer and name it like a yes-or-no question: is_adult, has_items, found."
+    },
+    {
+     "t": "h",
+     "x": "bool is a kind of int"
+    },
+    {
+     "t": "p",
+     "x": "`bool` is a **subclass** of `int`: a special kind of integer. `True` behaves exactly like `1` and `False` like `0` whenever you do arithmetic with them. This is by design, not an accident."
+    },
+    {
+     "t": "code",
+     "x": "print(True + True)\nprint(True * 10, False - 1)\nprint(issubclass(bool, int))\nprint(True == 1, False == 0)\nprint([\"no\", \"yes\"][True])    # True works as index 1",
+     "out": "2\n10 -1\nTrue\nTrue True\nyes"
+    },
+    {
+     "t": "guess",
+     "code": "d = {1: \"one\", True: \"yes\"}\nprint(d)",
+     "out": "{1: 'yes'}",
+     "why": "`True == 1` and both have the same hash, so the dict sees one key, not two. The dict keeps the first key object it stored (`1`) and replaces the value with `'yes'`. The same happens in a set: `{1, True}` has one item."
+    },
+    {
+     "t": "h",
+     "x": "bool() of a value"
+    },
+    {
+     "t": "code",
+     "x": "print(bool(0), bool(7), bool(-1))\nprint(bool(\"\"), bool(\" \"), bool(\"False\"))\nprint(bool([]), bool([0]), bool(None))",
+     "out": "False True True\nFalse True True\nFalse True False",
+     "cap": "bool(x) asks whether x counts as true: zero, empty things and None do not. Full rules in \"Truthiness, None, and the ternary\"."
+    },
+    {
+     "t": "h",
+     "x": "any() and all()"
+    },
+    {
+     "t": "p",
+     "x": "`any(items)` is `True` if at least one item is true. `all(items)` is `True` if every item is true. Both stop as soon as they know the answer, so `any` stops at the first true item and `all` at the first false one. Give them a generator expression to test a condition over a whole list in one line."
+    },
+    {
+     "t": "code",
+     "x": "nums = [4, 8, 15, 16]\nprint(any(n % 2 == 1 for n in nums))   # 15 is odd\nprint(all(n > 0 for n in nums))\nprint(all(n % 2 == 0 for n in nums))\nprint(any([]), all([]))",
+     "out": "True\nTrue\nFalse\nFalse True"
+    },
+    {
+     "t": "note",
+     "k": "gotcha",
+     "x": "`all([])` is `True` and `any([])` is `False`. \"Every item of an empty list is positive\" is true because there is no item that breaks it. If an empty input should fail your check, test `if items and all(...)`."
+    },
+    {
+     "t": "h",
+     "x": "Counting with sum"
+    },
+    {
+     "t": "p",
+     "x": "Because `True` counts as 1, adding up booleans counts how many are true. This one-liner shows up all the time in DSA solutions."
+    },
+    {
+     "t": "code",
+     "x": "scores = [72, 45, 90, 38, 66]\nprint(sum(s >= 50 for s in scores))     # how many passed\nprint(sum(ch == \"a\" for ch in \"banana\"))",
+     "out": "3\n3"
+    },
+    {
+     "t": "qa",
+     "q": "Why does `isinstance(True, int)` return `True`, and when does it cause bugs?",
+     "a": "`bool` was added to Python after people had long used `1` and `0` for true and false, so it was made a subclass of `int` to keep old code working. The bug appears when you validate input: `isinstance(x, int)` also accepts `True` and `False`. To reject booleans, check for them first.",
+     "code": "def is_count(x):\n    return isinstance(x, int) and not isinstance(x, bool)\n\nprint(is_count(3), is_count(True))   # True False"
+    }
+   ]
+  },
+  {
+   "id": "none-type",
+   "title": "None",
+   "blurb": "The value that means no value.",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "`None` is how Python says **\"there is no value here\"**: a result that does not exist, a slot not filled yet, an argument the caller did not pass. It is not zero, not an empty string and not `False`. It is a value of its own."
+    },
+    {
+     "t": "code",
+     "x": "x = None\nprint(x)\nprint(type(x))\na = None\nb = None\nprint(a is b)",
+     "out": "None\n<class 'NoneType'>\nTrue",
+     "cap": "There is exactly one None object in a running program, so every None is the same object. An object that is the only one of its kind is called a singleton."
+    },
+    {
+     "t": "h",
+     "x": "Functions return None by default"
+    },
+    {
+     "t": "p",
+     "x": "A function that ends without a `return` statement, or with a bare `return`, gives back `None`. So does every method that changes an object in place. The interactive prompt does not print `None` results, so beginners often miss it."
+    },
+    {
+     "t": "guess",
+     "code": "nums = [3, 1, 2]\nnums = nums.sort()\nprint(nums)",
+     "out": "None",
+     "why": "`list.sort()` sorts the list in place and returns `None`. The assignment then throws the sorted list away and stores `None`. Write `nums.sort()` on its own, or `nums = sorted(nums)`. The same trap waits with `append`, `reverse`, `extend` and `random.shuffle`."
+    },
+    {
+     "t": "h",
+     "x": "Test with is None"
+    },
+    {
+     "t": "p",
+     "x": "Write `x is None`, not `x == None`. Since there is only one `None`, the identity check `is` is exact and fast. `==` asks the object itself through its `__eq__` method, and a class can make that say anything. Python's style guide, PEP 8, asks for `is None` and `is not None`. The general rule is in \"is vs == vs hash\"."
+    },
+    {
+     "t": "code",
+     "x": "class Weird:\n    def __eq__(self, other):\n        return True        # claims to equal everything\n\nw = Weird()\nprint(w == None)\nprint(w is None)",
+     "out": "True\nFalse"
+    },
+    {
+     "t": "h",
+     "x": "None as a default argument"
+    },
+    {
+     "t": "p",
+     "x": "Default values are created once, when `def` runs, so a default of `[]` would be one list shared by every call (see \"Parameters, return values and defaults\"). The fix is to default to `None` and make a fresh object inside. A placeholder value like this is called a **sentinel**."
+    },
+    {
+     "t": "code",
+     "x": "def add_item(item, bag=None):\n    if bag is None:\n        bag = []           # a new list on every call\n    bag.append(item)\n    return bag\n\nprint(add_item(\"a\"))\nprint(add_item(\"b\"))",
+     "out": "['a']\n['b']"
+    },
+    {
+     "t": "code",
+     "x": "_MISSING = object()\n\ndef get(d, key, default=_MISSING):\n    if key in d:\n        return d[key]\n    if default is _MISSING:\n        raise KeyError(key)\n    return default\n\nprint(get({\"a\": 1}, \"b\", None))",
+     "out": "None",
+     "cap": "When None is itself a value the caller may pass, use a private sentinel: object() makes a new object equal to nothing else."
+    },
+    {
+     "t": "h",
+     "x": "None, 0, empty string and False"
+    },
+    {
+     "t": "table",
+     "head": [
+      "Value",
+      "Type",
+      "Means",
+      "`bool()`",
+      "`== None`"
+     ],
+     "rows": [
+      [
+       "`None`",
+       "`NoneType`",
+       "no value at all",
+       "`False`",
+       "`True`"
+      ],
+      [
+       "`0`",
+       "`int`",
+       "the number zero",
+       "`False`",
+       "`False`"
+      ],
+      [
+       "`\"\"`",
+       "`str`",
+       "text with no characters",
+       "`False`",
+       "`False`"
+      ],
+      [
+       "`False`",
+       "`bool`",
+       "the answer no",
+       "`False`",
+       "`False`"
+      ],
+      [
+       "`[]`",
+       "`list`",
+       "a list with no items",
+       "`False`",
+       "`False`"
+      ]
+     ]
+    },
+    {
+     "t": "code",
+     "x": "def find(nums, target):\n    for i, n in enumerate(nums):\n        if n == target:\n            return i\n    return None\n\ni = find([5, 6, 7], 5)\nif not i:\n    print(\"not found?\")      # wrong: i is 0\nif i is None:\n    print(\"not found\")\nelse:\n    print(\"found at\", i)",
+     "out": "not found?\nfound at 0",
+     "cap": "All five values above are falsy, so if not x treats them the same. When 0 or an empty string is a real answer, test is None."
+    },
+    {
+     "t": "h",
+     "x": "Reading an AttributeError on None"
+    },
+    {
+     "t": "p",
+     "x": "The most common crash involving `None` reads `AttributeError: 'NoneType' object has no attribute 'group'`. Read it as: **you used `.group` on something that is `None`**. The bug is usually not on that line but where the value came from."
+    },
+    {
+     "t": "code",
+     "x": "import re\nm = re.match(r\"\\d+\", \"abc\")     # no digits at the start\nprint(m)\ntry:\n    print(m.group())\nexcept AttributeError as e:\n    print(e)",
+     "out": "None\n'NoneType' object has no attribute 'group'"
+    },
+    {
+     "t": "ul",
+     "x": [
+      "A function with a path that never reaches `return`.",
+      "Methods that change things in place and return `None`: `list.sort()`, `list.append()`, `dict.update()`.",
+      "`dict.get(key)` when the key is missing.",
+      "`re.match` and `re.search` when nothing matches.",
+      "Fix: check `if m is not None:` before using the value, or fix the function so it always returns something."
+     ]
+    },
+    {
+     "t": "qa",
+     "q": "What are `None == False` and `bool(None)`?",
+     "a": "`None == False` is `False`: `None` is only equal to itself. But `bool(None)` is `False`, so `if None:` skips its block. Equality and truthiness are different questions, which is why `x == False` is never a safe way to test for `None`.",
+     "code": "print(None == False, None == 0)   # False False\nprint(bool(None))                  # False"
+    }
+   ]
+  },
+  {
+   "id": "truthiness",
+   "title": "Truthiness, None, and the ternary",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "Every object is usable in a boolean context. `bool(x)` calls `__bool__`, or falls back to `__len__() != 0`, or is `True` if neither exists."
+    },
+    {
+     "t": "table",
+     "head": [
+      "Falsy",
+      "Truthy"
+     ],
+     "rows": [
+      [
+       "`False`, `None`",
+       "`True`"
+      ],
+      [
+       "`0`, `0.0`, `0j`, `Decimal(0)`",
+       "any non-zero number"
+      ],
+      [
+       "`''`, `[]`, `()`, `{}`, `set()`, `range(0)`",
+       "any non-empty container"
+      ],
+      [
+       "objects whose `__len__` returns 0",
+       "objects with neither `__bool__` nor `__len__`"
+      ]
+     ]
+    },
+    {
+     "t": "code",
+     "x": "def f(items=None):\n    if not items:          # catches None AND []\n        return \"nothing\"\n    return f\"{len(items)} items\"\n\nprint(f(), f([]), f([1, 2]))   # nothing nothing 2 items"
+    },
+    {
+     "t": "note",
+     "k": "gotcha",
+     "x": "`if x:` and `if x is not None:` are not the same test. When `0`, `''` or `[]` are meaningful values, the truthiness check silently swallows them. Prefer the explicit `is not None`."
+    },
+    {
+     "t": "h",
+     "x": "Short-circuit operators return operands, not booleans"
+    },
+    {
+     "t": "code",
+     "x": "print(0 or \"fallback\")      # fallback\nprint(\"a\" or \"b\")           # a      -> stops at first truthy\nprint(\"a\" and \"b\")          # b      -> stops at first falsy\nprint(None and crash())     # None   -> crash() is never called\n\nname = user_input or \"anonymous\"        # idiomatic default\nval  = cfg and cfg.get(\"k\")             # safe chained access\n\nstatus = \"pass\" if score >= 50 else \"fail\"    # conditional expression"
+    },
+    {
+     "t": "note",
+     "k": "gotcha",
+     "x": "`x = a or 0` breaks when `a` is legitimately `0` or `''`. Use `x = a if a is not None else 0`."
+    }
+   ]
+  },
+  {
+   "id": "casting",
+   "title": "Casting: converting between types",
+   "blurb": "Turning text into numbers, numbers into text, and one collection into another.",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "**Casting**, or type conversion, means making a value of one type from a value of another, such as the number `42` from the text `\"42\"`. Anything from `input()`, a file or the web arrives as a `str`, so you convert it before doing maths. In Python you convert by calling the type like a function: `int(x)`, `str(x)`. The original value is never changed; you get a new object."
+    },
+    {
+     "t": "table",
+     "head": [
+      "Call",
+      "Makes",
+      "Example",
+      "Result"
+     ],
+     "rows": [
+      [
+       "`int()`",
+       "a whole number",
+       "`int(\"42\")`",
+       "`42`"
+      ],
+      [
+       "`float()`",
+       "a decimal number",
+       "`float(\"2.5\")`",
+       "`2.5`"
+      ],
+      [
+       "`str()`",
+       "text",
+       "`str(3.0)`",
+       "`'3.0'`"
+      ],
+      [
+       "`bool()`",
+       "`True` or `False`",
+       "`bool(\"\")`",
+       "`False`"
+      ],
+      [
+       "`list()`",
+       "a list",
+       "`list(\"abc\")`",
+       "`['a', 'b', 'c']`"
+      ],
+      [
+       "`tuple()`",
+       "a tuple",
+       "`tuple([1, 2])`",
+       "`(1, 2)`"
+      ],
+      [
+       "`set()`",
+       "a set, duplicates removed",
+       "`set([1, 1, 2])`",
+       "`{1, 2}`"
+      ],
+      [
+       "`dict()`",
+       "a dict from pairs",
+       "`dict([(\"a\", 1)])`",
+       "`{'a': 1}`"
+      ]
+     ]
+    },
+    {
+     "t": "h",
+     "x": "int() from text and from floats"
+    },
+    {
+     "t": "code",
+     "x": "print(int(\"42\"))\nprint(int(\"  -7\\n\"))      # spaces and newlines are ignored\nprint(int(\"1_000\"))       # underscores allowed, as in code\nprint(int(3.9), int(-3.9))\nprint(int(\"ff\", 16), int(\"101\", 2), int(\"0x1f\", 16))",
+     "out": "42\n-7\n1000\n3 -3\n255 5 31",
+     "cap": "Given a float, int() truncates toward zero: it cuts the fraction off, so -3.9 becomes -3, while math.floor gives -4. The second argument is the base, 2 to 36."
+    },
+    {
+     "t": "guess",
+     "code": "try:\n    print(int(\"3.9\"))\nexcept ValueError:\n    print(\"ValueError\")\nprint(int(float(\"3.9\")))",
+     "out": "ValueError\n3",
+     "why": "Given a string, `int()` expects the digits of a whole number. `\"3.9\"` has a dot, so it raises `ValueError`. Go through `float` first: `float(\"3.9\")` is `3.9`, and `int()` then cuts it to `3`."
+    },
+    {
+     "t": "h",
+     "x": "round() and its surprises"
+    },
+    {
+     "t": "code",
+     "x": "print(round(2.5), round(3.5), round(-2.5))\nprint(round(2.675, 2))        # not 2.68\nprint(round(1234.5678, -2))\nprint(type(round(2.7)), type(round(2.7, 1)))",
+     "out": "2 4 -2\n2.67\n1200.0\n<class 'int'> <class 'float'>"
+    },
+    {
+     "t": "p",
+     "x": "`round()` sends halves to the nearest **even** number, called banker's rounding (see \"The built-in type map\"). `round(2.675, 2)` gives `2.67` for a different reason: the float `2.675` is really stored as `2.67499999...`. With no second argument `round()` returns an `int`, with one it returns a `float`. For money, use `Decimal`, below."
+    },
+    {
+     "t": "h",
+     "x": "float() and its special strings"
+    },
+    {
+     "t": "code",
+     "x": "print(float(\"inf\") > 10 ** 100)\nprint(float(\"-inf\"), float(\"nan\"))\nprint(float(\"1e3\"), float(\" 2.50 \"))\nprint(float(7))",
+     "out": "True\n-inf nan\n1000.0 2.5\n7.0",
+     "cap": "float(\"inf\") is bigger than every number, the usual starting value when searching for a minimum. math.inf is the same value."
+    },
+    {
+     "t": "h",
+     "x": "Mixing int and float"
+    },
+    {
+     "t": "p",
+     "x": "When an `int` and a `float` meet in arithmetic, Python first turns the `int` into a `float`, so the result is a `float` even if it is a whole number. This automatic conversion is called **implicit conversion**. Python does it only between number types: `\"Age: \" + 5` raises `TypeError` instead of guessing. Write `\"Age: \" + str(5)` or an f-string."
+    },
+    {
+     "t": "code",
+     "x": "print(2 + 3.0, type(2 + 3.0))\nprint(10 / 2)\nprint(7 // 2.0)\nprint(True + 1.5)",
+     "out": "5.0 <class 'float'>\n5.0\n3.0\n2.5"
+    },
+    {
+     "t": "note",
+     "k": "gotcha",
+     "x": "A float holds about 15 to 17 significant digits, so very large integers lose precision when converted: `int(float(2**53 + 1))` gives `9007199254740992`, one less than you started with. Keep big numbers as `int` and use `//` instead of `/`."
+    },
+    {
+     "t": "h",
+     "x": "Converting collections"
+    },
+    {
+     "t": "code",
+     "x": "print(list(\"abc\"))\nprint(list(range(3)), tuple(\"hi\"))\nprint(sorted(set([3, 1, 3, 2])))\nprint(dict(zip(\"xy\", [10, 20])))\nprint(list({\"a\": 1, \"b\": 2}))     # a dict gives its keys\nprint(list(map(int, \"4 5 6\".split())))",
+     "out": "['a', 'b', 'c']\n[0, 1, 2] ('h', 'i')\n[1, 2, 3]\n{'x': 10, 'y': 20}\n['a', 'b']\n[4, 5, 6]",
+     "cap": "list(\"123\") gives three one-character strings, not a number. To read numbers from a line, split it and convert each part, as on the last line."
+    },
+    {
+     "t": "h",
+     "x": "Converting user input safely"
+    },
+    {
+     "t": "code",
+     "x": "def read_age(text):\n    try:\n        return int(text)\n    except ValueError:\n        return None\n\nfor raw in [\"21\", \" 7 \", \"abc\", \"3.5\", \"\"]:\n    print(repr(raw), \"->\", read_age(raw))",
+     "out": "'21' -> 21\n' 7 ' -> 7\n'abc' -> None\n'3.5' -> None\n'' -> None",
+     "cap": "Catch ValueError only: a bare except would also hide typos in your own code. int(None) raises TypeError instead, because None is the wrong type, not a badly written number."
+    },
+    {
+     "t": "h",
+     "x": "Decimal from a string"
+    },
+    {
+     "t": "code",
+     "x": "from decimal import Decimal\nprint(Decimal(\"0.1\") + Decimal(\"0.2\"))\nprint(Decimal(0.1) == Decimal(\"0.1\"))\nprice = Decimal(\"19.99\")\nprint(price * 3)\nprint(float(price), int(price))",
+     "out": "0.3\nFalse\n59.97\n19.99 19",
+     "cap": "Always build a Decimal from a string: Decimal(0.1) copies the float's tiny error along with it. More in \"Numbers: int, float, Decimal, Fraction\"."
+    },
+    {
+     "t": "qa",
+     "q": "For `x = -2.7`, what do `int(x)`, `round(x)`, `math.floor(x)` and `math.ceil(x)` give?",
+     "a": "`int` cuts toward zero: `-2`. `round` goes to the nearest: `-3`. `floor` goes down: `-3`. `ceil` goes up: `-2`. Interviewers ask this to see whether you know that `int()` does not round.",
+     "code": "import math\nx = -2.7\nprint(int(x), round(x), math.floor(x), math.ceil(x))\n# -2 -3 -3 -2"
+    }
+   ]
+  },
+  {
+   "id": "mutability",
+   "title": "Mutable and immutable types",
+   "blurb": "What it means in your code that some objects can change and some cannot.",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "A **mutable** object can be changed after it is made: you can add, remove or replace what is inside it. An **immutable** object can never change; every \"change\" builds a new object. Which types are which is listed in \"Names are not boxes\". This section shows what the difference does to real code."
+    },
+    {
+     "t": "h",
+     "x": "Changing an immutable value makes a new object"
+    },
+    {
+     "t": "code",
+     "x": "s = \"cat\"\nt = s\ns += \"s\"\nprint(s, t, s is t)\n\nn = 10\nm = n\nn += 1\nprint(n, m, n is m)",
+     "out": "cats cat False\n11 10 False",
+     "cap": "s += \"s\" cannot edit the string, so Python builds a new one and moves the name s onto it; t still names the old one. A list behaves differently, see Augmented assignment in \"Every operator\"."
+    },
+    {
+     "t": "guess",
+     "code": "name = \"ada\"\nname.upper()\nprint(name)",
+     "out": "ada",
+     "why": "String methods cannot change the string, so `upper()` returns a new string, which is thrown away here. Keep the result: `name = name.upper()`. Compare `list.sort()`, which changes the list and returns `None`."
+    },
+    {
+     "t": "h",
+     "x": "Mutating an argument inside a function"
+    },
+    {
+     "t": "p",
+     "x": "Calling a function passes the object itself, not a copy. The parameter is just another name for the caller's object. So if the function **mutates** a mutable argument, the caller sees the change. If it **rebinds** the parameter with `=`, only the local name moves."
+    },
+    {
+     "t": "guess",
+     "code": "def add_one(nums):\n    nums.append(1)      # changes the caller's list\n\ndef replace(nums):\n    nums = [99]         # moves only the local name\n\ndata = [0]\nadd_one(data)\nreplace(data)\nprint(data)",
+     "out": "[0, 1]",
+     "why": "`append` changed the one list that both `data` and `nums` name. `nums = [99]` made a new list and pointed the local name at it; `data` never saw that. With an immutable argument such as an `int`, nothing a function does can change the caller's value."
+    },
+    {
+     "t": "p",
+     "x": "This explains a classic backtracking bug. Appending `path` to the results stores the same list again and again, and later changes show up in every copy. Store a snapshot with `path[:]`. For the full story of copies, see \"Assignment, shallow copy, deep copy\"."
+    },
+    {
+     "t": "code",
+     "x": "bad, good, path = [], [], []\nfor x in [1, 2, 3]:\n    path.append(x)\n    bad.append(path)        # the same list three times\n    good.append(path[:])    # a copy of how it looks now\nprint(bad)\nprint(good)",
+     "out": "[[1, 2, 3], [1, 2, 3], [1, 2, 3]]\n[[1], [1, 2], [1, 2, 3]]"
+    },
+    {
+     "t": "h",
+     "x": "Why only hashable values can be dict keys"
+    },
+    {
+     "t": "p",
+     "x": "A dict or set finds a key by its **hash**: a number computed from the value that decides where the key is stored. If a key could change after it was stored, its hash would change and the dict would look in the wrong place. So dicts and sets only accept **hashable** objects, and the built-in mutable types (`list`, `dict`, `set`) are not hashable. A tuple is hashable only if everything inside it is."
+    },
+    {
+     "t": "code",
+     "x": "seen = set()\nseen.add((1, 2))            # a tuple is fine\nfor bad in ([1, 2], (1, [2])):\n    try:\n        seen.add(bad)\n    except TypeError:\n        print(\"unhashable:\", bad)\npos = [2, 3]\nseen.add(tuple(pos))         # convert a list to a tuple first\nprint((2, 3) in seen)",
+     "out": "unhashable: [1, 2]\nunhashable: (1, [2])\nTrue",
+     "cap": "In grid and graph problems, keep positions as tuples (r, c) in a visited set, and use tuples as memo keys."
+    },
+    {
+     "t": "h",
+     "x": "frozenset"
+    },
+    {
+     "t": "p",
+     "x": "A `frozenset` is a set that cannot change. Because it is immutable it is hashable, so it can be a dict key or sit inside another set. A handy use: an undirected edge, where `a` to `b` and `b` to `a` must count as one. More in \"set and frozenset\"."
+    },
+    {
+     "t": "code",
+     "x": "edges = {frozenset((\"a\", \"b\")), frozenset((\"b\", \"a\"))}\nprint(len(edges))          # one edge, written two ways\nfs = frozenset([3, 1, 2])\ntry:\n    fs.add(4)\nexcept AttributeError:\n    print(\"a frozenset has no add\")\nprint(sorted(fs | {9}))    # operators make a new one",
+     "out": "1\na frozenset has no add\n[1, 2, 3, 9]"
+    },
+    {
+     "t": "h",
+     "x": "List or tuple?"
+    },
+    {
+     "t": "table",
+     "head": [
+      "",
+      "`list`",
+      "`tuple`"
+     ],
+     "rows": [
+      [
+       "Can change",
+       "yes",
+       "no"
+      ],
+      [
+       "Dict key or set item",
+       "no",
+       "yes, if its items are hashable"
+      ],
+      [
+       "Typical use",
+       "many items of one kind that grow or shrink: a stack, scores",
+       "a fixed record: a point `(x, y)`, a pair returned from a function"
+      ],
+      [
+       "Methods",
+       "many: `append`, `pop`, `sort`, ...",
+       "only `count` and `index`"
+      ],
+      [
+       "Memory",
+       "a bit more, keeps spare room to grow",
+       "a bit less"
+      ]
+     ]
+    },
+    {
+     "t": "qa",
+     "q": "Does `t += (3,)` change a tuple?",
+     "a": "No. A tuple cannot change, so `+=` builds a new tuple and points `t` at it. Any other name for the old tuple still sees the old value.",
+     "code": "t = (1, 2)\nu = t\nt += (3,)\nprint(t, u, t is u)   # (1, 2, 3) (1, 2) False"
+    },
+    {
+     "t": "note",
+     "k": "ask",
+     "x": "**Why are strings immutable?** So they can be dict keys and set items, so the same string can be shared by many names without copying, and so its hash can be worked out once and remembered. The cost: building a string with `+=` in a loop may copy it every time. Collect the parts in a list and call `\"\".join(parts)` once."
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,149 @@
+{
+ "id": "problems",
+ "title": "Coding Problems",
+ "kicker": "The classics, with idiomatic solutions and complexity",
+ "sections": [
+  {
+   "id": "prob-strings",
+   "title": "Strings and arrays",
+   "blurb": "Click 'show solution' after you have an approach in mind.",
+   "blocks": [
+    {
+     "t": "prob",
+     "title": "Reverse a string without slicing",
+     "stmt": "Everyone knows `s[::-1]`. The interviewer wants the mechanism.",
+     "code": "s = \"python\"\n\nprint(s[::-1])                       # the one-liner they expect you to know\n\nprint(\"\".join(reversed(s)))          # iterator-based\n\ndef reverse(s):                      # two-pointer, the real answer\n    chars = list(s)\n    i, j = 0, len(chars) - 1\n    while i < j:\n        chars[i], chars[j] = chars[j], chars[i]\n        i += 1; j -= 1\n    return \"\".join(chars)\n\ndef reverse_rec(s):                  # recursive — O(n^2) from slicing, say so\n    return s if len(s) <= 1 else reverse_rec(s[1:]) + s[0]",
+     "note": "Two-pointer is O(n) time, O(n) space (strings are immutable so you cannot swap in place). Mention that the recursive version is quadratic because each slice copies."
+    },
+    {
+     "t": "prob",
+     "title": "Palindrome check, ignoring case and punctuation",
+     "stmt": "`\"A man, a plan, a canal: Panama\"` is a palindrome.",
+     "code": "def is_pal(s):\n    cleaned = [c.lower() for c in s if c.isalnum()]\n    return cleaned == cleaned[::-1]          # O(n) time, O(n) space\n\ndef is_pal_const(s):                          # O(1) extra space\n    i, j = 0, len(s) - 1\n    while i < j:\n        while i < j and not s[i].isalnum(): i += 1\n        while i < j and not s[j].isalnum(): j -= 1\n        if s[i].lower() != s[j].lower():\n            return False\n        i += 1; j -= 1\n    return True"
+    },
+    {
+     "t": "prob",
+     "title": "Anagram check",
+     "stmt": "Do two strings use exactly the same letters?",
+     "code": "from collections import Counter\n\ndef anagram(a, b):\n    return Counter(a) == Counter(b)          # O(n)\n\ndef anagram_sort(a, b):\n    return sorted(a) == sorted(b)            # O(n log n), fine for short strings\n\ndef anagram_manual(a, b):                    # if they ban Counter\n    if len(a) != len(b): return False\n    freq = {}\n    for c in a: freq[c] = freq.get(c, 0) + 1\n    for c in b:\n        if c not in freq: return False\n        freq[c] -= 1\n        if freq[c] == 0: del freq[c]\n    return not freq"
+    },
+    {
+     "t": "prob",
+     "title": "First non-repeating character",
+     "stmt": "Return the first character that appears exactly once, or None.",
+     "code": "from collections import Counter\n\ndef first_unique(s):\n    counts = Counter(s)                      # dicts preserve insertion order\n    for c in s:\n        if counts[c] == 1:\n            return c\n    return None\n\nprint(first_unique(\"swiss\"))                 # 'w'",
+     "note": "Two passes, O(n) time and O(k) space where k is the alphabet size. A single pass with `dict` insertion order also works: store first index and count together."
+    },
+    {
+     "t": "prob",
+     "title": "Longest substring without repeating characters",
+     "stmt": "Classic sliding window. `\"abcabcbb\"` → 3.",
+     "code": "def longest_unique(s):\n    last = {}                 # char -> most recent index\n    start = best = 0\n    for i, c in enumerate(s):\n        if c in last and last[c] >= start:\n            start = last[c] + 1        # jump the window past the duplicate\n        last[c] = i\n        best = max(best, i - start + 1)\n    return best\n\nprint(longest_unique(\"abcabcbb\"))     # 3\nprint(longest_unique(\"pwwkew\"))       # 3",
+     "note": "O(n) time, O(min(n, alphabet)) space. The key move is jumping `start` rather than shrinking one step at a time."
+    },
+    {
+     "t": "prob",
+     "title": "Word frequency, top N",
+     "stmt": "Count words in text and report the most common.",
+     "code": "import re\nfrom collections import Counter\n\ndef top_words(text, n=3):\n    words = re.findall(r\"[a-z']+\", text.lower())\n    return Counter(words).most_common(n)\n\nprint(top_words(\"The cat the hat. The CAT!\", 2))   # [('the', 3), ('cat', 2)]",
+     "note": "`most_common` uses a heap internally: O(n log k) rather than a full sort."
+    }
+   ]
+  },
+  {
+   "id": "prob-numbers",
+   "title": "Numbers and logic",
+   "blocks": [
+    {
+     "t": "prob",
+     "title": "FizzBuzz",
+     "stmt": "1 to n; multiples of 3 → Fizz, of 5 → Buzz, of both → FizzBuzz.",
+     "code": "def fizzbuzz(n):\n    for i in range(1, n + 1):\n        out = \"\"\n        if i % 3 == 0: out += \"Fizz\"\n        if i % 5 == 0: out += \"Buzz\"\n        print(out or i)\n\n# concise variant\nfor i in range(1, 16):\n    print(\"Fizz\" * (i % 3 == 0) + \"Buzz\" * (i % 5 == 0) or i)",
+     "note": "The string-building form scales to more rules without an exploding if-chain; that is what they are testing, not the modulo."
+    },
+    {
+     "t": "prob",
+     "title": "Fibonacci, four ways",
+     "stmt": "Naive, memoised, iterative, generator. Know the complexity of each.",
+     "code": "from functools import lru_cache\n\ndef fib_naive(n):                       # O(2^n) — never ship this\n    return n if n < 2 else fib_naive(n-1) + fib_naive(n-2)\n\n@lru_cache(maxsize=None)\ndef fib_memo(n):                        # O(n) time, O(n) space (recursion depth)\n    return n if n < 2 else fib_memo(n-1) + fib_memo(n-2)\n\ndef fib_iter(n):                        # O(n) time, O(1) space — the best answer\n    a, b = 0, 1\n    for _ in range(n):\n        a, b = b, a + b\n    return a\n\ndef fib_gen():                          # infinite stream\n    a, b = 0, 1\n    while True:\n        yield a\n        a, b = b, a + b\n\nfrom itertools import islice\nprint(list(islice(fib_gen(), 10)))      # [0,1,1,2,3,5,8,13,21,34]",
+     "note": "There is also an O(log n) matrix-power / fast-doubling method; mention it if they push on large n."
+    },
+    {
+     "t": "prob",
+     "title": "Prime check and sieve",
+     "stmt": "Test one number; then generate all primes below n.",
+     "code": "import math\n\ndef is_prime(n):\n    if n < 2: return False\n    if n < 4: return True\n    if n % 2 == 0: return False\n    for d in range(3, math.isqrt(n) + 1, 2):    # isqrt avoids float error\n        if n % d == 0:\n            return False\n    return True\n\ndef sieve(n):                                   # O(n log log n)\n    flags = bytearray([1]) * (n + 1)\n    flags[0:2] = b\"\\x00\\x00\"\n    for p in range(2, math.isqrt(n) + 1):\n        if flags[p]:\n            flags[p*p::p] = bytearray(len(flags[p*p::p]))   # slice assignment\n    return [i for i, ok in enumerate(flags) if ok]\n\nprint(sieve(30))",
+     "note": "Two details interviewers listen for: stop at √n, and start crossing out at p² because smaller multiples were already handled."
+    },
+    {
+     "t": "prob",
+     "title": "Two Sum",
+     "stmt": "Return indices of two numbers adding to a target. Assume one solution.",
+     "code": "def two_sum(nums, target):\n    seen = {}                       # value -> index\n    for i, x in enumerate(nums):\n        need = target - x\n        if need in seen:\n            return [seen[need], i]\n        seen[x] = i\n    return []\n\nprint(two_sum([2, 7, 11, 15], 9))   # [0, 1]",
+     "note": "O(n) time, O(n) space with one pass. The brute-force nested loop is O(n²); state that you know it and why you rejected it."
+    },
+    {
+     "t": "prob",
+     "title": "Maximum subarray sum (Kadane)",
+     "stmt": "Contiguous subarray with the largest sum.",
+     "code": "def max_subarray(nums):\n    best = cur = nums[0]\n    for x in nums[1:]:\n        cur = max(x, cur + x)       # extend, or start fresh at x\n        best = max(best, cur)\n    return best\n\nprint(max_subarray([-2,1,-3,4,-1,2,1,-5,4]))   # 6",
+     "note": "O(n) time, O(1) space. To return the indices too, track where `cur` restarted."
+    },
+    {
+     "t": "prob",
+     "title": "Missing number in 0..n",
+     "stmt": "One number from 0..n is absent from the list.",
+     "code": "def missing(nums):\n    n = len(nums)\n    return n * (n + 1) // 2 - sum(nums)      # arithmetic series\n\ndef missing_xor(nums):                        # overflow-proof, O(1) space\n    result = len(nums)\n    for i, x in enumerate(nums):\n        result ^= i ^ x\n    return result",
+     "note": "The XOR version is the one to reach for when the interviewer says 'now without the risk of overflow'."
+    }
+   ]
+  },
+  {
+   "id": "prob-structures",
+   "title": "Structures and design",
+   "blocks": [
+    {
+     "t": "prob",
+     "title": "Flatten an arbitrarily nested list",
+     "stmt": "`[1, [2, [3, [4]]], 5]` → `[1, 2, 3, 4, 5]`.",
+     "code": "def flatten(xs):\n    for x in xs:\n        if isinstance(x, (list, tuple)):\n            yield from flatten(x)         # recursive delegation\n        else:\n            yield x\n\nprint(list(flatten([1, [2, [3, [4]]], 5])))\n\ndef flatten_iter(xs):                     # no recursion limit\n    stack, out = list(reversed(xs)), []\n    while stack:\n        x = stack.pop()\n        if isinstance(x, (list, tuple)):\n            stack.extend(reversed(x))\n        else:\n            out.append(x)\n    return out\n\n# one level only\nfrom itertools import chain\nprint(list(chain.from_iterable([[1,2],[3]])))",
+     "note": "Watch the string edge case: a `str` is iterable, so guard on type or you recurse into characters forever."
+    },
+    {
+     "t": "prob",
+     "title": "Merge two sorted lists",
+     "stmt": "Without using sort().",
+     "code": "def merge(a, b):\n    out, i, j = [], 0, 0\n    while i < len(a) and j < len(b):\n        if a[i] <= b[j]:                 # <= keeps the merge STABLE\n            out.append(a[i]); i += 1\n        else:\n            out.append(b[j]); j += 1\n    out.extend(a[i:]); out.extend(b[j:])\n    return out\n\nimport heapq\nprint(list(heapq.merge([1,3,5],[2,4])))  # stdlib, lazy, works with n lists",
+     "note": "O(n + m). This is the merge step of merge sort, so it also answers 'implement merge sort'."
+    },
+    {
+     "t": "prob",
+     "title": "Balanced brackets",
+     "stmt": "Is `\"{[()]}\"` balanced? Is `\"([)]\"`?",
+     "code": "def balanced(s):\n    pairs = {\")\": \"(\", \"]\": \"[\", \"}\": \"{\"}\n    stack = []\n    for c in s:\n        if c in \"([{\":\n            stack.append(c)\n        elif c in pairs:\n            if not stack or stack.pop() != pairs[c]:\n                return False\n    return not stack          # leftovers mean unclosed brackets\n\nprint(balanced(\"{[()]}\"), balanced(\"([)]\"), balanced(\"(\"))",
+     "note": "O(n) time and space. The `not stack` at the end is the part people forget."
+    },
+    {
+     "t": "prob",
+     "title": "LRU cache from scratch",
+     "stmt": "get and put in O(1). Do not use functools.",
+     "code": "from collections import OrderedDict\n\nclass LRUCache:\n    def __init__(self, capacity):\n        self.cap = capacity\n        self.data = OrderedDict()\n\n    def get(self, key):\n        if key not in self.data:\n            return -1\n        self.data.move_to_end(key)         # mark as most recently used\n        return self.data[key]\n\n    def put(self, key, value):\n        if key in self.data:\n            self.data.move_to_end(key)\n        self.data[key] = value\n        if len(self.data) > self.cap:\n            self.data.popitem(last=False)  # evict least recently used\n\nc = LRUCache(2)\nc.put(1, 1); c.put(2, 2); c.get(1); c.put(3, 3)\nprint(c.data)      # key 2 evicted",
+     "note": "If they forbid `OrderedDict`, implement a hash map plus a doubly-linked list; that is the real question, and `OrderedDict` is exactly that internally."
+    },
+    {
+     "t": "prob",
+     "title": "Group anagrams",
+     "stmt": "Group words that are anagrams of one another.",
+     "code": "from collections import defaultdict\n\ndef group_anagrams(words):\n    groups = defaultdict(list)\n    for w in words:\n        key = \"\".join(sorted(w))          # canonical form\n        groups[key].append(w)\n    return list(groups.values())\n\nprint(group_anagrams([\"eat\",\"tea\",\"tan\",\"ate\",\"nat\",\"bat\"]))",
+     "note": "O(n · k log k). For a fixed alphabet, a 26-length count tuple as the key gives O(n · k)."
+    },
+    {
+     "t": "prob",
+     "title": "Binary tree traversals",
+     "stmt": "Inorder, preorder, postorder, and level order.",
+     "code": "from collections import deque\n\nclass Node:\n    def __init__(self, v, l=None, r=None):\n        self.val, self.left, self.right = v, l, r\n\ndef inorder(n):                       # left, node, right -> sorted for a BST\n    if n:\n        yield from inorder(n.left)\n        yield n.val\n        yield from inorder(n.right)\n\ndef preorder(n):\n    if n:\n        yield n.val\n        yield from preorder(n.left); yield from preorder(n.right)\n\ndef postorder(n):\n    if n:\n        yield from postorder(n.left); yield from postorder(n.right)\n        yield n.val\n\ndef level_order(root):                # BFS\n    if not root: return\n    q = deque([root])\n    while q:\n        node = q.popleft()\n        yield node.val\n        if node.left:  q.append(node.left)\n        if node.right: q.append(node.right)\n\ndef inorder_iter(root):               # explicit stack, no recursion limit\n    stack, node = [], root\n    while stack or node:\n        while node:\n            stack.append(node); node = node.left\n        node = stack.pop()\n        yield node.val\n        node = node.right"
+    }
+   ]
+  }
+ ]
+}

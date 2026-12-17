@@ -1,0 +1,676 @@
+{
+ "id": "pf-functions",
+ "title": "Functions and the Call Stack",
+ "kicker": "Defining functions, the call stack, recursion and its limits, overloading, and functions as values",
+ "sections": [
+  {
+   "id": "pf-fn-basics",
+   "title": "Defining and calling functions",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "A **function** is a named piece of code that takes some inputs, does one job and can hand back a result. You write it once and call it as often as you like. In DSA every helper you write (a `dfs`, an `is_valid`, a `merge`) is a function, so the syntax should feel the same in every language you read."
+    },
+    {
+     "t": "h",
+     "x": "The same function in five languages"
+    },
+    {
+     "t": "code",
+     "x": "#include <stdio.h>\n\nint add(int a, int b) {         // return type, name, parameters\n    return a + b;\n}\n\nvoid greet(void) {              // void: returns nothing\n    printf(\"hi\\n\");\n}\n\nint main(void) {\n    printf(\"%d\\n\", add(2, 3));  // 2 and 3 are the arguments\n    greet();\n    return 0;\n}",
+     "lang": "c",
+     "out": "5\nhi"
+    },
+    {
+     "t": "code",
+     "x": "#include <iostream>\nusing namespace std;\n\nint add(int a, int b) { return a + b; }\nauto twice(int x) { return 2 * x; }    // return type worked out\n\nint main() {\n    cout << add(2, 3) << \" \" << twice(4) << \"\\n\";\n}",
+     "lang": "cpp",
+     "out": "5 8"
+    },
+    {
+     "t": "code",
+     "x": "public class Main {\n    static int add(int a, int b) {   // every method lives in a class\n        return a + b;\n    }\n\n    static void greet() {\n        System.out.println(\"hi\");\n    }\n\n    public static void main(String[] args) {\n        System.out.println(add(2, 3));\n        greet();\n    }\n}",
+     "lang": "java",
+     "out": "5\nhi"
+    },
+    {
+     "t": "code",
+     "x": "function add(a, b) {\n  return a + b;\n}\nconst twice = (x) => 2 * x;    // arrow function\n\nconsole.log(add(2, 3), twice(4));\nconsole.log(add(\"2\", 3));      // no types are checked",
+     "lang": "js",
+     "out": "5 8\n23"
+    },
+    {
+     "t": "code",
+     "x": "def add(a, b):\n    return a + b\n\ndef greet():\n    print(\"hi\")\n\nprint(add(2, 3))\ngreet()",
+     "out": "5\nhi"
+    },
+    {
+     "t": "table",
+     "head": [
+      "Language",
+      "Header",
+      "Returns nothing",
+      "Notes"
+     ],
+     "rows": [
+      [
+       "C",
+       "`int add(int a, int b)`",
+       "`void`",
+       "declare a function before the code that calls it"
+      ],
+      [
+       "C++",
+       "`int add(int a, int b)`",
+       "`void`",
+       "`auto` can work out the return type"
+      ],
+      [
+       "Java",
+       "`static int add(int a, int b)`",
+       "`void`",
+       "always inside a class"
+      ],
+      [
+       "JavaScript",
+       "`function add(a, b)`",
+       "gives `undefined`",
+       "no types; arrow form `(a, b) => a + b`"
+      ],
+      [
+       "Python",
+       "`def add(a, b):`",
+       "gives `None`",
+       "`def` runs as a statement, so define before calling"
+      ]
+     ]
+    },
+    {
+     "t": "h",
+     "x": "Parameters and arguments"
+    },
+    {
+     "t": "p",
+     "x": "A **parameter** is the name in the function's header: `a` and `b` in `add(a, b)`. An **argument** is the actual value passed in a call: `2` and `3` in `add(2, 3)`. When the call starts, each parameter is set from its argument, and from then on it behaves like a local variable of the function."
+    },
+    {
+     "t": "h",
+     "x": "Return values, void and None"
+    },
+    {
+     "t": "p",
+     "x": "`return` ends the function at once and hands a value back to the caller. A C, C++ or Java function declared `void` returns nothing, and using its result is a compile error. JavaScript and Python have no `void`: a function that ends without `return` gives back `undefined` or `None`."
+    },
+    {
+     "t": "code",
+     "x": "def greet(name):\n    print(\"hi\", name)      # prints, but returns nothing\n\nresult = greet(\"ana\")\nprint(result)",
+     "out": "hi ana\nNone"
+    },
+    {
+     "t": "guess",
+     "code": "function answer() {\n  return\n    42;\n}\nconsole.log(answer());",
+     "out": "undefined",
+     "why": "JavaScript inserts a semicolon at the end of a line when it can, and a line break right after `return` is one of those places. The code becomes `return; 42;`, so the function returns `undefined`. Keep the value on the same line as `return`.",
+     "lang": "js"
+    },
+    {
+     "t": "note",
+     "k": "gotcha",
+     "x": "C reads a file from top to bottom. Calling a function that is defined further down, without a declaration (a prototype such as `int add(int a, int b);`) above the call, is a compile error in modern C. Python has a similar rule at run time: the `def` line must have run before the call happens."
+    },
+    {
+     "t": "qa",
+     "q": "What is the difference between printing a value and returning it?",
+     "a": "Printing shows the value on the screen and gives the caller nothing. Returning hands the value back so the caller can store it, test it or pass it on. A judge or a test checks what your function returns, so a solution that prints instead of returning fails even when the screen looks right."
+    }
+   ]
+  },
+  {
+   "id": "pf-call-stack",
+   "title": "The call stack",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "The **call stack** is how a program remembers where it is. Every time a function is called, a new **stack frame** is pushed on top of the stack. When the function returns, its frame is popped off and the program carries on in the caller, exactly where it left off. Last in, first out, like a stack of plates."
+    },
+    {
+     "t": "h",
+     "x": "What one frame holds"
+    },
+    {
+     "t": "ul",
+     "x": [
+      "The function's **parameters**, set from the arguments.",
+      "Its **local variables**.",
+      "The **return address**: the place in the caller to continue from when this call finishes.",
+      "Some bookkeeping, such as saved CPU registers and a link to the caller's frame."
+     ]
+    },
+    {
+     "t": "code",
+     "x": "int add(int a, int b) { int s = a + b; return s; }\nint main(void)        { int r = add(2, 3); ... }\n\n        +-----------------------------+\ntop --> | add                         |\n        |   a = 2, b = 3              |  parameters\n        |   s = 5                     |  local variable\n        |   return to: main, r = ...  |  return address\n        +-----------------------------+\n        | main                        |\n        |   r = (waiting for add)     |\n        +-----------------------------+",
+     "lang": "text",
+     "cap": "While add runs, main's frame waits underneath it. When add returns 5, its frame is popped and main stores 5 in r."
+    },
+    {
+     "t": "h",
+     "x": "Tracing nested calls"
+    },
+    {
+     "t": "code",
+     "x": "def c():\n    print(\"    in c\")\n\ndef b():\n    print(\"  in b, calling c\")\n    c()\n    print(\"  back in b\")\n\ndef a():\n    print(\"in a, calling b\")\n    b()\n    print(\"back in a\")\n\na()",
+     "out": "in a, calling b\n  in b, calling c\n    in c\n  back in b\nback in a"
+    },
+    {
+     "t": "code",
+     "x": "a() called   b() called   c() called   c returns    b returns    a returns\n\n                          +-------+\n             +-------+    |   c   |    +-------+\n+-------+    |   b   |    |   b   |    |   b   |    +-------+\n|   a   |    |   a   |    |   a   |    |   a   |    |   a   |    (empty)\n+-------+    +-------+    +-------+    +-------+    +-------+",
+     "lang": "text",
+     "cap": "The stack at each step. The function on top is the one running now; everything below it is waiting."
+    },
+    {
+     "t": "guess",
+     "code": "def f(n):\n    print(\"start\", n)\n    if n > 0:\n        f(n - 1)\n    print(\"end\", n)\n\nf(2)",
+     "out": "start 2\nstart 1\nstart 0\nend 0\nend 1\nend 2",
+     "why": "Each call prints start, then waits for the call it made to finish before printing end. The last call to start, f(0), is the first to finish: last in, first out."
+    },
+    {
+     "t": "h",
+     "x": "Seeing the stack in an error"
+    },
+    {
+     "t": "p",
+     "x": "When an error happens, Python prints a **traceback**: the call stack at that moment, oldest call first and the line that failed last. Java and JavaScript print the same information in the other order, newest call first. Reading these is covered in Reading a traceback."
+    },
+    {
+     "t": "code",
+     "x": "def c(): return 1 / 0\ndef b(): return c()\ndef a(): return b()\na()\n\nTraceback (most recent call last):\n  File \"demo.py\", line 4, in <module>\n    a()\n  File \"demo.py\", line 3, in a\n    def a(): return b()\n  File \"demo.py\", line 2, in b\n    def b(): return c()\n  File \"demo.py\", line 1, in c\n    def c(): return 1 / 0\nZeroDivisionError: division by zero",
+     "lang": "text",
+     "cap": "Four frames were on the stack: the module, a, b and c. Newer Pythons also print markers under the failing part of each line."
+    },
+    {
+     "t": "h",
+     "x": "Why this matters for DSA"
+    },
+    {
+     "t": "ul",
+     "x": [
+      "Every call that has not returned yet holds a frame, so recursion uses **O(depth)** extra memory even if it never creates a list.",
+      "A recursive DFS on a path of 100,000 nodes needs 100,000 frames at once. That is more than Python allows by default, see Stack overflow and recursion limits.",
+      "When you state the space complexity of a recursive solution, count the stack. More in Complexity of recursion."
+     ]
+    },
+    {
+     "t": "note",
+     "k": "ask",
+     "x": "**What is stored in a stack frame, and when is it freed?** The parameters, the local variables, the return address and some saved registers. It is freed the moment the function returns, which is why a C function must never return the address of one of its locals."
+    },
+    {
+     "t": "qa",
+     "q": "Why is it called a stack, and not a queue?",
+     "a": "Because the last function called is always the first to finish. `a` calls `b`, `b` calls `c`: `c` must return before `b` can continue, and `b` before `a`. That is last in, first out, which is exactly how a stack works. A queue is first in, first out."
+    }
+   ]
+  },
+  {
+   "id": "pf-recursion",
+   "title": "Recursion",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "A function is **recursive** when it calls itself. It solves a big problem by solving a smaller copy of the same problem and then doing a little extra work. Trees, graphs, divide and conquer, backtracking and dynamic programming are all built on this idea, so it is worth getting completely comfortable with it."
+    },
+    {
+     "t": "ul",
+     "x": [
+      "The **base case** is an input small enough to answer directly, with no further call. Without one the calls never stop.",
+      "The **recursive case** calls the function on a smaller input and builds the answer from the result.",
+      "Every recursive call must move **closer to a base case**, or it will never reach one."
+     ]
+    },
+    {
+     "t": "h",
+     "x": "Factorial in five languages"
+    },
+    {
+     "t": "p",
+     "x": "`n!` (n factorial) is `n` times `n - 1` times ... times 1, and `0!` is 1. Written recursively: `n! = n * (n - 1)!`, with `0! = 1` and `1! = 1` as base cases."
+    },
+    {
+     "t": "code",
+     "x": "#include <stdio.h>\n\nlong long fact(int n) {\n    if (n <= 1) return 1;          // base case\n    return n * fact(n - 1);        // recursive case\n}\n\nint main(void) {\n    printf(\"%lld %lld\\n\", fact(5), fact(20));\n    return 0;\n}",
+     "lang": "c",
+     "out": "120 2432902008176640000",
+     "cap": "long long holds up to about 9.2 * 10^18, so fact(20) fits but fact(21) overflows."
+    },
+    {
+     "t": "code",
+     "x": "#include <iostream>\nusing namespace std;\n\nlong long fact(int n) {\n    return n <= 1 ? 1 : n * fact(n - 1);\n}\n\nint main() {\n    cout << fact(5) << \" \" << fact(20) << \"\\n\";\n}",
+     "lang": "cpp",
+     "out": "120 2432902008176640000"
+    },
+    {
+     "t": "code",
+     "x": "public class Main {\n    static long fact(int n) {\n        if (n <= 1) return 1;\n        return n * fact(n - 1);\n    }\n\n    public static void main(String[] args) {\n        System.out.println(fact(5) + \" \" + fact(20));\n    }\n}",
+     "lang": "java",
+     "out": "120 2432902008176640000"
+    },
+    {
+     "t": "code",
+     "x": "function fact(n) {\n  return n <= 1 ? 1n : BigInt(n) * fact(n - 1);\n}\nconsole.log(fact(5).toString(), fact(25).toString());",
+     "lang": "js",
+     "out": "120 15511210043330985984000000",
+     "cap": "JavaScript numbers are exact only up to 2^53, so this version uses BigInt (the n suffix) to stay exact."
+    },
+    {
+     "t": "code",
+     "x": "def fact(n):\n    if n <= 1:                 # base case\n        return 1\n    return n * fact(n - 1)     # recursive case\n\nprint(fact(5), fact(25))       # Python ints never overflow",
+     "out": "120 15511210043330985984000000"
+    },
+    {
+     "t": "h",
+     "x": "Tracing fact(4)"
+    },
+    {
+     "t": "code",
+     "x": "fact(4) = 4 * fact(3)\n              fact(3) = 3 * fact(2)\n                            fact(2) = 2 * fact(1)\n                                          fact(1) = 1       base case\n                            fact(2) = 2 * 1 = 2\n              fact(3) = 3 * 2 = 6\nfact(4) = 4 * 6 = 24",
+     "lang": "text",
+     "cap": "The calls go down until the base case, then the answers come back up. At the deepest point four frames are on the stack."
+    },
+    {
+     "t": "h",
+     "x": "The recursion tree"
+    },
+    {
+     "t": "p",
+     "x": "When a function calls itself more than once, the calls form a **recursion tree**. Fibonacci is the classic example: `fib(n) = fib(n - 1) + fib(n - 2)`, with `fib(0) = 0` and `fib(1) = 1`. The **height** of the tree is the stack depth (memory), and the **number of nodes** is the number of calls (time)."
+    },
+    {
+     "t": "code",
+     "x": "                  fib(4)\n               /          \\\n         fib(3)            fib(2)\n        /      \\           /     \\\n   fib(2)    fib(1)    fib(1)   fib(0)\n   /    \\\nfib(1)  fib(0)",
+     "lang": "text",
+     "cap": "9 calls, but never more than 4 frames on the stack at once. fib(2) is worked out twice: that repeated work is what memoisation removes."
+    },
+    {
+     "t": "code",
+     "x": "calls = 0\n\ndef fib(n):\n    global calls\n    calls += 1\n    if n < 2:\n        return n\n    return fib(n - 1) + fib(n - 2)\n\nfor n in (5, 10, 20):\n    calls = 0\n    value = fib(n)\n    print(n, value, calls)",
+     "out": "5 5 15\n10 55 177\n20 6765 21891",
+     "cap": "The number of calls grows exponentially, while the depth grows only linearly. Caching results turns this into O(n): see Recursion in Functions in Depth."
+    },
+    {
+     "t": "h",
+     "x": "When recursion is the natural fit"
+    },
+    {
+     "t": "ul",
+     "x": [
+      "**Trees and graphs**: a tree is a node plus smaller trees, so `height(node) = 1 + max(height(left), height(right))` writes itself.",
+      "**Divide and conquer**: merge sort, quicksort and binary search split the input and solve each part the same way.",
+      "**Backtracking**: generating subsets, permutations or N-Queens placements means trying a choice, recursing, then undoing it.",
+      "**Recurrences**: dynamic programming usually starts as a recursive formula that you then cache or turn into a table.",
+      "For a simple walk over an array, a loop is clearer and uses no extra stack."
+     ]
+    },
+    {
+     "t": "note",
+     "k": "ask",
+     "x": "**Can every recursive function be written with a loop?** Yes. The program's call stack can always be replaced by a stack you manage yourself, as shown in the next section. Tail recursion (where the recursive call is the very last thing done) turns into a plain loop with no stack at all."
+    },
+    {
+     "t": "qa",
+     "q": "What happens if a recursive function has no base case, or never reaches it?",
+     "a": "It keeps calling itself, each call adds a frame, and the stack runs out. Python raises `RecursionError`, Java throws `StackOverflowError`, JavaScript throws `RangeError`, and a C program usually crashes with a segmentation fault. A common way to get this by accident is a recursive call that does not shrink the input, such as `f(n)` calling `f(n)` instead of `f(n - 1)`."
+    }
+   ]
+  },
+  {
+   "id": "pf-stack-overflow",
+   "title": "Stack overflow and recursion limits",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "The stack has a fixed size, so a program can only have so many calls in progress at once. Going past it is a **stack overflow**. It usually comes from recursion that is too deep, or that never stops. Each language reacts differently, and Python stops much earlier than the others on purpose."
+    },
+    {
+     "t": "table",
+     "head": [
+      "Language",
+      "What happens",
+      "How deep you can go"
+     ],
+     "rows": [
+      [
+       "C, C++",
+       "the operating system kills the program: segmentation fault",
+       "depends on the stack size and the frame size; tens to hundreds of thousands of small frames"
+      ],
+      [
+       "Java",
+       "`StackOverflowError` is thrown",
+       "set by the thread's stack size (`-Xss`); usually thousands to tens of thousands"
+      ],
+      [
+       "JavaScript",
+       "`RangeError: Maximum call stack size exceeded`",
+       "about ten thousand frames in Node, depending on frame size"
+      ],
+      [
+       "Python",
+       "`RecursionError` is raised",
+       "a counter: 1000 by default"
+      ]
+     ]
+    },
+    {
+     "t": "h",
+     "x": "What the crash looks like"
+    },
+    {
+     "t": "code",
+     "x": "#include <stdio.h>\n\nint depth(int n) { return n == 0 ? 0 : 1 + depth(n - 1); }\n\nint main(void) {\n    printf(\"%d\\n\", depth(1000000000));\n    return 0;\n}",
+     "lang": "c"
+    },
+    {
+     "t": "code",
+     "x": "$ ./deep\nSegmentation fault (core dumped)",
+     "lang": "text",
+     "cap": "C: the wording depends on the system and shell. The program prints nothing of its own; the operating system simply kills it."
+    },
+    {
+     "t": "code",
+     "x": "public class Main {\n    static int depth(int n) { return n == 0 ? 0 : 1 + depth(n - 1); }\n\n    public static void main(String[] args) {\n        System.out.println(depth(1_000_000));\n    }\n}",
+     "lang": "java"
+    },
+    {
+     "t": "code",
+     "x": "Exception in thread \"main\" java.lang.StackOverflowError\n    at Main.depth(Main.java:2)\n    at Main.depth(Main.java:2)\n    at Main.depth(Main.java:2)\n    ...",
+     "lang": "text"
+    },
+    {
+     "t": "code",
+     "x": "function depth(n) { return n === 0 ? 0 : 1 + depth(n - 1); }\nconsole.log(depth(1_000_000));\n\nRangeError: Maximum call stack size exceeded\n    at depth (deep.js:1:21)\n    at depth (deep.js:1:46)\n    ...",
+     "lang": "text"
+    },
+    {
+     "t": "h",
+     "x": "Python: RecursionError and the limit"
+    },
+    {
+     "t": "p",
+     "x": "CPython counts how deep the calls are and raises `RecursionError` when the count passes the **recursion limit**, 1000 by default. You can read it with `sys.getrecursionlimit()` and change it with `sys.setrecursionlimit(n)`. Unlike a crash, `RecursionError` is an ordinary exception that you can catch."
+    },
+    {
+     "t": "code",
+     "x": "def depth(n):\n    return 0 if n == 0 else 1 + depth(n - 1)\n\nprint(depth(500))           # fine: well under the limit\ntry:\n    depth(5000)\nexcept RecursionError:\n    print(\"RecursionError\")",
+     "out": "500\nRecursionError"
+    },
+    {
+     "t": "code",
+     "x": "Traceback (most recent call last):\n  File \"deep.py\", line 3, in <module>\n    print(depth(5000))\n  File \"deep.py\", line 2, in depth\n    return 0 if n == 0 else 1 + depth(n - 1)\n  [Previous line repeated 996 more times]\nRecursionError: maximum recursion depth exceeded",
+     "lang": "text",
+     "cap": "What an uncaught RecursionError looks like, from a script that calls print(depth(5000)) without try. The wording of the last line varies a little between Python versions."
+    },
+    {
+     "t": "h",
+     "x": "Why raising the limit is not a fix"
+    },
+    {
+     "t": "ul",
+     "x": [
+      "The limit is a safety counter, not the size of the stack. `sys.setrecursionlimit(10**6)` removes the guard rail but does not add memory.",
+      "Every Python frame costs memory and time. A million nested frames can take well over 100 MB and run far slower than a loop.",
+      "If the real stack underneath runs out first, the interpreter crashes with no traceback at all, which is worse than a clean `RecursionError`.",
+      "Online judges and the in-browser Python often have smaller stacks than your laptop, so code that passed locally can crash there.",
+      "It is fine as a quick patch in a contest when you know the depth is moderate. The `threading` trick for bigger stacks is shown in Recursion in Functions in Depth."
+     ]
+    },
+    {
+     "t": "h",
+     "x": "Turning recursion into a loop with an explicit stack"
+    },
+    {
+     "t": "p",
+     "x": "The reliable fix is to manage the stack yourself, in a list on the heap. Each recursive call becomes a **push**, each return becomes a **pop**, and the loop runs until the stack is empty. A heap list can hold millions of items without any limit."
+    },
+    {
+     "t": "code",
+     "x": "def dfs_iter(graph, start):\n    seen, stack, order = {start}, [start], []\n    while stack:\n        node = stack.pop()            # like returning to a call\n        order.append(node)\n        for nxt in reversed(graph[node]):\n            if nxt not in seen:\n                seen.add(nxt)\n                stack.append(nxt)     # like making a call\n    return order\n\nn = 100_000\npath = {i: [i + 1] for i in range(n)}   # 0 -> 1 -> ... -> n\npath[n] = []\nprint(len(dfs_iter(path, 0)))           # no RecursionError\n\nsmall = {0: [1, 2], 1: [3], 2: [], 3: []}\nprint(dfs_iter(small, 0))",
+     "out": "100001\n[0, 1, 3, 2]",
+     "cap": "reversed() pushes the neighbours so the first one is popped first, which visits them in the same order as the recursive version."
+    },
+    {
+     "t": "note",
+     "k": "ask",
+     "x": "**Your recursive DFS passes small tests but fails on a tree with 100,000 nodes. What do you do?** Say why: each call holds a frame, the tree can be a single long chain, and Python stops at about 1000 frames. Then rewrite it with an explicit stack, or as a BFS with a queue if the order does not matter. Mention `setrecursionlimit` only as a stopgap."
+    }
+   ]
+  },
+  {
+   "id": "pf-overloading",
+   "title": "Overloading, defaults and variable arguments",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "Three features let one function name handle different calls. **Overloading** is several functions with the same name but different parameter lists. **Default parameters** have a value that is used when the caller leaves them out. **Variable arguments** let a function take any number of arguments."
+    },
+    {
+     "t": "table",
+     "head": [
+      "Feature",
+      "C",
+      "C++",
+      "Java",
+      "JavaScript",
+      "Python"
+     ],
+     "rows": [
+      [
+       "Overloading",
+       "no",
+       "yes",
+       "yes",
+       "no",
+       "no"
+      ],
+      [
+       "Default parameters",
+       "no",
+       "yes",
+       "no, use overloading",
+       "yes",
+       "yes"
+      ],
+      [
+       "Variable arguments",
+       "`...` as in `printf`",
+       "`...`, templates",
+       "`int... nums`",
+       "`...nums`",
+       "`*args`"
+      ]
+     ]
+    },
+    {
+     "t": "h",
+     "x": "Overloading in Java and C++"
+    },
+    {
+     "t": "code",
+     "x": "public class Main {\n    static int max(int a, int b) { return a > b ? a : b; }\n    static int max(int a, int b, int c) { return max(max(a, b), c); }\n    static double max(double a, double b) { return a > b ? a : b; }\n\n    public static void main(String[] args) {\n        System.out.println(max(3, 7));\n        System.out.println(max(3, 9, 5));\n        System.out.println(max(2.5, 1.5));\n    }\n}",
+     "lang": "java",
+     "out": "7\n9\n2.5"
+    },
+    {
+     "t": "code",
+     "x": "#include <iostream>\n#include <string>\nusing namespace std;\n\nvoid show(int x)           { cout << \"int \" << x << \"\\n\"; }\nvoid show(double x)        { cout << \"double \" << x << \"\\n\"; }\nvoid show(const string &s) { cout << \"string \" << s << \"\\n\"; }\n\nint main() {\n    show(4);\n    show(4.5);\n    show(string(\"four\"));\n}",
+     "lang": "cpp",
+     "out": "int 4\ndouble 4.5\nstring four"
+    },
+    {
+     "t": "note",
+     "k": "why",
+     "x": "The compiler picks the version by looking at the number and types of the arguments, before the program runs. The return type is not part of that choice, so two functions that differ only in what they return cannot be overloaded."
+    },
+    {
+     "t": "guess",
+     "code": "def greet(name):\n    return \"hi \" + name\n\ndef greet(name, times):\n    return (\"hi \" + name + \" \") * times\n\ntry:\n    print(greet(\"ana\"))\nexcept TypeError:\n    print(\"TypeError\")",
+     "out": "TypeError",
+     "why": "Python has no overloading. A `def` just assigns a function to a name, so the second `def greet` replaces the first, and the surviving version needs two arguments. JavaScript behaves the same way: the last definition wins. Use default parameters instead."
+    },
+    {
+     "t": "h",
+     "x": "Default parameters"
+    },
+    {
+     "t": "code",
+     "x": "#include <iostream>\nusing namespace std;\n\nint power(int base, int exp = 2) {    // exp defaults to 2\n    int r = 1;\n    for (int i = 0; i < exp; i++) r *= base;\n    return r;\n}\n\nint main() {\n    cout << power(5) << \" \" << power(2, 10) << \"\\n\";\n}",
+     "lang": "cpp",
+     "out": "25 1024",
+     "cap": "In C++ the defaults must be the last parameters: int power(int exp = 2, int base) is not allowed."
+    },
+    {
+     "t": "code",
+     "x": "function greet(name, greeting = \"Hello\") {\n  return `${greeting}, ${name}`;\n}\nconsole.log(greet(\"Ana\"));\nconsole.log(greet(\"Ana\", \"Hi\"));\n\nfunction add(item, list = []) {   // a fresh [] on every call\n  list.push(item);\n  return list.length;\n}\nconsole.log(add(1), add(2));",
+     "lang": "js",
+     "out": "Hello, Ana\nHi, Ana\n1 1"
+    },
+    {
+     "t": "code",
+     "x": "def greet(name, greeting=\"Hello\"):\n    return f\"{greeting}, {name}\"\n\nprint(greet(\"Ana\"))\nprint(greet(\"Ana\", greeting=\"Hi\"))    # passed by name",
+     "out": "Hello, Ana\nHi, Ana"
+    },
+    {
+     "t": "note",
+     "k": "gotcha",
+     "x": "JavaScript and C++ work out a default value on every call. Python works it out **once**, when the `def` line runs, so a default such as `bucket=[]` is one list shared by every call. Use `None` as the default and make the list inside. The full example is the mutable default argument trap in Every kind of parameter."
+    },
+    {
+     "t": "h",
+     "x": "Variable numbers of arguments"
+    },
+    {
+     "t": "code",
+     "x": "public class Main {\n    static int sum(int... nums) {       // nums is an int[]\n        int s = 0;\n        for (int x : nums) s += x;\n        return s;\n    }\n\n    public static void main(String[] args) {\n        System.out.println(sum());\n        System.out.println(sum(1, 2, 3));\n        System.out.println(sum(new int[]{4, 5}));\n    }\n}",
+     "lang": "java",
+     "out": "0\n6\n9"
+    },
+    {
+     "t": "code",
+     "x": "function sum(...nums) {          // rest: nums is a real array\n  return nums.reduce((s, x) => s + x, 0);\n}\nconsole.log(sum(1, 2, 3));\nconst arr = [4, 5, 6];\nconsole.log(sum(...arr));        // spread: array into arguments\nconsole.log(Math.max(...arr));",
+     "lang": "js",
+     "out": "6\n15\n6"
+    },
+    {
+     "t": "code",
+     "x": "def total(*nums):                # nums is a tuple\n    return sum(nums)\n\nprint(total(1, 2, 3))\narr = [4, 5, 6]\nprint(total(*arr))               # unpack a list into arguments\nprint(*arr)                      # handy for printing an answer",
+     "out": "6\n15\n4 5 6"
+    },
+    {
+     "t": "note",
+     "k": "ask",
+     "x": "**Can you overload a function on its return type alone?** No, not in C++ or Java. A call such as `f(3);` does not say which return type it wants, so the compiler could not choose. The parameter lists must differ in number or types."
+    }
+   ]
+  },
+  {
+   "id": "pf-first-class",
+   "title": "Functions as values",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "In most modern languages a function is a value, like a number or a string. You can store it in a variable, pass it to another function and return it from a function. A function that you pass in for someone else to call is a **callback**. You use this every day in DSA when you tell a sort how to compare items."
+    },
+    {
+     "t": "h",
+     "x": "C: function pointers"
+    },
+    {
+     "t": "code",
+     "x": "#include <stdio.h>\n\nint add(int a, int b) { return a + b; }\nint mul(int a, int b) { return a * b; }\n\n// op is a pointer to any function taking two ints, returning int\nint fold(const int *a, int n, int start, int (*op)(int, int)) {\n    int acc = start;\n    for (int i = 0; i < n; i++) acc = op(acc, a[i]);\n    return acc;\n}\n\nint main(void) {\n    int a[] = {1, 2, 3, 4};\n    printf(\"%d %d\\n\", fold(a, 4, 0, add), fold(a, 4, 1, mul));\n    return 0;\n}",
+     "lang": "c",
+     "out": "10 24"
+    },
+    {
+     "t": "h",
+     "x": "C++ and Java lambdas"
+    },
+    {
+     "t": "p",
+     "x": "A **lambda** is a small function written in place, without a name. It can **capture** variables from around it, which is something a C function pointer cannot do."
+    },
+    {
+     "t": "code",
+     "x": "#include <functional>\n#include <iostream>\nusing namespace std;\n\nfunction<int(int)> make_adder(int n) {\n    return [n](int x) { return x + n; };   // captures n\n}\n\nint main() {\n    auto square = [](int x) { return x * x; };\n    auto add5 = make_adder(5);\n    cout << square(4) << \" \" << add5(10) << \"\\n\";\n}",
+     "lang": "cpp",
+     "out": "16 15"
+    },
+    {
+     "t": "code",
+     "x": "import java.util.function.*;\n\npublic class Main {\n    static int apply(IntBinaryOperator op, int a, int b) {\n        return op.applyAsInt(a, b);\n    }\n\n    public static void main(String[] args) {\n        IntBinaryOperator add = (a, b) -> a + b;\n        IntUnaryOperator square = x -> x * x;\n        System.out.println(apply(add, 2, 3));\n        System.out.println(apply(Math::max, 2, 3));  // method reference\n        System.out.println(square.applyAsInt(6));\n    }\n}",
+     "lang": "java",
+     "out": "5\n3\n36"
+    },
+    {
+     "t": "h",
+     "x": "JavaScript and Python"
+    },
+    {
+     "t": "code",
+     "x": "const ops = {\n  add: (a, b) => a + b,\n  mul: (a, b) => a * b,\n};\nconst apply = (op, a, b) => op(a, b);\nconsole.log(apply(ops.add, 2, 3), apply(ops.mul, 2, 3));\n\n[1, 2, 3].forEach((x) => console.log(\"item\", x));   // a callback",
+     "lang": "js",
+     "out": "5 6\nitem 1\nitem 2\nitem 3"
+    },
+    {
+     "t": "code",
+     "x": "def shout(s):\n    return s.upper()\n\nf = shout                        # no (): the function itself\nprint(f(\"hi\"))\nprint(list(map(len, [\"a\", \"bb\", \"ccc\"])))\n\ndef make_multiplier(k):\n    return lambda x: x * k       # returns a new function\ntriple = make_multiplier(3)\nprint(triple(7))",
+     "out": "HI\n[1, 2, 3]\n21",
+     "cap": "Lambdas, map and filter in Python are covered in Lambdas and higher-order functions."
+    },
+    {
+     "t": "h",
+     "x": "Sorting with a custom comparator"
+    },
+    {
+     "t": "p",
+     "x": "Many DSA problems start with a custom sort: intervals by start, words by length, people by age and then by name. C, C++, Java and JavaScript take a **comparator**, a function that compares two items. Python takes a **key** function that turns each item into the value to sort by."
+    },
+    {
+     "t": "code",
+     "x": "#include <stdio.h>\n#include <stdlib.h>\n\nint desc(const void *p, const void *q) {\n    int a = *(const int *)p, b = *(const int *)q;\n    return (b > a) - (b < a);    // > 0 means p goes after q\n}\n\nint main(void) {\n    int a[] = {3, 1, 4, 1, 5};\n    qsort(a, 5, sizeof a[0], desc);\n    for (int i = 0; i < 5; i++) printf(\"%d \", a[i]);\n    printf(\"\\n\");\n    return 0;\n}",
+     "lang": "c",
+     "out": "5 4 3 1 1"
+    },
+    {
+     "t": "code",
+     "x": "#include <algorithm>\n#include <iostream>\n#include <vector>\nusing namespace std;\n\nint main() {\n    vector<pair<int, int>> iv = {{5, 8}, {1, 3}, {2, 6}};\n    sort(iv.begin(), iv.end(), [](auto &a, auto &b) {\n        return a.first < b.first;     // true: a goes before b\n    });\n    for (auto &[s, e] : iv) cout << s << \"-\" << e << \" \";\n    cout << \"\\n\";\n}",
+     "lang": "cpp",
+     "out": "1-3 2-6 5-8",
+     "cap": "A C++ comparator returns a bool and must mean strictly less: using <= can crash std::sort."
+    },
+    {
+     "t": "code",
+     "x": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        int[][] iv = {{5, 8}, {1, 3}, {2, 6}};\n        Arrays.sort(iv, (a, b) -> Integer.compare(a[0], b[0]));\n        System.out.println(Arrays.deepToString(iv));\n\n        List<String> words = new ArrayList<>(List.of(\"pear\", \"fig\", \"apple\"));\n        words.sort(Comparator.comparing(String::length));\n        System.out.println(words);\n    }\n}",
+     "lang": "java",
+     "out": "[[1, 3], [2, 6], [5, 8]]\n[fig, pear, apple]"
+    },
+    {
+     "t": "guess",
+     "code": "const a = [10, 9, 1, 100];\na.sort();\nconsole.log(a.join(\" \"));\na.sort((x, y) => x - y);\nconsole.log(a.join(\" \"));",
+     "out": "1 10 100 9\n1 9 10 100",
+     "why": "With no comparator, JavaScript's `sort` turns every item into a string and sorts the strings, so \"10\" comes before \"9\". Always pass `(x, y) => x - y` to sort numbers.",
+     "lang": "js"
+    },
+    {
+     "t": "code",
+     "x": "from functools import cmp_to_key\n\npeople = [(\"ana\", 30), (\"bo\", 25), (\"cy\", 30)]\n# key: age from high to low, then name from A to Z\nprint(sorted(people, key=lambda p: (-p[1], p[0])))\n\ndef by_age(a, b):                 # a comparator, as in other languages\n    return a[1] - b[1]\nprint(sorted(people, key=cmp_to_key(by_age)))",
+     "out": "[('ana', 30), ('cy', 30), ('bo', 25)]\n[('bo', 25), ('ana', 30), ('cy', 30)]",
+     "cap": "Python's sort is stable: items that compare equal keep their original order, so ana stays before cy."
+    },
+    {
+     "t": "note",
+     "k": "gotcha",
+     "x": "The comparator `(a, b) -> a - b` is fine in JavaScript, but in Java and C the subtraction can overflow when the numbers are large or have opposite signs, and the sort order comes out wrong. Use `Integer.compare(a, b)` in Java and `(a > b) - (a < b)` in C."
+    }
+   ]
+  }
+ ]
+}

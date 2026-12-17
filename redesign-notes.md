@@ -68,17 +68,29 @@ The DSA & Python Handbook (`docs/dsa-and-python.html`) follows the same look, wi
 - **"try" on code boxes:** only where the query runs and shows rows. The small tables above "Predict the output" boxes are built from their description. `DIFFERENT` in the build script lists boxes whose answer is not the same in MySQL; they get no button.
 - **Shared code:** the editor, the window and the styles come from the Python runner (the parts between `//@share` and `//@end` in `content/python-sheet/runner.js`), and the tick boxes from its `progress.js`. After changing either, build both books. Ticks are saved under `sql-handbook:sheet-done`, queries under `sql-handbook:code:`.
 
-### DSA Sheet (chapter 00)
+### Parts and chapters of the Python book
+
+The book has six parts, in this order: Programming fundamentals (the ideas every language shares, side by side in C, C++, Java, JavaScript and Python), the DSA Sheet, Python fundamentals (from how Python runs to modules and pip), Python programming (the language in depth, then interview questions and output puzzles), Python competitive programming, and Python practice (problems and company-wise questions).
+
+- **Source:** `content/python-book/`. `book.json` lists the parts (title, one-line description) and each part's chapter ids in order; the id `sheet` is the DSA Sheet. Every other chapter is `<id>.json`: `id`, `title`, `kicker`, `sections` (`id`, `title`, optional `blurb`, `blocks`). Section ids must be unique in the whole book.
+- **Blocks:** `p`, `h`, `ul`, `table`, `note` (`tip`, `gotcha`, `why`, `ask`, `perf`), `code` (`out`, `cap`, `lang`), `guess` (predict the output), `qa` (interview question with a hidden answer), `prob` and `drill` (practice problems). Text knows only `` `code` `` and `**bold**`.
+- **Other languages:** a `code` or `guess` block with `lang` (`c`, `cpp`, `java`, `js`, `bash`, `text`) gets its own colouring and the language's name as its caption, and never a "try" button. The check runs C with `cc`, C++ with `c++`, Java with `java Main.java` and JavaScript with `node`; `bash` and `text` are never run.
+- **Numbers:** chapters are numbered 01, 02 … across the whole book in `book.json` order; the part's name is shown above its first chapter in the sidebar and in the start page's contents. The start page's part list comes from the same data.
+- **Build:** `python3 .github/scripts/build_python_book.py` checks every chapter and the sheet, then writes the whole chapter list into `docs/dsa-and-python.html` (between `/*book:start*/` and `/*book:end*/`). Every example with an output is run and must match. No em or en dashes in prose, no bracketed words in titles. `--check` only checks; `--check-file F.json` checks one chapter or section file; `--quick` skips the sheet's examples and the practice runner, for a fast look while writing.
+- **First page:** the book opens on its start page. The header title "DSA & Python Handbook" leads back to it; from there, "next" is chapter 01.
+
+### DSA Sheet
+
 
 A beginner-to-intermediate sheet: time & space complexity, dry runs, pattern printing, standard library, basic maths, arrays, hashing, strings, recursion, sorting algorithms, arrays (fundamentals, logic building, medium and hard practice) and hashing for subarrays, binary search (fundamentals, logic building, on the answer, hard practice, 2D arrays), medium strings, recursion (implementation, subsequences, backtracking practice), bit manipulation, greedy algorithms, sliding window and two pointers, stacks and queues, monotonic stack problems, binary trees (traversals, views and construction), binary search trees, heaps, graphs (traversals, cycles and ordering, shortest paths, spanning trees and disjoint sets), dynamic programming (1D, 2D, grids, stocks, subsequences, LIS, strings, matrix chain), tries, advanced string algorithms and the sieve of Eratosthenes. Each topic has plain-English concepts with examples, then practice problems with worked solutions.
 
 - **Source:** one JSON file per topic in `content/python-sheet/` (`00-complexity.json`, `01-dry-runs.json` …). Files are added in name order. Blocks use the same types as the rest of the book (`p`, `h`, `code`, `ul`, `table`, `note`, `guess`, `drill`). Every `h` is a topic and every `drill` is a practice problem; both get a tick box.
 - **Checks:** every `code` block with `out`, every `guess` and every solution's hidden `test` (asserts) is run, and the printed output must match. Em dashes in prose are rejected.
-- **Build:** `python3 .github/scripts/build_python_sheet.py` checks the content, then writes the chapter into the app's chapter list in `docs/dsa-and-python.html` (between `/*sheet:start*/` and `/*sheet:end*/`). Running it again replaces the chapter. `--check` only checks.
+- **Build:** part of `build_python_book.py` (see above): the sheet is the chapter `sheet` in `book.json`.
 - **Bench:** every `drill` needs a `bench` field: Python source of `bench(n)`, or `bench(n, k)` when two sizes matter. It returns a call with no arguments (or a list of calls) that solves an input of that size, worst case where possible, or `None` when no such input exists. Its docstring says what the letters mean and is shown to the learner. It is not printed on the page, only used to measure time and space. The build stops if one is missing.
 - **Mark as done:** `content/python-sheet/progress.js`, inlined by the build. It adds a pencil tick box to each topic heading and problem title, plus counts in the sidebar and on the chapter page. Progress is saved in the browser (`localStorage` key `dsa-python-handbook:sheet-done`), keyed by section id and title. When you rename a topic or problem that is already live, add the old and new key to `RENAMED` in `progress.js` so saved ticks carry over.
-- **Start page:** the app used to show its start page for "chapter 0, no section". The build adds a `home` flag so chapter 00 has its own overview page; the start page opens on first load and from the header title.
-- **First page:** the handbook opens on chapter 00 (the DSA Sheet overview). The header title "DSA & Python Handbook" leads to the original start page.
+- **Start page:** the app used to show its start page for "chapter 0, no section". The build adds a `home` flag so every chapter, the first included, has its own overview page.
+- **Sheet number:** the sheet's tick counts find it in the sidebar by its chapter number; the build writes that number into `progress.js` (`CHAPTER_NUM`).
 - **Titles:** no bracketed labels in section, topic or problem titles (write "Recursive factorial", not "Factorial (recursive)"). The check rejects them; code such as `print()` is fine.
 - **Practice runner:** `content/python-sheet/runner.js`, inlined by the build with `.github/scripts/judge_core.py` and the judge data from `.github/scripts/make_judge_data.py`. Every problem gets a "practice" button; code examples get "try"; a floating "Run Python" button opens a free scratchpad. The build runs every code box in the book and leaves "try" off the ones that are not a program: tree drawings, tables, tracebacks, and notes that use names defined nowhere (`runs_alone` in the build script). On phones the runner fills the screen with smaller text; dragging its header down shows the page behind it, and it stays above the keyboard while you type. Python runs in the browser (Pyodide from the jsDelivr CDN, loaded the first time the runner opens, in a Web Worker so Stop and the 10 s / 20 s time limits can end it). Run uses the learner's own test cases (call plus optional expected, saved per problem); Submit runs the problem's hidden tests (the last approach's `test`) and an Accepted answer ticks the problem done. The build fails if a reference solution is not Accepted, a starter does not compile, or a problem ends up without a sample case that passes. Code and cases are saved under `dsa-python-handbook:code:<key>` and `<key>:cases`.
 - **The runner's editor:** the line numbers, the coloured copy and the see-through text field share one scroller, `.rn-main`; the text field never scrolls by itself, so the cursor can't drift from the code. After typing, and when the phone keyboard opens, `reveal()` scrolls just enough to show the cursor. No slanted text in the editor: the font has no italic, and a faked one leans away from the cursor.
@@ -119,7 +131,7 @@ python3 .github/scripts/update_readme.py
 ```
 
 ```bash
-python3 .github/scripts/build_python_sheet.py
+python3 .github/scripts/build_python_book.py
 ```
 
 ```bash
@@ -147,7 +159,7 @@ For the Python handbook, open http://localhost:8000/docs/dsa-and-python.html and
 ## Status
 
 - Landing page: done.
-- DSA & Python Handbook (`docs/dsa-and-python.html`): done, including the DSA Sheet (46 sections, 382 concept topics, 447 problems).
+- DSA & Python Handbook (`docs/dsa-and-python.html`): done, in six parts and 45 chapters, including the DSA Sheet (46 sections, 382 concept topics, 447 problems) and Programming fundamentals in five languages.
 - Aptitude Handbook: done (47 topics, simulations, practice questions, mock tests).
 - Web & APIs Handbook (`docs/web-apis.html`): done (51 chapters in four parts, 632 practice questions, 424 interview questions, 185 simulations, mock tests).
 - The other eight handbooks: done (notebook look, phone layout, GitHub link). Only the Python book has a code runner.

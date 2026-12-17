@@ -1,0 +1,345 @@
+{
+ "id": "practice-dp",
+ "title": "Practice · Recursion, Backtracking, DP",
+ "kicker": "Recursion → memo → tabulation → rolled space, every time",
+ "sections": [
+  {
+   "id": "pd-ladder",
+   "title": "The four-step DP ladder",
+   "blurb": "Every DP problem in this chapter follows the same escalation. Learn the ladder, not the problems.",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "You do not need to invent a DP table. You write the **recursion** first (it is usually obvious) and then mechanically improve it. Doing this out loud in an interview is worth more than jumping straight to a table you half-remember."
+    },
+    {
+     "t": "ul",
+     "ord": true,
+     "x": [
+      "**Recursion.** Define `solve(state)` in terms of smaller states. State the base case. Complexity is usually exponential; say so.",
+      "**Memoise.** Add `@lru_cache`. Time becomes *number of distinct states × work per state*. This is the step that does the real work.",
+      "**Tabulate.** Convert to a bottom-up loop filling an array in dependency order. Same complexity, no recursion limit, better constants.",
+      "**Roll the space.** If row `i` only reads row `i−1`, keep two rows instead of n. Often collapses further to a couple of variables."
+     ]
+    },
+    {
+     "t": "note",
+     "k": "tip",
+     "x": "The universal complexity formula: **time = states × transition cost**, **space = states** (plus recursion depth if top-down). Once you can name your state, you can state your complexity before writing a line of code."
+    },
+    {
+     "t": "drill",
+     "lvl": "beginner",
+     "title": "Climbing stairs",
+     "tag": "LeetCode 70 · the ladder in miniature",
+     "stmt": "You can climb 1 or 2 steps at a time. How many distinct ways to reach step `n`?",
+     "ex": "n = 3  ->  3   (1+1+1, 1+2, 2+1)",
+     "hint": "To arrive at step n you came from n−1 or n−2. That is the whole recurrence.",
+     "approaches": [
+      {
+       "name": "1 · Recursion",
+       "idea": "Ways to reach n = ways to reach n−1 plus ways to reach n−2.",
+       "code": "def climb(n):\n    if n <= 2:\n        return n\n    return climb(n - 1) + climb(n - 2)",
+       "time": "O(2ⁿ)",
+       "space": "O(n)",
+       "why": "Each call spawns two more and the tree is n deep, so the node count is roughly 2ⁿ. Space is the call stack depth, O(n). The waste is visible in the tree: `climb(n-2)` is computed by both branches, and its subtree is recomputed exponentially many times."
+      },
+      {
+       "name": "2 · Memoised",
+       "idea": "Cache by `n`. Each distinct value is computed once.",
+       "code": "from functools import lru_cache\n\n@lru_cache(maxsize=None)\ndef climb(n):\n    if n <= 2:\n        return n\n    return climb(n - 1) + climb(n - 2)",
+       "time": "O(n)",
+       "space": "O(n)",
+       "why": "There are exactly n distinct states (the values 1..n) and each does O(1) work once cached, so time = n × O(1) = O(n). Space is the cache O(n) plus the stack O(n). This is the single highest-leverage line of code in DP: one decorator turned 2ⁿ into n by eliminating repeated subtrees."
+      },
+      {
+       "name": "3 · Tabulation",
+       "idea": "Fill an array bottom-up in dependency order, with no recursion at all.",
+       "code": "def climb(n):\n    if n <= 2:\n        return n\n    dp = [0] * (n + 1)\n    dp[1], dp[2] = 1, 2\n    for i in range(3, n + 1):\n        dp[i] = dp[i-1] + dp[i-2]\n    return dp[n]",
+       "time": "O(n)",
+       "space": "O(n)",
+       "why": "Same state count, same transition cost. What changed is that we removed the recursion, so there is no stack-depth limit and no function-call overhead: a meaningful constant-factor win in Python, where calls are expensive. The order of the loop encodes the dependency: `dp[i]` is only read after both its inputs are written."
+      },
+      {
+       "name": "4 · Rolled space",
+       "idea": "`dp[i]` reads only the previous two entries, so two variables suffice.",
+       "code": "def climb(n):\n    a, b = 1, 2                 # ways to reach step 1 and step 2\n    for _ in range(3, n + 1):\n        a, b = b, a + b\n    return b if n > 1 else 1",
+       "time": "O(n)",
+       "space": "O(1)",
+       "why": "The array was storing n values but only two were ever alive at once. Dropping it takes space from O(n) to O(1) with no change to time. This is Fibonacci, and it is also the exact shape of house robber, decode ways, and min-cost climbing stairs. Recognise the shape and all four rungs come for free."
+      }
+     ],
+     "takeaway": "Recursion → memo → table → rolled variables. Announce this ladder at the start of any DP question; it structures the whole conversation."
+    }
+   ]
+  },
+  {
+   "id": "pd-backtracking",
+   "title": "Backtracking",
+   "blurb": "Build a partial solution, recurse, undo. The complexity is the size of the search tree.",
+   "blocks": [
+    {
+     "t": "code",
+     "x": "# the universal backtracking skeleton\ndef backtrack(path, choices):\n    if is_complete(path):\n        results.append(path[:])      # COPY -- path is mutated on the way back up\n        return\n    for choice in choices:\n        if not valid(choice, path):\n            continue\n        path.append(choice)          # make\n        backtrack(path, next_choices(choice))\n        path.pop()                   # UNDO -- this is the \"backtrack\"",
+     "cap": "Forgetting path[:] (copying) or path.pop() (undoing) are the two bugs that account for most wrong answers."
+    },
+    {
+     "t": "drill",
+     "lvl": "medium",
+     "title": "All subsets (power set)",
+     "tag": "LeetCode 78 · asked at Amazon, Meta",
+     "stmt": "Return every subset of a list of distinct integers.",
+     "ex": "[1,2,3]  ->  [[],[1],[2],[3],[1,2],[1,3],[2,3],[1,2,3]]",
+     "hint": "For each element you make a binary decision: include it or not.",
+     "approaches": [
+      {
+       "name": "Backtracking",
+       "idea": "At each index, branch on include vs exclude.",
+       "code": "def subsets(nums):\n    out, path = [], []\n\n    def bt(start):\n        out.append(path[:])              # every node is a valid subset\n        for i in range(start, len(nums)):\n            path.append(nums[i])\n            bt(i + 1)                    # i+1 prevents reusing earlier elements\n            path.pop()\n\n    bt(0)\n    return out",
+       "time": "O(n · 2ⁿ)",
+       "space": "O(n) recursion + O(n · 2ⁿ) output",
+       "why": "There are 2ⁿ subsets because each of the n elements is independently in or out. The extra factor of n is the `path[:]` copy: each subset costs up to n to write into the output. This is **output-bound**: you cannot do better than 2ⁿ when the answer itself has 2ⁿ entries, so this is optimal. Recursion depth is at most n."
+      },
+      {
+       "name": "Bitmask iteration",
+       "idea": "Every integer from 0 to 2ⁿ−1 is a membership bitmask.",
+       "code": "def subsets(nums):\n    n = len(nums)\n    out = []\n    for mask in range(1 << n):                      # 2^n masks\n        out.append([nums[i] for i in range(n) if mask >> i & 1])\n    return out",
+       "time": "O(n · 2ⁿ)",
+       "space": "O(n · 2ⁿ) output",
+       "why": "Identical complexity, no recursion. The mapping is exact: bit `i` of the mask says whether `nums[i]` is included, so the 2ⁿ integers enumerate the 2ⁿ subsets exactly once. This is the form to use when n ≤ 20 and you want to iterate subsets inside a DP; it is the foundation of bitmask DP."
+      }
+     ],
+     "takeaway": "2ⁿ is not a failure when the output has 2ⁿ items. Distinguish 'exponential because wasteful' from 'exponential because the answer is exponential'."
+    },
+    {
+     "t": "drill",
+     "lvl": "medium",
+     "title": "All permutations",
+     "tag": "LeetCode 46 · asked at Microsoft, Adobe",
+     "stmt": "Return all permutations of a list of distinct integers.",
+     "ex": "[1,2,3]  ->  6 permutations",
+     "approaches": [
+      {
+       "name": "Backtracking with a used set",
+       "idea": "At each depth, try every element not yet placed.",
+       "code": "def permute(nums):\n    out, path = [], []\n    used = [False] * len(nums)\n\n    def bt():\n        if len(path) == len(nums):\n            out.append(path[:])\n            return\n        for i, x in enumerate(nums):\n            if used[i]:\n                continue\n            used[i] = True; path.append(x)\n            bt()\n            path.pop(); used[i] = False       # undo BOTH mutations\n\n    bt()\n    return out",
+       "time": "O(n · n!)",
+       "space": "O(n) recursion, O(n · n!) output",
+       "why": "The tree has n choices at the root, n−1 at the next level, and so on: n! leaves. Each leaf costs O(n) to copy into the output, giving n·n!. Again output-bound and therefore optimal. Note n! explodes fast: 10! is 3.6 million, 13! exceeds a billion, so these problems always have n ≤ 10 or so."
+      },
+      {
+       "name": "In-place swapping",
+       "idea": "Swap each candidate into the current position rather than tracking a used array.",
+       "code": "def permute(nums):\n    out = []\n    def bt(start):\n        if start == len(nums):\n            out.append(nums[:])\n            return\n        for i in range(start, len(nums)):\n            nums[start], nums[i] = nums[i], nums[start]\n            bt(start + 1)\n            nums[start], nums[i] = nums[i], nums[start]   # swap back\n    bt(0)\n    return out\n\nfrom itertools import permutations\nprint(list(permutations([1,2,3])))          # stdlib, C-speed",
+       "time": "O(n · n!)",
+       "space": "O(n) recursion",
+       "why": "Same asymptotics with a lower constant: no `used` array, no `path` list, and the input array doubles as the working buffer. For duplicates you must sort first and skip equal siblings (`if i > start and nums[i] == nums[start]: continue`), otherwise identical permutations appear more than once."
+      }
+     ],
+     "takeaway": "Permutations are n!, subsets are 2ⁿ, combinations of size k are C(n,k). Identify which shape the problem has and you have its complexity immediately."
+    },
+    {
+     "t": "drill",
+     "lvl": "medium",
+     "title": "Combination sum",
+     "tag": "LeetCode 39 · asked at Amazon, Uber",
+     "stmt": "Given distinct candidates and a target, return all unique combinations summing to the target. Each candidate may be reused unlimited times.",
+     "ex": "candidates = [2,3,6,7], target = 7  ->  [[2,2,3],[7]]",
+     "hint": "To avoid permutations of the same multiset, never go back to an earlier candidate.",
+     "approaches": [
+      {
+       "name": "Backtracking with pruning",
+       "idea": "Recurse on the remaining target. Pass `i` rather than `i+1` to allow reuse; sort so you can break early when the candidate exceeds the remainder.",
+       "code": "def combination_sum(candidates, target):\n    candidates.sort()                     # enables the early break\n    out, path = [], []\n\n    def bt(start, remaining):\n        if remaining == 0:\n            out.append(path[:])\n            return\n        for i in range(start, len(candidates)):\n            if candidates[i] > remaining:\n                break                     # sorted -> everything after is too big\n            path.append(candidates[i])\n            bt(i, remaining - candidates[i])   # i, not i+1 -> reuse allowed\n            path.pop()\n\n    bt(0, target)\n    return out",
+       "time": "O(n^(target/min)) worst case",
+       "space": "O(target/min) recursion depth",
+       "why": "The search tree's depth is bounded by target divided by the smallest candidate, since each level subtracts at least that much. Branching is up to n. There is no clean polynomial bound; this is exponential search with pruning, and the pruning is what makes it practical: sorting plus the `break` cuts entire subtrees the moment the remainder is too small. Passing `start` instead of restarting from 0 is what prevents `[2,3]` and `[3,2]` both appearing, which would otherwise multiply the output by a factorial."
+      }
+     ],
+     "takeaway": "Two pruning levers in every backtracking problem: (1) order the choices so you can `break` early, (2) pass a start index so you enumerate combinations rather than permutations."
+    },
+    {
+     "t": "drill",
+     "lvl": "hard",
+     "title": "N-Queens",
+     "tag": "LeetCode 51 · asked at Google, Amazon",
+     "stmt": "Place `n` queens on an n×n board so none attack each other. Return all distinct solutions.",
+     "ex": "n = 4  ->  2 solutions",
+     "hint": "Place one queen per row. Track attacked columns and both diagonal directions in sets for O(1) checks.",
+     "approaches": [
+      {
+       "name": "Backtracking with O(1) conflict sets",
+       "idea": "Row by row. A cell `(r, c)` is safe if its column, its `r−c` diagonal and its `r+c` anti-diagonal are all free.",
+       "code": "def solve_n_queens(n):\n    out = []\n    cols, diag, anti = set(), set(), set()\n    placement = []\n\n    def bt(row):\n        if row == n:\n            out.append([\".\" * c + \"Q\" + \".\" * (n - c - 1) for c in placement])\n            return\n        for c in range(n):\n            if c in cols or (row - c) in diag or (row + c) in anti:\n                continue                              # O(1) conflict test\n            cols.add(c); diag.add(row - c); anti.add(row + c)\n            placement.append(c)\n\n            bt(row + 1)\n\n            placement.pop()\n            cols.discard(c); diag.discard(row - c); anti.discard(row + c)\n\n    bt(0)\n    return out",
+       "time": "O(n!) upper bound, far less in practice",
+       "space": "O(n)",
+       "why": "Row 0 has n choices, row 1 has at most n−1 non-conflicting ones, and so on: an n! upper bound on the tree. Pruning removes the overwhelming majority of branches, so real runtimes are orders of magnitude below n!. The key design choice is the conflict test: a naive scan over placed queens costs O(n) per candidate and adds a factor of n, while the three sets make it O(1). The identities `r − c` (constant along a ↘ diagonal) and `r + c` (constant along a ↙ diagonal) are what make that possible. Space is O(n) for the sets plus O(n) recursion depth."
+      }
+     ],
+     "takeaway": "Backtracking performance is decided by how cheaply you can test validity and how early you can prune. Encode constraints so the check is O(1)."
+    }
+   ]
+  },
+  {
+   "id": "pd-dp",
+   "title": "Core DP problems",
+   "blocks": [
+    {
+     "t": "drill",
+     "lvl": "easy",
+     "title": "House robber",
+     "tag": "LeetCode 198 · asked at Amazon, Microsoft",
+     "stmt": "Maximise the loot from a row of houses, but you cannot rob two adjacent ones.",
+     "ex": "[2,7,9,3,1]  ->  12  (rob houses 0, 2, 4)",
+     "hint": "At each house: rob it and skip the previous, or skip it and keep the previous best.",
+     "approaches": [
+      {
+       "name": "Memoised recursion",
+       "idea": "`best(i)` = max of (rob house i + best(i−2)) and (skip it, best(i−1)).",
+       "code": "from functools import lru_cache\n\ndef rob(nums):\n    @lru_cache(maxsize=None)\n    def best(i):\n        if i < 0:\n            return 0\n        return max(nums[i] + best(i - 2), best(i - 1))\n    return best(len(nums) - 1)",
+       "time": "O(n)",
+       "space": "O(n)",
+       "why": "n distinct states, O(1) transition each: the formula again. Without the cache this branches twice per call and is O(2ⁿ). Space is cache plus stack, both O(n)."
+      },
+      {
+       "name": "Rolled variables",
+       "idea": "Only the two previous answers matter.",
+       "code": "def rob(nums):\n    prev2 = prev1 = 0          # best up to i-2 and i-1\n    for x in nums:\n        prev2, prev1 = prev1, max(prev1, x + prev2)\n    return prev1\n\ndef rob_circular(nums):        # houses in a circle: first and last are adjacent\n    if len(nums) == 1:\n        return nums[0]\n    return max(rob(nums[:-1]), rob(nums[1:]))   # exclude first OR exclude last",
+       "time": "O(n)",
+       "space": "O(1)",
+       "why": "Same n states, but the table collapses to two variables because the recurrence reaches back only two steps. The circular variant costs two linear passes, still O(n), and the trick is realising that in any valid solution the first and last house cannot both be robbed, so solving both restricted lines and taking the max covers every case."
+      }
+     ],
+     "takeaway": "'Cannot pick adjacent' is the canonical linear DP. Its shape (depend on i−1 and i−2) is identical to climbing stairs."
+    },
+    {
+     "t": "drill",
+     "lvl": "medium",
+     "title": "Coin change: fewest coins",
+     "tag": "LeetCode 322 · asked at Amazon, Goldman Sachs",
+     "stmt": "Given coin denominations and an amount, return the fewest coins that make it, or −1 if impossible. Unlimited supply of each coin.",
+     "ex": "coins = [1,2,5], amount = 11  ->  3   (5+5+1)",
+     "hint": "Greedy (always take the biggest coin) is WRONG here. Try coins = [1,3,4], amount = 6.",
+     "approaches": [
+      {
+       "name": "Greedy (incorrect, know why)",
+       "idea": "Take the largest coin that fits, repeatedly.",
+       "code": "def coin_change_greedy(coins, amount):\n    coins.sort(reverse=True)\n    count = 0\n    for c in coins:\n        take = amount // c\n        count += take\n        amount -= take * c\n    return count if amount == 0 else -1\n\n# coins=[1,3,4], amount=6:  greedy gives 4+1+1 = 3 coins\n#                           optimal is    3+3   = 2 coins",
+       "time": "O(n log n)",
+       "space": "O(1)",
+       "why": "Fast and wrong. Greedy only works for *canonical* coin systems (like real currency). The exchange argument fails: taking the largest coin can leave a remainder that needs many small coins. Being able to produce this counterexample on demand is worth more in an interview than the correct algorithm alone."
+      },
+      {
+       "name": "Memoised recursion",
+       "idea": "`best(rem)` = 1 + min over coins of `best(rem − coin)`.",
+       "code": "from functools import lru_cache\n\ndef coin_change(coins, amount):\n    @lru_cache(maxsize=None)\n    def best(rem):\n        if rem == 0:  return 0\n        if rem < 0:   return float(\"inf\")\n        return 1 + min((best(rem - c) for c in coins), default=float(\"inf\"))\n    r = best(amount)\n    return -1 if r == float(\"inf\") else r",
+       "time": "O(amount × len(coins))",
+       "space": "O(amount)",
+       "why": "States = the distinct remainders 0..amount, so `amount + 1` of them. Transition = try every coin, so O(len(coins)) work per state. Multiply: **states × transition = amount × coins**. That is the formula in action, and it is why the complexity depends on the *value* of the amount, not just the input length: a pseudo-polynomial bound."
+      },
+      {
+       "name": "Bottom-up tabulation",
+       "idea": "Fill `dp[a]` for every amount from 1 upward.",
+       "code": "def coin_change(coins, amount):\n    INF = float(\"inf\")\n    dp = [0] + [INF] * amount              # dp[a] = fewest coins to make a\n    for a in range(1, amount + 1):\n        for c in coins:\n            if c <= a and dp[a - c] + 1 < dp[a]:\n                dp[a] = dp[a - c] + 1\n    return -1 if dp[amount] == INF else dp[amount]\n\ndef coin_change_ways(coins, amount):       # COUNT combinations instead\n    dp = [1] + [0] * amount\n    for c in coins:                        # coin loop OUTSIDE -> combinations\n        for a in range(c, amount + 1):     # coin loop inside -> permutations\n            dp[a] += dp[a - c]\n    return dp[amount]",
+       "time": "O(amount × len(coins))",
+       "space": "O(amount)",
+       "why": "Identical state and transition counts, now iterative: no recursion limit for large amounts, and much better constants. The counting variant beneath it is worth memorising: **loop order decides whether you count combinations or permutations**. Coins outside means each coin is considered once for the whole table, so `{1,2}` and `{2,1}` are the same. Swap the loops and they are counted separately."
+      }
+     ],
+     "takeaway": "When greedy is tempting, look for a counterexample first. Pseudo-polynomial DP over amounts is the standard fallback, and loop order carries real meaning."
+    },
+    {
+     "t": "drill",
+     "lvl": "medium",
+     "title": "0/1 knapsack",
+     "tag": "the DP archetype · asked at Amazon, Goldman Sachs, Flipkart",
+     "stmt": "Each item has a weight and a value, and can be taken at most once. Maximise value under a weight capacity.",
+     "ex": "weights = [1,3,4,5], values = [1,4,5,7], cap = 7  ->  9  (items 1 and 3)",
+     "approaches": [
+      {
+       "name": "Memoised recursion",
+       "idea": "At each item, take it or leave it.",
+       "code": "from functools import lru_cache\n\ndef knapsack(weights, values, cap):\n    n = len(weights)\n    @lru_cache(maxsize=None)\n    def best(i, remaining):\n        if i == n or remaining == 0:\n            return 0\n        skip = best(i + 1, remaining)\n        if weights[i] > remaining:\n            return skip\n        take = values[i] + best(i + 1, remaining - weights[i])\n        return max(take, skip)\n    return best(0, cap)",
+       "time": "O(n × cap)",
+       "space": "O(n × cap)",
+       "why": "The state is the pair `(item index, remaining capacity)`: that is n × cap distinct states, each doing O(1) work. Without memoisation the two branches per item give O(2ⁿ). Space is the cache, which holds one entry per state."
+      },
+      {
+       "name": "2D table",
+       "idea": "`dp[i][c]` = best value using the first `i` items with capacity `c`.",
+       "code": "def knapsack(weights, values, cap):\n    n = len(weights)\n    dp = [[0] * (cap + 1) for _ in range(n + 1)]\n    for i in range(1, n + 1):\n        w, v = weights[i-1], values[i-1]\n        for c in range(cap + 1):\n            dp[i][c] = dp[i-1][c]                          # skip item i\n            if w <= c:\n                dp[i][c] = max(dp[i][c], dp[i-1][c-w] + v) # take it\n    return dp[n][cap]",
+       "time": "O(n × cap)",
+       "space": "O(n × cap)",
+       "why": "The double loop visits every state once with O(1) work. Reading `dp[i-1][...]` makes the dependency explicit: row `i` only ever looks at row `i−1`, which is exactly the signal that the space can be rolled."
+      },
+      {
+       "name": "1D rolled table",
+       "idea": "Keep one row and iterate capacity **backwards**, so each item is used at most once.",
+       "code": "def knapsack(weights, values, cap):\n    dp = [0] * (cap + 1)\n    for w, v in zip(weights, values):\n        for c in range(cap, w - 1, -1):        # BACKWARDS = 0/1\n            dp[c] = max(dp[c], dp[c - w] + v)\n    return dp[cap]\n\ndef unbounded_knapsack(weights, values, cap):\n    dp = [0] * (cap + 1)\n    for w, v in zip(weights, values):\n        for c in range(w, cap + 1):            # FORWARDS = unlimited reuse\n            dp[c] = max(dp[c], dp[c - w] + v)\n    return dp[cap]",
+       "time": "O(n × cap)",
+       "space": "O(cap)",
+       "why": "Same state count, one row of memory. **Why backwards?** Going forwards, `dp[c - w]` would already have been updated *with the current item* during this same pass, so the item could be taken twice. Iterating downwards guarantees `dp[c - w]` still holds the previous item's value. That single loop direction is the entire difference between 0/1 and unbounded knapsack, and it is the most common follow-up question on this problem."
+      }
+     ],
+     "takeaway": "Knapsack is the template for 'choose a subset under a budget': subset-sum, partition-equal-subset, target-sum and coin-change are all this with different transitions."
+    },
+    {
+     "t": "drill",
+     "lvl": "medium",
+     "title": "Longest increasing subsequence",
+     "tag": "LeetCode 300 · asked at Google, Microsoft",
+     "stmt": "Return the length of the longest strictly increasing subsequence (not necessarily contiguous).",
+     "ex": "[10,9,2,5,3,7,101,18]  ->  4   ([2,3,7,101])",
+     "hint": "The O(n log n) version does not store the subsequence; it stores the smallest possible tail for each length.",
+     "approaches": [
+      {
+       "name": "DP O(n²)",
+       "idea": "`dp[i]` = length of the LIS ending at index i. Look back at every smaller earlier element.",
+       "code": "def lis(a):\n    if not a: return 0\n    dp = [1] * len(a)                    # every element alone is a subsequence\n    for i in range(len(a)):\n        for j in range(i):\n            if a[j] < a[i]:\n                dp[i] = max(dp[i], dp[j] + 1)\n    return max(dp)",
+       "time": "O(n²)",
+       "space": "O(n)",
+       "why": "n states (one per ending index) with an O(n) transition (scan all previous indices): n × n. Straightforward, always correct, and the version to write if you cannot recall the optimal one. It also extends naturally to reconstructing the actual subsequence by storing predecessors."
+      },
+      {
+       "name": "Optimal O(n log n): patience",
+       "idea": "Maintain `tails`, where `tails[k]` is the **smallest possible tail value** of an increasing subsequence of length k+1. For each new element, binary search for where it belongs and overwrite.",
+       "code": "import bisect\n\ndef lis(a):\n    tails = []\n    for x in a:\n        i = bisect.bisect_left(tails, x)     # bisect_right for NON-decreasing\n        if i == len(tails):\n            tails.append(x)                  # extends the longest run\n        else:\n            tails[i] = x                     # smaller tail for this length = better\n    return len(tails)",
+       "time": "O(n log n)",
+       "space": "O(n)",
+       "why": "n elements × O(log n) binary search each. The invariant is what makes it work: `tails` is always sorted, and keeping the smallest tail for every length maximises the chance of extending later. **`tails` is not the LIS itself** (its contents can be a subsequence that never existed) but its *length* is always correct. If asked to return the actual subsequence, keep a parent-pointer array alongside and reconstruct. The n² inner scan collapsed into a log n search because the array we were scanning is sorted by construction."
+      }
+     ],
+     "takeaway": "When an O(n) inner scan is over data that happens to be sorted, binary search replaces it. That single observation converts many n² DPs into n log n."
+    },
+    {
+     "t": "drill",
+     "lvl": "hard",
+     "title": "Edit distance (Levenshtein)",
+     "tag": "LeetCode 72 · asked at Google, Amazon, Microsoft",
+     "stmt": "Minimum number of insertions, deletions or substitutions to turn word A into word B.",
+     "ex": "\"horse\" -> \"ros\"  =  3",
+     "hint": "Compare the last characters. If they match, the cost is whatever it took for the prefixes. If not, you pay 1 plus the best of three smaller problems.",
+     "approaches": [
+      {
+       "name": "2D DP",
+       "idea": "`dp[i][j]` = edit distance between the first `i` characters of A and the first `j` of B.",
+       "code": "def edit_distance(a, b):\n    m, n = len(a), len(b)\n    dp = [[0] * (n + 1) for _ in range(m + 1)]\n\n    for i in range(m + 1): dp[i][0] = i     # delete everything\n    for j in range(n + 1): dp[0][j] = j     # insert everything\n\n    for i in range(1, m + 1):\n        for j in range(1, n + 1):\n            if a[i-1] == b[j-1]:\n                dp[i][j] = dp[i-1][j-1]     # free — characters match\n            else:\n                dp[i][j] = 1 + min(\n                    dp[i-1][j-1],           # substitute\n                    dp[i-1][j],             # delete from a\n                    dp[i][j-1],             # insert into a\n                )\n    return dp[m][n]",
+       "time": "O(m × n)",
+       "space": "O(m × n)",
+       "why": "States are all prefix pairs `(i, j)`, (m+1)(n+1) of them, with an O(1) transition looking at three neighbours. The base cases encode 'turning a string into the empty string costs one deletion per character'. Every DP over two sequences has this shape; LCS and longest common substring differ only in the transition."
+      },
+      {
+       "name": "Rolled to O(min(m,n)) space",
+       "idea": "Row `i` reads only row `i−1` and the cell to its left. Keep two rows.",
+       "code": "def edit_distance(a, b):\n    if len(a) < len(b):\n        a, b = b, a                          # ensure b is the shorter -> smaller rows\n    m, n = len(a), len(b)\n    prev = list(range(n + 1))\n\n    for i in range(1, m + 1):\n        cur = [i] + [0] * n\n        for j in range(1, n + 1):\n            if a[i-1] == b[j-1]:\n                cur[j] = prev[j-1]\n            else:\n                cur[j] = 1 + min(prev[j-1], prev[j], cur[j-1])\n        prev = cur\n    return prev[n]",
+       "time": "O(m × n)",
+       "space": "O(min(m, n))",
+       "why": "Time is unchanged: every state is still visited once. Space falls because the full table was never needed: the recurrence reaches back exactly one row. Swapping so that `b` is the shorter string makes the retained rows as small as possible. The trade-off is that you can no longer backtrack through the table to reconstruct the actual edit script; if the interviewer wants the operations listed, keep the full 2D table."
+      }
+     ],
+     "takeaway": "Two-sequence DP ⇒ a 2D table indexed by prefix lengths. If the recurrence looks back one row, roll it. If you need to reconstruct the answer, don't."
+    }
+   ]
+  }
+ ]
+}

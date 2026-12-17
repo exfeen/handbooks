@@ -13,7 +13,7 @@ Every reference solution must be Accepted, every starter must compile and
 every sample case must pass with the reference. Prints the JSON to stdout
 and any problems to stderr (exit code 1).
 
-Called by build_python_sheet.py in its own process:
+Called by build_python_book.py in its own process:
     python3 -I .github/scripts/make_judge_data.py content/python-sheet
 """
 import ast

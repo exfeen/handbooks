@@ -1,0 +1,400 @@
+{
+ "id": "pp-files",
+ "title": "File Handling",
+ "kicker": "Reading, writing, creating and deleting files, with and context managers, CSV and JSON",
+ "sections": [
+  {
+   "id": "fileio",
+   "title": "File I/O",
+   "blocks": [
+    {
+     "t": "table",
+     "head": [
+      "Mode",
+      "Meaning"
+     ],
+     "rows": [
+      [
+       "`'r'`",
+       "read (default); error if missing"
+      ],
+      [
+       "`'w'`",
+       "write; **truncates** an existing file"
+      ],
+      [
+       "`'a'`",
+       "append; creates if missing"
+      ],
+      [
+       "`'x'`",
+       "exclusive create; error if it exists"
+      ],
+      [
+       "`'r+'` / `'w+'`",
+       "read and write"
+      ],
+      [
+       "`'b'` suffix",
+       "binary: works in `bytes`"
+      ],
+      [
+       "`'t'` suffix",
+       "text (default): works in `str`, decodes"
+      ]
+     ]
+    },
+    {
+     "t": "code",
+     "x": "with open(\"f.txt\", \"r\", encoding=\"utf-8\") as f:\n    whole   = f.read()          # entire file as one str\n    chunk   = f.read(100)       # 100 characters\n    line    = f.readline()      # one line, keeps '\\n'\n    rest    = f.readlines()     # list of lines — loads everything\n\nwith open(\"f.txt\", encoding=\"utf-8\") as f:\n    for line in f:              # BEST: lazy, memory-constant\n        print(line.rstrip(\"\\n\"))\n\nwith open(\"out.txt\", \"w\", encoding=\"utf-8\") as f:\n    f.write(\"no newline added\\n\")\n    f.writelines([\"a\\n\", \"b\\n\"])       # does NOT add newlines for you\n    print(\"via print\", file=f)\n\nwith open(\"img.png\", \"rb\") as f:\n    header = f.read(8)\n    f.seek(0, 2)                # 0=start, 1=current, 2=end\n    print(\"size:\", f.tell())"
+    },
+    {
+     "t": "code",
+     "x": "import json, csv, pathlib\n\n# JSON\nwith open(\"cfg.json\", encoding=\"utf-8\") as f:\n    cfg = json.load(f)\nprint(json.dumps(cfg, indent=2, sort_keys=True, ensure_ascii=False))\nobj = json.loads('{\"a\": 1}')\n\n# CSV\nwith open(\"rows.csv\", newline=\"\", encoding=\"utf-8\") as f:   # newline=\"\" is required\n    for row in csv.DictReader(f):\n        print(row[\"name\"])\nwith open(\"out.csv\", \"w\", newline=\"\", encoding=\"utf-8\") as f:\n    w = csv.writer(f); w.writerow([\"a\", \"b\"]); w.writerows([[1,2],[3,4]])\n\n# pathlib beats os.path for everything\np = pathlib.Path(\"data\") / \"file.txt\"\nprint(p.exists(), p.suffix, p.stem, p.parent)\np.write_text(\"hi\", encoding=\"utf-8\")\nprint(p.read_text(encoding=\"utf-8\"))\nfor f in pathlib.Path(\".\").rglob(\"*.py\"):\n    print(f)"
+    },
+    {
+     "t": "note",
+     "k": "gotcha",
+     "x": "Always use `with`. Relying on the garbage collector to close files works in CPython by refcounting accident and fails on PyPy, leaking file descriptors until the process hits its limit."
+    }
+   ]
+  },
+  {
+   "id": "context",
+   "title": "with and context managers",
+   "blocks": [
+    {
+     "t": "code",
+     "x": "with open(\"data.txt\") as f:      # __enter__ returns f\n    data = f.read()\n# __exit__ closed the file, even if read() raised\n\nwith open(\"a\") as a, open(\"b\", \"w\") as b:      # multiple\n    b.write(a.read())\n\nwith (                                          # parenthesised, 3.10+\n    open(\"a\") as a,\n    open(\"b\", \"w\") as b,\n):\n    ..."
+    },
+    {
+     "t": "code",
+     "x": "class Timer:\n    def __enter__(self):\n        import time; self.t0 = time.perf_counter()\n        return self                        # bound to the 'as' name\n    def __exit__(self, exc_type, exc_val, tb):\n        import time\n        self.elapsed = time.perf_counter() - self.t0\n        print(f\"{self.elapsed:.3f}s\")\n        return False                       # False -> propagate any exception\n                                           # True  -> SWALLOW it (rarely what you want)\n\nwith Timer() as t:\n    sum(range(10**6))"
+    },
+    {
+     "t": "code",
+     "x": "from contextlib import contextmanager, suppress, redirect_stdout, ExitStack\n\n@contextmanager\ndef temp_setting(obj, name, value):\n    old = getattr(obj, name)\n    setattr(obj, name, value)\n    try:\n        yield obj                 # everything before yield = __enter__\n    finally:\n        setattr(obj, name, old)   # everything after   = __exit__\n\nwith suppress(FileNotFoundError):        # cleaner than try/except/pass\n    os.remove(\"maybe.txt\")\n\nimport io\nbuf = io.StringIO()\nwith redirect_stdout(buf):\n    print(\"captured\")\nprint(buf.getvalue().strip())\n\nwith ExitStack() as stack:               # a variable number of context managers\n    files = [stack.enter_context(open(p)) for p in paths]"
+    }
+   ]
+  },
+  {
+   "id": "file-ops",
+   "title": "Creating, deleting and moving files",
+   "blurb": "Managing files and folders themselves, not their contents.",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "Reading and writing what is inside a file is covered in File I/O. Programs also need to manage the files themselves: create one, check it exists, rename, move, copy, list a folder and delete. Python has three tools for this: `os` and `os.path` (older, work with plain strings), `pathlib.Path` (newer, path objects with methods) and `shutil` (copies, moves and whole folder trees). Every example here starts with `os.chdir(tempfile.mkdtemp())`, which makes a new empty folder and moves into it, so the examples cannot touch your own files."
+    },
+    {
+     "t": "h",
+     "x": "Create a file only if it does not exist"
+    },
+    {
+     "t": "code",
+     "x": "import os, tempfile\nos.chdir(tempfile.mkdtemp())     # a new, empty folder\n\nwith open(\"log.txt\", \"x\", encoding=\"utf-8\") as f:\n    f.write(\"first run\\n\")\n\ntry:\n    open(\"log.txt\", \"x\")\nexcept FileExistsError:\n    print(\"already there, not touched\")\n\nwith open(\"log.txt\", encoding=\"utf-8\") as f:\n    print(f.read().strip())",
+     "out": "already there, not touched\nfirst run",
+     "cap": "Mode \"w\" would have emptied the file; \"x\" refuses instead. It also beats checking os.path.exists first: that takes two steps, and another program can create the file in between."
+    },
+    {
+     "t": "h",
+     "x": "Does it exist, and what is it?"
+    },
+    {
+     "t": "code",
+     "x": "import os, tempfile\nfrom pathlib import Path\nos.chdir(tempfile.mkdtemp())\n\nPath(\"notes.txt\").write_text(\"hi\", encoding=\"utf-8\")\nos.mkdir(\"docs\")\n\nprint(os.path.exists(\"notes.txt\"), Path(\"nope.txt\").exists())\nprint(os.path.isfile(\"docs\"), os.path.isdir(\"docs\"))\nprint(Path(\"notes.txt\").is_file(), Path(\"docs\").is_dir())",
+     "out": "True False\nFalse True\nTrue True"
+    },
+    {
+     "t": "h",
+     "x": "Make folders, delete files and folders"
+    },
+    {
+     "t": "code",
+     "x": "import os, shutil, tempfile\nos.chdir(tempfile.mkdtemp())\n\nos.makedirs(\"a/b/c\")                   # every missing level\nos.makedirs(\"a/b/c\", exist_ok=True)    # no error the second time\nopen(\"a/b/c/f.txt\", \"w\").close()\n\ntry:\n    os.rmdir(\"a\")                      # only removes EMPTY folders\nexcept OSError as e:\n    print(type(e).__name__)\nshutil.rmtree(\"a\")                     # removes everything inside\nprint(os.listdir(\".\"))",
+     "out": "OSError\n[]",
+     "cap": "The pathlib versions are Path(\"a/b/c\").mkdir(parents=True, exist_ok=True) and Path(\"a\").rmdir()."
+    },
+    {
+     "t": "note",
+     "k": "gotcha",
+     "x": "`shutil.rmtree` deletes a folder and everything in it at once. There is no recycle bin and no undo. Print the path and check it before you call it, and never pass it a path built from user input without checking where it points."
+    },
+    {
+     "t": "code",
+     "x": "import os, tempfile\nfrom pathlib import Path\nos.chdir(tempfile.mkdtemp())\n\nPath(\"a.txt\").touch()                  # create an empty file\nos.remove(\"a.txt\")\ntry:\n    os.remove(\"a.txt\")\nexcept FileNotFoundError:\n    print(\"os.remove: already gone\")\n\nPath(\"a.txt\").unlink(missing_ok=True)  # quiet if it is missing\nprint(\"unlink: no error\")",
+     "out": "os.remove: already gone\nunlink: no error"
+    },
+    {
+     "t": "h",
+     "x": "Rename, move and copy"
+    },
+    {
+     "t": "code",
+     "x": "import os, shutil, tempfile\nfrom pathlib import Path\nos.chdir(tempfile.mkdtemp())\n\nPath(\"draft.txt\").write_text(\"v1\", encoding=\"utf-8\")\nos.rename(\"draft.txt\", \"final.txt\")       # rename\nos.mkdir(\"archive\")\nshutil.copy(\"final.txt\", \"backup.txt\")    # copy\nshutil.move(\"final.txt\", \"archive\")       # move into a folder\nprint(sorted(os.listdir(\".\")))\nprint(sorted(os.listdir(\"archive\")))",
+     "out": "['archive', 'backup.txt']\n['final.txt']"
+    },
+    {
+     "t": "table",
+     "head": [
+      "Function",
+      "What it does"
+     ],
+     "rows": [
+      [
+       "`os.rename(a, b)`",
+       "renames or moves on the same drive; if `b` exists it replaces it on Linux and macOS but fails on Windows"
+      ],
+      [
+       "`os.replace(a, b)`",
+       "like `rename`, but replaces an existing `b` on every system"
+      ],
+      [
+       "`shutil.move(a, b)`",
+       "moves, even to another drive; if `b` is a folder, `a` goes inside it"
+      ],
+      [
+       "`shutil.copy(a, b)`",
+       "copies the contents and the permission bits"
+      ],
+      [
+       "`shutil.copy2(a, b)`",
+       "like `copy`, and also tries to keep times such as the last modified time"
+      ],
+      [
+       "`shutil.copytree(a, b)`",
+       "copies a whole folder"
+      ]
+     ]
+    },
+    {
+     "t": "h",
+     "x": "List what is in a folder"
+    },
+    {
+     "t": "code",
+     "x": "import os, glob, tempfile\nfrom pathlib import Path\nos.chdir(tempfile.mkdtemp())\n\nfor name in [\"b.txt\", \"a.txt\", \"c.csv\", \"sub/d.txt\"]:\n    Path(name).parent.mkdir(exist_ok=True)\n    Path(name).touch()\n\nprint(sorted(os.listdir(\".\")))\nprint(sorted(p.name for p in Path(\".\").iterdir() if p.is_file()))\nprint(sorted(glob.glob(\"*.txt\")))\nprint(sorted(p.as_posix() for p in Path(\".\").rglob(\"*.txt\")))",
+     "out": "['a.txt', 'b.txt', 'c.csv', 'sub']\n['a.txt', 'b.txt', 'c.csv']\n['a.txt', 'b.txt']\n['a.txt', 'b.txt', 'sub/d.txt']",
+     "cap": "listdir and iterdir give names in whatever order the file system keeps them, so sort when the order matters. rglob searches every folder below."
+    },
+    {
+     "t": "h",
+     "x": "Temporary files and folders"
+    },
+    {
+     "t": "code",
+     "x": "import os, tempfile\n\nwith tempfile.TemporaryDirectory() as tmp:\n    path = os.path.join(tmp, \"scratch.txt\")\n    with open(path, \"w\", encoding=\"utf-8\") as f:\n        f.write(\"work in progress\")\n    print(os.path.exists(path))\nprint(os.path.exists(path))      # folder and file are gone\n\nwith tempfile.NamedTemporaryFile(\"w+\", suffix=\".txt\") as f:\n    f.write(\"hello\")\n    f.seek(0)                    # back to the start to read\n    print(f.read(), f.name.endswith(\".txt\"))",
+     "out": "True\nFalse\nhello True",
+     "cap": "Both clean up after themselves when the with block ends, even if an error happens inside it."
+    },
+    {
+     "t": "table",
+     "head": [
+      "Job",
+      "os / shutil",
+      "pathlib"
+     ],
+     "rows": [
+      [
+       "exists?",
+       "`os.path.exists(p)`",
+       "`Path(p).exists()`"
+      ],
+      [
+       "make folders",
+       "`os.makedirs(p, exist_ok=True)`",
+       "`Path(p).mkdir(parents=True, exist_ok=True)`"
+      ],
+      [
+       "delete a file",
+       "`os.remove(p)`",
+       "`Path(p).unlink(missing_ok=True)`"
+      ],
+      [
+       "delete an empty folder",
+       "`os.rmdir(p)`",
+       "`Path(p).rmdir()`"
+      ],
+      [
+       "rename",
+       "`os.rename(a, b)`",
+       "`Path(a).rename(b)`"
+      ],
+      [
+       "list a folder",
+       "`os.listdir(p)`",
+       "`Path(p).iterdir()`"
+      ],
+      [
+       "find by pattern",
+       "`glob.glob(\"*.txt\")`",
+       "`Path(p).glob(\"*.txt\")`"
+      ]
+     ]
+    },
+    {
+     "t": "qa",
+     "q": "How do you save a file so that a crash never leaves it half written?",
+     "a": "Write to a temporary file in the same folder, then swap it into place with `os.replace`. The swap is a single step on the same drive, so anyone reading the file sees either the whole old version or the whole new one, never a mix.",
+     "code": "import os, tempfile\n\ndef save_safely(path, text):\n    folder = os.path.dirname(os.path.abspath(path))\n    fd, tmp = tempfile.mkstemp(dir=folder)\n    with os.fdopen(fd, \"w\", encoding=\"utf-8\") as f:\n        f.write(text)\n    os.replace(tmp, path)"
+    }
+   ]
+  },
+  {
+   "id": "csv-json-files",
+   "title": "CSV and JSON files",
+   "blurb": "Saving tables and nested data as text, and reading them back.",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "**CSV** (comma-separated values) stores a table as text: one row per line, commas between the values. Spreadsheets open it directly. **JSON** stores nested data, dicts inside lists inside dicts, and is what most web APIs speak. Python's `csv` and `json` modules handle both. File I/O shows the basic calls; this section writes real files, reads them back, and shows what changes on the way."
+    },
+    {
+     "t": "h",
+     "x": "Write a CSV, then read it back"
+    },
+    {
+     "t": "code",
+     "x": "import csv, os, tempfile\nos.chdir(tempfile.mkdtemp())\n\nrows = [[\"name\", \"city\", \"score\"],\n        [\"Ada\", \"London\", 90],\n        [\"Bo\", \"Paris, France\", 85]]\nwith open(\"people.csv\", \"w\", newline=\"\", encoding=\"utf-8\") as f:\n    csv.writer(f).writerows(rows)\n\nwith open(\"people.csv\", encoding=\"utf-8\") as f:\n    print(f.read(), end=\"\")          # the raw text\nwith open(\"people.csv\", newline=\"\", encoding=\"utf-8\") as f:\n    for row in csv.reader(f):\n        print(row)",
+     "out": "name,city,score\nAda,London,90\nBo,\"Paris, France\",85\n['name', 'city', 'score']\n['Ada', 'London', '90']\n['Bo', 'Paris, France', '85']",
+     "cap": "A value that contains a comma is put in quotes, so it stays one field. Building lines yourself with \",\".join(...) gets this wrong."
+    },
+    {
+     "t": "note",
+     "k": "why",
+     "x": "Always open CSV files with `newline=\"\"`. The `csv` module writes its own line endings (`\\r\\n` by default). Without `newline=\"\"`, Windows translates them again and you get a blank line between every row. When reading, it lets a quoted value that contains a line break be read correctly."
+    },
+    {
+     "t": "guess",
+     "code": "import csv, io\n\ndata = io.StringIO(\"item,qty\\npen,2\\ncup,3\\n\")\nqtys = [row[\"qty\"] for row in csv.DictReader(data)]\nprint(qtys)\nprint(sum(int(q) for q in qtys))",
+     "out": "['2', '3']\n5",
+     "why": "CSV has no types: every value comes back as a string, even `2`. Convert with `int()` or `float()` yourself. `io.StringIO` is a string that behaves like an open file, and `csv` accepts it because it only needs something it can read lines from."
+    },
+    {
+     "t": "h",
+     "x": "Rows as dictionaries"
+    },
+    {
+     "t": "code",
+     "x": "import csv, os, tempfile\nos.chdir(tempfile.mkdtemp())\n\npeople = [{\"name\": \"Ada\", \"age\": 36}, {\"name\": \"Bo\", \"age\": 29}]\nwith open(\"people.csv\", \"w\", newline=\"\", encoding=\"utf-8\") as f:\n    w = csv.DictWriter(f, fieldnames=[\"name\", \"age\"])\n    w.writeheader()                  # the first line: name,age\n    w.writerows(people)\n\nwith open(\"people.csv\", newline=\"\", encoding=\"utf-8\") as f:\n    for row in csv.DictReader(f):    # the header gives the keys\n        print(row[\"name\"], int(row[\"age\"]) + 1)",
+     "out": "Ada 37\nBo 30"
+    },
+    {
+     "t": "table",
+     "head": [
+      "Option",
+      "What it does"
+     ],
+     "rows": [
+      [
+       "`delimiter=\"\\t\"`",
+       "use tabs (or `;`) instead of commas"
+      ],
+      [
+       "`fieldnames=[...]`",
+       "for `DictWriter`, the columns and their order"
+      ],
+      [
+       "`extrasaction=\"ignore\"`",
+       "`DictWriter` skips keys not in `fieldnames` instead of raising `ValueError`"
+      ],
+      [
+       "`restval=\"\"`",
+       "what `DictWriter` writes for a missing key (empty by default)"
+      ],
+      [
+       "`next(reader)`",
+       "skip the header line when using plain `csv.reader`"
+      ]
+     ]
+    },
+    {
+     "t": "h",
+     "x": "Write JSON, then read it back"
+    },
+    {
+     "t": "code",
+     "x": "import json, os, tempfile\nos.chdir(tempfile.mkdtemp())\n\nconfig = {\"name\": \"app\", \"debug\": False, \"ports\": [80, 443],\n          \"owner\": None}\nwith open(\"config.json\", \"w\", encoding=\"utf-8\") as f:\n    json.dump(config, f, indent=2)\n\nwith open(\"config.json\", encoding=\"utf-8\") as f:\n    print(f.read())\nwith open(\"config.json\", encoding=\"utf-8\") as f:\n    loaded = json.load(f)\nprint(loaded == config, loaded[\"ports\"][1])",
+     "out": "{\n  \"name\": \"app\",\n  \"debug\": false,\n  \"ports\": [\n    80,\n    443\n  ],\n  \"owner\": null\n}\nTrue 443",
+     "cap": "False becomes false and None becomes null in the file, and they come back as False and None."
+    },
+    {
+     "t": "note",
+     "k": "ask",
+     "x": "**What is the difference between `json.dump` and `json.dumps`?** The `s` stands for string. `dumps` returns a string and `loads` reads from one. `dump` writes straight to an open file and `load` reads from one."
+    },
+    {
+     "t": "table",
+     "head": [
+      "Python",
+      "JSON",
+      "Back in Python"
+     ],
+     "rows": [
+      [
+       "`dict`",
+       "object `{}`",
+       "`dict`, but keys are always `str`"
+      ],
+      [
+       "`list`, `tuple`",
+       "array `[]`",
+       "`list`"
+      ],
+      [
+       "`str`",
+       "string",
+       "`str`"
+      ],
+      [
+       "`int`, `float`",
+       "number",
+       "`int`, `float`"
+      ],
+      [
+       "`True`, `False`, `None`",
+       "`true`, `false`, `null`",
+       "`True`, `False`, `None`"
+      ],
+      [
+       "`set`, `date`, your classes",
+       "not allowed",
+       "`TypeError` when saving"
+      ]
+     ]
+    },
+    {
+     "t": "guess",
+     "code": "import json\n\ndata = {1: \"one\", \"pair\": (1, 2)}\nback = json.loads(json.dumps(data))\nprint(back)",
+     "out": "{'1': 'one', 'pair': [1, 2]}",
+     "why": "JSON object keys must be strings, so the key `1` becomes `\"1\"`. JSON has only one kind of array, so the tuple comes back as a list. A round trip through JSON does not always give you the same Python value."
+    },
+    {
+     "t": "code",
+     "x": "import json\nfrom datetime import date\n\nevent = {\"day\": date(2024, 5, 1), \"tags\": {\"a\"}}\ntry:\n    json.dumps(event)\nexcept TypeError as e:\n    print(type(e).__name__)\n\ndef fallback(obj):               # called for anything JSON can't store\n    if isinstance(obj, date):\n        return obj.isoformat()\n    if isinstance(obj, set):\n        return sorted(obj)\n    raise TypeError(f\"cannot store {type(obj).__name__}\")\n\nprint(json.dumps(event, default=fallback))",
+     "out": "TypeError\n{\"day\": \"2024-05-01\", \"tags\": [\"a\"]}"
+    },
+    {
+     "t": "p",
+     "x": "Always pass `encoding=\"utf-8\"`. Without it, `open` uses a default that depends on the computer and the Python version, and on Windows that has often not been UTF-8. A file written on one machine can then fail to read on another. JSON files shared between programs are expected to be UTF-8. By default `json` also escapes every non-ASCII letter; `ensure_ascii=False` keeps them readable."
+    },
+    {
+     "t": "code",
+     "x": "import json\nprint(json.dumps(\"Zürich\"))\nprint(json.dumps(\"Zürich\", ensure_ascii=False))",
+     "out": "\"Z\\u00fcrich\"\n\"Zürich\""
+    },
+    {
+     "t": "qa",
+     "q": "How do you store many records so you can add one at a time without rewriting the whole file?",
+     "a": "Use JSON Lines: one JSON object per line. You append a line for each new record, and read the file back line by line. A normal JSON file holds one big value, so adding to it means loading and rewriting all of it.",
+     "code": "import json\n\nwith open(\"log.jsonl\", \"a\", encoding=\"utf-8\") as f:\n    f.write(json.dumps({\"id\": 1, \"ok\": True}) + \"\\n\")\n\nwith open(\"log.jsonl\", encoding=\"utf-8\") as f:\n    events = [json.loads(line) for line in f]"
+    },
+    {
+     "t": "note",
+     "k": "gotcha",
+     "x": "`json.load` on an empty or broken file raises `json.JSONDecodeError`, which is a kind of `ValueError`. Catch it where a file might be half written or edited by hand, and say which file was bad."
+    }
+   ]
+  }
+ ]
+}

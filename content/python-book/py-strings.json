@@ -1,0 +1,428 @@
+{
+ "id": "py-strings",
+ "title": "Strings and Formatting",
+ "kicker": "Literals, slicing, every method, the format spec mini-language",
+ "sections": [
+  {
+   "id": "str-basics",
+   "title": "Literals and immutability",
+   "blocks": [
+    {
+     "t": "code",
+     "x": "s1 = 'single'\ns2 = \"double\"                 # identical; pick one and be consistent\ns3 = \"\"\"spans\nmultiple lines\"\"\"\ns4 = 'He said \"hi\"'           # no escaping needed\ns5 = r\"raw\\nstring\"           # backslash stays literal — regex and paths\ns6 = b\"bytes\"                 # bytes, not str\ns7 = f\"interpolated {s1}\"\ns8 = (\"implicit \"             # adjacent literals concatenate at COMPILE time\n      \"concatenation\")\ns9 = \"line one \\\ncontinues\"                    # backslash swallows the newline"
+    },
+    {
+     "t": "p",
+     "x": "Strings are **immutable sequences of Unicode code points**. Every 'modification' returns a new object."
+    },
+    {
+     "t": "code",
+     "x": "s = \"hello\"\n# s[0] = \"H\"          -> TypeError: 'str' object does not support item assignment\ns = \"H\" + s[1:]        # rebuild instead\nprint(s.replace(\"l\", \"L\"))   # HeLLo   -> returns new, s unchanged"
+    },
+    {
+     "t": "note",
+     "k": "perf",
+     "x": "Building a string with `s += x` in a loop is **O(n²)**: each `+=` copies the whole accumulated string. Collect into a list and `\"\".join(parts)` for O(n). This is one of the most common performance questions asked."
+    },
+    {
+     "t": "code",
+     "x": "# O(n^2) — do not do this for large n\nout = \"\"\nfor w in words:\n    out += w + \" \"\n\n# O(n) — idiomatic\nout = \" \".join(words)\n\n# O(n) when you need logic per item\nparts = []\nfor w in words:\n    parts.append(w.upper())\nresult = \"\".join(parts)"
+    }
+   ]
+  },
+  {
+   "id": "indexing",
+   "title": "Indexing and slicing",
+   "blocks": [
+    {
+     "t": "code",
+     "x": "s = \"PYTHON\"\n#     0  1  2  3  4  5     positive\n#    -6 -5 -4 -3 -2 -1     negative\n\nprint(s[0], s[5], s[-1], s[-6])     # P N N P\n# s[6] -> IndexError"
+    },
+    {
+     "t": "p",
+     "x": "Slicing is `s[start:stop:step]` with `stop` **exclusive**. Every part is optional. Slices never raise `IndexError`; out-of-range bounds are silently clamped."
+    },
+    {
+     "t": "table",
+     "head": [
+      "Slice",
+      "Result",
+      "Reading"
+     ],
+     "rows": [
+      [
+       "`s[1:4]`",
+       "`'YTH'`",
+       "index 1 up to but not including 4"
+      ],
+      [
+       "`s[:3]`",
+       "`'PYT'`",
+       "from the start"
+      ],
+      [
+       "`s[3:]`",
+       "`'HON'`",
+       "to the end"
+      ],
+      [
+       "`s[:]`",
+       "`'PYTHON'`",
+       "a full (shallow) copy"
+      ],
+      [
+       "`s[::2]`",
+       "`'PTO'`",
+       "every second character"
+      ],
+      [
+       "`s[::-1]`",
+       "`'NOHTYP'`",
+       "reversed: the classic one-liner"
+      ],
+      [
+       "`s[-3:]`",
+       "`'HON'`",
+       "last three"
+      ],
+      [
+       "`s[:-3]`",
+       "`'PYT'`",
+       "all but last three"
+      ],
+      [
+       "`s[::-2]`",
+       "`'NHY'`",
+       "reversed, every second"
+      ],
+      [
+       "`s[10:20]`",
+       "`''`",
+       "out of range clamps to empty, no error"
+      ],
+      [
+       "`s[4:1]`",
+       "`''`",
+       "start past stop with positive step"
+      ],
+      [
+       "`s[4:1:-1]`",
+       "`'OH'`",
+       "negative step walks backwards"
+      ]
+     ]
+    },
+    {
+     "t": "note",
+     "k": "why",
+     "x": "**Why is `stop` exclusive?** Three reasons: `len(s[a:b]) == b - a`; `s[:k] + s[k:] == s` for every `k`; and `range(n)` gives exactly `n` items starting at 0. Half-open intervals compose without off-by-one arithmetic."
+    },
+    {
+     "t": "code",
+     "x": "# negative step: start and stop swap roles mentally\ns = \"abcdef\"\nprint(s[::-1])       # fedcba\nprint(s[4:1:-1])     # edc\nprint(s[None:None:-1])    # fedcba — what [::-1] compiles to\n\n# slice objects are first-class\nlast_two = slice(-2, None)\nprint(s[last_two])   # ef\n\n# slicing lists is the same protocol, and assignable\nxs = [0, 1, 2, 3, 4]\nxs[1:3] = [9]        # replace a region with a different length\nprint(xs)            # [0, 9, 3, 4]\nxs[::2] = [7, 7]     # extended slice assignment must match length exactly\ndel xs[0:2]"
+    }
+   ]
+  },
+  {
+   "id": "str-methods",
+   "title": "String methods, grouped",
+   "blocks": [
+    {
+     "t": "h",
+     "x": "Case"
+    },
+    {
+     "t": "table",
+     "head": [
+      "Method",
+      "Does",
+      "Example"
+     ],
+     "rows": [
+      [
+       "`upper()` / `lower()`",
+       "case conversion",
+       "`'aB'.upper() -> 'AB'`"
+      ],
+      [
+       "`capitalize()`",
+       "first char up, rest down",
+       "`'hi tHere' -> 'Hi there'`"
+      ],
+      [
+       "`title()`",
+       "each word capitalised",
+       "`\"it's\" -> \"It'S\"` (naive)"
+      ],
+      [
+       "`swapcase()`",
+       "invert case",
+       "`'aB' -> 'Ab'`"
+      ],
+      [
+       "`casefold()`",
+       "aggressive lower for comparison",
+       "German `'ß' -> 'ss'`"
+      ]
+     ]
+    },
+    {
+     "t": "h",
+     "x": "Search and test"
+    },
+    {
+     "t": "table",
+     "head": [
+      "Method",
+      "Does"
+     ],
+     "rows": [
+      [
+       "`find(sub[, s, e])`",
+       "index of first match, or **−1**"
+      ],
+      [
+       "`rfind(sub)`",
+       "index of last match, or −1"
+      ],
+      [
+       "`index(sub)` / `rindex(sub)`",
+       "same but raises `ValueError` when absent"
+      ],
+      [
+       "`count(sub)`",
+       "non-overlapping occurrences"
+      ],
+      [
+       "`startswith(x)` / `endswith(x)`",
+       "accepts a **tuple** of options"
+      ],
+      [
+       "`in`",
+       "membership: faster and clearer than `find(...) != -1`"
+      ],
+      [
+       "`isdigit()` `isalpha()` `isalnum()`",
+       "character-class tests, `False` on empty string"
+      ],
+      [
+       "`isspace()` `islower()` `isupper()` `istitle()`",
+       "more tests"
+      ],
+      [
+       "`isidentifier()`",
+       "valid Python name?"
+      ],
+      [
+       "`isdecimal()` / `isnumeric()`",
+       "stricter / looser than `isdigit()`"
+      ]
+     ]
+    },
+    {
+     "t": "code",
+     "x": "s = \"banana\"\nprint(s.find(\"na\"), s.rfind(\"na\"))     # 2 4\nprint(s.find(\"z\"))                     # -1\nprint(s.count(\"na\"))                   # 2  -> non-overlapping\nprint(\"aaaa\".count(\"aa\"))              # 2, not 3\n\nprint(\"file.tar.gz\".endswith((\".gz\", \".zip\")))   # True — tuple of suffixes\nprint(\"42\".isdigit(), \"4.2\".isdigit(), \"\".isdigit())   # True False False\nprint(\"²\".isdigit(), \"²\".isdecimal())  # True False"
+    },
+    {
+     "t": "h",
+     "x": "Split and join"
+    },
+    {
+     "t": "code",
+     "x": "\"a,b,c\".split(\",\")            # ['a', 'b', 'c']\n\"  a  b  \".split()            # ['a', 'b']  -> no arg: any run of whitespace, no empties\n\"a,,b\".split(\",\")             # ['a', '', 'b']  -> with an arg, empties are kept\n\"a,b,c\".split(\",\", 1)         # ['a', 'b,c']    -> maxsplit\n\"a,b,c\".rsplit(\",\", 1)        # ['a,b', 'c']    -> from the right\n\"l1\\nl2\\n\".splitlines()       # ['l1', 'l2']    -> no trailing '' unlike split('\\n')\n\"key=value=x\".partition(\"=\")  # ('key', '=', 'value=x')  -> always a 3-tuple\n\"key=value=x\".rpartition(\"=\") # ('key=value', '=', 'x')\n\",\".join([\"a\", \"b\"])          # 'a,b'\n\",\".join([1, 2])              # TypeError -> join needs strings\n\",\".join(map(str, [1, 2]))    # '1,2'"
+    },
+    {
+     "t": "note",
+     "k": "gotcha",
+     "x": "`\"\".split()` returns `[]` but `\"\".split(\",\")` returns `['']`. The no-argument form treats the string as whitespace-delimited fields; the explicit form is a literal separator split."
+    },
+    {
+     "t": "h",
+     "x": "Strip, pad, replace"
+    },
+    {
+     "t": "code",
+     "x": "\"  hi  \".strip()             # 'hi'\n\"  hi  \".lstrip(); \"  hi  \".rstrip()\n\"xxhixx\".strip(\"x\")          # 'hi'\n\"abcba\".strip(\"ab\")          # 'c'  -> strips any of the CHARS, not the substring!\n\"file.txt\".removesuffix(\".txt\")   # 'file'  (3.9+, does what you meant)\n\"prefix_x\".removeprefix(\"prefix_\")\n\n\"5\".zfill(3)                 # '005'\n\"hi\".ljust(5, \".\")           # 'hi...'\n\"hi\".rjust(5, \".\")           # '...hi'\n\"hi\".center(6, \"-\")          # '--hi--'\n\"a\\tb\".expandtabs(4)\n\n\"a-b-c\".replace(\"-\", \"+\")        # 'a+b+c'\n\"a-b-c\".replace(\"-\", \"+\", 1)     # 'a+b-c'  -> count limit\n\ntable = str.maketrans(\"abc\", \"xyz\", \"!\")   # map a->x b->y c->z, DELETE '!'\nprint(\"cab!\".translate(table))             # 'zxy'"
+    },
+    {
+     "t": "note",
+     "k": "gotcha",
+     "x": "`strip(chars)` removes any characters **in the set**, not the substring. `\"mississippi\".strip(\"mip\")` gives `\"ss\"`, which surprises everyone once."
+    }
+   ]
+  },
+  {
+   "id": "fstrings",
+   "title": "Formatting: f-strings, format(), %",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "Three mechanisms exist. Use **f-strings** unless you need a stored template or you are writing a logging call."
+    },
+    {
+     "t": "code",
+     "x": "name, score = \"Ada\", 91.5678\n\nprint(f\"{name} scored {score:.2f}\")          # f-string, 3.6+  <- preferred\nprint(\"{} scored {:.2f}\".format(name, score))# str.format, works everywhere\nprint(\"%s scored %.2f\" % (name, score))      # %-formatting, oldest\n\nimport logging\nlogging.info(\"%s scored %.2f\", name, score)  # lazy: formats only if the level is on"
+    },
+    {
+     "t": "h",
+     "x": "What f-strings can do"
+    },
+    {
+     "t": "code",
+     "x": "x, items = 7, [1, 2, 3]\n\nf\"{x + 1}\"                # any expression\nf\"{items[0]}\"             # subscripting\nf\"{x!r}\"                  # !r -> repr()   !s -> str()   !a -> ascii()\nf\"{x=}\"                   # 'x=7'  self-documenting (3.8+), superb for debugging\nf\"{x:>10}\"                # right-align in width 10\nf\"{x:{width}}\"            # nested: width comes from a variable\nf\"{'a' if x else 'b'}\"    # conditional inside\nf\"{ {'k': 1}['k'] }\"      # dict literal needs the space or the braces confuse it\nf\"{{literal braces}}\"     # doubled braces escape\n\n# multi-line f-strings\nmsg = (\n    f\"user={name} \"\n    f\"score={score:.1f}\"\n)"
+    },
+    {
+     "t": "note",
+     "k": "tip",
+     "x": "`f\"{value=}\"` prints both the expression source and its value: `f\"{score * 2=}\"` → `score * 2=183.1356`. It replaces most throwaway `print` debugging."
+    },
+    {
+     "t": "h",
+     "x": "The format specification mini-language"
+    },
+    {
+     "t": "code",
+     "x": "# [[fill]align][sign][#][0][width][grouping][.precision][type]\n#      ^ any char  ^ < > ^ =   ^ + - space        ^ , or _",
+     "cap": "Everything after the colon in {value:spec}."
+    },
+    {
+     "t": "table",
+     "head": [
+      "Spec",
+      "On value",
+      "Output"
+     ],
+     "rows": [
+      [
+       "`{:>8}`",
+       "`'hi'`",
+       "`'      hi'` right-align"
+      ],
+      [
+       "`{:<8}`",
+       "`'hi'`",
+       "`'hi      '` left-align (default for str)"
+      ],
+      [
+       "`{:^8}`",
+       "`'hi'`",
+       "`'   hi   '` centre"
+      ],
+      [
+       "`{:*^8}`",
+       "`'hi'`",
+       "`'***hi***'` fill character"
+      ],
+      [
+       "`{:08.3f}`",
+       "`3.14159`",
+       "`'0003.142'` zero-padded"
+      ],
+      [
+       "`{:+d}`",
+       "`42`",
+       "`'+42'` always show sign"
+      ],
+      [
+       "`{: d}`",
+       "`42`",
+       "`' 42'` space for positives, aligns with minus"
+      ],
+      [
+       "`{:,}`",
+       "`1234567`",
+       "`'1,234,567'` thousands separator"
+      ],
+      [
+       "`{:_}`",
+       "`1234567`",
+       "`'1_234_567'`"
+      ],
+      [
+       "`{:.2f}`",
+       "`3.14159`",
+       "`'3.14'` fixed point"
+      ],
+      [
+       "`{:.2e}`",
+       "`31415.9`",
+       "`'3.14e+04'` scientific"
+      ],
+      [
+       "`{:.3g}`",
+       "`0.000123456`",
+       "`'0.000123'` general, drops noise"
+      ],
+      [
+       "`{:.1%}`",
+       "`0.256`",
+       "`'25.6%'` percent"
+      ],
+      [
+       "`{:b}` `{:o}` `{:x}` `{:X}`",
+       "`255`",
+       "`'11111111'` `'377'` `'ff'` `'FF'`"
+      ],
+      [
+       "`{:#x}` `{:#b}`",
+       "`255`",
+       "`'0xff'` `'0b11111111'` with prefix"
+      ],
+      [
+       "`{:c}`",
+       "`65`",
+       "`'A'` code point to character"
+      ],
+      [
+       "`{:>{w}}`",
+       "dynamic",
+       "width taken from variable `w`"
+      ]
+     ]
+    },
+    {
+     "t": "code",
+     "x": "rows = [(\"alpha\", 1234.5), (\"b\", 7.25), (\"gamma-long\", 99)]\nfor name, val in rows:\n    print(f\"{name:<14}{val:>12,.2f}\")",
+     "out": "alpha             1,234.50\nb                     7.25\ngamma-long           99.00",
+     "cap": "Column alignment with no external library."
+    },
+    {
+     "t": "code",
+     "x": "from datetime import datetime\nnow = datetime(2024, 3, 9, 14, 5)\nprint(f\"{now:%Y-%m-%d %H:%M}\")     # 2024-03-09 14:05  -> datetime's own __format__\n\n# str.format extras\nprint(\"{1} {0}\".format(\"a\", \"b\"))          # b a   -> positional index\nprint(\"{n}\".format(n=5))                   # keyword\nprint(\"{0.real}\".format(3+4j))             # attribute access\nprint(\"{0[1]}\".format([9, 8]))             # item access\n\n# old % style\nprint(\"%05.2f%%\" % 3.14159)                # 03.14%\nprint(\"%-10s|\" % \"left\")                   # left      |\nprint(\"%(k)s\" % {\"k\": \"v\"})                # v"
+    }
+   ]
+  },
+  {
+   "id": "unicode",
+   "title": "str vs bytes, encoding",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "`str` is a sequence of Unicode code points. `bytes` is a sequence of integers 0 to 255. They never mix implicitly; that separation is the single biggest Python 2 → 3 change."
+    },
+    {
+     "t": "code",
+     "x": "s = \"café\"\nb = s.encode(\"utf-8\")\nprint(b)                 # b'caf\\xc3\\xa9'\nprint(len(s), len(b))    # 4 5   -> é is one char, two bytes\nprint(b.decode(\"utf-8\")) # café\n\n# b\"a\" + \"b\"  -> TypeError: can't concat str to bytes\nprint(b\"abc\"[0])         # 97   -> indexing bytes gives an INT\nprint(b\"abc\"[0:1])       # b'a' -> slicing gives bytes\n\nopen(\"f.txt\", \"w\", encoding=\"utf-8\")   # text mode: str, needs an encoding\nopen(\"f.bin\", \"wb\")                    # binary mode: bytes, no encoding\n\nprint(\"é\".encode(\"ascii\", errors=\"replace\"))  # b'?'\nprint(b\"\\xff\".decode(\"utf-8\", errors=\"ignore\"))"
+    },
+    {
+     "t": "note",
+     "k": "tip",
+     "x": "Always pass `encoding=\"utf-8\"` explicitly when opening text files. The platform default differs between Linux and Windows and is a classic 'works on my machine' bug. Python 3.15 will make UTF-8 the default."
+    },
+    {
+     "t": "h",
+     "x": "str() vs repr()"
+    },
+    {
+     "t": "code",
+     "x": "import datetime\nd = datetime.date(2024, 1, 5)\nprint(str(d))       # 2024-01-05        -> readable, for users, __str__\nprint(repr(d))      # datetime.date(2024, 1, 5)  -> unambiguous, for developers, __repr__\n\ns = \"a\\nb\"\nprint(s)            # two lines\nprint(repr(s))      # 'a\\nb'   -> shows the escape\n\nprint([s])          # ['a\\nb']  -> containers always use repr on their items!"
+    },
+    {
+     "t": "note",
+     "k": "ask",
+     "x": "**Why does printing a list of strings show quotes?** Because container `__str__` delegates to each element's `__repr__`. It is the reason a class should define `__repr__` first: `__str__` falls back to it, not the other way around."
+    }
+   ]
+  }
+ ]
+}

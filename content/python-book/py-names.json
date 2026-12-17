@@ -1,0 +1,329 @@
+{
+ "id": "py-names",
+ "title": "Variables, Objects and Names",
+ "kicker": "What a variable really is in Python, and where names live",
+ "sections": [
+  {
+   "id": "variables",
+   "title": "Variables, assignment, naming",
+   "blocks": [
+    {
+     "t": "code",
+     "x": "x = 5                       # bind\nx, y = 1, 2                 # tuple unpacking\nx, y = y, x                 # swap, no temp — RHS is built first\na = b = c = 0               # chained: all three name the same object\nfirst, *rest = [1, 2, 3, 4] # first=1  rest=[2, 3, 4]\n*init, last = [1, 2, 3, 4]  # init=[1, 2, 3]  last=4\na, (b, c) = 1, (2, 3)       # nested unpacking\n_, keep, _ = (1, 2, 3)      # _ is the throwaway convention\n\ndel x                       # unbind the name (does NOT free the object if others refer)"
+    },
+    {
+     "t": "note",
+     "k": "why",
+     "x": "`a, b = b, a` works because the right-hand side is fully evaluated into a tuple on the stack *before* any store happens. The bytecode is `LOAD_FAST b; LOAD_FAST a; ROT_TWO; STORE_FAST a; STORE_FAST b`: no temporary variable in your namespace."
+    },
+    {
+     "t": "h",
+     "x": "The walrus operator"
+    },
+    {
+     "t": "code",
+     "x": "# assignment expression := binds AND returns the value\nif (n := len(data)) > 10:\n    print(f\"too long: {n}\")\n\nwhile (line := f.readline()):\n    process(line)\n\n# avoid computing twice inside a comprehension\nvals = [y for x in xs if (y := expensive(x)) is not None]"
+    },
+    {
+     "t": "h",
+     "x": "Naming rules and conventions"
+    },
+    {
+     "t": "table",
+     "head": [
+      "Kind",
+      "Convention",
+      "Example"
+     ],
+     "rows": [
+      [
+       "variable, function",
+       "`snake_case`",
+       "`user_count`, `parse_row`"
+      ],
+      [
+       "constant",
+       "`UPPER_SNAKE`",
+       "`MAX_RETRIES`"
+      ],
+      [
+       "class",
+       "`PascalCase`",
+       "`HttpClient`"
+      ],
+      [
+       "internal / non-public",
+       "leading underscore",
+       "`_cache`"
+      ],
+      [
+       "name-mangled in classes",
+       "two leading underscores",
+       "`__secret`"
+      ],
+      [
+       "dunder (reserved)",
+       "double under both ends",
+       "`__init__`: don't invent your own"
+      ],
+      [
+       "throwaway",
+       "single underscore",
+       "`for _ in range(3)`"
+      ]
+     ]
+    },
+    {
+     "t": "ul",
+     "x": [
+      "Identifiers may contain letters, digits and `_`, but cannot **start** with a digit.",
+      "They are case sensitive: `total` and `Total` are different names.",
+      "Keywords are reserved. `list(__import__('keyword').kwlist)` prints all 35.",
+      "Unicode identifiers are legal (`π = 3.14159`) but hurt portability.",
+      "Shadowing a builtin (`list = [1,2]`, `id = 7`, `sum = 0`) is legal and a very common source of confusing bugs."
+     ]
+    }
+   ]
+  },
+  {
+   "id": "names",
+   "title": "Names are not boxes",
+   "blurb": "Get this right and half the classic gotchas stop being surprising.",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "In C, a variable *is* a chunk of memory and assignment copies bytes into it. In Python, **everything is an object on the heap**, and a name is a label in a namespace dictionary that points at one. Assignment rebinds the label. It never copies the object."
+    },
+    {
+     "t": "code",
+     "x": "a = [1, 2, 3]\nb = a              # b labels the SAME list\nb.append(4)\nprint(a)           # [1, 2, 3, 4]   -> mutation is visible through both names\n\nb = [9]            # rebinding b only moves b's label\nprint(a)           # [1, 2, 3, 4]   -> a is untouched"
+    },
+    {
+     "t": "p",
+     "x": "Every object has exactly three things: an **identity** (its address, from `id()`, never changes), a **type** (never changes), and a **value** (changes only if the type is mutable)."
+    },
+    {
+     "t": "code",
+     "x": "x = 42\nprint(id(x), type(x), x)"
+    },
+    {
+     "t": "h",
+     "x": "Mutable versus immutable"
+    },
+    {
+     "t": "table",
+     "head": [
+      "Immutable",
+      "Mutable"
+     ],
+     "rows": [
+      [
+       "`int`, `float`, `complex`, `bool`",
+       "`list`"
+      ],
+      [
+       "`str`, `bytes`",
+       "`dict`"
+      ],
+      [
+       "`tuple`",
+       "`set`, `bytearray`"
+      ],
+      [
+       "`frozenset`, `range`",
+       "most user-defined classes"
+      ],
+      [
+       "`None`, `Ellipsis`, functions",
+       "`collections.deque`, `array`"
+      ]
+     ]
+    },
+    {
+     "t": "note",
+     "k": "gotcha",
+     "x": "A tuple is immutable, but that only means its **slots** cannot be rebound. If a slot holds a list, that list can still be mutated: `t = ([1],); t[0].append(2)` works fine."
+    },
+    {
+     "t": "code",
+     "x": "t = ([1, 2], \"x\")\nt[0].append(3)\nprint(t)           # ([1, 2, 3], 'x')   -> legal\n\nt[0] += [4]        # TypeError ... but the list IS modified anyway!\nprint(t)           # ([1, 2, 3, 4], 'x')",
+     "cap": "A famous puzzle: += calls __iadd__ (which mutates in place and succeeds), then tries to STORE_SUBSCR back into the tuple, which raises. Both things happen."
+    }
+   ]
+  },
+  {
+   "id": "is-vs-eq",
+   "title": "is vs == vs hash",
+   "blocks": [
+    {
+     "t": "table",
+     "head": [
+      "Operator",
+      "Asks",
+      "Calls",
+      "Use for"
+     ],
+     "rows": [
+      [
+       "`==`",
+       "Same value?",
+       "`__eq__`",
+       "Almost everything"
+      ],
+      [
+       "`is`",
+       "Same object?",
+       "pointer compare",
+       "`None`, `True`, `False`, sentinels"
+      ],
+      [
+       "`hash()`",
+       "Bucket for hashing",
+       "`__hash__`",
+       "dict keys, set members"
+      ]
+     ]
+    },
+    {
+     "t": "code",
+     "x": "a = [1, 2]\nb = [1, 2]\nprint(a == b)      # True  -> equal contents\nprint(a is b)      # False -> two distinct objects\n\nx = None\nprint(x is None)   # correct\nprint(x == None)   # works, but slower and overridable by a rogue __eq__"
+    },
+    {
+     "t": "note",
+     "k": "ask",
+     "x": "The contract: **if `a == b` then `hash(a) == hash(b)`**. Break it and dicts silently lose keys. Defining `__eq__` on a class sets `__hash__` to `None` automatically, making instances unhashable, which is Python protecting you from exactly this."
+    },
+    {
+     "t": "code",
+     "x": "class P:\n    def __init__(self, n): self.n = n\n    def __eq__(self, o): return isinstance(o, P) and self.n == o.n\n\n# {P(1)}  ->  TypeError: unhashable type: 'P'\n\nclass Q:\n    def __init__(self, n): self.n = n\n    def __eq__(self, o): return isinstance(o, Q) and self.n == o.n\n    def __hash__(self): return hash(self.n)      # restore the contract\n\nprint(len({Q(1), Q(1)}))    # 1"
+    }
+   ]
+  },
+  {
+   "id": "copy",
+   "title": "Assignment, shallow copy, deep copy",
+   "blocks": [
+    {
+     "t": "table",
+     "head": [
+      "Operation",
+      "New outer object?",
+      "New inner objects?"
+     ],
+     "rows": [
+      [
+       "`b = a`",
+       "no",
+       "no"
+      ],
+      [
+       "`b = a[:]` / `list(a)` / `a.copy()`",
+       "yes",
+       "no"
+      ],
+      [
+       "`copy.copy(a)`",
+       "yes",
+       "no"
+      ],
+      [
+       "`copy.deepcopy(a)`",
+       "yes",
+       "yes, recursively"
+      ]
+     ]
+    },
+    {
+     "t": "code",
+     "x": "import copy\n\ngrid = [[0, 0], [0, 0]]\n\nshallow = copy.copy(grid)\nshallow[0][0] = 9\nprint(grid)          # [[9, 0], [0, 0]]  -> inner lists are shared\n\ndeep = copy.deepcopy(grid)\ndeep[1][1] = 7\nprint(grid)          # [[9, 0], [0, 0]]  -> untouched"
+    },
+    {
+     "t": "note",
+     "k": "gotcha",
+     "x": "`[[0] * 3] * 3` creates **one** row referenced three times. Setting `m[0][0] = 1` changes all three rows. Build with a comprehension: `[[0] * 3 for _ in range(3)]`."
+    },
+    {
+     "t": "code",
+     "x": "bad = [[0] * 3] * 3\nbad[0][0] = 1\nprint(bad)     # [[1, 0, 0], [1, 0, 0], [1, 0, 0]]\n\ngood = [[0] * 3 for _ in range(3)]\ngood[0][0] = 1\nprint(good)    # [[1, 0, 0], [0, 0, 0], [0, 0, 0]]"
+    },
+    {
+     "t": "p",
+     "x": "`deepcopy` handles cycles correctly using a memo dict, and honours `__deepcopy__` / `__reduce__` if a class defines them. It is also slow; for plain nested data, `json.loads(json.dumps(x))` is often faster but loses tuples and non-JSON types."
+    }
+   ]
+  },
+  {
+   "id": "legb",
+   "title": "Scope: the LEGB rule",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "When Python resolves a bare name it searches four namespaces in a fixed order and stops at the first hit."
+    },
+    {
+     "t": "ul",
+     "ord": true,
+     "x": [
+      "**L for Local**: names bound inside the current function.",
+      "**E for Enclosing**: locals of any lexically enclosing function, innermost first.",
+      "**G for Global**: names at module level.",
+      "**B for Builtins**: the `builtins` module, with `len`, `print`, `range`, and friends."
+     ]
+    },
+    {
+     "t": "code",
+     "x": "x = \"global\"\n\ndef outer():\n    x = \"enclosing\"\n    def inner():\n        x = \"local\"\n        print(x)          # local\n    inner()\n    print(x)              # enclosing\n\nouter()\nprint(x)                  # global"
+    },
+    {
+     "t": "h",
+     "x": "Scope is decided at compile time, not at runtime"
+    },
+    {
+     "t": "p",
+     "x": "If a function **assigns** to a name anywhere in its body, that name is local for the *whole* body, including lines before the assignment. This produces `UnboundLocalError`, not a fallback to the global."
+    },
+    {
+     "t": "code",
+     "x": "count = 0\n\ndef bump():\n    print(count)   # UnboundLocalError: 'count' referenced before assignment\n    count = count + 1\n\n# fix 1: say you mean the global\ndef bump_ok():\n    global count\n    count += 1\n\n# fix 2 (better): don't mutate globals\ndef bump_pure(c):\n    return c + 1"
+    },
+    {
+     "t": "h",
+     "x": "global and nonlocal"
+    },
+    {
+     "t": "code",
+     "x": "def counter():\n    n = 0\n    def inc():\n        nonlocal n        # rebind the ENCLOSING n, not a new local\n        n += 1\n        return n\n    return inc\n\nc = counter()\nprint(c(), c(), c())      # 1 2 3"
+    },
+    {
+     "t": "table",
+     "head": [
+      "Keyword",
+      "Targets",
+      "Fails when"
+     ],
+     "rows": [
+      [
+       "`global x`",
+       "module namespace",
+       "never: it creates the global if absent"
+      ],
+      [
+       "`nonlocal x`",
+       "nearest enclosing function scope",
+       "`SyntaxError` if no enclosing binding exists"
+      ]
+     ]
+    },
+    {
+     "t": "note",
+     "k": "gotcha",
+     "x": "**Comprehensions have their own scope** (Python 3+), so the loop variable does not leak. But a `for` loop does *not* create a scope; its variable survives the loop and is still bound afterwards."
+    },
+    {
+     "t": "code",
+     "x": "[i for i in range(3)]\n# print(i)  -> NameError: comprehension scope is gone\n\nfor j in range(3):\n    pass\nprint(j)          # 2  -> for loops leak by design\n\n# class bodies are a scope, but nested functions CANNOT see it:\nclass C:\n    size = 10\n    doubled = [size * 2 for _ in range(1)]   # NameError in Py3"
+    }
+   ]
+  }
+ ]
+}

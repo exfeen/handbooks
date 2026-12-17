@@ -250,6 +250,13 @@ body{background:var(--nb-paper)}
 #root#root main .tbl th,#root#root main .tbl th *{color:var(--nb-topic)!important}
 #root main .tbl td:first-child:not(:only-child),#root main .tbl td:first-child:not(:only-child) span{color:var(--nb-brown)}
 
+/* ---------- parts (Python book): a part's name above its first chapter ---------- */
+#root aside .nav-part{margin:var(--line) 0 0;padding:5px 0;font:17px/22px var(--hand);color:var(--nb-accent);width:fit-content;
+  background:var(--scribble) 0 5px/100% 22px no-repeat}
+#root aside nav>.nav-part:first-child{margin-top:0}
+#root main .grid>.home-part{grid-column:1/-1;margin:0!important;padding:0;width:fit-content;font-size:22px!important;line-height:var(--line);
+  color:var(--nb-accent)!important;background:var(--u-title) 0 0/100% var(--line) repeat-y}
+
 /* ---------- SQL & Systems and JavaScript: problem cards and the question bank ---------- */
 /* problem cards: like the DSA problems, a blank line after each, title in problem ink on the pencil stroke */
 #root main .card{margin-bottom:var(--line)!important}

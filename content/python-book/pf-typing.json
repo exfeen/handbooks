@@ -1,0 +1,709 @@
+{
+ "id": "pf-typing",
+ "title": "Typing and Type Conversion",
+ "kicker": "When types are checked, how values convert from one type to another, and what copying really copies",
+ "sections": [
+  {
+   "id": "pf-static-dynamic",
+   "title": "Static and dynamic typing",
+   "blurb": "Are types checked before the program runs, or while it runs?",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "**Typing** is about when a language checks that you use values correctly. In a **statically typed** language each variable has a type written in the source code, and the compiler checks every line before the program runs. In a **dynamically typed** language variables have no fixed type. Each value carries its own type, and the checks happen while the program runs, on the line that is running."
+    },
+    {
+     "t": "table",
+     "head": [
+      "",
+      "Static",
+      "Dynamic"
+     ],
+     "rows": [
+      [
+       "When are types checked?",
+       "when compiling, before running",
+       "when running, line by line"
+      ],
+      [
+       "Does a variable have a type?",
+       "yes, fixed: `int n`",
+       "no, only the value does"
+      ],
+      [
+       "Can a variable change type?",
+       "no",
+       "yes: `x = 5`, then `x = \"five\"`"
+      ],
+      [
+       "Languages",
+       "C, C++, Java, Go, Rust, TypeScript",
+       "Python, JavaScript, Ruby, PHP"
+      ],
+      [
+       "Good at",
+       "finding bugs early, fast code, editor help",
+       "short code, trying ideas quickly"
+      ]
+     ]
+    },
+    {
+     "t": "h",
+     "x": "A static error: caught before running"
+    },
+    {
+     "t": "code",
+     "x": "public class Main {\n    public static void main(String[] args) {\n        int n = 5;\n        System.out.println(\"start\");\n        n = \"five\";\n    }\n}",
+     "lang": "java"
+    },
+    {
+     "t": "code",
+     "x": "Main.java:5: error: incompatible types: String cannot be converted to int\n        n = \"five\";\n            ^\n1 error\nerror: compilation failed",
+     "lang": "text",
+     "cap": "Running `java Main.java`. Nothing runs, not even the first `println`: the compiler rejects the whole program."
+    },
+    {
+     "t": "h",
+     "x": "A dynamic error: caught only when the line runs"
+    },
+    {
+     "t": "code",
+     "x": "def label(n):\n    if n > 100:\n        return \"big \" + n      # bug: str + int\n    return \"small\"\n\nprint(label(5))\ntry:\n    print(label(500))\nexcept TypeError:\n    print(\"TypeError, found only when that line ran\")",
+     "out": "small\nTypeError, found only when that line ran"
+    },
+    {
+     "t": "p",
+     "x": "The bug in `label` was there from the start, but Python found it only when a call reached that line. A test that never reaches it passes. This is why programs in dynamic languages need good tests."
+    },
+    {
+     "t": "code",
+     "x": "let x = 5;\nconsole.log(typeof x);\nx = \"five\";                // allowed: the variable has no type\nconsole.log(typeof x);\nconst user = null;\ntry {\n    console.log(user.name);\n} catch (e) {\n    console.log(e.constructor.name);\n}",
+     "lang": "js",
+     "out": "number\nstring\nTypeError"
+    },
+    {
+     "t": "h",
+     "x": "Type inference is still static"
+    },
+    {
+     "t": "p",
+     "x": "`auto` in C++ and `var` in Java, added in Java 10, let you leave out the type name. The language is still static. The compiler works out the type once from the value and then fixes it, so `var n = 5;` followed by `n = \"five\";` is still a compile error."
+    },
+    {
+     "t": "h",
+     "x": "Type hints in Python"
+    },
+    {
+     "t": "p",
+     "x": "Python lets you write types, such as `def area(r: float) -> float:`. These **type hints** are not checked when the program runs. A separate tool such as `mypy` reads them and reports mistakes, which gives Python some of the benefits of static typing. The \"Type Hints\" chapter covers them. TypeScript does the same job for JavaScript."
+    },
+    {
+     "t": "code",
+     "x": "def double(n: int) -> int:\n    return n * 2\n\nprint(double(4))\nprint(double(\"ab\"))    # the hint is not enforced",
+     "out": "8\nabab"
+    },
+    {
+     "t": "note",
+     "k": "ask",
+     "x": "\"Is Python statically or dynamically typed? Strongly or weakly?\" Dynamically and strongly: types are checked while the program runs, and Python refuses to mix unrelated types such as `\"1\" + 1` instead of guessing. These are two separate questions, and the next section covers the second one."
+    },
+    {
+     "t": "qa",
+     "q": "Which is better, static or dynamic typing?",
+     "a": "Neither in general; it is a trade-off. Static typing finds a whole class of bugs before the program runs, helps editors suggest and rename, and usually runs faster. Dynamic typing needs less code and is quicker for small scripts and experiments. Large projects in dynamic languages often add a checker, such as TypeScript or `mypy`, to get some static checking back."
+    }
+   ]
+  },
+  {
+   "id": "pf-strong-weak",
+   "title": "Strong and weak typing",
+   "blurb": "When you mix two types, does the language convert quietly or refuse?",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "**Strong and weak typing** is a different question from static and dynamic. It asks: when you mix two types, does the language quietly convert one of them for you, or does it refuse and make you convert it yourself? A language that converts freely is called **weakly typed**; one that refuses is **strongly typed**. The classic test is `\"1\" + 1`."
+    },
+    {
+     "t": "h",
+     "x": "\"1\" + 1 in each language"
+    },
+    {
+     "t": "code",
+     "x": "console.log(\"1\" + 1);\nconsole.log(\"5\" - 2);\nconsole.log(\"5\" * \"2\");\nconsole.log(true + 1);\nconsole.log([1, 2] + [3]);",
+     "lang": "js",
+     "out": "11\n3\n10\n2\n1,23",
+     "cap": "JavaScript always finds an answer. With a string, `+` joins; `-` and `*` turn strings into numbers; arrays turn into the strings `\"1,2\"` and `\"3\"`."
+    },
+    {
+     "t": "code",
+     "x": "try:\n    print(\"1\" + 1)\nexcept TypeError:\n    print(\"TypeError\")\nprint(\"1\" + str(1))\nprint(int(\"1\") + 1)",
+     "out": "TypeError\n11\n2",
+     "cap": "Python refuses to guess. You say which conversion you want."
+    },
+    {
+     "t": "code",
+     "x": "public class Main {\n    public static void main(String[] args) {\n        System.out.println(\"1\" + 1);\n        System.out.println(1 + 1 + \"1\");\n        System.out.println(\"1\" + 1 + 1);\n        System.out.println('a' + 1);\n    }\n}",
+     "lang": "java",
+     "out": "11\n21\n111\n98"
+    },
+    {
+     "t": "p",
+     "x": "Java is mostly strict, but it has one deliberate rule: if either side of `+` is a `String`, the other side is turned into a string. It works left to right, so `1 + 1 + \"1\"` adds first and gives `\"21\"`, while `\"1\" + 1 + 1` gives `\"111\"`. A `char` is a number, so `'a' + 1` is 98."
+    },
+    {
+     "t": "code",
+     "x": "#include <stdio.h>\n\nint main(void) {\n    printf(\"[%s]\\n\", \"1\" + 1);\n    printf(\"[%s]\\n\", \"hello\" + 1);\n    printf(\"%d\\n\", 'a' + 1);\n    double d = 7;          // int quietly becomes double\n    int i = 3.99;          // double quietly cut to int\n    printf(\"%.1f %d\\n\", d, i);\n    return 0;\n}",
+     "lang": "c",
+     "out": "[]\n[ello]\n98\n7.0 3",
+     "cap": "In C, `\"1\"` is the address of a character array, and `+ 1` moves that address one character along. It compiles and runs, and prints a different string."
+    },
+    {
+     "t": "table",
+     "head": [
+      "Language",
+      "`\"1\" + 1`",
+      "What happened"
+     ],
+     "rows": [
+      [
+       "JavaScript",
+       "`\"11\"`",
+       "the number was turned into a string"
+      ],
+      [
+       "Java",
+       "`\"11\"`",
+       "the rule that `+` with a `String` joins"
+      ],
+      [
+       "Python",
+       "`TypeError`",
+       "refused to guess"
+      ],
+      [
+       "C",
+       "a pointer to `\"\"`",
+       "address arithmetic, with no error"
+      ],
+      [
+       "C++",
+       "same as C",
+       "with `std::string(\"1\") + 1` it does not compile"
+      ]
+     ]
+    },
+    {
+     "t": "h",
+     "x": "== and === in JavaScript"
+    },
+    {
+     "t": "p",
+     "x": "JavaScript's `==` converts both sides to a common type before comparing. `===`, called **strict equality**, never converts: values of different types are never equal. The \"Comparison and equality\" section in the operators chapter has more cases."
+    },
+    {
+     "t": "guess",
+     "code": "console.log(1 == \"1\", 1 === \"1\");\nconsole.log([] == false);\nconsole.log(\"0\" == false);\nconsole.log(Boolean(\"0\"));",
+     "out": "true false\ntrue\ntrue\ntrue",
+     "why": "`==` turns `[]` into `\"\"` and then `0`, and `false` into `0`, so they match. `\"0\" == false` is true too. Yet `\"0\"` is a non-empty string, so in an `if` it counts as true. Weak typing makes these rules hard to hold in your head, which is why everyone uses `===`.",
+     "lang": "js"
+    },
+    {
+     "t": "note",
+     "k": "tip",
+     "x": "Always write `===` and `!==` in JavaScript. The one common exception is `x == null`, which is true for both `null` and `undefined`."
+    },
+    {
+     "t": "h",
+     "x": "A spectrum, not two boxes"
+    },
+    {
+     "t": "p",
+     "x": "There is no official definition of \"strong\". Think of a scale: how many conversions does the language do without being asked, and can you get around the type system?"
+    },
+    {
+     "t": "table",
+     "head": [
+      "Language",
+      "Checked",
+      "Quiet conversions"
+     ],
+     "rows": [
+      [
+       "Python",
+       "while running",
+       "few: `int` to `float` in `1 + 2.5`; refuses `\"1\" + 1`"
+      ],
+      [
+       "Java",
+       "when compiling",
+       "widening numbers such as `int` to `double`, and anything to `String` with `+`"
+      ],
+      [
+       "C++",
+       "when compiling",
+       "most of C's conversions, plus classes with converting constructors"
+      ],
+      [
+       "C",
+       "when compiling",
+       "numbers convert freely, `void *` turns into any pointer, a cast can read memory as any type"
+      ],
+      [
+       "JavaScript",
+       "while running",
+       "almost anything turns into a string, number or boolean"
+      ]
+     ]
+    },
+    {
+     "t": "note",
+     "k": "ask",
+     "x": "\"C is statically typed, so it is strongly typed, right?\" No. Static or dynamic is about when types are checked. Strong or weak is about how much converts quietly. C is static and weak. Python is dynamic and strong. JavaScript is dynamic and weak. Java is static and fairly strong."
+    },
+    {
+     "t": "qa",
+     "q": "Python allows `True + 1` and `3 * \"ab\"`. Doesn't that make it weak?",
+     "a": "No. `True + 1` works because `bool` is a kind of `int`: `True` really is the integer 1, so nothing is converted. `3 * \"ab\"` is repetition, a rule defined for strings and lists. Python never quietly turns a value into an unrelated type; it refuses `\"1\" + 1`, `[1] + (2,)` and `\"3\" < 4`.",
+     "code": "print(True + 1)     # 2\nprint(3 * \"ab\")     # ababab"
+    }
+   ]
+  },
+  {
+   "id": "pf-conversion",
+   "title": "Implicit and explicit conversion",
+   "blurb": "Widening, narrowing, casts, and the traps in between.",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "Changing a value from one type to another is called **type conversion**. When the language does it for you, it is **implicit** conversion, also called **coercion**. When you ask for it in your code, it is **explicit** conversion, also called a **cast**."
+    },
+    {
+     "t": "h",
+     "x": "Widening and narrowing"
+    },
+    {
+     "t": "p",
+     "x": "**Widening** converts to a type that can hold every value of the old one, such as `int` to `long` or `int` to `double`. Nothing is lost, so C, C++ and Java do it without being asked. **Narrowing** goes the other way, such as `double` to `int`. Information can be lost: the fraction is cut off, or a big number does not fit. Java refuses to narrow unless you write a cast. C and C++ narrow quietly."
+    },
+    {
+     "t": "code",
+     "x": "byte -> short -> int -> long -> float -> double\n                  ^\n       char ------+\n\nleft to right: widening, automatic\nright to left: narrowing, needs a cast, may lose data",
+     "lang": "text",
+     "cap": "Java's widening order for primitives."
+    },
+    {
+     "t": "code",
+     "x": "public class Main {\n    public static void main(String[] args) {\n        int i = 100;\n        long l = i;               // widening: automatic\n        double d = i;             // widening: automatic\n        double price = 3.99;\n        int whole = (int) price;  // narrowing: cast needed\n        System.out.println(l + \" \" + d + \" \" + whole);\n        System.out.println((int) -3.99);\n        System.out.println((byte) 200);\n        System.out.println((int) 1e10);\n    }\n}",
+     "lang": "java",
+     "out": "100 100.0 3\n-3\n-56\n2147483647",
+     "cap": "Casting to `int` **truncates**: it cuts off the fraction, moving toward zero, so -3.99 becomes -3. `(byte) 200` keeps only the low 8 bits, which read as -56. A `double` too big for an `int` becomes the largest `int`. Without the cast, `int whole = price;` does not compile."
+    },
+    {
+     "t": "h",
+     "x": "Cast syntax in each language"
+    },
+    {
+     "t": "table",
+     "head": [
+      "Language",
+      "Syntax",
+      "Examples"
+     ],
+     "rows": [
+      [
+       "C",
+       "`(type) value`",
+       "`(int) 3.9` is 3, `(double) 5` is 5.0"
+      ],
+      [
+       "C++",
+       "`static_cast<type>(value)`, or the C form",
+       "`static_cast<int>(3.9)` is 3, `std::stoi(\"12\")`"
+      ],
+      [
+       "Java",
+       "`(type) value` for primitives, methods for strings",
+       "`(int) 3.9`, `Integer.parseInt(\"12\")`, `String.valueOf(12)`"
+      ],
+      [
+       "JavaScript",
+       "conversion functions",
+       "`Number(\"12\")`, `String(12)`, `Boolean(0)`, `Math.trunc(3.9)`"
+      ],
+      [
+       "Python",
+       "call the type like a function",
+       "`int(3.9)`, `float(\"2.5\")`, `str(12)`, `list(\"ab\")`"
+      ]
+     ]
+    },
+    {
+     "t": "code",
+     "x": "#include <stdio.h>\n\nint main(void) {\n    printf(\"%d\\n\", (int) 3.9);\n    printf(\"%d\\n\", (int) -3.9);\n    printf(\"%d\\n\", 5 / 2);\n    printf(\"%.1f\\n\", 5 / 2.0);\n    printf(\"%.1f\\n\", (double) 5 / 2);\n    printf(\"%.1f\\n\", (double) (5 / 2));\n    return 0;\n}",
+     "lang": "c",
+     "out": "3\n-3\n2\n2.5\n2.5\n2.0"
+    },
+    {
+     "t": "note",
+     "k": "gotcha",
+     "x": "In C, C++ and Java, an `int` divided by an `int` is an `int`, so `5 / 2` is 2. Convert one side **before** dividing: `5 / 2.0` or `(double) 5 / 2`. `(double) (5 / 2)` is 2.0, because the division already threw the fraction away. Python's `5 / 2` and JavaScript's `5 / 2` are both 2.5. \"Arithmetic and integer division\" in the operators chapter covers negative numbers."
+    },
+    {
+     "t": "code",
+     "x": "print(int(3.9), int(-3.9))     # cut toward zero\nprint(round(3.9), 7 // 2)\nprint(int(\"12\") + 1, float(\"2.5\"))\nprint(str(12) + \"3\")",
+     "out": "3 -3\n4 3\n13 2.5\n123"
+    },
+    {
+     "t": "code",
+     "x": "console.log(Math.trunc(3.9), Math.trunc(-3.9));\nconsole.log(Math.floor(-3.9));\nconsole.log(Number(\"12\"), Number(\"12px\"), Number(\"\"));\nconsole.log(parseInt(\"12px\"), parseInt(\"px12\"));\nconsole.log(parseFloat(\"3.5kg\"), +\"7\");\nconsole.log(String(12) + 3);",
+     "lang": "js",
+     "out": "3 -3\n-4\n12 NaN 0\n12 NaN\n3.5 7\n123"
+    },
+    {
+     "t": "note",
+     "k": "gotcha",
+     "x": "`Number` is strict: the whole string must be a number, or you get `NaN`, except that an empty string gives `0`. `parseInt` reads digits from the start and stops at the first non-digit, so `parseInt(\"12px\")` is 12. Pass the base to be safe: `parseInt(s, 10)`. And `NaN` is itself a `number`: `typeof NaN` is `\"number\"`."
+    },
+    {
+     "t": "h",
+     "x": "Characters and numbers"
+    },
+    {
+     "t": "p",
+     "x": "A character is stored as a number, its **character code**: `'A'` is 65, `'a'` is 97 and `'0'` is 48. To turn a digit character into its value, subtract `'0'`. In DSA, `c - 'a'` turns a lowercase letter into an index from 0 to 25, ready for an array of 26 counts."
+    },
+    {
+     "t": "code",
+     "x": "public class Main {\n    public static void main(String[] args) {\n        char c = 'A';\n        int code = c;                // widening: char to int\n        char next = (char) (c + 1);  // narrowing: needs a cast\n        System.out.println(code + \" \" + next);\n        System.out.println('7' - '0');\n        System.out.println('d' - 'a');\n        System.out.println((char) ('a' + 25));\n    }\n}",
+     "lang": "java",
+     "out": "65 B\n7\n3\nz"
+    },
+    {
+     "t": "table",
+     "head": [
+      "Language",
+      "Character to code",
+      "Code to character",
+      "Digit character to number"
+     ],
+     "rows": [
+      [
+       "C, C++",
+       "`(int) c`, or just `c`",
+       "`(char) 66`",
+       "`c - '0'`"
+      ],
+      [
+       "Java",
+       "`(int) c`",
+       "`(char) 66`",
+       "`c - '0'`"
+      ],
+      [
+       "JavaScript",
+       "`s.charCodeAt(0)`",
+       "`String.fromCharCode(66)`",
+       "`Number(s)`"
+      ],
+      [
+       "Python",
+       "`ord(c)`",
+       "`chr(66)`",
+       "`int(c)`, or `ord(c) - ord(\"0\")`"
+      ]
+     ]
+    },
+    {
+     "t": "guess",
+     "code": "counts = [0] * 26\nfor ch in \"banana\":\n    counts[ord(ch) - ord(\"a\")] += 1\nprint(counts[0], counts[1], counts[13])",
+     "out": "3 1 2",
+     "why": "`ord(ch) - ord(\"a\")` turns `a` into 0, `b` into 1 and `n` into 13. \"banana\" has three a's, one b and two n's. This is the Python form of the `c - 'a'` trick."
+    },
+    {
+     "t": "note",
+     "k": "ask",
+     "x": "\"What does `System.out.println('a' + 'b');` print in Java?\" It prints 195, not `ab`: two `char` values added as numbers, 97 + 98. Write `\"\" + 'a' + 'b'` or `String.valueOf(a) + b` to get text."
+    }
+   ]
+  },
+  {
+   "id": "pf-value-reference",
+   "title": "Value types and reference types",
+   "blurb": "When you copy a variable, do you copy the data or just an arrow to it?",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "When you write `b = a`, what gets copied? For a **value type**, the value itself: you get two independent copies, and changing one does not touch the other. For a **reference type**, only the reference is copied: both names now point at the same object, and a change made through one name shows through the other. Many DSA bugs come from forgetting which one you have."
+    },
+    {
+     "t": "code",
+     "x": "value type:      int a = 5;  int b = a;\n\n  a [ 5 ]     b [ 5 ]          two separate copies\n\nreference type:  int[] a = {5};  int[] b = a;\n\n  a [ *-]---+\n            +---> [ 5 ]        one array, two arrows\n  b [ *-]---+",
+     "lang": "text"
+    },
+    {
+     "t": "h",
+     "x": "Java"
+    },
+    {
+     "t": "code",
+     "x": "import java.util.Arrays;\n\npublic class Main {\n    static void change(int n, int[] arr) {\n        n = 99;          // changes the local copy only\n        arr[0] = 99;     // changes the shared array\n    }\n\n    public static void main(String[] args) {\n        int x = 1;\n        int[] a = {1, 2};\n        int[] b = a;     // copies the reference\n        b[1] = 50;\n        change(x, a);\n        System.out.println(x + \" \" + Arrays.toString(a));\n    }\n}",
+     "lang": "java",
+     "out": "1 [99, 50]"
+    },
+    {
+     "t": "qa",
+     "q": "Is Java pass-by-value or pass-by-reference?",
+     "a": "Always pass-by-value. For an object, the value that gets copied is the reference. So a method can change the object the caller passed in, as `arr[0] = 99` shows, but it cannot make the caller's variable point to a different object: `arr = new int[5]` inside the method is never seen outside it."
+    },
+    {
+     "t": "h",
+     "x": "JavaScript"
+    },
+    {
+     "t": "code",
+     "x": "let a = 5;\nlet b = a;\nb = 6;\nconsole.log(a);\nconst p = { name: \"Ana\" };\nconst q = p;\nq.name = \"Bo\";\nconsole.log(p.name);\nconst r = { ...p };     // a new object: a shallow copy\nr.name = \"Cy\";\nconsole.log(p.name, r.name);",
+     "lang": "js",
+     "out": "5\nBo\nBo Cy"
+    },
+    {
+     "t": "h",
+     "x": "C: structs are copied"
+    },
+    {
+     "t": "p",
+     "x": "In C, assignment copies bytes. A `struct` is a value type: `b = a` copies every field, and passing a struct to a function copies it too. To let a function change the caller's struct, pass a pointer to it. Arrays are the exception: passing an array to a function passes the address of its first element, so the function changes the caller's array."
+    },
+    {
+     "t": "code",
+     "x": "#include <stdio.h>\n\nstruct Point { int x; int y; };\n\nvoid moveCopy(struct Point p) { p.x = 100; }\nvoid movePtr(struct Point *p) { p->x = 100; }\n\nint main(void) {\n    struct Point a = {1, 2};\n    struct Point b = a;      // copies both fields\n    b.x = 9;\n    printf(\"%d %d\\n\", a.x, b.x);\n    moveCopy(a);\n    printf(\"%d\\n\", a.x);\n    movePtr(&a);\n    printf(\"%d\\n\", a.x);\n    return 0;\n}",
+     "lang": "c",
+     "out": "1 9\n1\n100"
+    },
+    {
+     "t": "note",
+     "k": "perf",
+     "x": "C++ works like C here: `b = a` copies the whole object, including every element of a `std::vector`. That is safe but can be slow. Use a reference, `std::vector<int>& b = a;`, to share instead of copy."
+    },
+    {
+     "t": "h",
+     "x": "Python"
+    },
+    {
+     "t": "p",
+     "x": "Python has only references. Every name refers to an object, and `b = a` makes both names refer to the same object. Numbers and strings only look like value types because they are immutable: nobody can change the 5, you can only point a name at a different object. \"Names are not boxes\" explains this, and \"Assignment, shallow copy, deep copy\" shows how to make real copies."
+    },
+    {
+     "t": "guess",
+     "code": "path, result = [], []\nfor x in [1, 2]:\n    path.append(x)\n    result.append(path)\nprint(result)",
+     "out": "[[1, 2], [1, 2]]",
+     "why": "`result.append(path)` stores a reference to the one `path` list, twice. Every later change to `path` shows up in both. This is the classic backtracking bug. Store a snapshot instead: `result.append(path[:])` or `result.append(path.copy())`."
+    },
+    {
+     "t": "note",
+     "k": "ask",
+     "x": "\"Why are all the answers in my result list the same?\" It is the bug above. In Java it is `res.add(path)` where you need `res.add(new ArrayList<>(path))`; in JavaScript, `res.push(path)` where you need `res.push([...path])`."
+    },
+    {
+     "t": "table",
+     "head": [
+      "Language",
+      "Value types",
+      "Reference types"
+     ],
+     "rows": [
+      [
+       "C",
+       "everything: numbers, structs, and pointers themselves",
+       "none, but pointers let you share"
+      ],
+      [
+       "C++",
+       "numbers, structs, classes, `std::vector`, `std::string`",
+       "none, but references and pointers let you share"
+      ],
+      [
+       "Java",
+       "the 8 primitives",
+       "everything else: arrays, `String`, all objects"
+      ],
+      [
+       "JavaScript",
+       "the 7 primitives",
+       "objects, arrays, functions"
+      ],
+      [
+       "Python",
+       "none",
+       "everything; immutable objects behave like values"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "pf-mutability",
+   "title": "Mutable and immutable",
+   "blurb": "Which objects can change after they are made, and why it matters.",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "A **mutable** object can change after it is created. An **immutable** object cannot. \"Changing\" an immutable value really means making a new object and pointing the name at it. Strings are where languages differ most."
+    },
+    {
+     "t": "table",
+     "head": [
+      "Language",
+      "Strings are",
+      "To build a string piece by piece"
+     ],
+     "rows": [
+      [
+       "C",
+       "mutable `char` arrays, but string literals must not be changed",
+       "write into a `char` array"
+      ],
+      [
+       "C++",
+       "mutable: `std::string`",
+       "`s += c` or `push_back`"
+      ],
+      [
+       "Java",
+       "immutable: `String`",
+       "`StringBuilder`"
+      ],
+      [
+       "JavaScript",
+       "immutable",
+       "collect pieces in an array, then `join(\"\")`"
+      ],
+      [
+       "Python",
+       "immutable: `str`",
+       "collect pieces in a list, then `\"\".join(parts)`"
+      ]
+     ]
+    },
+    {
+     "t": "code",
+     "x": "public class Main {\n    public static void main(String[] args) {\n        String s = \"hello\";\n        String t = s;\n        s = s.toUpperCase();      // a new String; \"hello\" is unchanged\n        System.out.println(s + \" \" + t);\n        StringBuilder sb = new StringBuilder(\"hello\");\n        sb.setCharAt(0, 'J');     // changes the same object\n        sb.append(\"!\");\n        System.out.println(sb);\n    }\n}",
+     "lang": "java",
+     "out": "HELLO hello\nJello!"
+    },
+    {
+     "t": "code",
+     "x": "let s = \"hello\";\ns[0] = \"J\";              // ignored: strings cannot change\nconsole.log(s);\ns = \"J\" + s.slice(1);    // build a new string instead\nconsole.log(s);",
+     "lang": "js",
+     "out": "hello\nJello",
+     "cap": "Outside strict mode the assignment is silently ignored. In strict mode, and inside classes and modules, it throws a `TypeError`."
+    },
+    {
+     "t": "code",
+     "x": "s = \"hello\"\ntry:\n    s[0] = \"J\"\nexcept TypeError:\n    print(\"TypeError\")\ns = \"J\" + s[1:]\nprint(s)",
+     "out": "TypeError\nJello"
+    },
+    {
+     "t": "code",
+     "x": "#include <stdio.h>\n\nint main(void) {\n    char s[] = \"hello\";   // an array we own\n    s[0] = 'J';\n    printf(\"%s\\n\", s);\n    return 0;\n}",
+     "lang": "c",
+     "out": "Jello"
+    },
+    {
+     "t": "note",
+     "k": "gotcha",
+     "x": "`char *p = \"hello\"; p[0] = 'J';` is undefined behaviour in C. The literal may sit in read-only memory, and the program often crashes. Write `char s[] = \"hello\"` to get a copy you can change, or `const char *p` so the compiler stops the mistake."
+    },
+    {
+     "t": "h",
+     "x": "const and final"
+    },
+    {
+     "t": "p",
+     "x": "These keywords stop a **variable** from being given a new value. They do not make the **object** it refers to immutable."
+    },
+    {
+     "t": "table",
+     "head": [
+      "Language",
+      "Keyword",
+      "What it locks"
+     ],
+     "rows": [
+      [
+       "C",
+       "`const int n = 5;`",
+       "the value; `const int *p` locks what `p` points to, `int *const p` locks `p` itself"
+      ],
+      [
+       "C++",
+       "`const`, `constexpr`",
+       "as in C; a `const std::vector` cannot change at all; `constexpr` values are worked out when compiling"
+      ],
+      [
+       "Java",
+       "`final int n = 5;`",
+       "the variable; a `final` array or list can still change"
+      ],
+      [
+       "JavaScript",
+       "`const n = 5;`",
+       "the variable; a `const` array or object can still change; `Object.freeze` locks one level of an object"
+      ],
+      [
+       "Python",
+       "none",
+       "a name in capitals, such as `MAX_N`, means \"please don't change\"; use `tuple` or `frozenset` for data that must not change"
+      ]
+     ]
+    },
+    {
+     "t": "code",
+     "x": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        final int[] arr = {1, 2, 3};\n        arr[0] = 99;              // allowed: the array changes\n        // arr = new int[3];      // compile error: arr is final\n        System.out.println(Arrays.toString(arr));\n        List<Integer> fixed = List.of(1, 2, 3);\n        try {\n            fixed.add(4);\n        } catch (UnsupportedOperationException e) {\n            System.out.println(\"List.of is immutable\");\n        }\n    }\n}",
+     "lang": "java",
+     "out": "[99, 2, 3]\nList.of is immutable"
+    },
+    {
+     "t": "code",
+     "x": "const nums = [1, 2];\nnums.push(3);              // allowed: the array changes\nconsole.log(nums.length);\ntry {\n    nums = [];             // not allowed: a const cannot be reassigned\n} catch (e) {\n    console.log(e.constructor.name);\n}",
+     "lang": "js",
+     "out": "3\nTypeError"
+    },
+    {
+     "t": "h",
+     "x": "Why immutability matters"
+    },
+    {
+     "t": "ul",
+     "x": [
+      "**Safe hash map keys.** A hash map files each key under its hash. If a key changes after it is stored, it sits in the wrong place and lookups miss it.",
+      "**Safe sharing.** An immutable object can be handed to any function or thread with no risk that someone changes it behind your back.",
+      "**Reuse.** Since nobody can change it, one copy can be shared: Java's string pool, Python's small integers.",
+      "**The cost.** Every \"change\" builds a new object. Adding to a string with `+=` in a loop copies it each time, which can cost O(n^2) in total."
+     ]
+    },
+    {
+     "t": "code",
+     "x": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Map<List<Integer>, String> map = new HashMap<>();\n        List<Integer> key = new ArrayList<>(List.of(1, 2));\n        map.put(key, \"found\");\n        System.out.println(map.get(List.of(1, 2)));\n        key.add(3);                       // the key changes\n        System.out.println(map.get(key));\n        System.out.println(map.size());\n    }\n}",
+     "lang": "java",
+     "out": "found\nnull\n1",
+     "cap": "Java lets a mutable list be a key, and changing it afterwards loses the entry, though it still counts in `size()`. Python stops this from the start: a `list` cannot be a `dict` key."
+    },
+    {
+     "t": "note",
+     "k": "perf",
+     "x": "To build a long string, collect the pieces and join once: `StringBuilder` in Java, `parts.join(\"\")` in JavaScript, `\"\".join(parts)` in Python. CPython sometimes speeds up `s += c`, but don't rely on it."
+    },
+    {
+     "t": "qa",
+     "q": "Why is `String` immutable in Java?",
+     "a": "Several reasons that support each other. String literals can be shared from one pool, since nobody can change them. A `String` can store its `hashCode` after working it out once, which makes it a fast and safe `HashMap` key. It can be shared between threads with no locking. And a file name or URL that has been checked cannot be changed afterwards by other code."
+    },
+    {
+     "t": "note",
+     "k": "ask",
+     "x": "\"What is the difference between `final` and immutable?\" `final` means the variable cannot be pointed at a different object. Immutable means the object itself cannot change. A `final List<Integer>` can still be added to; a `List.of(...)` cannot be changed, even if the variable holding it is not `final`."
+    }
+   ]
+  }
+ ]
+}

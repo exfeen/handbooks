@@ -1,0 +1,595 @@
+{
+ "id": "pp-testing",
+ "title": "Testing and Debugging",
+ "kicker": "breakpoint and pdb, logging, assert, unittest and pytest",
+ "sections": [
+  {
+   "id": "debugging",
+   "title": "Debugging with print, breakpoint and pdb",
+   "blurb": "Stop guessing: look at the values while the code runs.",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "**Debugging** is finding out why code does what it does instead of what you meant. Start with the traceback if there is one (see Reading a traceback). When there is no crash, only a wrong answer, you need to see the values inside the program as it runs. There are three tools, from quick to powerful: `print`, the built-in debugger `pdb`, and your editor's debugger."
+    },
+    {
+     "t": "h",
+     "x": "Print debugging with f\"{x=}\""
+    },
+    {
+     "t": "p",
+     "x": "Printing values is fast and works everywhere. Add `=` after the name inside an f-string and Python prints the expression, an equals sign and the value, so you never mix up which number is which."
+    },
+    {
+     "t": "code",
+     "x": "def average(nums):\n    total = sum(nums)\n    count = len(nums)\n    print(f\"{total=} {count=}\")\n    return total / count\n\nprint(average([4, 8, 9]))",
+     "out": "total=21 count=3\n7.0"
+    },
+    {
+     "t": "guess",
+     "code": "name = \"ana\"\nprice = 3.14159\nnums = [5, 1, 4]\nprint(f\"{name=}\")\nprint(f\"{price=:.2f}\")\nprint(f\"{len(nums) = }\")\nprint(f\"{sorted(nums)[0]=}\")",
+     "out": "name='ana'\nprice=3.14\nlen(nums) = 3\nsorted(nums)[0]=1",
+     "why": "The `=` form shows the value with `repr`, so strings keep their quotes and you can tell `'5'` from `5`. A format after a colon still works, spaces around `=` are kept as typed, and any expression is allowed, not only names."
+    },
+    {
+     "t": "note",
+     "k": "tip",
+     "x": "Delete debug prints when you are done, or they end up in your output and break tests that compare it. Prints you want to keep belong in a log (see Logging)."
+    },
+    {
+     "t": "h",
+     "x": "breakpoint() and pdb"
+    },
+    {
+     "t": "p",
+     "x": "`breakpoint()` pauses the program on that line and opens **pdb**, the debugger that comes with Python. You get a `(Pdb)` prompt where you can print any variable, run the code one line at a time, and carry on when you are ready. This function has a bug: it returns 0 for a list of negative numbers."
+    },
+    {
+     "t": "code",
+     "x": "def find_max(nums):\n    best = 0\n    for n in nums:\n        breakpoint()          # stops here each time round the loop\n        if n > best:\n            best = n\n    return best\n\nprint(find_max([-3, -1, -7]))"
+    },
+    {
+     "t": "code",
+     "x": "> /home/ana/maxbug.py(4)find_max()\n-> breakpoint()          # stops here each time round the loop\n(Pdb) p n, best\n(-3, 0)\n(Pdb) c\n> /home/ana/maxbug.py(4)find_max()\n-> breakpoint()          # stops here each time round the loop\n(Pdb) p n, best\n(-1, 0)",
+     "cap": "The arrow shows the line pdb is on, and p prints values. best is still 0 after two negative numbers, so the starting value is the bug: start with best = nums[0] or float('-inf'). Python 3.12 and older stop on the line after breakpoint() instead.",
+     "lang": "text"
+    },
+    {
+     "t": "table",
+     "head": [
+      "Command",
+      "Short for",
+      "What it does"
+     ],
+     "rows": [
+      [
+       "`n`",
+       "next",
+       "run the current line; step over any function it calls"
+      ],
+      [
+       "`s`",
+       "step",
+       "run the current line, stepping into a function it calls"
+      ],
+      [
+       "`c`",
+       "continue",
+       "run until the next breakpoint, or the end"
+      ],
+      [
+       "`r`",
+       "return",
+       "run until the current function returns"
+      ],
+      [
+       "`l`",
+       "list",
+       "show the code around the current line; `ll` shows the whole function"
+      ],
+      [
+       "`p expr`",
+       "print",
+       "print the value of an expression"
+      ],
+      [
+       "`pp expr`",
+       "pretty print",
+       "print a big dict or list spread over lines"
+      ],
+      [
+       "`w`",
+       "where",
+       "show the call stack; the current frame is marked with an arrow"
+      ],
+      [
+       "`u` / `d`",
+       "up / down",
+       "move to the caller's frame, or back, to see its variables"
+      ],
+      [
+       "`b 12`",
+       "break",
+       "set a breakpoint at line 12; `b` alone lists them; `b 12, x > 5` stops only when the condition is true"
+      ],
+      [
+       "`q`",
+       "quit",
+       "stop the program"
+      ]
+     ]
+    },
+    {
+     "t": "note",
+     "k": "gotcha",
+     "x": "In the session above, typing just `n` runs the next line instead of showing the variable `n`, because `n` is a pdb command. Use `p n` or `!n`. Any name that is not a command, such as `best`, can be typed on its own to see its value."
+    },
+    {
+     "t": "h",
+     "x": "Post-mortem debugging"
+    },
+    {
+     "t": "p",
+     "x": "Often the program crashes and you want to see the variables at the moment it died. Run the whole script under pdb. It stops before the first line; type `c` and it runs until the crash, then stops **at the line that raised**, with every local variable still there. This is called post-mortem debugging."
+    },
+    {
+     "t": "code",
+     "x": "python -m pdb crash.py           # type c, then inspect the crash\npython -m pdb -c continue crash.py   # start running at once\npython -i crash.py               # then: import pdb; pdb.pm()\nPYTHONBREAKPOINT=0 python app.py # every breakpoint() is skipped",
+     "lang": "bash"
+    },
+    {
+     "t": "h",
+     "x": "Narrowing a bug down"
+    },
+    {
+     "t": "ul",
+     "x": [
+      "**Make it fail on purpose.** Find the smallest input that shows the bug every time.",
+      "**Say what you expect** at some point in the code, then check it with a print or `p`. A bug is a place where expectation and reality differ.",
+      "**Halve the search.** Check a value halfway along the code path. Already wrong means the bug is earlier; still right means it is later. Repeat, like binary search. `git bisect` does the same over commits.",
+      "**Shrink the input** the same way: cut it in half and keep the half that still fails.",
+      "**Change one thing at a time**, and undo changes that did not help.",
+      "**Lock it in.** Once it is fixed, add a test that fails on the old code (see pytest)."
+     ],
+     "ord": true
+    },
+    {
+     "t": "p",
+     "x": "Editors such as VS Code and PyCharm have a graphical debugger: click in the margin to set a breakpoint, start the program in debug mode, and the variables appear in a panel. The ideas and the step buttons are the same as pdb's."
+    },
+    {
+     "t": "qa",
+     "q": "What does `breakpoint()` do, and how do you make sure a stray one never stops a program in production?",
+     "a": "It calls `sys.breakpointhook()`, which by default starts pdb at that line. The environment variable `PYTHONBREAKPOINT` controls it: set it to `0` and every `breakpoint()` call does nothing; set it to another function, such as `ipdb.set_trace`, to use a different debugger. The real answer is not to commit them: a linter rule or a code review catches leftover calls."
+    }
+   ]
+  },
+  {
+   "id": "logging",
+   "title": "Logging",
+   "blurb": "Messages you can keep in the code and switch on or off.",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "**Logging** means recording what a program does while it runs: it started, it saved a file, a request failed. The `logging` module gives every message a **level** of importance and sends it somewhere: the screen, a file, or a log service. Real programs log instead of printing, because the messages can stay in the code for good and be turned up or down without editing it."
+    },
+    {
+     "t": "h",
+     "x": "Why not print"
+    },
+    {
+     "t": "table",
+     "head": [
+      "Need",
+      "`print`",
+      "`logging`"
+     ],
+     "rows": [
+      [
+       "Turn off the chatty messages",
+       "delete or comment them out",
+       "raise the level: one line"
+      ],
+      [
+       "Shows where a message came from",
+       "no",
+       "logger name, file, line, function"
+      ],
+      [
+       "Time of each message",
+       "only if you add it",
+       "`%(asctime)s` in the format"
+      ],
+      [
+       "Send to a file as well",
+       "rewrite every call",
+       "add a handler in one place"
+      ],
+      [
+       "Messages from libraries",
+       "you never see them",
+       "they log too, and you choose what to show"
+      ]
+     ]
+    },
+    {
+     "t": "h",
+     "x": "basicConfig and the levels"
+    },
+    {
+     "t": "code",
+     "x": "import logging, sys\n\nlogging.basicConfig(stream=sys.stdout, level=logging.INFO)\n\nlogging.debug(\"hidden: below INFO\")\nlogging.info(\"server started\")\nlogging.warning(\"disk 90% full\")\nlogging.error(\"could not save\")",
+     "out": "INFO:root:server started\nWARNING:root:disk 90% full\nERROR:root:could not save",
+     "cap": "basicConfig sets up logging once, at the start of the program. Messages below the chosen level are dropped. The default format is LEVEL:logger name:message, and root is the name of the top logger. Logs go to stderr unless you pass stream."
+    },
+    {
+     "t": "table",
+     "head": [
+      "Level",
+      "Number",
+      "Use it for"
+     ],
+     "rows": [
+      [
+       "`DEBUG`",
+       "10",
+       "details only useful while hunting a bug"
+      ],
+      [
+       "`INFO`",
+       "20",
+       "normal events: started, finished, user logged in"
+      ],
+      [
+       "`WARNING`",
+       "30",
+       "something odd that the program can cope with"
+      ],
+      [
+       "`ERROR`",
+       "40",
+       "an operation failed"
+      ],
+      [
+       "`CRITICAL`",
+       "50",
+       "the program cannot carry on"
+      ]
+     ]
+    },
+    {
+     "t": "guess",
+     "code": "import logging, sys\n\nlogging.basicConfig(stream=sys.stdout)\nlogging.info(\"starting\")\nlogging.warning(\"low memory\")",
+     "out": "WARNING:root:low memory",
+     "why": "The default level is `WARNING`, so `debug` and `info` messages are dropped until you lower it with `level=logging.INFO` or `level=logging.DEBUG`. Forgetting this is the usual reason for \"my log messages don't show up\"."
+    },
+    {
+     "t": "note",
+     "k": "gotcha",
+     "x": "`basicConfig` only works the **first** time, and only if nothing has configured logging yet. Calling `logging.info(...)` before it counts: that call quietly runs `basicConfig()` with the defaults, and your later call is ignored. Configure first, or pass `force=True` to replace the old setup."
+    },
+    {
+     "t": "h",
+     "x": "Formats"
+    },
+    {
+     "t": "code",
+     "x": "import logging, sys\n\nlogging.basicConfig(\n    stream=sys.stdout,\n    level=logging.DEBUG,\n    format=\"%(levelname)-8s %(name)s:%(lineno)d %(message)s\",\n)\nlogging.debug(\"x is %d\", 42)",
+     "out": "DEBUG    root:8 x is 42",
+     "cap": "Each %(field)s is filled in for every message. -8 pads the level name to 8 characters so the messages line up. Real programs usually start the format with %(asctime)s, the date and time."
+    },
+    {
+     "t": "ul",
+     "x": [
+      "Common fields: `%(asctime)s` time, `%(levelname)s`, `%(name)s` logger name, `%(message)s`, `%(filename)s`, `%(funcName)s`, `%(lineno)d`.",
+      "Pass values as extra arguments, `log.debug(\"x is %d\", x)`, not as an f-string. The text is only built if the message is actually shown, so switched-off debug messages cost almost nothing."
+     ]
+    },
+    {
+     "t": "h",
+     "x": "getLogger(__name__)"
+    },
+    {
+     "t": "p",
+     "x": "Instead of logging through the root logger, each module makes its own: `log = logging.getLogger(__name__)`. `__name__` is the module's import name, such as `shop.cart`, so every message says which module wrote it. Names with dots form a tree: `shop.cart` is a child of `shop`. A logger with no level of its own uses its parent's, and messages travel up the tree to the handlers set up by `basicConfig`."
+    },
+    {
+     "t": "code",
+     "x": "import logging, sys\n\nlogging.basicConfig(stream=sys.stdout, level=logging.INFO,\n                    format=\"%(name)s %(levelname)s %(message)s\")\n\nlog = logging.getLogger(\"shop.cart\")   # normally __name__\nlog.info(\"added item\")\n\nlogging.getLogger(\"shop\").setLevel(logging.WARNING)\nlog.info(\"now hidden\")\nlog.warning(\"cart is empty\")",
+     "out": "shop.cart INFO added item\nshop.cart WARNING cart is empty",
+     "cap": "Raising the level of shop quietens every module under it, without touching their code. In a script run directly, __name__ is \"__main__\"."
+    },
+    {
+     "t": "note",
+     "k": "tip",
+     "x": "A library should only create loggers with `getLogger(__name__)` and never call `basicConfig`. Configuring is the application's job, done once in its entry point."
+    },
+    {
+     "t": "h",
+     "x": "Logging to a file"
+    },
+    {
+     "t": "code",
+     "x": "import logging\n\nlogging.basicConfig(\n    filename=\"app.log\",          # append to this file\n    level=logging.INFO,\n    format=\"%(asctime)s %(levelname)s %(name)s %(message)s\",\n)\nlogging.getLogger(__name__).info(\"job started\")\nprint(open(\"app.log\").read(), end=\"\")",
+     "cap": "filename sends the log to a file instead of the screen. It appends by default; filemode=\"w\" starts a fresh file each run. To write to the screen and a file at once, pass handlers=[logging.StreamHandler(), logging.FileHandler(\"app.log\")]. For a log that must not grow for ever, logging.handlers.RotatingFileHandler starts a new file at a size limit."
+    },
+    {
+     "t": "h",
+     "x": "logger.exception"
+    },
+    {
+     "t": "code",
+     "x": "import logging, sys\n\nlogging.basicConfig(stream=sys.stdout,\n                    format=\"%(levelname)s %(message)s\")\nlog = logging.getLogger(__name__)\n\ndef load(path):\n    try:\n        with open(path) as f:\n            return f.read()\n    except OSError:\n        log.exception(\"could not load %s\", path)\n        return \"\"\n\nload(\"missing.txt\")\nprint(\"program keeps going\")"
+    },
+    {
+     "t": "code",
+     "x": "ERROR could not load missing.txt\nTraceback (most recent call last):\n  File \"/home/ana/app.py\", line 9, in load\n    with open(path) as f:\n         ~~~~^^^^^^\nFileNotFoundError: [Errno 2] No such file or directory: 'missing.txt'\nprogram keeps going",
+     "cap": "log.exception logs at ERROR level and adds the full traceback, then the program carries on. Call it only inside an except block. It is the same as log.error(..., exc_info=True).",
+     "lang": "text"
+    },
+    {
+     "t": "qa",
+     "q": "Why write `log.info(\"user %s\", name)` instead of `log.info(f\"user {name}\")`?",
+     "a": "With the `%s` form, logging builds the text only if the message will actually be written. With an f-string the string is built every time, even when the level is switched off, which wastes time in hot loops. Log tools can also group messages that share the same template. Both print the same thing."
+    },
+    {
+     "t": "note",
+     "k": "ask",
+     "x": "\"How do you see the full traceback of an error you caught?\" Inside the `except` block, `logger.exception(\"what failed\")` logs the message with the traceback. `traceback.print_exc()` prints it without logging."
+    }
+   ]
+  },
+  {
+   "id": "unittest",
+   "title": "assert and unittest",
+   "blurb": "Code that checks your code, built into Python.",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "A **test** is a small piece of code that calls your code with a known input and checks the answer. Once written, tests run in a second, every time you change something, and tell you at once if you broke what used to work. Python has two tools built in: the `assert` statement and the `unittest` module. pytest, in the next section, builds on the same ideas with less typing."
+    },
+    {
+     "t": "h",
+     "x": "The assert statement"
+    },
+    {
+     "t": "code",
+     "x": "def area(w, h):\n    return w * h\n\nassert area(2, 3) == 6\nassert area(0, 5) == 0, \"zero width should give zero\"\nprint(\"all checks passed\")",
+     "out": "all checks passed",
+     "cap": "assert condition, message does nothing when the condition is true. When it is false it raises AssertionError with the message."
+    },
+    {
+     "t": "guess",
+     "code": "x = -1\nassert (x > 0, \"x must be positive\")\nprint(\"passed?\")",
+     "out": "passed?",
+     "why": "The brackets turn the condition and the message into one **tuple**, and a non-empty tuple is always true, so this assert can never fail. Python even prints a `SyntaxWarning` about it. Write `assert x > 0, \"x must be positive\"` without brackets."
+    },
+    {
+     "t": "note",
+     "k": "why",
+     "x": "Running `python -O app.py` (optimise) **removes every assert** from the program. So never use `assert` to check user input, passwords or anything that must always be checked: under `-O` the check is simply gone. Raise a real exception such as `ValueError` for those. Use `assert` for \"this can never happen\" checks while developing, and in tests.",
+     "title": "python -O removes asserts"
+    },
+    {
+     "t": "h",
+     "x": "unittest.TestCase"
+    },
+    {
+     "t": "code",
+     "x": "import unittest\n\ndef total(prices, discount=0):\n    if not 0 <= discount <= 1:\n        raise ValueError(\"discount must be 0 to 1\")\n    return round(sum(prices) * (1 - discount), 2)\n\nclass TestTotal(unittest.TestCase):\n    def test_plain_sum(self):\n        self.assertEqual(total([1.5, 2.5]), 4.0)\n\n    def test_discount(self):\n        self.assertEqual(total([10, 10], 0.25), 15.0)\n\n    def test_discount_lowers_price(self):\n        self.assertTrue(total([5], 0.5) < total([5]))\n\n    def test_bad_discount(self):\n        with self.assertRaises(ValueError):\n            total([5], discount=2)\n\nif __name__ == \"__main__\":\n    unittest.main()",
+     "cap": "Saved as test_shop.py. Each test is a method whose name starts with test, inside a class that inherits from unittest.TestCase. assertRaises passes only if the block inside raises that exception."
+    },
+    {
+     "t": "code",
+     "x": "$ python -m unittest -v\ntest_bad_discount (test_shop.TestTotal.test_bad_discount) ... ok\ntest_discount (test_shop.TestTotal.test_discount) ... ok\ntest_discount_lowers_price (test_shop.TestTotal.test_discount_lowers_price) ... ok\ntest_plain_sum (test_shop.TestTotal.test_plain_sum) ... ok\n\n----------------------------------------------------------------------\nRan 4 tests in 0.000s\n\nOK",
+     "lang": "text"
+    },
+    {
+     "t": "table",
+     "head": [
+      "Method",
+      "Passes when"
+     ],
+     "rows": [
+      [
+       "`assertEqual(a, b)`",
+       "`a == b`; on failure it shows both values"
+      ],
+      [
+       "`assertNotEqual(a, b)`",
+       "`a != b`"
+      ],
+      [
+       "`assertTrue(x)` / `assertFalse(x)`",
+       "`x` is truthy / falsy"
+      ],
+      [
+       "`assertIs(a, b)` / `assertIsNone(x)`",
+       "`a is b` / `x is None`"
+      ],
+      [
+       "`assertIn(a, b)`",
+       "`a in b`"
+      ],
+      [
+       "`assertAlmostEqual(a, b)`",
+       "equal after rounding to 7 decimal places: use it for floats"
+      ],
+      [
+       "`assertRaises(Error)`",
+       "the code inside the `with` block raises `Error`"
+      ]
+     ]
+    },
+    {
+     "t": "h",
+     "x": "setUp and tearDown"
+    },
+    {
+     "t": "code",
+     "x": "import unittest\n\nclass TestCart(unittest.TestCase):\n    def setUp(self):\n        self.cart = []           # a fresh cart before every test\n\n    def test_add(self):\n        self.cart.append(\"apple\")\n        self.assertEqual(len(self.cart), 1)\n\n    def test_starts_empty(self):\n        self.assertEqual(self.cart, [])\n\nif __name__ == \"__main__\":\n    unittest.main()",
+     "cap": "setUp runs before each test method and tearDown, if you write one, after each, even when the test failed. Each test gets its own fresh object, so tests cannot affect each other. setUpClass runs once for the whole class."
+    },
+    {
+     "t": "note",
+     "k": "gotcha",
+     "x": "Test methods run in alphabetical order of their names, not the order you wrote them. Never let one test depend on another having run first."
+    },
+    {
+     "t": "h",
+     "x": "Running the tests"
+    },
+    {
+     "t": "code",
+     "x": "python -m unittest                  # find and run test*.py files\npython -m unittest -v               # one line per test\npython -m unittest test_shop        # one file\npython -m unittest test_shop.TestTotal.test_discount   # one test",
+     "lang": "bash"
+    },
+    {
+     "t": "p",
+     "x": "Here is the report when `total` has a bug: it subtracts the discount instead of multiplying. Each test prints one character: `.` passed, `F` failed (an assert method was false), `E` error (some other exception was raised), `s` skipped. Then each failure is shown with its traceback. The command exits with a non-zero code when anything failed, which is how automatic checks on a server know a change is broken."
+    },
+    {
+     "t": "code",
+     "x": ".F..\n======================================================================\nFAIL: test_discount (test_shop.TestTotal.test_discount)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/home/ana/test_shop.py\", line 13, in test_discount\n    self.assertEqual(total([10, 10], 0.25), 15.0)\n    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: 19.75 != 15.0\n\n----------------------------------------------------------------------\nRan 4 tests in 0.001s\n\nFAILED (failures=1)",
+     "cap": "Read the last line of the traceback first: the code gave 19.75 where the test expected 15.0.",
+     "lang": "text"
+    },
+    {
+     "t": "qa",
+     "q": "What is the difference between a failure and an error in a unittest report?",
+     "a": "A **failure** (`F`) means an assertion was checked and was false: the code ran and gave a wrong answer. An **error** (`E`) means the test raised some other exception before it could finish, such as a `TypeError` or a missing file: often the test itself or its setup is broken."
+    },
+    {
+     "t": "note",
+     "k": "ask",
+     "x": "\"Why shouldn't you validate input with `assert`?\" Because `python -O` strips all asserts, so the check silently disappears in optimised runs. A failed assert also raises `AssertionError`, which tells the caller nothing useful. Use `if` plus `raise ValueError(...)`."
+    }
+   ]
+  },
+  {
+   "id": "pytest",
+   "title": "pytest",
+   "blurb": "Plain functions, plain assert, and the best failure reports.",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "**pytest** is the test runner most Python projects use. It is not part of the standard library, so you install it. Tests are plain functions that use the plain `assert` statement, so there is no class to write and no method names to remember. It also runs `unittest` tests, so you can switch without rewriting anything."
+    },
+    {
+     "t": "code",
+     "x": "pip install pytest\npytest --version",
+     "cap": "Install it inside the project's virtual environment (see Virtual environments).",
+     "lang": "bash"
+    },
+    {
+     "t": "h",
+     "x": "How pytest finds tests"
+    },
+    {
+     "t": "ul",
+     "x": [
+      "It searches the current folder and every folder below it.",
+      "Files named `test_*.py` or `*_test.py`.",
+      "In them, functions whose names start with `test`, and methods starting with `test` inside classes named `Test...` that have no `__init__`.",
+      "Anything else is left alone, so helper functions need no special marking."
+     ]
+    },
+    {
+     "t": "code",
+     "x": "# test_stats.py  (normally: from stats import mean, median)\ndef mean(nums):\n    return sum(nums) / len(nums)\n\ndef median(nums):\n    return nums[len(nums) // 2]      # bug: forgot to sort\n\ndef test_mean():\n    assert mean([1, 2, 3]) == 2\n\ndef test_mean_one_value():\n    assert mean([5]) == 5\n\ndef test_median():\n    assert median([3, 1, 2]) == 2"
+    },
+    {
+     "t": "h",
+     "x": "Running it and reading the report"
+    },
+    {
+     "t": "code",
+     "x": "pytest                        # run everything\npytest -v                     # one line per test\npytest -q                     # less output\npytest -x                     # stop at the first failure\npytest -k median              # only tests with \"median\" in the name\npytest test_stats.py::test_median   # one test",
+     "lang": "bash"
+    },
+    {
+     "t": "code",
+     "x": "$ pytest\n=================== test session starts ===================\ncollected 3 items\n\ntest_stats.py ..F                                   [100%]\n\n======================== FAILURES =========================\n_______________________ test_median _______________________\n\n    def test_median():\n>       assert median([3, 1, 2]) == 2\nE       assert 1 == 2\nE        +  where 1 = median([3, 1, 2])\n\ntest_stats.py:15: AssertionError\n================= short test summary info =================\nFAILED test_stats.py::test_median - assert 1 == 2\n=============== 1 failed, 2 passed in 0.01s ===============",
+     "cap": "The header also shows the Python and pytest versions. One character per test: . passed, F failed, E error, s skipped. The > marks the failing line and the E lines explain it.",
+     "lang": "text"
+    },
+    {
+     "t": "p",
+     "x": "Look at the `E` lines. A plain `assert` in normal Python only says `AssertionError`. pytest rewrites the asserts in test files so that on failure it shows the value of each part: here `median([3, 1, 2])` returned `1`, not `2`. For lists, dicts and long strings it shows exactly which items differ."
+    },
+    {
+     "t": "h",
+     "x": "Fixtures"
+    },
+    {
+     "t": "p",
+     "x": "A **fixture** is a function that prepares something a test needs. Mark it with `@pytest.fixture`, then name it as a parameter of the test. pytest sees the parameter name, calls the fixture and passes in what it returned. Every test gets a fresh one."
+    },
+    {
+     "t": "code",
+     "x": "import pytest\n\n@pytest.fixture\ndef cart():\n    return {\"apple\": 2, \"pear\": 1}\n\ndef test_count(cart):\n    assert sum(cart.values()) == 3\n\ndef test_remove(cart):\n    del cart[\"pear\"]\n    assert \"pear\" not in cart\n\n@pytest.fixture\ndef notes_file(tmp_path):            # tmp_path is built in\n    path = tmp_path / \"notes.txt\"\n    path.write_text(\"hello\")\n    yield path                       # the test runs here\n    print(\"cleanup runs after the test\")",
+     "cap": "A fixture with yield sets up before the yield and cleans up after it, even if the test failed. Fixtures can use other fixtures. Put shared fixtures in a file called conftest.py and every test file in that folder can use them."
+    },
+    {
+     "t": "ul",
+     "x": [
+      "Useful built-in fixtures: `tmp_path` (a fresh temporary folder), `capsys` (captures what the code printed), `monkeypatch` (swap a function, attribute or environment variable for one test).",
+      "`@pytest.fixture(scope=\"module\")` builds the value once per file instead of once per test, for slow things like a database connection."
+     ]
+    },
+    {
+     "t": "h",
+     "x": "parametrize: one test, many inputs"
+    },
+    {
+     "t": "code",
+     "x": "import pytest\n\ndef is_palindrome(s):\n    s = s.lower()\n    return s == s[::-1]\n\n@pytest.mark.parametrize(\"word, expected\", [\n    (\"level\", True),\n    (\"Racecar\", True),\n    (\"hello\", False),\n    (\"\", True),\n])\ndef test_is_palindrome(word, expected):\n    assert is_palindrome(word) == expected",
+     "cap": "pytest runs the test once per row and reports each separately, such as test_is_palindrome[hello-False], so you see exactly which input broke. This is the neat way to test the edge cases interviewers ask about: empty, one item, duplicates, negatives."
+    },
+    {
+     "t": "h",
+     "x": "pytest.raises"
+    },
+    {
+     "t": "code",
+     "x": "import pytest\n\ndef parse_age(text):\n    age = int(text)\n    if age < 0:\n        raise ValueError(\"age cannot be negative\")\n    return age\n\ndef test_negative_age():\n    with pytest.raises(ValueError, match=\"negative\"):\n        parse_age(\"-3\")\n\ndef test_not_a_number():\n    with pytest.raises(ValueError):\n        parse_age(\"abc\")",
+     "cap": "The test passes only if the block raises that exception. match checks the message with a regular expression search."
+    },
+    {
+     "t": "note",
+     "k": "tip",
+     "x": "Coverage in one line: `pip install pytest-cov`, then `pytest --cov=stats` reports which lines of `stats` your tests ran. Lines that never ran are untested; but 100% coverage only means every line ran, not that every answer was checked.",
+     "title": "Coverage"
+    },
+    {
+     "t": "h",
+     "x": "Write the test, make it pass, tidy up"
+    },
+    {
+     "t": "ul",
+     "x": [
+      "**Write a failing test** for the next small thing the code should do, and run it to watch it fail. A test you have never seen fail might not test anything.",
+      "**Make it pass** with the simplest code that works.",
+      "**Tidy up** the code, with the tests as a safety net, and run them again."
+     ],
+     "ord": true
+    },
+    {
+     "t": "p",
+     "x": "This loop is called **test-driven development**, or red, green, refactor after the colours of the report. Even if you write the code first, fixing a bug always fits this loop: first a test that shows the bug, then the fix."
+    },
+    {
+     "t": "qa",
+     "q": "How do you test a function that prints instead of returning?",
+     "a": "Use the built-in `capsys` fixture. It captures everything written to stdout and stderr during the test, and `readouterr()` returns it.",
+     "code": "def greet(name):\n    print(f\"hi {name}\")\n\ndef test_greet(capsys):\n    greet(\"ana\")\n    assert capsys.readouterr().out == \"hi ana\\n\""
+    },
+    {
+     "t": "note",
+     "k": "ask",
+     "x": "\"pytest or unittest?\" unittest is built in and organises tests as classes with `self.assertEqual`. pytest needs installing but tests are plain functions with `assert`, failures show the actual values, and fixtures and parametrize remove most repeated setup. Most new projects use pytest, and it runs old unittest tests unchanged."
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,619 @@
+{
+ "id": "pf-control-flow",
+ "title": "Control Flow",
+ "kicker": "Decisions with if, switch and match, the three kinds of loop, and the patterns every loop follows",
+ "sections": [
+  {
+   "id": "pf-if",
+   "title": "if, else and the ternary",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "An `if` statement runs a block of code only when a condition is true, and `else` gives the block to run otherwise. It is how a program makes decisions. The idea is identical in every language; the spelling and the way a block is marked are not."
+    },
+    {
+     "t": "table",
+     "head": [
+      "Language",
+      "Shape",
+      "Block marked by"
+     ],
+     "rows": [
+      [
+       "C, C++, Java, JavaScript",
+       "`if (cond) { ... } else if (cond) { ... } else { ... }`",
+       "braces `{ }`"
+      ],
+      [
+       "Python",
+       "`if cond: ... elif cond: ... else: ...`",
+       "indentation after a colon"
+      ]
+     ]
+    },
+    {
+     "t": "code",
+     "x": "public class Main {\n    public static void main(String[] args) {\n        int score = 72;\n        if (score >= 90) {\n            System.out.println(\"A\");\n        } else if (score >= 70) {\n            System.out.println(\"B\");\n        } else {\n            System.out.println(\"C\");\n        }\n    }\n}",
+     "out": "B",
+     "cap": "C, C++ and JavaScript use exactly the same shape.",
+     "lang": "java"
+    },
+    {
+     "t": "code",
+     "x": "score = 72\nif score >= 90:\n    print(\"A\")\nelif score >= 70:\n    print(\"B\")\nelse:\n    print(\"C\")",
+     "out": "B"
+    },
+    {
+     "t": "p",
+     "x": "Conditions are checked from the top, and only the **first** true branch runs. That is why `score >= 70` does not need `score < 90` as well."
+    },
+    {
+     "t": "h",
+     "x": "Braces and indentation"
+    },
+    {
+     "t": "p",
+     "x": "In the C family, indentation is only for human readers; the compiler ignores it. Without braces, an `if` controls **exactly one** statement. In Python, indentation is the block, so what you see is what runs."
+    },
+    {
+     "t": "guess",
+     "code": "#include <stdio.h>\n\nint main(void) {\n    int x = 3;\n    if (x > 5)\n        printf(\"big\\n\");\n        printf(\"really big\\n\");\n    printf(\"done\\n\");\n    return 0;\n}",
+     "out": "really big\ndone",
+     "why": "Only the first `printf` belongs to the `if`. The second is indented, but to C it is just the next statement, and it always runs. Always write the braces, even for one line.",
+     "lang": "c"
+    },
+    {
+     "t": "h",
+     "x": "The dangling else"
+    },
+    {
+     "t": "p",
+     "x": "When `if` statements are nested without braces, which `if` owns the `else`? In C, C++, Java and JavaScript the rule is: an `else` belongs to the **nearest** `if` that has no `else` yet, whatever the indentation suggests. This is called the **dangling else** problem."
+    },
+    {
+     "t": "guess",
+     "code": "#include <stdio.h>\n\nint main(void) {\n    int a = 1, b = 0;\n    if (a == 0)\n        if (b == 0)\n            printf(\"A\\n\");\n    else\n        printf(\"B\\n\");\n    printf(\"end\\n\");\n    return 0;\n}",
+     "out": "end",
+     "why": "The `else` looks as if it belongs to `if (a == 0)`, but it belongs to the inner `if (b == 0)`. Since `a` is not `0`, the whole inner statement, `else` included, is skipped. Python cannot have this problem: the indentation of the `else` decides.",
+     "lang": "c"
+    },
+    {
+     "t": "h",
+     "x": "The ternary operator"
+    },
+    {
+     "t": "p",
+     "x": "A **ternary** (three-part) expression picks one of two values. It is an expression, so it can sit inside an assignment or a function call, where an `if` statement cannot."
+    },
+    {
+     "t": "table",
+     "head": [
+      "Language",
+      "Form"
+     ],
+     "rows": [
+      [
+       "C, C++, Java, JavaScript",
+       "`cond ? a : b`"
+      ],
+      [
+       "Python",
+       "`a if cond else b`"
+      ]
+     ]
+    },
+    {
+     "t": "code",
+     "x": "const n = 0;\nconst s = n > 0 ? \"pos\" : n < 0 ? \"neg\" : \"zero\";\nconsole.log(s);",
+     "out": "zero",
+     "cap": "Chained ternaries group from the right: `n > 0 ? \"pos\" : (n < 0 ? \"neg\" : \"zero\")`.",
+     "lang": "js"
+    },
+    {
+     "t": "code",
+     "x": "n = 0\ns = \"pos\" if n > 0 else \"neg\" if n < 0 else \"zero\"\nprint(s)",
+     "out": "zero"
+    },
+    {
+     "t": "guess",
+     "code": "public class Main {\n    public static void main(String[] args) {\n        System.out.println(true ? 1 : 2.0);\n        System.out.println(false ? 1 : 'A');\n    }\n}",
+     "out": "1.0\nA",
+     "why": "In Java both branches of `? :` are brought to one common type. `1` and `2.0` give a `double`, so even the `int` branch prints as `1.0`. With `1` and the `char` `'A'`, the constant `1` fits in a `char`, so the result is a `char` and prints `A`.",
+     "lang": "java"
+    },
+    {
+     "t": "note",
+     "k": "ask",
+     "x": "Use the ternary for a short choice between two values. If either side does work (prints, changes state) or you need more than one level of nesting, an `if` statement reads better."
+    }
+   ]
+  },
+  {
+   "id": "pf-switch",
+   "title": "switch and match",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "A `switch` compares one value against a list of cases and jumps to the matching one. It replaces a long chain of `if (x == 1) ... else if (x == 2) ...` with something easier to read."
+    },
+    {
+     "t": "code",
+     "x": "#include <stdio.h>\n\nint main(void) {\n    int day = 6;\n    switch (day) {\n        case 6:\n        case 7:\n            printf(\"weekend\\n\");\n            break;\n        default:\n            printf(\"weekday\\n\");\n    }\n    return 0;\n}",
+     "out": "weekend",
+     "cap": "`default` runs when no case matches. Java, JavaScript and C++ use the same syntax.",
+     "lang": "c"
+    },
+    {
+     "t": "h",
+     "x": "Fall-through and the missing break"
+    },
+    {
+     "t": "p",
+     "x": "A `case` label is only a place to jump to. After the jump, the code keeps running **down through the following cases** until it reaches a `break` or the end of the `switch`. This is called **fall-through**. Above, `case 6:` falls into `case 7:` on purpose, so both share one block. Forgetting a `break` makes it happen by accident."
+    },
+    {
+     "t": "guess",
+     "code": "public class Main {\n    public static void main(String[] args) {\n        int day = 2;\n        switch (day) {\n            case 1: System.out.println(\"Mon\");\n            case 2: System.out.println(\"Tue\");\n            case 3: System.out.println(\"Wed\");\n            default: System.out.println(\"?\");\n        }\n    }\n}",
+     "out": "Tue\nWed\n?",
+     "why": "The `switch` jumps to `case 2`, prints `Tue`, and with no `break` it carries on through `case 3` and `default`. Each case needs its own `break`.",
+     "lang": "java"
+    },
+    {
+     "t": "note",
+     "k": "tip",
+     "x": "When you want fall-through, say so. C++17 and C23 have the `[[fallthrough]];` statement, which also silences the compiler warning. In other languages, add a comment such as `// fall through`."
+    },
+    {
+     "t": "h",
+     "x": "What a switch can test"
+    },
+    {
+     "t": "table",
+     "head": [
+      "Language",
+      "Allowed values",
+      "How cases are compared"
+     ],
+     "rows": [
+      [
+       "C, C++",
+       "integers, characters, enums",
+       "`==` on whole numbers; no strings"
+      ],
+      [
+       "Java",
+       "`int`, `char`, `String`, enums and more",
+       "`.equals()` for strings"
+      ],
+      [
+       "JavaScript",
+       "any value",
+       "`===`, so no type conversion"
+      ],
+      [
+       "Python `match`",
+       "any value, plus shapes",
+       "patterns"
+      ]
+     ]
+    },
+    {
+     "t": "guess",
+     "code": "const x = \"1\";\nswitch (x) {\n    case 1:\n        console.log(\"number one\");\n        break;\n    default:\n        console.log(\"no match\");\n}",
+     "out": "no match",
+     "why": "JavaScript's `switch` uses strict equality `===`. The string `\"1\"` and the number `1` have different types, so the case does not match, even though `\"1\" == 1` is true.",
+     "lang": "js"
+    },
+    {
+     "t": "h",
+     "x": "Java's arrow switch"
+    },
+    {
+     "t": "p",
+     "x": "Since Java 14, a case can use `->` instead of `:`. Arrow cases **never fall through**, one case can list several values, and the whole `switch` can be an **expression** that produces a value. Use `yield` to give the value from a block."
+    },
+    {
+     "t": "code",
+     "x": "public class Main {\n    public static void main(String[] args) {\n        int day = 6;\n        String kind = switch (day) {\n            case 6, 7 -> \"weekend\";\n            case 1, 2, 3, 4, 5 -> \"weekday\";\n            default -> {\n                String msg = \"bad day \" + day;\n                yield msg;\n            }\n        };\n        System.out.println(kind);\n    }\n}",
+     "out": "weekend",
+     "lang": "java"
+    },
+    {
+     "t": "h",
+     "x": "Python's match"
+    },
+    {
+     "t": "p",
+     "x": "Python had no `switch` until version 3.10 added `match`. There is no fall-through and no `break`; `case _` is the default, and `|` joins several values. Before 3.10 people used `if`/`elif` chains or a dictionary lookup. `match` can do far more, such as taking apart lists and objects; see \"match and case\"."
+    },
+    {
+     "t": "code",
+     "x": "day = 6\nmatch day:\n    case 6 | 7:\n        print(\"weekend\")\n    case _:\n        print(\"weekday\")",
+     "out": "weekend"
+    },
+    {
+     "t": "note",
+     "k": "perf",
+     "x": "When the case values are close together, C, C++ and Java compilers often turn a `switch` into a **jump table**: an array of addresses indexed by the value, so finding the case takes one step instead of one test per case."
+    },
+    {
+     "t": "note",
+     "k": "ask",
+     "x": "\"What happens if you leave out `break`?\" Execution falls through into the next case and keeps going until a `break` or the end. Expect a puzzle like the one above, and know that Java's arrow form and Python's `match` remove the problem."
+    }
+   ]
+  },
+  {
+   "id": "pf-loops",
+   "title": "for, while and do-while",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "A **loop** runs a block of code again and again. Each run is one **iteration**. Every language has a counting loop, a loop that repeats while a condition holds, and a loop that visits each item of a collection."
+    },
+    {
+     "t": "h",
+     "x": "The classic for"
+    },
+    {
+     "t": "p",
+     "x": "C, C++, Java and JavaScript share a three-part `for`: `for (start; condition; update)`. The start runs once. Then, before each iteration, the condition is checked; if it is false the loop ends. After each iteration the update runs."
+    },
+    {
+     "t": "code",
+     "x": "#include <stdio.h>\n\nint main(void) {\n    for (int i = 0; i < 5; i++) {\n        printf(\"%d \", i);\n    }\n    printf(\"\\n\");\n    return 0;\n}",
+     "out": "0 1 2 3 4",
+     "lang": "c"
+    },
+    {
+     "t": "p",
+     "x": "Python has no three-part `for`. It loops over a sequence, and `range` produces the numbers. `range(5)` gives `0` to `4`, and `range(start, stop, step)` matches the other parts of the classic form."
+    },
+    {
+     "t": "table",
+     "head": [
+      "C, C++, Java, JavaScript",
+      "Python"
+     ],
+     "rows": [
+      [
+       "`for (i = 0; i < n; i++)`",
+       "`for i in range(n):`"
+      ],
+      [
+       "`for (i = 2; i < n; i += 2)`",
+       "`for i in range(2, n, 2):`"
+      ],
+      [
+       "`for (i = n - 1; i >= 0; i--)`",
+       "`for i in range(n - 1, -1, -1):`"
+      ]
+     ]
+    },
+    {
+     "t": "h",
+     "x": "while"
+    },
+    {
+     "t": "p",
+     "x": "A `while` loop checks its condition before each iteration and stops when it is false. Use it when you do not know in advance how many iterations you need. It looks the same in every language apart from brackets and braces."
+    },
+    {
+     "t": "code",
+     "x": "n = 9045\ndigits = 0\nwhile n > 0:\n    n //= 10\n    digits += 1\nprint(digits)",
+     "out": "4"
+    },
+    {
+     "t": "h",
+     "x": "do-while"
+    },
+    {
+     "t": "p",
+     "x": "A `do-while` loop checks the condition **after** the body, so the body always runs at least once. It is useful for \"ask until the answer is valid\". C, C++, Java and JavaScript have it."
+    },
+    {
+     "t": "code",
+     "x": "#include <stdio.h>\n\nint main(void) {\n    int n = 10;\n    do {\n        printf(\"%d\\n\", n);\n        n++;\n    } while (n < 5);\n    return 0;\n}",
+     "out": "10",
+     "cap": "The condition is false from the start, but the body has already run once.",
+     "lang": "c"
+    },
+    {
+     "t": "code",
+     "x": "n = 10\nwhile True:          # Python has no do-while\n    print(n)\n    n += 1\n    if not n < 5:    # check at the bottom\n        break",
+     "out": "10",
+     "cap": "Python has no `do-while`. Write `while True` and `break` at the bottom when the condition fails."
+    },
+    {
+     "t": "h",
+     "x": "for-each loops"
+    },
+    {
+     "t": "p",
+     "x": "A **for-each** loop hands you each item of a collection in turn, with no index to manage. Every language except C has one."
+    },
+    {
+     "t": "table",
+     "head": [
+      "Language",
+      "for-each form"
+     ],
+     "rows": [
+      [
+       "C",
+       "none: loop over indexes"
+      ],
+      [
+       "C++",
+       "`for (int x : v)`, or `for (int& x : v)` to change items"
+      ],
+      [
+       "Java",
+       "`for (int x : arr)`"
+      ],
+      [
+       "JavaScript",
+       "`for (const x of arr)` gives values"
+      ],
+      [
+       "Python",
+       "`for x in arr:`"
+      ]
+     ]
+    },
+    {
+     "t": "guess",
+     "code": "const a = [10, 20, 30];\nfor (const k in a) console.log(k + 1);\nfor (const v of a) console.log(v + 1);",
+     "out": "01\n11\n21\n11\n21\n31",
+     "why": "`for...in` loops over the **keys** of an object, and for an array those are the indexes as **strings**, so `k + 1` joins text: `\"0\" + 1` is `\"01\"`. `for...of` gives the values. Use `for...of` for arrays.",
+     "lang": "js"
+    },
+    {
+     "t": "guess",
+     "code": "nums = [1, 2, 3]\nfor x in nums:\n    x *= 10\nprint(nums)",
+     "out": "[1, 2, 3]",
+     "why": "The loop variable is a name for each item, not a window into the list. `x *= 10` makes `x` refer to a new number and leaves the list alone. Java's enhanced `for` and C++'s `for (int x : v)` behave the same. To change items, loop over indexes, or use `for (int& x : v)` in C++."
+    },
+    {
+     "t": "note",
+     "k": "gotcha",
+     "x": "Do not add to or remove from a collection while a for-each loop walks over it. Java throws `ConcurrentModificationException`, and Python silently skips items. Loop over a copy, or build a new collection."
+    },
+    {
+     "t": "note",
+     "k": "ask",
+     "x": "Use `for` when you know how many iterations (a count or a collection), `while` when you loop until something happens, and `do-while` when the body must run at least once."
+    }
+   ]
+  },
+  {
+   "id": "pf-loop-control",
+   "title": "break, continue and labels",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "Two statements change the normal flow of a loop. `break` leaves the loop at once. `continue` skips the rest of this iteration and goes on to the next one. Both exist with the same meaning in all five languages."
+    },
+    {
+     "t": "code",
+     "x": "for i in range(10):\n    if i % 2 == 1:\n        continue       # skip odd numbers\n    if i > 6:\n        break          # stop completely\n    print(i, end=\" \")\nprint()",
+     "out": "0 2 4 6"
+    },
+    {
+     "t": "code",
+     "x": "public class Main {\n    public static void main(String[] args) {\n        for (int i = 0; i < 10; i++) {\n            if (i % 2 == 1) continue;\n            if (i > 6) break;\n            System.out.print(i + \" \");\n        }\n        System.out.println();\n    }\n}",
+     "out": "0 2 4 6",
+     "lang": "java"
+    },
+    {
+     "t": "note",
+     "k": "gotcha",
+     "x": "In a `for` loop of the C family, `continue` still runs the update part (`i++`). In a `while` loop it jumps straight to the condition, so if the increment is at the bottom of the body, `continue` skips it and the loop never ends."
+    },
+    {
+     "t": "h",
+     "x": "break only leaves one level"
+    },
+    {
+     "t": "p",
+     "x": "`break` leaves the innermost loop, or the innermost `switch`, around it. Inside a `switch` that sits in a loop, `break` ends the `switch`, not the loop."
+    },
+    {
+     "t": "guess",
+     "code": "#include <stdio.h>\n\nint main(void) {\n    for (int i = 0; i < 3; i++) {\n        switch (i) {\n            case 1:\n                break;\n        }\n        printf(\"%d\\n\", i);\n    }\n    return 0;\n}",
+     "out": "0\n1\n2",
+     "why": "The `break` belongs to the `switch`, so it only ends the `switch`. The `printf` after it still runs for `i = 1`, and the loop finishes normally.",
+     "lang": "c"
+    },
+    {
+     "t": "h",
+     "x": "Labelled break in Java and JavaScript"
+    },
+    {
+     "t": "p",
+     "x": "To leave several nested loops at once, Java and JavaScript let you put a **label** (a name and a colon) before the outer loop and write `break label;` or `continue label;`."
+    },
+    {
+     "t": "code",
+     "x": "public class Main {\n    public static void main(String[] args) {\n        int[][] grid = {{1, 2}, {3, 4}, {5, 6}};\n        int found = -1;\n        outer:\n        for (int r = 0; r < grid.length; r++) {\n            for (int c = 0; c < grid[r].length; c++) {\n                if (grid[r][c] == 4) {\n                    found = r;\n                    break outer;\n                }\n            }\n        }\n        System.out.println(\"row \" + found);\n    }\n}",
+     "out": "row 1",
+     "cap": "JavaScript uses the same `outer:` and `break outer;` syntax.",
+     "lang": "java"
+    },
+    {
+     "t": "p",
+     "x": "C and C++ have no labelled `break`. Use a flag variable, put the loops in a function and `return`, or use `goto` to a label after the loops, which is one of the few places C programmers accept `goto`."
+    },
+    {
+     "t": "h",
+     "x": "for ... else in Python"
+    },
+    {
+     "t": "p",
+     "x": "A Python `for` or `while` loop can have an `else` block. It runs when the loop ends **without** a `break`. Read it as \"no break\". It is made for searches: the `else` is the \"not found\" case."
+    },
+    {
+     "t": "guess",
+     "code": "for n in [9, 15, 7]:\n    for d in range(2, n):\n        if n % d == 0:\n            print(n, \"has factor\", d)\n            break\n    else:\n        print(n, \"is prime\")",
+     "out": "9 has factor 3\n15 has factor 3\n7 is prime",
+     "why": "The `else` is attached to the inner `for`, not to the `if`. For `9` and `15` a factor is found and `break` skips the `else`. For `7` the loop runs out, so the `else` runs."
+    },
+    {
+     "t": "h",
+     "x": "Leaving nested loops in Python"
+    },
+    {
+     "t": "p",
+     "x": "Python has no labelled `break`. The cleanest way out of nested loops is to put them in a function and `return`. A flag variable checked by the outer loop also works."
+    },
+    {
+     "t": "code",
+     "x": "def find(grid, target):\n    for r, row in enumerate(grid):\n        for c, value in enumerate(row):\n            if value == target:\n                return r, c\n    return None\n\nprint(find([[1, 2], [3, 4]], 4))\nprint(find([[1, 2], [3, 4]], 9))",
+     "out": "(1, 1)\nNone"
+    },
+    {
+     "t": "note",
+     "k": "ask",
+     "x": "\"How do you break out of two loops?\" Java and JavaScript: a labelled `break`. Python: `return` from a function, or a flag. C and C++: a flag, a function, or `goto`. Knowing `for ... else` is a bonus in Python interviews."
+    }
+   ]
+  },
+  {
+   "id": "pf-loop-patterns",
+   "title": "Common loop patterns",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "Most loops in DSA problems follow a handful of patterns: count something, add things up, track the best so far, compare every pair, or walk backwards. Learn them once and you will recognise them everywhere."
+    },
+    {
+     "t": "h",
+     "x": "Counting and summing"
+    },
+    {
+     "t": "p",
+     "x": "Start an **accumulator** variable at a neutral value (`0` for a count or sum, `1` for a product), then update it once per item."
+    },
+    {
+     "t": "code",
+     "x": "nums = [3, 8, 5, 6, 1]\ncount_even = 0\ntotal = 0\nfor x in nums:\n    if x % 2 == 0:\n        count_even += 1\n    total += x\nprint(count_even, total)",
+     "out": "2 23"
+    },
+    {
+     "t": "code",
+     "x": "public class Main {\n    public static void main(String[] args) {\n        int[] nums = {3, 8, 5, 6, 1};\n        int countEven = 0, total = 0;\n        for (int x : nums) {\n            if (x % 2 == 0) countEven++;\n            total += x;\n        }\n        System.out.println(countEven + \" \" + total);\n    }\n}",
+     "out": "2 23",
+     "lang": "java"
+    },
+    {
+     "t": "h",
+     "x": "Finding the maximum"
+    },
+    {
+     "t": "p",
+     "x": "Keep the best value seen so far and replace it when something beats it. The starting value is the trap."
+    },
+    {
+     "t": "guess",
+     "code": "nums = [-4, -9, -2]\nbest = 0\nfor x in nums:\n    if x > best:\n        best = x\nprint(best)",
+     "out": "0",
+     "why": "Starting at `0` assumes some number is positive. Every number here is below `0`, so `best` never changes and the answer `0` is not even in the list. Start with the first item, `best = nums[0]`, or with negative infinity: `float(\"-inf\")` in Python, `Integer.MIN_VALUE` in Java, `INT_MIN` in C, `-Infinity` in JavaScript."
+    },
+    {
+     "t": "h",
+     "x": "Nested loops cost n squared"
+    },
+    {
+     "t": "p",
+     "x": "A loop inside a loop runs the inner body once for every pair. With `n` items and both loops going over all of them, that is `n * n` runs. Starting the inner loop at `i + 1` visits each pair once, which is `n * (n - 1) / 2`, still about `n` squared divided by two."
+    },
+    {
+     "t": "code",
+     "x": "nums = [1, 2, 3, 4]\npairs = 0\nfor i in range(len(nums)):\n    for j in range(i + 1, len(nums)):\n        pairs += 1\nprint(pairs)",
+     "out": "6",
+     "cap": "4 items give 4 times 3 over 2, which is 6 pairs."
+    },
+    {
+     "t": "table",
+     "head": [
+      "n",
+      "n squared",
+      "Rough time at 100 million simple steps a second"
+     ],
+     "rows": [
+      [
+       "1,000",
+       "1 million",
+       "instant"
+      ],
+      [
+       "10,000",
+       "100 million",
+       "about a second"
+      ],
+      [
+       "100,000",
+       "10 billion",
+       "minutes: too slow for a judge"
+      ]
+     ]
+    },
+    {
+     "t": "note",
+     "k": "perf",
+     "x": "When a problem allows `n` up to `10^5`, a pair of nested loops over all items is too slow. That limit is the hint that the intended answer is about `n log n` or `n`, usually with sorting, a hash map or two pointers."
+    },
+    {
+     "t": "h",
+     "x": "Off-by-one errors"
+    },
+    {
+     "t": "p",
+     "x": "An **off-by-one error** is a loop that runs one time too many or too few. Arrays of length `n` have indexes `0` to `n - 1`, so the condition is `i < n`, not `i <= n`. Count fence posts carefully too: the numbers from 3 to 7 are 5 numbers, `7 - 3 + 1`."
+    },
+    {
+     "t": "guess",
+     "code": "print(len(range(3, 7)), list(range(3, 8)))\nprint(list(range(0, 10, 3)))",
+     "out": "4 [3, 4, 5, 6, 7]\n[0, 3, 6, 9]",
+     "why": "`range(start, stop)` stops **before** `stop`, so `range(3, 7)` has `7 - 3` items. To include `7` you write `range(3, 8)`. With a step, it still never reaches `stop`."
+    },
+    {
+     "t": "h",
+     "x": "Looping backwards"
+    },
+    {
+     "t": "table",
+     "head": [
+      "Language",
+      "Indexes from `n - 1` down to `0`"
+     ],
+     "rows": [
+      [
+       "C, C++, Java, JavaScript",
+       "`for (int i = n - 1; i >= 0; i--)`"
+      ],
+      [
+       "Python",
+       "`for i in range(n - 1, -1, -1):` (the stop `-1` is never reached, so `0` is included)"
+      ],
+      [
+       "Python, items only",
+       "`for x in reversed(arr):`"
+      ]
+     ]
+    },
+    {
+     "t": "note",
+     "k": "gotcha",
+     "x": "In C and C++, `for (size_t i = n - 1; i >= 0; i--)` never ends. `size_t` is **unsigned**, so it can never be below zero: after `0`, `i--` wraps round to a huge number. Use a signed `int`, or write `for (size_t i = n; i-- > 0; )`."
+    },
+    {
+     "t": "qa",
+     "q": "How many times does the inner body run in `for i in range(n): for j in range(i):`?",
+     "a": "For `i = 0` it runs 0 times, for `i = 1` once, up to `n - 1` times for the last `i`. The total is `0 + 1 + ... + (n - 1)`, which is `n * (n - 1) / 2`. That is still O(n squared): halving the work does not change how it grows.",
+     "code": "n = 5\nruns = 0\nfor i in range(n):\n    for j in range(i):\n        runs += 1\nprint(runs, n * (n - 1) // 2)   # 10 10"
+    }
+   ]
+  }
+ ]
+}

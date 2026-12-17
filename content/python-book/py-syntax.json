@@ -1,0 +1,568 @@
+{
+ "id": "py-syntax",
+ "title": "Python Syntax",
+ "kicker": "Lines, indentation, comments, keywords and naming",
+ "sections": [
+  {
+   "id": "syntax-lines",
+   "title": "Lines, statements and indentation",
+   "blurb": "Where a statement ends, how to split a long one, and why spaces at the start of a line matter.",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "A **statement** is one instruction: assign a value, call a function, start a loop. In Python **the end of the line ends the statement**, so there are no semicolons to forget. And the spaces at the start of a line are not decoration: they tell Python which lines belong to which `if`, loop or function. Most first-day errors in Python come from these two rules."
+    },
+    {
+     "t": "h",
+     "x": "One statement per line"
+    },
+    {
+     "t": "p",
+     "x": "Each line holds one statement, and the line break ends it. A semicolon lets you put several statements on one line. It is legal, but it makes code harder to read and nobody expects it in Python. Use it only when typing a quick `python -c` command."
+    },
+    {
+     "t": "code",
+     "x": "x = 1; y = 2; print(x + y)    # works, but write three lines",
+     "out": "3"
+    },
+    {
+     "t": "h",
+     "x": "Splitting a long line"
+    },
+    {
+     "t": "p",
+     "x": "Inside round, square or curly brackets, a statement may run across as many lines as you like. Python knows it has not finished until the bracket closes. This is the preferred way to split a long line."
+    },
+    {
+     "t": "code",
+     "x": "total = (100\n         + 250\n         + 75)\ncolours = [\n    \"red\",\n    \"green\",\n    \"blue\",\n]\nprint(total, len(colours))",
+     "out": "425 3",
+     "cap": "A comma after the last item is allowed, and makes adding a line later a one-line change."
+    },
+    {
+     "t": "p",
+     "x": "A backslash `\\` at the very end of a line also joins it to the next one. It is fragile: a single space or a comment after the backslash is a `SyntaxError`, and you cannot see the space. Prefer brackets."
+    },
+    {
+     "t": "code",
+     "x": "price = 120 + \\\n        30\nprint(price)",
+     "out": "150"
+    },
+    {
+     "t": "guess",
+     "code": "colours = [\"red\", \"green\" \"blue\"]\nprint(len(colours), colours)",
+     "out": "2 ['red', 'greenblue']",
+     "why": "A comma is missing after `\"green\"`. Two string literals side by side are joined into one, so the list has two items. Inside brackets nothing warns you, which makes this a classic bug in long lists split over lines."
+    },
+    {
+     "t": "h",
+     "x": "A colon opens a block"
+    },
+    {
+     "t": "p",
+     "x": "Statements that control other statements end their first line with a **colon**: `if`, `elif`, `else`, `for`, `while`, `def`, `class`, `try`, `except`, `with` and `match`. The lines that belong to them, the **block**, are indented underneath. The block ends at the first line that goes back to the outer level. There are no braces, so the indentation is the only thing that says where a block stops."
+    },
+    {
+     "t": "guess",
+     "code": "x = 5\nif x > 10:\n    print(\"big\")\n    print(\"checked\")\nprint(\"done\")",
+     "out": "done",
+     "why": "Both indented lines belong to the `if`, and the condition is false, so both are skipped. `print(\"done\")` is back at the outer level, so it always runs."
+    },
+    {
+     "t": "p",
+     "x": "C decides blocks with braces and ignores indentation, so the same layout can mean something else. Here the second `printf` looks as if it belongs to the `if`, but it runs every time."
+    },
+    {
+     "t": "code",
+     "x": "#include <stdio.h>\n\nint main(void) {\n    int x = 5;\n    if (x > 10)\n        printf(\"big\\n\");\n        printf(\"checked\\n\");\n    printf(\"done\\n\");\n    return 0;\n}",
+     "out": "checked\ndone",
+     "cap": "Without braces, a C if controls one statement only. In Python, what you see is what runs.",
+     "lang": "c"
+    },
+    {
+     "t": "h",
+     "x": "Indentation rules"
+    },
+    {
+     "t": "ul",
+     "x": [
+      "Use **4 spaces** per level. Python accepts any amount as long as every line in a block uses the same, but 4 is what everyone writes.",
+      "Set your editor to insert spaces when you press Tab. **Never mix tabs and spaces**: they can look the same on screen and still confuse Python.",
+      "A line that starts with extra spaces for no reason is an error, even outside any block.",
+      "A block cannot be empty. Write `pass`, a statement that does nothing, as a placeholder."
+     ]
+    },
+    {
+     "t": "code",
+     "x": "snippets = {\n    \"missing block\": \"if True:\\nprint('hi')\",\n    \"unexpected indent\": \"x = 1\\n    y = 2\",\n    \"tabs and spaces\": \"if True:\\n\\tx = 1\\n        y = 2\",\n}\nfor label, src in snippets.items():\n    try:\n        compile(src, \"<demo>\", \"exec\")\n    except SyntaxError as e:\n        print(f\"{label}: {type(e).__name__}\")",
+     "out": "missing block: IndentationError\nunexpected indent: IndentationError\ntabs and spaces: TabError",
+     "cap": "compile() checks code without running it. IndentationError and TabError are both kinds of SyntaxError, raised before any line runs."
+    },
+    {
+     "t": "code",
+     "x": "def todo():\n    pass            # write this later\n\nclass Empty:\n    pass\n\nfor _ in range(3):\n    pass\nprint(\"all fine\")",
+     "out": "all fine"
+    },
+    {
+     "t": "note",
+     "k": "why",
+     "x": "Python uses indentation because programmers indent their code anyway to show its shape. Making the indentation the real structure means the code can never look like it does one thing while doing another, as the C example above does.",
+     "title": "Why indentation is syntax"
+    }
+   ]
+  },
+  {
+   "id": "comments",
+   "title": "Comments and docstrings",
+   "blurb": "Notes for the reader that Python ignores, and documentation that Python keeps.",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "A **comment** is a note for people reading the code; Python skips it completely. A **docstring** is a string written as the first line of a module, function or class; Python keeps it, and `help()` shows it. Comments explain decisions inside the code. Docstrings explain how to use it from outside."
+    },
+    {
+     "t": "h",
+     "x": "Comments with #"
+    },
+    {
+     "t": "p",
+     "x": "Everything from `#` to the end of the line is a comment. It can take a whole line or sit after code. PEP 8 asks for **two spaces before** an inline `#` and **one space after** it."
+    },
+    {
+     "t": "code",
+     "x": "# Prices are stored in cents to avoid float rounding.\nprice = 1999\ntax = price * 20 // 100  # 20% VAT, rounded down\nprint(price + tax)",
+     "out": "2398"
+    },
+    {
+     "t": "guess",
+     "code": "print(\"# not a comment\")  # this one is",
+     "out": "# not a comment",
+     "why": "A `#` inside a string is just a character in the string. Only a `#` outside any string starts a comment."
+    },
+    {
+     "t": "h",
+     "x": "There are no block comments"
+    },
+    {
+     "t": "p",
+     "x": "Python has no `/* ... */` syntax for commenting out many lines. Put `#` at the start of each line; editors do it for a selection with Ctrl+/ (Cmd+/ on macOS). You will see people use a triple-quoted string instead. That is **not a comment**. It is a string value that Python reads, compiles and then throws away because nothing uses it. Since it is real code, it must be valid code, and it must be indented to fit where it sits."
+    },
+    {
+     "t": "code",
+     "x": "try:\n    compile('\"\"\"Data is in C:\\\\Users\\\\ada\"\"\"', \"<demo>\", \"exec\")\nexcept SyntaxError as e:\n    print(type(e).__name__)",
+     "out": "SyntaxError",
+     "cap": "The 'comment' contains \\U, which starts a unicode escape in a string, so the whole file fails to compile. A # comment can hold any text at all."
+    },
+    {
+     "t": "h",
+     "x": "Docstrings"
+    },
+    {
+     "t": "p",
+     "x": "A docstring is a string literal written as the **first statement** of a module, function, class or method. Python stores it in the object's `__doc__` attribute, and `help()` displays it. Always use triple double quotes, even for one line. Bigger projects also pick a layout for arguments and return values, such as Google style (`Args:` and `Returns:` headings) or NumPy style."
+    },
+    {
+     "t": "code",
+     "x": "def area(width, height):\n    \"\"\"Return the area of a rectangle.\"\"\"\n    return width * height\n\nprint(area.__doc__)\nprint(len.__doc__)",
+     "out": "Return the area of a rectangle.\nReturn the number of items in a container."
+    },
+    {
+     "t": "guess",
+     "code": "def f():\n    x = 1\n    \"\"\"Is this a docstring?\"\"\"\n    return x\n\nprint(f.__doc__)",
+     "out": "None",
+     "why": "Only the very first statement counts. Here the string comes after `x = 1`, so it is an ordinary unused string, and `f` has no docstring."
+    },
+    {
+     "t": "h",
+     "x": "Writing a good docstring"
+    },
+    {
+     "t": "p",
+     "x": "PEP 257 is the convention for docstrings. A one-line summary that says what the function does, as a command ('Return', not 'Returns'), ending with a full stop. For more detail, add a blank line, then the description; the closing quotes go on their own line."
+    },
+    {
+     "t": "code",
+     "x": "import inspect\n\ndef mean(values):\n    \"\"\"Return the arithmetic mean of values.\n\n    values must be a non-empty list of numbers.\n    Raises ZeroDivisionError if it is empty.\n    \"\"\"\n    return sum(values) / len(values)\n\nprint(inspect.getdoc(mean))",
+     "out": "Return the arithmetic mean of values.\n\nvalues must be a non-empty list of numbers.\nRaises ZeroDivisionError if it is empty.",
+     "cap": "inspect.getdoc() removes the indentation. Since Python 3.13 __doc__ itself has it removed too, so printing __doc__ differs between versions."
+    },
+    {
+     "t": "h",
+     "x": "What is worth a comment"
+    },
+    {
+     "t": "ul",
+     "x": [
+      "**Why, not what.** `i += 1  # add one to i` adds nothing. `# skip the header row` explains a decision the code cannot show.",
+      "Warnings for the next reader: a workaround for a library bug, an order that must not change, a slow path that is slow on purpose.",
+      "Delete code instead of commenting it out. Version control such as git keeps the old version.",
+      "A wrong comment is worse than none. Change the comment when you change the code.",
+      "A few comments are read by tools: `#!/usr/bin/env python3` on the first line lets Unix run the file directly, and `# noqa` or `# type: ignore` silence a linter or type checker on that line."
+     ]
+    },
+    {
+     "t": "qa",
+     "q": "What is the difference between a comment and a docstring?",
+     "a": "A comment starts with `#`, is removed when the code is read and is never seen at runtime. It is for people reading the source. A docstring is a real string stored on the object as `__doc__`, so `help()`, editors and documentation tools can show it. It is for people using the function. Running with `python -OO` strips docstrings to save memory, so code must not depend on them."
+    },
+    {
+     "t": "note",
+     "k": "ask",
+     "x": "'How do you write a multi-line comment in Python?' The expected answer: put `#` on each line. Mention that a triple-quoted string is an expression that gets thrown away, not a comment, and that it turns into a docstring if it is the first statement."
+    }
+   ]
+  },
+  {
+   "id": "keywords",
+   "title": "Keywords and identifiers",
+   "blurb": "The words Python reserves, and the rules for every name you choose.",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "An **identifier** is any name you make up: a variable, a function, a class, a module. A **keyword** is a word Python has already taken for its own grammar, such as `if`, `for` or `def`. You cannot use a keyword as a name, and you should not reuse the names of Python's built-in functions either. Both rules are easy once you have seen the list."
+    },
+    {
+     "t": "h",
+     "x": "The keywords"
+    },
+    {
+     "t": "p",
+     "x": "Python 3 has a little over thirty keywords. The `keyword` module holds the exact list for the version you are running, because new versions occasionally add one."
+    },
+    {
+     "t": "table",
+     "head": [
+      "Group",
+      "Keywords"
+     ],
+     "rows": [
+      [
+       "Values",
+       "`True` `False` `None`"
+      ],
+      [
+       "Logic and tests",
+       "`and` `or` `not` `in` `is`"
+      ],
+      [
+       "Choices and loops",
+       "`if` `elif` `else` `for` `while` `break` `continue` `pass`"
+      ],
+      [
+       "Functions",
+       "`def` `return` `lambda` `yield` `global` `nonlocal`"
+      ],
+      [
+       "Classes",
+       "`class`"
+      ],
+      [
+       "Errors",
+       "`try` `except` `finally` `raise` `assert`"
+      ],
+      [
+       "Imports",
+       "`import` `from` `as`"
+      ],
+      [
+       "Other",
+       "`with` `del` `async` `await`"
+      ]
+     ]
+    },
+    {
+     "t": "code",
+     "x": "import keyword\n\nprint(keyword.iskeyword(\"for\"))\nprint(keyword.iskeyword(\"print\"))\nprint(\"while\" in keyword.kwlist)",
+     "out": "True\nFalse\nTrue"
+    },
+    {
+     "t": "note",
+     "k": "gotcha",
+     "x": "`print` is a function in Python 3, not a keyword. In Python 2 it was a keyword, which is why old code writes `print x` with no brackets. Only three keywords start with a capital letter: `True`, `False` and `None`. Writing `true` gives a `NameError`."
+    },
+    {
+     "t": "h",
+     "x": "Soft keywords"
+    },
+    {
+     "t": "p",
+     "x": "A **soft keyword** is a keyword only in one particular place, and an ordinary name everywhere else. Python has four: `match`, `case` and `_` inside a `match` statement (see match and case), and `type` at the start of a type alias such as `type Point = tuple[int, int]`. They were made soft so that the many programs already using `match` or `type` as variable names did not break."
+    },
+    {
+     "t": "guess",
+     "code": "match = 5\nmatch match:\n    case 5:\n        print(\"five\")\n    case _:\n        print(\"other\")",
+     "out": "five",
+     "why": "The first `match` is a variable. On the second line, `match` at the start of a statement followed by a subject and a colon is the `match` statement, and its subject is the variable. A soft keyword is only special where the grammar expects it."
+    },
+    {
+     "t": "h",
+     "x": "Rules for names"
+    },
+    {
+     "t": "ul",
+     "x": [
+      "A name is made of **letters, digits and underscores**, and cannot **start with a digit**: `total2` is fine, `2total` is not.",
+      "No spaces, hyphens or other symbols. `my-var` reads as `my` minus `var`.",
+      "Letters from other alphabets are allowed (`café`, `π`), but plain ASCII letters are easier for everyone to type.",
+      "There is no length limit. Choose names that say what the value is.",
+      "Names are **case sensitive**: `total`, `Total` and `TOTAL` are three different names."
+     ]
+    },
+    {
+     "t": "code",
+     "x": "import keyword\n\nfor name in [\"total\", \"_tmp\", \"2nd\", \"my-var\", \"for\"]:\n    ok = name.isidentifier() and not keyword.iskeyword(name)\n    print(f\"{name:7} {name.isidentifier()!s:5} {ok}\")",
+     "out": "total   True  True\n_tmp    True  True\n2nd     False False\nmy-var  False False\nfor     True  False",
+     "cap": "str.isidentifier() checks the spelling only, and says yes to 'for'. A usable name must also not be a keyword."
+    },
+    {
+     "t": "h",
+     "x": "Do not shadow built-ins"
+    },
+    {
+     "t": "p",
+     "x": "Built-in functions such as `list`, `str`, `id`, `sum` and `max` are not keywords. They are ordinary names that Python looks up last (see Scope: the LEGB rule). So you are allowed to assign to them, and the built-in is then hidden. This is called **shadowing**. It does not fail where you write it; it fails later, when you try to use the original."
+    },
+    {
+     "t": "code",
+     "x": "list = [3, 1, 2]          # hides the built-in list\ntry:\n    letters = list(\"abc\")\nexcept TypeError as e:\n    print(e)\n\ndel list                  # removes your name; the built-in is back\nprint(list(\"abc\"))",
+     "out": "'list' object is not callable\n['a', 'b', 'c']"
+    },
+    {
+     "t": "table",
+     "head": [
+      "Tempting name",
+      "Built-in it hides",
+      "Use instead"
+     ],
+     "rows": [
+      [
+       "`list`, `dict`, `str`",
+       "the type and its converter",
+       "`items`, `counts`, `text`"
+      ],
+      [
+       "`sum`, `max`, `min`",
+       "the functions",
+       "`total`, `best`, `lowest`"
+      ],
+      [
+       "`id`, `type`",
+       "object identity and type checks",
+       "`user_id`, `kind`"
+      ],
+      [
+       "`input`, `len`, `next`",
+       "reading input, length, iteration",
+       "`line`, `size`, `following`"
+      ]
+     ]
+    },
+    {
+     "t": "p",
+     "x": "When a keyword or built-in really is the best name, PEP 8 suggests a trailing underscore: `class_`, `type_`, `id_`."
+    },
+    {
+     "t": "qa",
+     "q": "Is `print` a keyword in Python 3? What about `True`?",
+     "a": "`print` is not: it is a built-in function, so `print = 5` is legal (and a bad idea). `True`, `False` and `None` are keywords, so `True = 5` is a `SyntaxError`."
+    },
+    {
+     "t": "note",
+     "k": "ask",
+     "x": "A common screening question: 'what happens if you name a variable `list`?' Say that it is legal because `list` is a built-in, not a keyword, that it hides the built-in for the rest of that scope, and that the error appears later at a call such as `list(x)`. Linters such as ruff can warn about it."
+    }
+   ]
+  },
+  {
+   "id": "pep8",
+   "title": "Naming and style: PEP 8",
+   "blurb": "The style guide almost every Python project follows, and the tools that apply it for you.",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "**PEP 8** is Python's official style guide. (A PEP, Python Enhancement Proposal, is a design document; number 8 covers how code should look.) Python does not enforce it: code that ignores it still runs. It matters because almost every Python project follows it, so code written to it is easy for any Python programmer to read, and interviewers notice when it is not."
+    },
+    {
+     "t": "h",
+     "x": "Naming"
+    },
+    {
+     "t": "p",
+     "x": "Variables, assignment, naming shows the main cases. Here is the full set, with the less common ones:"
+    },
+    {
+     "t": "table",
+     "head": [
+      "What",
+      "Style",
+      "Example"
+     ],
+     "rows": [
+      [
+       "variable, function, method",
+       "`snake_case`",
+       "`max_depth`, `find_path()`"
+      ],
+      [
+       "module, package",
+       "short, lowercase",
+       "`graph.py`, `utils`"
+      ],
+      [
+       "class, exception",
+       "`PascalCase`",
+       "`LinkedList`, `EmptyQueueError`"
+      ],
+      [
+       "constant",
+       "`UPPER_CASE`",
+       "`MAX_SIZE = 10_000`"
+      ],
+      [
+       "internal, not part of the public API",
+       "one leading underscore",
+       "`_helper()`, `self._cache`"
+      ],
+      [
+       "name mangled inside a class",
+       "two leading underscores",
+       "`self.__pin`"
+      ],
+      [
+       "special methods Python calls",
+       "two underscores at both ends",
+       "`__init__`, `__len__`"
+      ],
+      [
+       "avoids a keyword or built-in",
+       "one trailing underscore",
+       "`class_`, `id_`"
+      ]
+     ]
+    },
+    {
+     "t": "h",
+     "x": "What the underscores do"
+    },
+    {
+     "t": "p",
+     "x": "A single leading underscore is only a signal: 'internal, do not rely on this'. Python still lets anyone use it, although `from module import *` skips such names. Two leading underscores inside a class trigger **name mangling**: Python renames the attribute to include the class name, so a subclass cannot clash with it by accident (see Encapsulation and name mangling)."
+    },
+    {
+     "t": "guess",
+     "code": "class Account:\n    def __init__(self):\n        self._owner = \"Ada\"\n        self.__pin = 1234\n\na = Account()\nprint(a._owner)\nprint(hasattr(a, \"__pin\"), hasattr(a, \"_Account__pin\"))",
+     "out": "Ada\nFalse True",
+     "why": "`_owner` is an ordinary attribute with a polite warning in its name. `__pin` was stored as `_Account__pin`, so the plain name is not found. Mangling prevents accidents; it is not real privacy."
+    },
+    {
+     "t": "h",
+     "x": "Layout"
+    },
+    {
+     "t": "ul",
+     "x": [
+      "**4 spaces** per indentation level, never tabs.",
+      "Lines at most **79 characters** (72 for comments and docstrings). Many teams allow 88 or 100; the black formatter uses 88.",
+      "**Two blank lines** around top-level functions and classes, **one** between methods in a class.",
+      "**Imports at the top** of the file, one module per `import` line, in three groups separated by a blank line: standard library, third-party packages, your own modules.",
+      "Avoid `from module import *`: nobody can tell where a name came from."
+     ]
+    },
+    {
+     "t": "h",
+     "x": "Spaces"
+    },
+    {
+     "t": "table",
+     "head": [
+      "Write",
+      "Not",
+      "Rule"
+     ],
+     "rows": [
+      [
+       "`x = a + b`",
+       "`x=a+b`",
+       "spaces around `=` and binary operators"
+      ],
+      [
+       "`f(a, b)`",
+       "`f (a,b)`",
+       "no space before `(`, one after each comma"
+      ],
+      [
+       "`nums[1:3]`",
+       "`nums[ 1 : 3 ]`",
+       "no spaces just inside brackets"
+      ],
+      [
+       "`f(key=val)`",
+       "`f(key = val)`",
+       "no spaces around `=` in a keyword argument"
+      ],
+      [
+       "`def f(n: int = 0):`",
+       "`def f(n:int=0):`",
+       "with a type hint, the default gets spaces"
+      ],
+      [
+       "`x = 1  # note`",
+       "`x = 1 #note`",
+       "two spaces before `#`, one after"
+      ]
+     ]
+    },
+    {
+     "t": "code",
+     "x": "def Area(W,H) :\n    Result=W*H\n    return Result\n\n\ndef area(width, height):\n    return width * height\n\n\nprint(Area(3,4), area(3, 4))",
+     "out": "12 12",
+     "cap": "Both run. Only the second looks like Python to a Python programmer."
+    },
+    {
+     "t": "h",
+     "x": "A few recommendations beyond layout"
+    },
+    {
+     "t": "ul",
+     "x": [
+      "Compare with `None` using `is`: `if node is None:`, never `== None`.",
+      "Test for an empty list or string with `if not items:` rather than `if len(items) == 0:`.",
+      "Use `isinstance(x, int)` rather than `type(x) == int`, so subclasses also pass.",
+      "Write a `def` instead of assigning a `lambda` to a name; the function then has a proper name in tracebacks."
+     ]
+    },
+    {
+     "t": "h",
+     "x": "Let tools do it"
+    },
+    {
+     "t": "p",
+     "x": "Nobody checks spacing by eye. A **formatter** rewrites your file into a fixed style; a **linter** reads it and reports likely mistakes such as unused imports, undefined names and shadowed built-ins."
+    },
+    {
+     "t": "code",
+     "x": "pip install black ruff\n\nblack .              # reformat every file in this folder\nruff check .         # report problems\nruff check --fix .   # fix the ones that are safe to fix\nruff format .        # ruff's own formatter, compatible with black",
+     "lang": "bash"
+    },
+    {
+     "t": "ul",
+     "x": [
+      "**black**: the formatter most projects adopted; it has almost no settings, which ends arguments about style.",
+      "**ruff**: a very fast linter and formatter that replaces flake8, isort (import sorting) and more in one tool.",
+      "Turn on **format on save** in your editor, and run the same tools in CI or a pre-commit hook so every commit is checked."
+     ]
+    },
+    {
+     "t": "qa",
+     "q": "What is PEP 8, and does Python enforce it?",
+     "a": "It is the official style guide for Python code: naming, indentation, line length, spacing, blank lines and import order. Python does not enforce it; code that breaks it still runs. Teams enforce it with a formatter such as black or ruff format and a linter such as ruff, usually in CI."
+    },
+    {
+     "t": "note",
+     "k": "ask",
+     "x": "In live coding, interviewers read your code as you write it. `snake_case` names that say what they hold, 4-space indents and spaces around operators cost nothing and make you look fluent. Single letters are fine for loop counters and for `i`, `j`, `n` in algorithms."
+    }
+   ]
+  }
+ ]
+}

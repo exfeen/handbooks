@@ -1,0 +1,324 @@
+{
+ "id": "practice-hash",
+ "title": "Practice · Hashing, Two Pointers, Windows",
+ "kicker": "The three patterns that kill most O(n²) solutions",
+ "sections": [
+  {
+   "id": "ph-hash",
+   "title": "Hashing: trading space for time",
+   "blurb": "Whenever an inner loop is searching, a hash set or map usually deletes it.",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "Almost every O(n²)→O(n) improvement in this section is the same move: **the inner loop is asking 'have I seen this before?', and a hash structure answers that in O(1) instead of O(n)**. The price is O(n) memory. Say that trade out loud in an interview."
+    },
+    {
+     "t": "drill",
+     "lvl": "beginner",
+     "title": "Contains duplicate",
+     "tag": "LeetCode 217",
+     "stmt": "Return `True` if any value appears at least twice.",
+     "ex": "[1,2,3,1]  ->  True\n[1,2,3,4]  ->  False",
+     "approaches": [
+      {
+       "name": "Brute force O(n²)",
+       "idea": "Compare every pair.",
+       "code": "def has_dup(a):\n    for i in range(len(a)):\n        for j in range(i + 1, len(a)):\n            if a[i] == a[j]:\n                return True\n    return False",
+       "time": "O(n²)",
+       "space": "O(1)",
+       "why": "n(n−1)/2 comparisons in the worst case (no duplicates, so we never exit early). Constant space since nothing is stored."
+      },
+      {
+       "name": "Sort first",
+       "idea": "Duplicates become adjacent after sorting.",
+       "code": "def has_dup(a):\n    a = sorted(a)\n    return any(a[i] == a[i+1] for i in range(len(a) - 1))",
+       "time": "O(n log n)",
+       "space": "O(n)",
+       "why": "The sort dominates; the adjacent scan is O(n). Better than n² but still pays a log factor we do not need: sorting produces a *total order*, and we only asked a yes/no question about equality."
+      },
+      {
+       "name": "Optimal: hash set",
+       "idea": "Track what you have seen; stop the moment a value repeats.",
+       "code": "def has_dup(a):\n    seen = set()\n    for x in a:\n        if x in seen:        # O(1) average\n            return True\n        seen.add(x)\n    return False\n\ndef has_dup_short(a):\n    return len(set(a)) < len(a)     # same complexity, one C-level pass",
+       "time": "O(n) average",
+       "space": "O(n)",
+       "why": "One pass with an O(1)-average hash probe and insert per element. Worst case is O(n²) if every key collides, which requires an adversarial hash; Python randomises string hashing per process specifically to make that impractical. The set can hold up to n elements, hence O(n) space. Note the early-exit version can use less memory in practice when a duplicate appears early, while `len(set(a))` always builds the whole set."
+      }
+     ],
+     "takeaway": "'Have I seen this?' ⇒ set. 'How many times / where did I see it?' ⇒ dict."
+    },
+    {
+     "t": "drill",
+     "lvl": "easy",
+     "title": "Two Sum",
+     "tag": "LeetCode 1 · asked everywhere",
+     "stmt": "Return the indices of the two numbers that add to `target`. Exactly one solution exists; you may not use the same element twice.",
+     "ex": "a = [2,7,11,15], target = 9  ->  [0,1]",
+     "hint": "For each x you need `target - x`. Can you check whether you've already passed it?",
+     "approaches": [
+      {
+       "name": "Brute force O(n²)",
+       "idea": "Check every pair.",
+       "code": "def two_sum(a, target):\n    for i in range(len(a)):\n        for j in range(i + 1, len(a)):\n            if a[i] + a[j] == target:\n                return [i, j]\n    return []",
+       "time": "O(n²)",
+       "space": "O(1)",
+       "why": "All n(n−1)/2 pairs in the worst case. This is the answer to give first: it proves you understand the problem before you optimise it."
+      },
+      {
+       "name": "Sort + two pointers",
+       "idea": "On sorted data, move pointers inward based on whether the sum is too big or too small. Only valid if you can return **values**; sorting destroys the original indices.",
+       "code": "def two_sum_values(a, target):\n    a = sorted(a)\n    lo, hi = 0, len(a) - 1\n    while lo < hi:\n        s = a[lo] + a[hi]\n        if s == target:  return [a[lo], a[hi]]\n        if s < target:   lo += 1     # need bigger -> raise the floor\n        else:            hi -= 1     # need smaller -> lower the ceiling\n    return []",
+       "time": "O(n log n)",
+       "space": "O(n)",
+       "why": "Sort dominates at n log n; the two-pointer sweep is O(n) because the pointers only move inward, so together they take at most n steps. Worth knowing because it generalises to 3Sum, but for this exact problem the hash version is strictly better, and if indices are required you would have to sort `(value, index)` pairs."
+      },
+      {
+       "name": "Optimal: one-pass hash map",
+       "idea": "As you scan, ask whether the complement has already appeared. Store value → index as you go.",
+       "code": "def two_sum(a, target):\n    seen = {}                    # value -> index\n    for i, x in enumerate(a):\n        need = target - x\n        if need in seen:         # O(1)\n            return [seen[need], i]\n        seen[x] = i              # store AFTER checking, so we never reuse i\n    return []",
+       "time": "O(n) average",
+       "space": "O(n)",
+       "why": "Single pass, O(1) average dict lookup and insert per element. The inner loop of the brute force existed only to *search* for the complement; replacing that search with a hash probe removes the entire factor of n. Inserting after the check is what prevents pairing an element with itself, e.g. `target = 6` with a single `3` in the array."
+      }
+     ],
+     "takeaway": "When a nested loop searches for a specific value, a hash map removes it. Watch the insert-before-vs-after-check detail: it is where off-by-one bugs live."
+    },
+    {
+     "t": "drill",
+     "lvl": "easy",
+     "title": "Majority element (appears more than n/2 times)",
+     "tag": "Boyer-Moore · LeetCode 169 · asked at Adobe, Amazon",
+     "stmt": "Find the element appearing more than ⌊n/2⌋ times. Assume it always exists.",
+     "ex": "[2,2,1,1,1,2,2]  ->  2",
+     "hint": "Think of each majority element cancelling one non-majority element. What survives?",
+     "approaches": [
+      {
+       "name": "Hash count",
+       "idea": "Count occurrences, return the max.",
+       "code": "from collections import Counter\n\ndef majority(a):\n    return Counter(a).most_common(1)[0][0]",
+       "time": "O(n)",
+       "space": "O(n)",
+       "why": "One pass to count, one to find the max. Optimal in time already; the interviewer's follow-up will be about the O(n) space."
+      },
+      {
+       "name": "Sort",
+       "idea": "An element occupying more than half the array must sit at the middle index after sorting.",
+       "code": "def majority(a):\n    return sorted(a)[len(a) // 2]",
+       "time": "O(n log n)",
+       "space": "O(n)",
+       "why": "Cute and correct, because a block of more than n/2 identical values must cover position n//2 no matter where it starts. Slower than the counting version; offer it as a one-liner, not as the answer."
+      },
+      {
+       "name": "Optimal: Boyer-Moore voting",
+       "idea": "Keep a candidate and a counter. A matching element votes +1, a different one votes −1. When the count hits zero, adopt a new candidate.",
+       "code": "def majority(a):\n    candidate = None\n    count = 0\n    for x in a:\n        if count == 0:\n            candidate = x\n        count += 1 if x == candidate else -1\n    return candidate            # guaranteed correct ONLY if a majority exists\n\n# if existence is not guaranteed, verify in a second pass:\n# return candidate if a.count(candidate) > len(a) // 2 else None",
+       "time": "O(n)",
+       "space": "O(1)",
+       "why": "One pass with two variables. **Why it works:** pair off each majority element with one non-majority element. Since the majority appears more than n/2 times, it strictly outnumbers everything else combined, so it cannot be fully cancelled: whatever survives at the end must be it. Space drops from O(n) to O(1) because we never store the distribution, only the current net vote."
+      }
+     ],
+     "takeaway": "Counting is the obvious O(n) time answer; the interesting follow-up is always O(1) space. Voting/cancellation arguments are the tool for 'appears more than half the time'."
+    },
+    {
+     "t": "drill",
+     "lvl": "medium",
+     "title": "Longest consecutive sequence",
+     "tag": "LeetCode 128 · asked at Google, Meta",
+     "stmt": "Find the length of the longest run of consecutive integers present in an **unsorted** array. Required: O(n).",
+     "ex": "[100,4,200,1,3,2]  ->  4   (1,2,3,4)",
+     "hint": "Only start counting from a number whose predecessor is absent: those are the sequence starts.",
+     "approaches": [
+      {
+       "name": "Sort",
+       "idea": "Sort, then walk counting consecutive runs.",
+       "code": "def longest_consec(a):\n    if not a: return 0\n    a = sorted(set(a))\n    best = cur = 1\n    for i in range(1, len(a)):\n        if a[i] == a[i-1] + 1:\n            cur += 1\n            best = max(best, cur)\n        else:\n            cur = 1\n    return best",
+       "time": "O(n log n)",
+       "space": "O(n)",
+       "why": "Sorting dominates. Perfectly good, but the problem explicitly asks for O(n), which is the signal that a hash-based solution is expected."
+      },
+      {
+       "name": "Optimal: hash set with start detection",
+       "idea": "Put everything in a set. For each value, only begin a walk if `x-1` is absent, meaning `x` is the start of its run. Then walk upward.",
+       "code": "def longest_consec(a):\n    s = set(a)\n    best = 0\n    for x in s:\n        if x - 1 in s:          # not a start; some other iteration handles this run\n            continue\n        length = 1\n        while x + length in s:  # walk the run upward\n            length += 1\n        best = max(best, length)\n    return best",
+       "time": "O(n)",
+       "space": "O(n)",
+       "why": "It *looks* quadratic because of the nested `while`, and this is the part interviewers probe. The guard `if x - 1 in s: continue` means the inner walk runs **only once per sequence**, starting at its smallest element. Across the whole loop each element is visited by an inner walk at most once, so the total inner work is O(n): an amortised argument, not a per-iteration one. Add the O(n) set construction and O(n) outer loop and you get O(n) overall, with O(n) space for the set."
+      }
+     ],
+     "takeaway": "A nested loop is not automatically quadratic. Count total work across all iterations, not the worst single iteration; that reasoning is exactly what distinguishes a strong candidate here."
+    },
+    {
+     "t": "drill",
+     "lvl": "medium",
+     "title": "Group anagrams",
+     "tag": "hashing · LeetCode 49 · asked at Amazon, Uber",
+     "stmt": "Group words that are anagrams of one another.",
+     "ex": "[\"eat\",\"tea\",\"tan\",\"ate\",\"nat\",\"bat\"]\n->  [[\"eat\",\"tea\",\"ate\"],[\"tan\",\"nat\"],[\"bat\"]]",
+     "hint": "Anagrams need a canonical form that is identical for the whole group.",
+     "approaches": [
+      {
+       "name": "Pairwise comparison",
+       "idea": "Compare each word against each existing group's representative.",
+       "code": "def group_anagrams(words):\n    groups = []\n    for w in words:\n        for g in groups:\n            if sorted(g[0]) == sorted(w):\n                g.append(w); break\n        else:\n            groups.append([w])\n    return groups",
+       "time": "O(n² · k log k)",
+       "space": "O(n·k)",
+       "why": "n words × up to n groups × an O(k log k) sort per comparison, where k is the word length. The repeated re-sorting of the same representatives is pure waste."
+      },
+      {
+       "name": "Sorted-string key",
+       "idea": "Sort each word's letters to get a canonical key, then bucket by that key in a dict.",
+       "code": "from collections import defaultdict\n\ndef group_anagrams(words):\n    groups = defaultdict(list)\n    for w in words:\n        groups[\"\".join(sorted(w))].append(w)     # canonical form\n    return list(groups.values())",
+       "time": "O(n · k log k)",
+       "space": "O(n·k)",
+       "why": "Each of the n words is sorted once at O(k log k), then inserted in O(k) (hashing a length-k string reads all k characters). The n² factor vanished because dict lookup replaced the linear scan over groups. Space holds all words plus their keys: O(n·k)."
+      },
+      {
+       "name": "Character-count key",
+       "idea": "For a fixed alphabet, a 26-length tuple of counts is a canonical form that costs O(k) instead of O(k log k).",
+       "code": "def group_anagrams(words):\n    groups = defaultdict(list)\n    for w in words:\n        counts = [0] * 26\n        for c in w:\n            counts[ord(c) - 97] += 1\n        groups[tuple(counts)].append(w)          # tuple is hashable; list is not\n    return list(groups.values())",
+       "time": "O(n · k)",
+       "space": "O(n·k)",
+       "why": "Building the count vector is one pass over the word, O(k), and hashing a fixed 26-tuple is O(1) in the alphabet size. We removed the log k factor by exploiting the bounded alphabet: the sort was ordering letters we only needed to *count*. In practice the sorted-string version is often faster in Python because `sorted` runs in C while the counting loop runs in bytecode; the asymptotically better solution loses on constants until k is large."
+      }
+     ],
+     "takeaway": "'Group by equivalence' ⇒ find a canonical key and bucket in a dict. Choosing the cheapest valid canonical form is the optimisation."
+    }
+   ]
+  },
+  {
+   "id": "ph-window",
+   "title": "Sliding window",
+   "blurb": "For contiguous subarrays or substrings under a constraint.",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "A sliding window maintains a range `[left, right]` and an invariant. The right edge always advances; the left edge advances only to restore the invariant. Because **each pointer moves forward at most n times**, the total work is O(n) even though the code contains a nested `while`."
+    },
+    {
+     "t": "code",
+     "x": "# the universal skeleton\nleft = 0\nstate = ...                     # whatever summarises the window\nfor right in range(len(a)):\n    add(a[right], state)                    # grow the window\n    while not valid(state):                 # shrink until the invariant holds\n        remove(a[left], state)\n        left += 1\n    best = max(best, right - left + 1)      # record the answer",
+     "cap": "Fixed-size windows drop the while and just evict a[right - k] each step."
+    },
+    {
+     "t": "drill",
+     "lvl": "easy",
+     "title": "Maximum sum of a subarray of size k",
+     "tag": "fixed window",
+     "stmt": "Given an array and an integer `k`, return the largest sum of any `k` consecutive elements.",
+     "ex": "[2,1,5,1,3,2], k = 3  ->  9  (from [5,1,3])",
+     "approaches": [
+      {
+       "name": "Brute force",
+       "idea": "Sum each window from scratch.",
+       "code": "def max_window(a, k):\n    return max(sum(a[i:i+k]) for i in range(len(a) - k + 1))",
+       "time": "O(n·k)",
+       "space": "O(k)",
+       "why": "There are n−k+1 windows and each `sum` re-adds k elements. The slice also copies k elements each time, hence O(k) space per iteration. When k ≈ n/2 this is quadratic."
+      },
+      {
+       "name": "Optimal: rolling sum",
+       "idea": "Slide the window: add the entering element, subtract the leaving one.",
+       "code": "def max_window(a, k):\n    window = sum(a[:k])\n    best = window\n    for i in range(k, len(a)):\n        window += a[i] - a[i - k]     # +entering  -leaving\n        best = max(best, window)\n    return best",
+       "time": "O(n)",
+       "space": "O(1)",
+       "why": "One O(k) setup plus n−k iterations of O(1) work. Consecutive windows overlap in k−1 elements, so recomputing the full sum discards work we already did; the update reuses it with two arithmetic operations. This is the same 'reuse the neighbour's answer' principle as prefix sums, applied to a fixed-width range."
+      }
+     ],
+     "takeaway": "Fixed window ⇒ maintain a rolling aggregate. Adding the newcomer and evicting the departer is always O(1) for sums; for max/min it needs a monotonic deque."
+    },
+    {
+     "t": "drill",
+     "lvl": "medium",
+     "title": "Longest substring without repeating characters",
+     "tag": "variable window · LeetCode 3 · asked at Amazon, Bloomberg, Adobe",
+     "stmt": "Return the length of the longest substring with all-distinct characters.",
+     "ex": "\"abcabcbb\"  ->  3  (\"abc\")\n\"bbbbb\"     ->  1\n\"pwwkew\"    ->  3  (\"wke\")",
+     "hint": "When you hit a repeat, the window's left edge must jump past the previous occurrence of that character.",
+     "approaches": [
+      {
+       "name": "Brute force O(n³)",
+       "idea": "Check every substring for uniqueness.",
+       "code": "def longest(s):\n    best = 0\n    for i in range(len(s)):\n        for j in range(i, len(s)):\n            sub = s[i:j+1]\n            if len(set(sub)) == len(sub):     # O(k) check on an O(k) slice\n                best = max(best, len(sub))\n    return best",
+       "time": "O(n³)",
+       "space": "O(n)",
+       "why": "O(n²) substrings × O(n) to build the slice and its set. Dies past a few thousand characters."
+      },
+      {
+       "name": "Window with a set",
+       "idea": "Grow right; while the new character is already in the window, shrink from the left.",
+       "code": "def longest(s):\n    window = set()\n    left = best = 0\n    for right, c in enumerate(s):\n        while c in window:              # shrink until c is free\n            window.remove(s[left])\n            left += 1\n        window.add(c)\n        best = max(best, right - left + 1)\n    return best",
+       "time": "O(n)",
+       "space": "O(min(n, alphabet))",
+       "why": "The inner `while` looks like it could make this quadratic, but `left` never decreases and can advance at most n times **in total across the whole run**. So the combined pointer movement is bounded by 2n: amortised O(n). Space is bounded by the window size, which cannot exceed the alphabet size (128 for ASCII), so it is effectively O(1) for fixed alphabets."
+      },
+      {
+       "name": "Optimal: jump with last-seen map",
+       "idea": "Instead of shrinking one step at a time, jump `left` directly past the duplicate's last position.",
+       "code": "def longest(s):\n    last = {}                    # char -> most recent index\n    left = best = 0\n    for right, c in enumerate(s):\n        if c in last and last[c] >= left:\n            left = last[c] + 1   # jump, don't crawl\n        last[c] = right\n        best = max(best, right - left + 1)\n    return best",
+       "time": "O(n)",
+       "space": "O(min(n, alphabet))",
+       "why": "Same O(n) class, but now strictly one pass with no inner loop at all: each character is visited exactly once. The `last[c] >= left` guard matters: a stale entry from *before* the current window must be ignored, otherwise `left` would jump backwards and the window would break. This version also generalises better to 'at most k distinct characters' variants."
+      }
+     ],
+     "takeaway": "Variable window: right always advances, left only advances. Prove linearity by noting each pointer traverses the array once; that argument is what the interviewer wants to hear."
+    },
+    {
+     "t": "drill",
+     "lvl": "hard",
+     "title": "Minimum window substring",
+     "tag": "LeetCode 76 · asked at Meta, Amazon, LinkedIn",
+     "stmt": "Given strings `s` and `t`, return the shortest substring of `s` containing every character of `t` including multiplicities. Return `\"\"` if none exists.",
+     "ex": "s = \"ADOBECODEBANC\", t = \"ABC\"  ->  \"BANC\"",
+     "hint": "Track how many required characters are still missing. Expand until nothing is missing, then contract while it stays valid.",
+     "approaches": [
+      {
+       "name": "Brute force",
+       "idea": "Test every substring against the requirement.",
+       "code": "from collections import Counter\n\ndef min_window(s, t):\n    need = Counter(t)\n    best = \"\"\n    for i in range(len(s)):\n        for j in range(i, len(s)):\n            window = Counter(s[i:j+1])\n            if all(window[c] >= need[c] for c in need):\n                if not best or j - i + 1 < len(best):\n                    best = s[i:j+1]\n                break\n    return best",
+       "time": "O(n² · (n + m))",
+       "space": "O(n + m)",
+       "why": "O(n²) substrings, each rebuilt and recounted from scratch. Unusable, but stating it establishes the baseline you are about to beat."
+      },
+      {
+       "name": "Optimal: window with a 'missing' counter",
+       "idea": "Keep `need` as a deficit map. `missing` counts how many required characters are still unsatisfied. Expand right until `missing == 0`, then shrink left as far as validity allows, recording the best window.",
+       "code": "from collections import Counter\n\ndef min_window(s, t):\n    if not s or not t:\n        return \"\"\n    need = Counter(t)\n    missing = len(t)                 # counts multiplicities, not distinct chars\n    left = 0\n    best = (float(\"inf\"), 0, 0)\n\n    for right, c in enumerate(s):\n        if need[c] > 0:              # this char was still needed\n            missing -= 1\n        need[c] -= 1                 # may go negative = surplus\n\n        while missing == 0:          # window is valid -> try to shrink it\n            if right - left + 1 < best[0]:\n                best = (right - left + 1, left, right)\n            need[s[left]] += 1\n            if need[s[left]] > 0:    # popping this one breaks validity\n                missing += 1\n            left += 1\n\n    return \"\" if best[0] == float(\"inf\") else s[best[1]:best[2] + 1]",
+       "time": "O(n + m)",
+       "space": "O(m)",
+       "why": "`right` advances n times and `left` advances at most n times over the entire run, so the combined pointer movement is at most 2n: linear despite the nested `while`. Every operation inside is an O(1) dict update. Building `need` is O(m). Space is the size of the requirement map, O(m), or O(1) for a fixed alphabet. The elegance is `missing`: it collapses 'is this window valid?' from an O(alphabet) check into a single integer comparison, which is what keeps the inner loop O(1)."
+      }
+     ],
+     "takeaway": "The hardest window problems all reduce to: find an O(1) summary of 'is the window valid'. Here it is one integer. Recomputing validity from scratch is what makes the naive version quadratic."
+    },
+    {
+     "t": "drill",
+     "lvl": "medium",
+     "title": "3Sum: all unique triplets summing to zero",
+     "tag": "sort + two pointers · LeetCode 15 · asked at Amazon, Meta",
+     "stmt": "Return every unique triplet `[a,b,c]` with `a + b + c == 0`. No duplicate triplets in the output.",
+     "ex": "[-1,0,1,2,-1,-4]  ->  [[-1,-1,2],[-1,0,1]]",
+     "hint": "Fix the first element, then it becomes Two Sum on the rest, and the rest is sorted.",
+     "approaches": [
+      {
+       "name": "Brute force O(n³)",
+       "idea": "Every triple, deduplicated with a set.",
+       "code": "def three_sum(a):\n    out = set()\n    n = len(a)\n    for i in range(n):\n        for j in range(i+1, n):\n            for k in range(j+1, n):\n                if a[i] + a[j] + a[k] == 0:\n                    out.add(tuple(sorted((a[i], a[j], a[k]))))\n    return [list(t) for t in out]",
+       "time": "O(n³)",
+       "space": "O(n) for the output set",
+       "why": "All C(n,3) ≈ n³/6 triples. Sorting each found triple to canonicalise it is O(1) since it is always three elements."
+      },
+      {
+       "name": "Optimal: sort + two pointers",
+       "idea": "Sort once. Fix index `i`, then sweep two pointers inward over the remaining suffix looking for the complement of `a[i]`. Sortedness gives both the pointer logic and easy duplicate skipping.",
+       "code": "def three_sum(a):\n    a.sort()\n    n, out = len(a), []\n    for i in range(n - 2):\n        if a[i] > 0:\n            break                          # sorted: no way to reach 0 with positives\n        if i > 0 and a[i] == a[i-1]:\n            continue                       # skip duplicate first elements\n        lo, hi = i + 1, n - 1\n        while lo < hi:\n            total = a[i] + a[lo] + a[hi]\n            if total < 0:\n                lo += 1                    # too small -> raise the floor\n            elif total > 0:\n                hi -= 1                    # too big -> lower the ceiling\n            else:\n                out.append([a[i], a[lo], a[hi]])\n                lo += 1\n                hi -= 1\n                while lo < hi and a[lo] == a[lo-1]:\n                    lo += 1                # skip duplicate seconds\n    return out",
+       "time": "O(n²)",
+       "space": "O(1) extra (O(n) if the sort copies)",
+       "why": "The sort is O(n log n). The outer loop runs n times, and for each `i` the two pointers together traverse the suffix once: O(n). So n × n = O(n²), which dominates the sort. We removed one full factor of n compared to brute force because sortedness lets us decide *which pointer to move* from the sign of the sum, instead of testing every pair. Deduplication is O(1) per skip and relies entirely on equal values being adjacent after sorting."
+      }
+     ],
+     "takeaway": "k-Sum reduces to (k−1)-Sum by fixing one element. Sorting is what turns the innermost search into a two-pointer sweep; the same idea scales to 4Sum at O(n³)."
+    }
+   ]
+  }
+ ]
+}

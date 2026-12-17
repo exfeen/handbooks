@@ -1,0 +1,399 @@
+{
+ "id": "practice-arrays",
+ "title": "Practice · Arrays & Strings",
+ "kicker": "Beginner to hard, each with brute force and the optimisation",
+ "sections": [
+  {
+   "id": "pa-warmup",
+   "title": "Warm-up: single-pass thinking",
+   "blurb": "Attempt each one before opening the solutions. The approach tabs show the progression.",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "These look trivial, and they are, but they establish the habit the whole chapter runs on: **ask what the loop is doing, count it, then ask whether a second pass can be folded into the first**."
+    },
+    {
+     "t": "drill",
+     "lvl": "beginner",
+     "title": "Sum and average of an array",
+     "tag": "traversal",
+     "stmt": "Return the sum and the average of a list of numbers. Handle the empty list without crashing.",
+     "ex": "[4, 8, 15, 16]  ->  sum 43, avg 10.75\n[]              ->  sum 0,  avg 0",
+     "hint": "One pass is enough. Guard the division separately.",
+     "approaches": [
+      {
+       "name": "Explicit loop",
+       "idea": "Accumulate in a variable. This is the version to write if the interviewer says 'without builtins'.",
+       "code": "def sum_avg(arr):\n    total = 0\n    for x in arr:          # visits each element exactly once\n        total += x\n    avg = total / len(arr) if arr else 0\n    return total, avg",
+       "time": "O(n)",
+       "space": "O(1)",
+       "why": "The loop body runs once per element, so the operation count is proportional to `n`. Only `total` and `avg` are stored regardless of input size, so extra space is constant. Note `len(arr)` is O(1) in Python: lists cache their length, so it does not add a pass."
+      },
+      {
+       "name": "Builtin",
+       "idea": "`sum` runs the same loop in C, so it is the same complexity but a much smaller constant.",
+       "code": "def sum_avg(arr):\n    total = sum(arr)\n    return total, (total / len(arr) if arr else 0)\n\nfrom statistics import mean       # raises on empty input — guard it yourself",
+       "time": "O(n)",
+       "space": "O(1)",
+       "why": "Identical growth: `sum` still touches every element. The win is constant-factor only, roughly 10 to 20× because the loop, the addition, and the iteration protocol all happen in C rather than in bytecode. Big-O cannot see this difference, which is exactly why you measure after you optimise the class."
+      }
+     ],
+     "takeaway": "Builtins do not change complexity, they change constants. Reach for them once the algorithm is already the right shape."
+    },
+    {
+     "t": "drill",
+     "lvl": "beginner",
+     "title": "Second largest element",
+     "tag": "traversal",
+     "stmt": "Find the second largest **distinct** value. Return `None` if there isn't one.",
+     "ex": "[3, 9, 9, 1, 7]  ->  7\n[5, 5, 5]        ->  None",
+     "hint": "You can track two variables in one pass. Watch what happens when a value equals the current maximum.",
+     "approaches": [
+      {
+       "name": "Sort",
+       "idea": "Deduplicate, sort, take the second from the end. Correct and short; say this out loud, then improve it.",
+       "code": "def second_largest(arr):\n    uniq = sorted(set(arr))\n    return uniq[-2] if len(uniq) >= 2 else None",
+       "time": "O(n log n)",
+       "space": "O(n)",
+       "why": "`set(arr)` is one O(n) pass. `sorted` is O(n log n), which dominates the sum `n + n log n`. Space is O(n) because both the set and the sorted list hold up to n elements. The sort is doing far more work than the question needs: it orders *everything* when we only want the top two."
+      },
+      {
+       "name": "Two-variable single pass",
+       "idea": "Carry the best and second-best seen so far. When a new value beats the best, the old best slides down into second.",
+       "code": "def second_largest(arr):\n    first = second = None\n    for x in arr:\n        if first is None or x > first:\n            first, second = x, first      # old champion demoted\n        elif x != first and (second is None or x > second):\n            second = x                    # x != first keeps it DISTINCT\n    return second",
+       "time": "O(n)",
+       "space": "O(1)",
+       "why": "One pass, and each iteration does a fixed number of comparisons, at most two, so the total is c·n for a small constant c, which is O(n). Only two variables are held no matter how long the list is, so space is O(1). Compared to sorting we removed the log n factor by only ever maintaining the information we actually need."
+      }
+     ],
+     "takeaway": "Whenever a solution starts with 'sort it', ask what the sort is buying you. If you only need the top k, a single pass or a heap does it without the log n."
+    },
+    {
+     "t": "drill",
+     "lvl": "beginner",
+     "title": "Reverse an array in place",
+     "tag": "two pointers",
+     "stmt": "Reverse a list **in place**, without allocating a second list.",
+     "ex": "[1, 2, 3, 4, 5]  ->  [5, 4, 3, 2, 1]",
+     "hint": "Swap the outermost pair, then move both ends inward.",
+     "approaches": [
+      {
+       "name": "Two pointers",
+       "idea": "Put one index at each end, swap, and walk them toward each other until they meet.",
+       "code": "def reverse(a):\n    i, j = 0, len(a) - 1\n    while i < j:\n        a[i], a[j] = a[j], a[i]\n        i += 1\n        j -= 1\n    return a",
+       "time": "O(n)",
+       "space": "O(1)",
+       "why": "Each iteration moves the two pointers one step closer, so the loop runs n/2 times, and n/2 is O(n) once the constant is dropped. Nothing is allocated: the tuple swap `a[i], a[j] = a[j], a[i]` builds a temporary 2-tuple on the stack, which is constant size regardless of n."
+      },
+      {
+       "name": "Slice (not in place)",
+       "idea": "The idiomatic Python answer, but it builds a new list. Worth stating that you know the difference.",
+       "code": "b = a[::-1]        # new list, O(n) extra space\na.reverse()        # in place, O(1) extra space, C-speed\na[:] = a[::-1]     # in place ASSIGNMENT, but the reversed copy exists briefly",
+       "time": "O(n)",
+       "space": "O(n) for the slice, O(1) for .reverse()",
+       "why": "`a[::-1]` must allocate a list of n pointers and fill it, so it is O(n) space. `a.reverse()` swaps in place like the manual version: same complexity, C constant factor. If an interviewer says 'in place', `a[::-1]` alone does not satisfy them."
+      }
+     ],
+     "takeaway": "Two pointers converging from both ends is the base pattern for reversing, palindromes, and pair-sum on sorted data."
+    },
+    {
+     "t": "drill",
+     "lvl": "easy",
+     "title": "Remove duplicates from a sorted array in place",
+     "tag": "two pointers · LeetCode 26",
+     "stmt": "Given a **sorted** list, remove duplicates in place so each value appears once. Return the new length; elements past it don't matter.",
+     "ex": "[0,0,1,1,1,2,2,3]  ->  length 4, array starts [0,1,2,3,...]",
+     "hint": "Use a slow pointer marking the end of the deduplicated region and a fast pointer scanning ahead.",
+     "approaches": [
+      {
+       "name": "Extra list (rejected)",
+       "idea": "Build a new list. Works, but violates the in-place requirement. Mention and discard.",
+       "code": "def dedupe(a):\n    out = []\n    for x in a:\n        if not out or out[-1] != x:\n            out.append(x)\n    a[:] = out\n    return len(out)",
+       "time": "O(n)",
+       "space": "O(n)",
+       "why": "One pass, but the output list can be as large as the input when there are no duplicates, so extra space is O(n). The complexity class of the *time* is already optimal; the interviewer is testing the space constraint specifically."
+      },
+      {
+       "name": "Slow / fast pointers",
+       "idea": "`slow` is the index of the last unique element written. `fast` scans forward; whenever it finds something different, we advance `slow` and overwrite.",
+       "code": "def dedupe(a):\n    if not a:\n        return 0\n    slow = 0\n    for fast in range(1, len(a)):\n        if a[fast] != a[slow]:      # sorted, so a difference means a NEW value\n            slow += 1\n            a[slow] = a[fast]\n    return slow + 1",
+       "time": "O(n)",
+       "space": "O(1)",
+       "why": "`fast` makes exactly n−1 iterations and `slow` only ever moves forward, so together they perform at most 2n index moves: linear. No allocation happens; we reuse the input array's own cells, so extra space is O(1). Sortedness is what makes this work: it guarantees every duplicate is adjacent, so comparing against one previous element is enough."
+      }
+     ],
+     "takeaway": "Slow/fast pointer in-place compaction: the slow index marks 'valid region so far', the fast index scans. Same pattern solves move-zeros and remove-element."
+    },
+    {
+     "t": "drill",
+     "lvl": "easy",
+     "title": "Move all zeros to the end",
+     "tag": "two pointers · LeetCode 283",
+     "stmt": "Move every `0` to the end while keeping the relative order of the non-zero elements. In place.",
+     "ex": "[0,1,0,3,12]  ->  [1,3,12,0,0]",
+     "hint": "First write all the non-zeros compactly, then fill the tail.",
+     "approaches": [
+      {
+       "name": "Two passes",
+       "idea": "Compact the non-zeros to the front, then zero out everything after them.",
+       "code": "def move_zeros(a):\n    slow = 0\n    for x in a:\n        if x != 0:\n            a[slow] = x\n            slow += 1\n    for i in range(slow, len(a)):\n        a[i] = 0\n    return a",
+       "time": "O(n)",
+       "space": "O(1)",
+       "why": "Two separate loops, each at most n iterations: n + n = 2n, which is O(n). Two passes over the data is *not* worse than one in Big-O terms: the constant changed, the class did not. Space is O(1) because we only track `slow`."
+      },
+      {
+       "name": "One pass with swap",
+       "idea": "Swap each non-zero into the slow slot as you find it. Zeros drift right automatically.",
+       "code": "def move_zeros(a):\n    slow = 0\n    for fast in range(len(a)):\n        if a[fast] != 0:\n            a[slow], a[fast] = a[fast], a[slow]\n            slow += 1\n    return a",
+       "time": "O(n)",
+       "space": "O(1)",
+       "why": "Same asymptotic cost as the two-pass version but with a single traversal and at most n swaps. Worth knowing that it does *more* writes when the array is mostly non-zero (it swaps an element with itself), so 'one pass' is not automatically faster in practice, another reminder that Big-O ties are broken by measurement."
+      }
+     ],
+     "takeaway": "'Keep relative order while filtering' is stable partitioning: the slow pointer writes the kept elements in order."
+    }
+   ]
+  },
+  {
+   "id": "pa-subarray",
+   "title": "Subarrays, prefix sums and Kadane",
+   "blurb": "The step from O(n³) to O(n) in three clean stages.",
+   "blocks": [
+    {
+     "t": "drill",
+     "lvl": "medium",
+     "title": "Maximum subarray sum",
+     "tag": "Kadane · LeetCode 53 · asked at Amazon, Microsoft",
+     "stmt": "Find the largest sum of any **contiguous** subarray. The array can contain negatives, and the subarray must be non-empty.",
+     "ex": "[-2,1,-3,4,-1,2,1,-5,4]  ->  6   (from [4,-1,2,1])\n[-3,-1,-2]               ->  -1  (a single element)",
+     "hint": "At each index, ask: is it better to extend the subarray ending here, or start a fresh one at this element?",
+     "approaches": [
+      {
+       "name": "Brute force O(n³)",
+       "idea": "Try every start, every end, and sum the slice between them. The obvious first idea: state it, then attack it.",
+       "code": "def max_sub(a):\n    best = float(\"-inf\")\n    for i in range(len(a)):\n        for j in range(i, len(a)):\n            total = 0\n            for k in range(i, j + 1):     # re-summing from scratch every time\n                total += a[k]\n            best = max(best, total)\n    return best",
+       "time": "O(n³)",
+       "space": "O(1)",
+       "why": "Three nested loops. The outer two enumerate all O(n²) subarrays, and the innermost re-adds up to n elements for each one: n² pairs × n additions = n³. At n = 1 000 that is a billion operations, which Python will not finish in a minute. The waste is obvious once you name it: the inner loop recomputes a sum that overlaps almost entirely with the previous one."
+      },
+      {
+       "name": "Better O(n²)",
+       "idea": "Keep a running total as `j` extends, so the inner sum is free.",
+       "code": "def max_sub(a):\n    best = float(\"-inf\")\n    for i in range(len(a)):\n        total = 0\n        for j in range(i, len(a)):\n            total += a[j]                 # extend instead of recompute\n            best = max(best, total)\n    return best",
+       "time": "O(n²)",
+       "space": "O(1)",
+       "why": "We deleted the innermost loop by *reusing* the previous sum: a running accumulator turns n additions into one. Two loops remain, giving n(n+1)/2 ≈ n²/2 iterations, so O(n²). This is the single most common optimisation move in array problems: notice that adjacent iterations recompute overlapping work."
+      },
+      {
+       "name": "Optimal O(n): Kadane",
+       "idea": "Scan once, carrying `cur` = the best sum of a subarray **ending at the current index**. At each element you have exactly two choices: extend the previous subarray, or abandon it and start here. Take whichever is larger.",
+       "code": "def max_sub(a):\n    best = cur = a[0]\n    for x in a[1:]:\n        cur = max(x, cur + x)     # start fresh at x, or extend\n        best = max(best, cur)     # track the best ending anywhere\n    return best\n\ndef max_sub_with_indices(a):      # when they ask WHICH subarray\n    best = cur = a[0]\n    start = bs = be = 0\n    for i in range(1, len(a)):\n        if a[i] > cur + a[i]:\n            cur, start = a[i], i          # restarted here\n        else:\n            cur += a[i]\n        if cur > best:\n            best, bs, be = cur, start, i\n    return best, (bs, be)",
+       "time": "O(n)",
+       "space": "O(1)",
+       "why": "One pass, constant work per element. The insight that removes the second loop: the best subarray ending at index `i` depends only on the best subarray ending at `i−1`. If that running sum is negative it can only hurt, so we drop it. Because each index's answer is derived from one previous answer in O(1), we never need to revisit earlier positions. That is dynamic programming with a single state variable, which is why the space is O(1) rather than O(n)."
+      }
+     ],
+     "takeaway": "The O(n³)→O(n²) move is 'stop recomputing overlapping sums'. The O(n²)→O(n) move is 'the answer ending here depends only on the answer ending one step back'. Both moves reappear constantly."
+    },
+    {
+     "t": "drill",
+     "lvl": "medium",
+     "title": "Subarray sum equals K",
+     "tag": "prefix + hash · LeetCode 560 · asked at Google, Meta",
+     "stmt": "Count how many contiguous subarrays sum to exactly `k`. Values may be negative, so the sliding window trick does **not** apply.",
+     "ex": "a = [1,1,1], k = 2  ->  2\na = [1,2,3],  k = 3  ->  2   ([1,2] and [3])",
+     "hint": "If `prefix[j] - prefix[i] == k`, then `prefix[i] == prefix[j] - k`. So while scanning, ask how many earlier prefixes had that value.",
+     "approaches": [
+      {
+       "name": "Brute force O(n²)",
+       "idea": "Every start, extend to every end, keep a running sum.",
+       "code": "def count_k(a, k):\n    count = 0\n    for i in range(len(a)):\n        total = 0\n        for j in range(i, len(a)):\n            total += a[j]\n            if total == k:\n                count += 1\n    return count",
+       "time": "O(n²)",
+       "space": "O(1)",
+       "why": "n(n+1)/2 subarrays are examined with O(1) work each. Fine up to about n = 5 000 in Python; hopeless at 10⁵."
+      },
+      {
+       "name": "Optimal O(n): prefix sums + hash map",
+       "idea": "Let `pre` be the running sum up to the current index. A subarray ending here sums to `k` exactly when some earlier prefix equalled `pre - k`. Store how many times each prefix value has occurred, and look up `pre - k` in O(1).",
+       "code": "from collections import defaultdict\n\ndef count_k(a, k):\n    seen = defaultdict(int)\n    seen[0] = 1              # the empty prefix — needed for subarrays starting at index 0\n    pre = count = 0\n    for x in a:\n        pre += x\n        count += seen[pre - k]    # every earlier prefix of that value gives one subarray\n        seen[pre] += 1\n    return count",
+       "time": "O(n)",
+       "space": "O(n)",
+       "why": "One pass with an O(1) average dict lookup and insert per element gives O(n) time. The dict can hold up to n distinct prefix values, hence O(n) space. This is the classic **time-space trade**: we bought a factor of n in time by spending a factor of n in memory. The `seen[0] = 1` seed is the part everyone forgets; without it a subarray starting at index 0 whose sum is exactly k goes uncounted."
+      }
+     ],
+     "takeaway": "'Count subarrays with property X' with negative numbers allowed ⇒ prefix sums in a hash map. With only positives, a sliding window works instead and saves the space."
+    },
+    {
+     "t": "drill",
+     "lvl": "medium",
+     "title": "Product of array except self",
+     "tag": "prefix/suffix · LeetCode 238 · asked at Amazon, Apple",
+     "stmt": "Return an array where `out[i]` is the product of every element **except** `a[i]`. **Division is not allowed** and it must run in O(n).",
+     "ex": "[1,2,3,4]  ->  [24,12,8,6]",
+     "hint": "The answer at i is (everything to the left) × (everything to the right). Compute those two sweeps separately.",
+     "approaches": [
+      {
+       "name": "Brute force O(n²)",
+       "idea": "For each index, multiply all the others.",
+       "code": "def product_except(a):\n    n = len(a)\n    return [\n        __import__(\"math\").prod(a[j] for j in range(n) if j != i)\n        for i in range(n)\n    ]",
+       "time": "O(n²)",
+       "space": "O(1) extra (excluding output)",
+       "why": "n indices × an n-element product each. Note the output array itself is O(n), which by convention is usually excluded from the space bound; say which convention you are using."
+      },
+      {
+       "name": "Two arrays",
+       "idea": "Build `left[i]` = product of everything before i, and `right[i]` = product of everything after. Multiply them.",
+       "code": "def product_except(a):\n    n = len(a)\n    left, right = [1] * n, [1] * n\n    for i in range(1, n):\n        left[i] = left[i-1] * a[i-1]\n    for i in range(n-2, -1, -1):\n        right[i] = right[i+1] * a[i+1]\n    return [left[i] * right[i] for i in range(n)]",
+       "time": "O(n)",
+       "space": "O(n)",
+       "why": "Three separate linear passes: 3n = O(n). Each prefix product is built from the previous one in O(1): the same 'reuse the neighbour's answer' move as Kadane. Space is O(n) for the two helper arrays."
+      },
+      {
+       "name": "Optimal O(1) extra space",
+       "idea": "Write the left products directly into the output array, then sweep right-to-left multiplying by a single running suffix variable.",
+       "code": "def product_except(a):\n    n = len(a)\n    out = [1] * n\n    for i in range(1, n):\n        out[i] = out[i-1] * a[i-1]      # out now holds LEFT products\n\n    suffix = 1\n    for i in range(n-1, -1, -1):\n        out[i] *= suffix                # fold in the right side\n        suffix *= a[i]\n    return out",
+       "time": "O(n)",
+       "space": "O(1) extra",
+       "why": "Same two passes, but the right-hand products never need to be stored: only the single running value `suffix` is needed at any moment, because we consume it immediately as we sweep backwards. The output array is required by the problem, so it is not counted as extra space. This is the standard way to turn a two-array prefix/suffix solution into a constant-space one."
+      }
+     ],
+     "takeaway": "Prefix/suffix decomposition: when `out[i]` needs 'everything left' and 'everything right', two sweeps beat n², and the second sweep usually collapses into one variable."
+    }
+   ]
+  },
+  {
+   "id": "pa-hard",
+   "title": "Harder array problems",
+   "blocks": [
+    {
+     "t": "drill",
+     "lvl": "medium",
+     "title": "Rotate an array by k positions",
+     "tag": "LeetCode 189 · asked at Microsoft, Amazon",
+     "stmt": "Rotate the list right by `k` steps, in place. `k` can exceed the length.",
+     "ex": "[1,2,3,4,5,6,7], k=3  ->  [5,6,7,1,2,3,4]",
+     "hint": "Reverse the whole thing, then reverse the first k and the rest separately. Draw it out for k=3.",
+     "approaches": [
+      {
+       "name": "Brute force O(n·k)",
+       "idea": "Rotate by one, k times.",
+       "code": "def rotate(a, k):\n    n = len(a)\n    for _ in range(k % n):\n        last = a.pop()          # O(1)\n        a.insert(0, last)       # O(n) -- shifts everything\n    return a",
+       "time": "O(n·k)",
+       "space": "O(1)",
+       "why": "`insert(0, x)` shifts every existing element one slot right, which is n work, and we do it k times. With k ≈ n this is O(n²). The `k % n` is essential regardless of approach: rotating by n returns the original, so only the remainder matters."
+      },
+      {
+       "name": "Extra array O(n) space",
+       "idea": "Each element at index `i` lands at `(i + k) % n`. Write straight into a new array.",
+       "code": "def rotate(a, k):\n    n = len(a)\n    k %= n\n    out = [0] * n\n    for i, x in enumerate(a):\n        out[(i + k) % n] = x\n    a[:] = out\n    return a\n\na[:] = a[-k:] + a[:-k]      # the same idea, one line, still O(n) space",
+       "time": "O(n)",
+       "space": "O(n)",
+       "why": "One pass with an O(1) modulo and store per element. We traded the k factor away entirely by computing each element's final home directly instead of moving it k times. Cost: a full second array."
+      },
+      {
+       "name": "Optimal: triple reverse",
+       "idea": "Reverse everything, then reverse the first k and the remaining n−k separately. The double reversal restores internal order within each block while the blocks have swapped places.",
+       "code": "def rotate(a, k):\n    n = len(a)\n    k %= n\n\n    def rev(i, j):\n        while i < j:\n            a[i], a[j] = a[j], a[i]\n            i += 1; j -= 1\n\n    rev(0, n - 1)        # [7,6,5,4,3,2,1]\n    rev(0, k - 1)        # [5,6,7,4,3,2,1]\n    rev(k, n - 1)        # [5,6,7,1,2,3,4]\n    return a",
+       "time": "O(n)",
+       "space": "O(1)",
+       "why": "Three reversals, each touching at most n elements: n + k + (n−k) = 2n swaps total, so O(n). Nothing is allocated: every swap reuses the input's own cells. This gets the linear time of the extra-array version *and* the constant space of the naive version, which is why it is the expected answer."
+      }
+     ],
+     "takeaway": "Reverse-reverse-reverse is the standard in-place block-swap trick. It also rotates strings and solves 'swap two adjacent blocks' generally."
+    },
+    {
+     "t": "drill",
+     "lvl": "medium",
+     "title": "Merge overlapping intervals",
+     "tag": "sorting · LeetCode 56 · asked at Google, Amazon, Adobe",
+     "stmt": "Given a list of `[start, end]` intervals, merge all overlapping ones and return the result.",
+     "ex": "[[1,3],[2,6],[8,10],[15,18]]  ->  [[1,6],[8,10],[15,18]]",
+     "hint": "Sort by start time. Then a new interval either extends the last merged one or begins a new one.",
+     "approaches": [
+      {
+       "name": "Sort then sweep",
+       "idea": "Once sorted by start, any interval that overlaps the current merged block must overlap it *at the front*, so a single left-to-right sweep suffices.",
+       "code": "def merge(intervals):\n    if not intervals:\n        return []\n    intervals.sort(key=lambda iv: iv[0])      # sort by START\n    out = [intervals[0]]\n    for start, end in intervals[1:]:\n        if start <= out[-1][1]:               # overlaps the last merged block\n            out[-1][1] = max(out[-1][1], end) # max: the last block may fully contain this one\n        else:\n            out.append([start, end])\n    return out",
+       "time": "O(n log n)",
+       "space": "O(n)",
+       "why": "The sort costs O(n log n) and dominates; the sweep is a single O(n) pass with O(1) work per interval. Space is O(n) for the output (and O(log n) for Timsort's internal stack). You cannot beat n log n here in general: the sorted order *is* the information you need, and comparison-sorting has an n log n lower bound. When interviewers ask 'can you do better', the answer is 'only if the inputs are bounded integers, where a bucket/counting approach gets O(n + range)'."
+      }
+     ],
+     "takeaway": "Interval problems almost always begin with a sort: by start for merging, by **end** for 'maximum non-overlapping' greedy selection. Knowing which key to sort on is the whole problem."
+    },
+    {
+     "t": "drill",
+     "lvl": "hard",
+     "title": "Trapping rain water",
+     "tag": "LeetCode 42 · asked at Amazon, Google, Goldman Sachs",
+     "stmt": "Given heights of bars of width 1, compute how much water is trapped after raining.",
+     "ex": "[0,1,0,2,1,0,1,3,2,1,2,1]  ->  6",
+     "hint": "Water above bar i = min(tallest to its left, tallest to its right) − height[i]. Now find those two maxima efficiently.",
+     "approaches": [
+      {
+       "name": "Brute force O(n²)",
+       "idea": "For every bar, scan left and right to find the bounding walls.",
+       "code": "def trap(h):\n    total = 0\n    for i in range(len(h)):\n        left = max(h[:i+1])         # scans i+1 elements\n        right = max(h[i:])          # scans n-i elements\n        total += min(left, right) - h[i]\n    return total",
+       "time": "O(n²)",
+       "space": "O(1), but the slices make it O(n)",
+       "why": "Each index triggers two scans totalling n elements, so n × n = n². In Python it is worse than it looks: `h[:i+1]` **copies** a slice, so you also allocate O(n) per iteration. Replacing slices with index loops keeps it O(n²) time but drops the allocation."
+      },
+      {
+       "name": "Better: precomputed prefix maxima",
+       "idea": "The two scans are recomputed n times over almost identical data. Precompute `left_max` and `right_max` arrays in two passes.",
+       "code": "def trap(h):\n    if not h: return 0\n    n = len(h)\n    left = [0] * n\n    right = [0] * n\n\n    left[0] = h[0]\n    for i in range(1, n):\n        left[i] = max(left[i-1], h[i])        # tallest bar at or before i\n\n    right[-1] = h[-1]\n    for i in range(n-2, -1, -1):\n        right[i] = max(right[i+1], h[i])      # tallest bar at or after i\n\n    return sum(min(left[i], right[i]) - h[i] for i in range(n))",
+       "time": "O(n)",
+       "space": "O(n)",
+       "why": "Three linear passes = O(n). The n² collapsed because each prefix maximum is computed from the previous one in O(1): exactly the same 'reuse the neighbour' move as in Kadane and product-except-self. We pay O(n) memory for the two helper arrays."
+      },
+      {
+       "name": "Optimal: two pointers, O(1) space",
+       "idea": "Walk pointers inward from both ends, tracking the running max on each side. The key insight: whichever side has the **smaller** running max is the side whose water level is already decided, because the taller side guarantees a wall exists over there.",
+       "code": "def trap(h):\n    if not h: return 0\n    lo, hi = 0, len(h) - 1\n    left_max = right_max = 0\n    total = 0\n\n    while lo < hi:\n        if h[lo] < h[hi]:\n            # left bar is the shorter wall -> left_max fully determines the water here\n            if h[lo] >= left_max:\n                left_max = h[lo]           # new wall, no water\n            else:\n                total += left_max - h[lo]  # water fills up to left_max\n            lo += 1\n        else:\n            if h[hi] >= right_max:\n                right_max = h[hi]\n            else:\n                total += right_max - h[hi]\n            hi -= 1\n    return total",
+       "time": "O(n)",
+       "space": "O(1)",
+       "why": "Each iteration advances exactly one pointer and they only ever move toward each other, so the loop runs n times total: linear. The space drops to constant because we never store the full prefix arrays: at any moment we only need the running maximum on each side, and the comparison `h[lo] < h[hi]` guarantees the side we process is the one whose answer does not depend on unseen data. That guarantee is the whole trick, and articulating *why it is safe* is what the interviewer is listening for."
+      }
+     ],
+     "takeaway": "The progression brute → prefix arrays → two pointers is the canonical hard-array arc. When a prefix/suffix array is only read in a monotone order, a two-pointer sweep usually replaces it with O(1) space."
+    },
+    {
+     "t": "drill",
+     "lvl": "medium",
+     "title": "Longest palindromic substring",
+     "tag": "expand around centre · LeetCode 5 · asked at Amazon, Microsoft",
+     "stmt": "Return the longest substring that reads the same forwards and backwards.",
+     "ex": "\"babad\"  ->  \"bab\" (or \"aba\")\n\"cbbd\"   ->  \"bb\"",
+     "hint": "Every palindrome has a centre. There are 2n−1 possible centres: n single characters and n−1 gaps between characters.",
+     "approaches": [
+      {
+       "name": "Brute force O(n³)",
+       "idea": "Check every substring for palindromicity.",
+       "code": "def longest_pal(s):\n    best = \"\"\n    for i in range(len(s)):\n        for j in range(i, len(s)):\n            sub = s[i:j+1]              # O(n) slice\n            if sub == sub[::-1] and len(sub) > len(best):   # O(n) check\n                best = sub\n    return best",
+       "time": "O(n³)",
+       "space": "O(n)",
+       "why": "O(n²) substrings, each costing O(n) to slice and reverse-compare. The slice copy is the hidden cost Python adds on top of the comparison."
+      },
+      {
+       "name": "Expand around centre",
+       "idea": "Rather than testing substrings, *grow* them. Pick each of the 2n−1 centres and expand outward while the characters match.",
+       "code": "def longest_pal(s):\n    if not s: return \"\"\n    start = end = 0\n\n    def expand(l, r):\n        while l >= 0 and r < len(s) and s[l] == s[r]:\n            l -= 1\n            r += 1\n        return l + 1, r - 1          # last valid bounds\n\n    for i in range(len(s)):\n        l1, r1 = expand(i, i)        # odd-length centre\n        if r1 - l1 > end - start:\n            start, end = l1, r1\n        l2, r2 = expand(i, i + 1)    # even-length centre (the gap)\n        if r2 - l2 > end - start:\n            start, end = l2, r2\n\n    return s[start:end + 1]",
+       "time": "O(n²)",
+       "space": "O(1)",
+       "why": "2n−1 centres, each expanding at most n/2 steps in each direction, gives O(n²) worst case, hit by a string like `\"aaaa...\"`. But we removed the third factor of n by never slicing or reversing: expansion compares one character pair at a time and stops early. Space is O(1) because we track only four indices and slice once at the end."
+      },
+      {
+       "name": "Optimal: Manacher's O(n)",
+       "idea": "Reuse palindrome information already computed: if you are inside a known palindrome, your mirror position's radius is a valid starting guess. Rarely required, but worth naming.",
+       "code": "def longest_pal(s):\n    if not s: return \"\"\n    t = \"#\" + \"#\".join(s) + \"#\"      # unify odd/even by interleaving separators\n    n = len(t)\n    p = [0] * n                       # p[i] = radius of the palindrome centred at i\n    centre = right = 0\n\n    for i in range(n):\n        if i < right:\n            p[i] = min(right - i, p[2 * centre - i])   # mirror\n        while i - p[i] - 1 >= 0 and i + p[i] + 1 < n and t[i - p[i] - 1] == t[i + p[i] + 1]:\n            p[i] += 1\n        if i + p[i] > right:\n            centre, right = i, i + p[i]\n\n    k = max(range(n), key=lambda i: p[i])\n    start = (k - p[k]) // 2\n    return s[start:start + p[k]]",
+       "time": "O(n)",
+       "space": "O(n)",
+       "why": "The `right` boundary only ever moves forward across the whole run, so the total number of character comparisons in the inner `while` is bounded by n: an amortised argument, exactly like `list.append`. Each individual expansion may be long, but their sum is linear. Space is O(n) for the transformed string and the radius array. In an interview, describing expand-around-centre and *mentioning* that Manacher achieves O(n) is usually the full-credit answer."
+      }
+     ],
+     "takeaway": "'Expand around centre' beats 'test every substring' because growing reuses the comparison you already did. Amortised reasoning (total work bounded even when individual steps aren't) is what makes Manacher linear."
+    }
+   ]
+  }
+ ]
+}

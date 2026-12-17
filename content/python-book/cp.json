@@ -1,0 +1,395 @@
+{
+ "id": "cp",
+ "title": "Competitive Programming",
+ "kicker": "Fast I/O, complexity budgets, and ready-to-paste templates",
+ "sections": [
+  {
+   "id": "cp-io",
+   "title": "Fast I/O: the first thing to fix",
+   "blurb": "Most Python TLEs on easy problems are input parsing, not the algorithm.",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "`input()` handles prompts, encoding and readline machinery on every call. At 10⁵ to 10⁶ lines that alone blows the time limit. Replace it once, at the top of every submission."
+    },
+    {
+     "t": "code",
+     "x": "import sys\ninput = sys.stdin.readline          # 3-5x faster; NOTE: keeps the trailing '\\n'\n\nn = int(input())\na, b = map(int, input().split())    # split() ignores the newline anyway\narr = list(map(int, input().split()))\ns = input().rstrip()                # strings NEED the rstrip",
+     "cap": "The minimal upgrade. Remember rstrip() when reading a raw string."
+    },
+    {
+     "t": "code",
+     "x": "import sys\nfrom sys import stdin, stdout\n\ndata = stdin.buffer.read().split()          # read EVERYTHING as bytes, once\nit = iter(data)\ndef ni():  return int(next(it))             # next integer\ndef ns():  return next(it).decode()         # next token as str\ndef nl(k): return [int(next(it)) for _ in range(k)]\n\nn = ni()\narr = nl(n)\n\nout = []\nfor x in arr:\n    out.append(str(x * 2))\nstdout.write(\"\\n\".join(out) + \"\\n\")         # ONE write at the end",
+     "cap": "The fast template. Reading bytes and buffering output is the single biggest constant-factor win available."
+    },
+    {
+     "t": "note",
+     "k": "perf",
+     "x": "Never `print` inside a loop that runs 10⁵+ times. Append to a list and emit once with `sys.stdout.write(\"\\n\".join(out))`. Printing per line can cost more than the whole algorithm."
+    },
+    {
+     "t": "code",
+     "x": "import sys, threading\n\ndef main():\n    sys.setrecursionlimit(1 << 25)\n    # ... deep DFS here ...\n\nthreading.stack_size(1 << 27)        # 128 MB — the recursion limit alone is not enough\nthreading.Thread(target=main).start()",
+     "cap": "The deep-recursion incantation. Raising setrecursionlimit without enlarging the stack segfaults instead of raising."
+    },
+    {
+     "t": "note",
+     "k": "tip",
+     "x": "If the judge offers **PyPy**, submit there: 5 to 20× faster on tight loops. But PyPy's `input()` is comparatively slower, so keep the `stdin.buffer.read()` pattern, and note that PyPy's memory use is higher."
+    }
+   ]
+  },
+  {
+   "id": "cp-complexity",
+   "title": "Complexity budgets and Python constants",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "Python executes roughly **10⁷ simple bytecode operations per second** in a tight loop, about 30 to 100× slower than C++. Plan your complexity against that, not against the C++ rule of thumb of 10⁸."
+    },
+    {
+     "t": "table",
+     "head": [
+      "n",
+      "Feasible complexity in Python (~1s)"
+     ],
+     "rows": [
+      [
+       "n ≤ 10",
+       "O(n!): brute-force permutations"
+      ],
+      [
+       "n ≤ 20",
+       "O(2ⁿ): subset enumeration, bitmask DP"
+      ],
+      [
+       "n ≤ 100",
+       "O(n³): Floyd-Warshall, small matrix DP"
+      ],
+      [
+       "n ≤ 1 000",
+       "O(n²): pairwise DP, LCS"
+      ],
+      [
+       "n ≤ 10⁵",
+       "O(n log n): sorting, heaps, segment trees"
+      ],
+      [
+       "n ≤ 10⁶",
+       "O(n) with **cheap** per-item work, ideally vectorised"
+      ],
+      [
+       "n ≥ 10⁷",
+       "O(n) only if the loop body is a C builtin; otherwise rethink"
+      ]
+     ]
+    },
+    {
+     "t": "table",
+     "head": [
+      "Operation",
+      "Complexity",
+      "Note"
+     ],
+     "rows": [
+      [
+       "`list[i]`, `append`, `pop()`",
+       "O(1)",
+       "append is amortised"
+      ],
+      [
+       "`list.insert(0,x)`, `pop(0)`",
+       "O(n)",
+       "use `deque`"
+      ],
+      [
+       "`x in list`",
+       "O(n)",
+       "**convert to a set**"
+      ],
+      [
+       "`x in set` / `dict[k]`",
+       "O(1) avg",
+       "the main optimisation"
+      ],
+      [
+       "`list.sort()`",
+       "O(n log n)",
+       "Timsort, stable, C-speed"
+      ],
+      [
+       "`heappush` / `heappop`",
+       "O(log n)",
+       "min-heap only"
+      ],
+      [
+       "`bisect_left/right`",
+       "O(log n)",
+       "insertion into a list is still O(n)"
+      ],
+      [
+       "`\"\".join(parts)`",
+       "O(total)",
+       "vs O(n²) for `+=`"
+      ],
+      [
+       "`sum(list)`",
+       "O(n)",
+       "C loop: far faster than a Python `for`"
+      ],
+      [
+       "slice `a[i:j]`",
+       "O(j−i)",
+       "copies; watch it inside loops"
+      ]
+     ]
+    },
+    {
+     "t": "note",
+     "k": "perf",
+     "x": "Push work into C. `sum()`, `min()`, `max()`, `sorted()`, `\"\".join()`, `map()`, slice assignment and `bytearray` operations all run their loop in C. A Python-level `for` that does the same thing is often 20× slower."
+    },
+    {
+     "t": "code",
+     "x": "# common constant-factor wins\nxs = list(range(10**6))\n\ntotal = sum(xs)                       # C loop\ntotal = 0\nfor x in xs: total += x               # ~20x slower\n\nlookup = set(big_list)                # do this ONCE, before the queries\nif q in lookup: ...                   # not 'if q in big_list'\n\n# local aliases cut LOAD_GLOBAL in hot loops\ndef solve(arr, _len=len, _range=range):\n    ...\n\n# avoid attribute lookup in a loop\nappend = out.append\nfor x in data:\n    append(x)"
+    }
+   ]
+  },
+  {
+   "id": "cp-structures",
+   "title": "The data structures you actually need",
+   "blocks": [
+    {
+     "t": "h",
+     "x": "heapq: priority queue"
+    },
+    {
+     "t": "code",
+     "x": "import heapq\n\nh = []\nheapq.heappush(h, (cost, node))       # tuples compare lexicographically\ncost, node = heapq.heappop(h)         # smallest first — MIN-heap only\n\nheapq.heapify(arr)                    # O(n) in place\nheapq.heappushpop(h, x)               # push then pop, one sift\nheapq.heapreplace(h, x)               # pop then push\nheapq.nsmallest(k, arr); heapq.nlargest(k, arr)\n\n# max-heap: negate on the way in and out\nheapq.heappush(h, -value)\nlargest = -heapq.heappop(h)\n\n# lazy deletion — the standard trick, since there is no decrease-key\ndist = [INF] * n\nwhile h:\n    d, u = heapq.heappop(h)\n    if d > dist[u]:                   # stale entry, skip it\n        continue\n    ..."
+    },
+    {
+     "t": "h",
+     "x": "bisect: binary search on a sorted list"
+    },
+    {
+     "t": "code",
+     "x": "import bisect\n\na = [1, 3, 3, 5, 7]\nbisect.bisect_left(a, 3)      # 1  -> first position where 3 fits (before equals)\nbisect.bisect_right(a, 3)     # 3  -> after all equals\nbisect.insort(a, 4)           # keeps it sorted; O(n) because of the shift\n\n# count occurrences of x in O(log n)\ncount = bisect.bisect_right(a, 3) - bisect.bisect_left(a, 3)\n\n# \"first index with a[i] >= x\"  == bisect_left\n# \"first index with a[i] >  x\"  == bisect_right\n\n# binary search on the ANSWER — the pattern that solves half of all\n# \"minimise the maximum\" problems\ndef feasible(cap): ...\n\nlo, hi = 1, 10**9\nwhile lo < hi:\n    mid = (lo + hi) // 2\n    if feasible(mid): hi = mid\n    else:             lo = mid + 1\nprint(lo)                     # smallest feasible value"
+    },
+    {
+     "t": "h",
+     "x": "Union-Find, also called Disjoint Set Union"
+    },
+    {
+     "t": "code",
+     "x": "class DSU:\n    def __init__(self, n):\n        self.p = list(range(n))\n        self.sz = [1] * n\n        self.count = n                    # number of components\n\n    def find(self, x):                    # path compression, iterative\n        while self.p[x] != x:\n            self.p[x] = self.p[self.p[x]]\n            x = self.p[x]\n        return x\n\n    def union(self, a, b):                # union by size\n        ra, rb = self.find(a), self.find(b)\n        if ra == rb:\n            return False\n        if self.sz[ra] < self.sz[rb]:\n            ra, rb = rb, ra\n        self.p[rb] = ra\n        self.sz[ra] += self.sz[rb]\n        self.count -= 1\n        return True",
+     "cap": "Near-O(1) amortised. Kruskal's MST, connectivity queries, cycle detection in undirected graphs."
+    },
+    {
+     "t": "h",
+     "x": "Fenwick tree, also called Binary Indexed Tree"
+    },
+    {
+     "t": "code",
+     "x": "class BIT:\n    \"\"\"Point update, prefix sum. 1-indexed internally.\"\"\"\n    def __init__(self, n):\n        self.n = n\n        self.t = [0] * (n + 1)\n\n    def add(self, i, delta):        # O(log n)\n        i += 1\n        while i <= self.n:\n            self.t[i] += delta\n            i += i & (-i)           # add the lowest set bit\n\n    def prefix(self, i):            # sum of [0, i)\n        s = 0\n        while i > 0:\n            s += self.t[i]\n            i -= i & (-i)\n        return s\n\n    def range_sum(self, l, r):      # [l, r)\n        return self.prefix(r) - self.prefix(l)",
+     "cap": "Shorter and faster than a segment tree when you only need sums. Inversion counting is the classic application."
+    },
+    {
+     "t": "h",
+     "x": "Iterative segment tree"
+    },
+    {
+     "t": "code",
+     "x": "class SegTree:\n    \"\"\"Point assign, range query. Swap 'op' and 'identity' for min/max/gcd.\"\"\"\n    def __init__(self, data, op=min, identity=float(\"inf\")):\n        self.n = len(data)\n        self.op, self.id = op, identity\n        self.t = [identity] * (2 * self.n)\n        self.t[self.n:] = data\n        for i in range(self.n - 1, 0, -1):\n            self.t[i] = op(self.t[2*i], self.t[2*i+1])\n\n    def update(self, i, value):          # O(log n)\n        i += self.n\n        self.t[i] = value\n        i >>= 1\n        while i:\n            self.t[i] = self.op(self.t[2*i], self.t[2*i+1])\n            i >>= 1\n\n    def query(self, l, r):               # [l, r)  O(log n)\n        res = self.id\n        l += self.n; r += self.n\n        while l < r:\n            if l & 1: res = self.op(res, self.t[l]); l += 1\n            if r & 1: r -= 1; res = self.op(res, self.t[r])\n            l >>= 1; r >>= 1\n        return res"
+    },
+    {
+     "t": "h",
+     "x": "Trie"
+    },
+    {
+     "t": "code",
+     "x": "class Trie:\n    def __init__(self):\n        self.root = {}\n        self.END = \"$\"\n\n    def insert(self, word):\n        node = self.root\n        for c in word:\n            node = node.setdefault(c, {})\n            node[self.END] = node.get(self.END, 0)\n        node[self.END] = 1\n\n    def search(self, word):\n        node = self.root\n        for c in word:\n            if c not in node: return False\n            node = node[c]\n        return node.get(self.END) == 1\n\n    def starts_with(self, prefix):\n        node = self.root\n        for c in prefix:\n            if c not in node: return False\n            node = node[c]\n        return True",
+     "cap": "Nested dicts are faster in Python than a class-per-node tree, and much less code."
+    }
+   ]
+  },
+  {
+   "id": "cp-graphs",
+   "title": "Graph algorithms",
+   "blocks": [
+    {
+     "t": "code",
+     "x": "from collections import defaultdict, deque\n\n# adjacency list from an edge list\nadj = defaultdict(list)\nfor u, v in edges:\n    adj[u].append(v)\n    adj[v].append(u)            # drop for a directed graph\n\n# for dense integer nodes, a list of lists is faster than a defaultdict\nadj = [[] for _ in range(n)]"
+    },
+    {
+     "t": "h",
+     "x": "BFS: shortest path in an unweighted graph"
+    },
+    {
+     "t": "code",
+     "x": "def bfs(adj, src, n):\n    dist = [-1] * n\n    dist[src] = 0\n    q = deque([src])\n    while q:\n        u = q.popleft()\n        for v in adj[u]:\n            if dist[v] == -1:\n                dist[v] = dist[u] + 1\n                q.append(v)\n    return dist\n\n# grid BFS\nDIRS = ((1,0), (-1,0), (0,1), (0,-1))\ndef grid_bfs(grid, start):\n    R, C = len(grid), len(grid[0])\n    dist = [[-1]*C for _ in range(R)]\n    sr, sc = start; dist[sr][sc] = 0\n    q = deque([start])\n    while q:\n        r, c = q.popleft()\n        for dr, dc in DIRS:\n            nr, nc = r+dr, c+dc\n            if 0 <= nr < R and 0 <= nc < C and grid[nr][nc] != \"#\" and dist[nr][nc] == -1:\n                dist[nr][nc] = dist[r][c] + 1\n                q.append((nr, nc))\n    return dist"
+    },
+    {
+     "t": "h",
+     "x": "DFS, Dijkstra, topological sort"
+    },
+    {
+     "t": "code",
+     "x": "def dfs_iter(adj, src, n):                 # iterative: no recursion limit\n    seen = [False] * n\n    stack = [src]\n    order = []\n    while stack:\n        u = stack.pop()\n        if seen[u]: continue\n        seen[u] = True\n        order.append(u)\n        stack.extend(adj[u])\n    return order\n\nimport heapq\ndef dijkstra(adj, src, n):                 # adj[u] = [(v, w), ...]\n    INF = float(\"inf\")\n    dist = [INF] * n\n    dist[src] = 0\n    pq = [(0, src)]\n    while pq:\n        d, u = heapq.heappop(pq)\n        if d > dist[u]: continue           # stale entry\n        for v, w in adj[u]:\n            nd = d + w\n            if nd < dist[v]:\n                dist[v] = nd\n                heapq.heappush(pq, (nd, v))\n    return dist                            # O((V+E) log V), non-negative weights only\n\ndef topo_sort(adj, n):                     # Kahn's algorithm\n    indeg = [0] * n\n    for u in range(n):\n        for v in adj[u]:\n            indeg[v] += 1\n    q = deque(u for u in range(n) if indeg[u] == 0)\n    order = []\n    while q:\n        u = q.popleft()\n        order.append(u)\n        for v in adj[u]:\n            indeg[v] -= 1\n            if indeg[v] == 0:\n                q.append(v)\n    return order if len(order) == n else []     # empty -> the graph has a cycle"
+    }
+   ]
+  },
+  {
+   "id": "cp-dp",
+   "title": "Dynamic programming patterns",
+   "blocks": [
+    {
+     "t": "code",
+     "x": "from functools import lru_cache\n\n# top-down: write the recurrence, add a cache. Fastest to get right under pressure.\n@lru_cache(maxsize=None)\ndef solve(i, remaining):\n    if i == n or remaining == 0:\n        return 0\n    best = solve(i + 1, remaining)                       # skip\n    if w[i] <= remaining:\n        best = max(best, v[i] + solve(i + 1, remaining - w[i]))   # take\n    return best\nsolve.cache_clear()      # between test cases!"
+    },
+    {
+     "t": "h",
+     "x": "0/1 knapsack: bottom-up, 1D"
+    },
+    {
+     "t": "code",
+     "x": "def knapsack(weights, values, cap):\n    dp = [0] * (cap + 1)\n    for w, v in zip(weights, values):\n        for c in range(cap, w - 1, -1):     # BACKWARDS: each item used at most once\n            dp[c] = max(dp[c], dp[c - w] + v)\n    return dp[cap]                          # O(n * cap)\n\ndef unbounded_knapsack(weights, values, cap):\n    dp = [0] * (cap + 1)\n    for w, v in zip(weights, values):\n        for c in range(w, cap + 1):         # FORWARDS: reuse allowed\n            dp[c] = max(dp[c], dp[c - w] + v)\n    return dp[cap]",
+     "cap": "The loop direction is the entire difference between 0/1 and unbounded. Know why."
+    },
+    {
+     "t": "h",
+     "x": "Coin change, LIS, LCS, edit distance"
+    },
+    {
+     "t": "code",
+     "x": "def coin_change(coins, amount):              # fewest coins\n    INF = float(\"inf\")\n    dp = [0] + [INF] * amount\n    for c in coins:\n        for a in range(c, amount + 1):\n            dp[a] = min(dp[a], dp[a - c] + 1)\n    return -1 if dp[amount] == INF else dp[amount]\n\nimport bisect\ndef lis(a):                                  # longest increasing subsequence, O(n log n)\n    tails = []\n    for x in a:\n        i = bisect.bisect_left(tails, x)     # bisect_right for non-decreasing\n        if i == len(tails): tails.append(x)\n        else:               tails[i] = x\n    return len(tails)\n\ndef lcs(a, b):                               # longest common subsequence, O(n*m)\n    m, n = len(a), len(b)\n    dp = [[0] * (n + 1) for _ in range(m + 1)]\n    for i in range(1, m + 1):\n        for j in range(1, n + 1):\n            dp[i][j] = dp[i-1][j-1] + 1 if a[i-1] == b[j-1] else max(dp[i-1][j], dp[i][j-1])\n    return dp[m][n]\n\ndef edit_distance(a, b):                     # Levenshtein\n    m, n = len(a), len(b)\n    prev = list(range(n + 1))\n    for i in range(1, m + 1):\n        cur = [i] + [0] * n\n        for j in range(1, n + 1):\n            cur[j] = prev[j-1] if a[i-1] == b[j-1] else 1 + min(prev[j-1], prev[j], cur[j-1])\n        prev = cur\n    return prev[n]                           # O(min(m,n)) space via row rolling"
+    },
+    {
+     "t": "h",
+     "x": "Prefix sums, difference arrays, sliding window"
+    },
+    {
+     "t": "code",
+     "x": "from itertools import accumulate\n\npre = list(accumulate(a, initial=0))     # pre[i] = sum(a[:i])\nrange_sum = pre[r] - pre[l]              # sum of a[l:r] in O(1)\n\n# 2D prefix sums\nP = [[0]*(C+1) for _ in range(R+1)]\nfor i in range(R):\n    for j in range(C):\n        P[i+1][j+1] = grid[i][j] + P[i][j+1] + P[i+1][j] - P[i][j]\n# sum of the rectangle [r1,r2) x [c1,c2):\n#   P[r2][c2] - P[r1][c2] - P[r2][c1] + P[r1][c1]\n\n# difference array: O(1) range updates, O(n) final materialisation\ndiff = [0] * (n + 1)\nfor l, r, val in updates:\n    diff[l] += val; diff[r] += -val\nfinal = list(accumulate(diff))[:n]\n\n# sliding window maximum, O(n) with a monotonic deque\nfrom collections import deque\ndef window_max(a, k):\n    dq, out = deque(), []\n    for i, x in enumerate(a):\n        while dq and a[dq[-1]] <= x: dq.pop()      # pop smaller from the back\n        dq.append(i)\n        if dq[0] <= i - k: dq.popleft()            # drop the expired front\n        if i >= k - 1: out.append(a[dq[0]])\n    return out"
+    }
+   ]
+  },
+  {
+   "id": "cp-math",
+   "title": "Number theory, bits, and strings",
+   "blocks": [
+    {
+     "t": "code",
+     "x": "import math\n\nMOD = 10**9 + 7\n\npow(a, b, MOD)                     # modular exponentiation, built in and fast\npow(a, -1, MOD)                    # modular inverse (3.8+), MOD must be prime-ish\nmath.gcd(a, b); math.lcm(a, b)\nmath.isqrt(n)                      # exact integer square root\nmath.comb(n, k); math.perm(n, k)   # exact, arbitrary precision\n\ndef modinv(a, m):                  # pre-3.8 fallback, Fermat's little theorem\n    return pow(a, m - 2, m)\n\ndef ncr_mod(n, r, mod=MOD):        # precompute factorials for many queries\n    f = [1] * (n + 1)\n    for i in range(1, n + 1):\n        f[i] = f[i-1] * i % mod\n    return f[n] * pow(f[r] * f[n-r] % mod, mod - 2, mod) % mod\n\ndef factorize(n):                  # O(sqrt n)\n    out = {}\n    d = 2\n    while d * d <= n:\n        while n % d == 0:\n            out[d] = out.get(d, 0) + 1\n            n //= d\n        d += 1 if d == 2 else 2\n    if n > 1: out[n] = out.get(n, 0) + 1\n    return out"
+    },
+    {
+     "t": "note",
+     "k": "tip",
+     "x": "Python's unbounded integers mean you never need `long long` gymnastics, but every multiplication of two 10⁹ numbers becomes a big-int operation. Apply `% MOD` eagerly inside loops to keep values machine-sized and fast."
+    },
+    {
+     "t": "h",
+     "x": "Bit manipulation"
+    },
+    {
+     "t": "table",
+     "head": [
+      "Idiom",
+      "Meaning"
+     ],
+     "rows": [
+      [
+       "`x & 1`",
+       "is odd"
+      ],
+      [
+       "`x >> 1`",
+       "floor divide by 2"
+      ],
+      [
+       "`x & (x - 1)`",
+       "clear the lowest set bit"
+      ],
+      [
+       "`x & (-x)`",
+       "isolate the lowest set bit"
+      ],
+      [
+       "`x | (1 << i)`",
+       "set bit i"
+      ],
+      [
+       "`x & ~(1 << i)`",
+       "clear bit i"
+      ],
+      [
+       "`x ^ (1 << i)`",
+       "toggle bit i"
+      ],
+      [
+       "`(x >> i) & 1`",
+       "read bit i"
+      ],
+      [
+       "`x.bit_count()`",
+       "popcount (3.10+); else `bin(x).count('1')`"
+      ],
+      [
+       "`x.bit_length()`",
+       "position of the highest set bit"
+      ],
+      [
+       "`x & (x-1) == 0`",
+       "is a power of two (for x > 0)"
+      ]
+     ]
+    },
+    {
+     "t": "code",
+     "x": "# enumerate every subset of an n-element set\nfor mask in range(1 << n):\n    subset = [a[i] for i in range(n) if mask >> i & 1]\n\n# enumerate every SUBMASK of a mask, descending — O(3^n) over all masks\nsub = mask\nwhile sub:\n    ...\n    sub = (sub - 1) & mask\n\n# bitmask DP skeleton (travelling salesman)\ndp = [[INF] * n for _ in range(1 << n)]\ndp[1][0] = 0\nfor mask in range(1 << n):\n    for u in range(n):\n        if dp[mask][u] == INF or not (mask >> u & 1): continue\n        for v in range(n):\n            if mask >> v & 1: continue\n            nm = mask | (1 << v)\n            dp[nm][v] = min(dp[nm][v], dp[mask][u] + cost[u][v])"
+    },
+    {
+     "t": "h",
+     "x": "String algorithms"
+    },
+    {
+     "t": "code",
+     "x": "def kmp_table(p):                    # failure function\n    f = [0] * len(p)\n    k = 0\n    for i in range(1, len(p)):\n        while k and p[i] != p[k]:\n            k = f[k-1]\n        if p[i] == p[k]:\n            k += 1\n        f[i] = k\n    return f\n\ndef kmp_search(text, pat):           # O(n + m), all occurrences\n    if not pat: return [0]\n    f, k, out = kmp_table(pat), 0, []\n    for i, c in enumerate(text):\n        while k and c != pat[k]:\n            k = f[k-1]\n        if c == pat[k]:\n            k += 1\n        if k == len(pat):\n            out.append(i - k + 1)\n            k = f[k-1]\n    return out\n\ndef z_function(s):                   # z[i] = length of the longest common prefix\n    n = len(s); z = [0]*n; z[0] = n  #        of s and s[i:]\n    l = r = 0\n    for i in range(1, n):\n        if i < r: z[i] = min(r - i, z[i - l])\n        while i + z[i] < n and s[z[i]] == s[i + z[i]]:\n            z[i] += 1\n        if i + z[i] > r:\n            l, r = i, i + z[i]\n    return z",
+     "cap": "In practice, str.find and the 'in' operator are C-speed and beat a hand-written KMP for plain substring search. Write KMP when the failure function itself is the point."
+    },
+    {
+     "t": "note",
+     "k": "perf",
+     "x": "For grid problems, storing rows as `bytearray` or as integers-as-bitsets lets you do whole-row operations in C. `bytearray` slice assignment is one of the fastest bulk operations available in pure Python."
+    }
+   ]
+  },
+  {
+   "id": "cp-template",
+   "title": "A submission template",
+   "blocks": [
+    {
+     "t": "code",
+     "x": "import sys, math, heapq, bisect\nfrom collections import defaultdict, deque, Counter\nfrom functools import lru_cache\nfrom itertools import accumulate, permutations, combinations\n\ndef main():\n    data = sys.stdin.buffer.read().split()\n    idx = 0\n    def rd():\n        nonlocal idx\n        idx += 1\n        return int(data[idx - 1])\n\n    out = []\n    t = rd()                       # number of test cases\n    for _ in range(t):\n        n = rd()\n        a = [rd() for _ in range(n)]\n\n        # ---- solve ----\n        ans = sum(a)\n        # ---------------\n\n        out.append(str(ans))\n\n    sys.stdout.write(\"\\n\".join(out) + \"\\n\")\n\nif __name__ == \"__main__\":\n    main()",
+     "cap": "Everything inside main() so locals use LOAD_FAST, all input read at once, all output written once."
+    },
+    {
+     "t": "ul",
+     "x": [
+      "**Wrap the solution in a function.** Module-level code uses slower global lookups; this alone can be a 10 to 30% win.",
+      "**Clear caches between test cases** (`solve.cache_clear()`) or a stale memo silently corrupts later answers.",
+      "**Watch recursion**: default limit 1000. Prefer iterative DFS, or use the thread trick.",
+      "**Avoid `float`** where integers work; use `//` and integer comparisons to dodge precision issues.",
+      "**`INF = float('inf')`** compares fine with ints, but `10**18` is faster and stays integral.",
+      "**Sorting with a `key` beats `cmp_to_key`** by a wide margin: the comparator version calls back into Python for every comparison.",
+      "**Read the constraints first.** They tell you the intended complexity, and in Python they tell you whether the intended solution is even feasible."
+     ]
+    },
+    {
+     "t": "note",
+     "k": "gotcha",
+     "x": "Mutable default arguments, shared rows from `[[0]*m]*n`, and forgetting `% MOD` on the final answer are the three most common ways a correct algorithm becomes a wrong-answer verdict."
+    }
+   ]
+  }
+ ]
+}

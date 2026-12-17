@@ -1,0 +1,807 @@
+{
+ "id": "pp-stdlib",
+ "title": "The Standard Library",
+ "kicker": "collections, dates, JSON, regular expressions, os and sys",
+ "sections": [
+  {
+   "id": "stdlib",
+   "title": "Standard library tour",
+   "blocks": [
+    {
+     "t": "code",
+     "x": "import os, sys, time, random, datetime, re\n\nos.getcwd(); os.listdir(\".\"); os.environ.get(\"HOME\")\nos.makedirs(\"a/b\", exist_ok=True); os.path.join(\"a\", \"b\")\nsys.argv; sys.exit(1); sys.maxsize; sys.version_info\n\ntime.time()            # epoch seconds (wall clock)\ntime.perf_counter()    # monotonic high-resolution — use this for TIMING\ntime.sleep(0.1)\n\nrandom.seed(42)                       # reproducible\nrandom.random(); random.randint(1, 6) # inclusive on BOTH ends\nrandom.randrange(1, 6)                # exclusive stop, like range\nrandom.choice(xs); random.choices(xs, k=3)      # with replacement\nrandom.sample(xs, 3)                  # without replacement\nrandom.shuffle(xs)                    # in place\n\nfrom datetime import datetime, date, timedelta, timezone\nnow = datetime.now(timezone.utc)\nprint(now.isoformat(), now.strftime(\"%Y-%m-%d\"))\nprint(datetime.strptime(\"2024-03-09\", \"%Y-%m-%d\"))\nprint(date(2024,1,1) + timedelta(days=45))\nprint((date(2024,3,1) - date(2024,1,1)).days)"
+    },
+    {
+     "t": "h",
+     "x": "Regular expressions"
+    },
+    {
+     "t": "code",
+     "x": "import re\n\nm = re.search(r\"(\\d{4})-(\\d{2})\", \"on 2024-03 we shipped\")\nprint(m.group(0), m.group(1), m.groups(), m.span())\n\nre.match(r\"\\d+\", \"123abc\")        # anchored at the START only\nre.fullmatch(r\"\\d+\", \"123\")       # must consume everything\nre.findall(r\"\\w+\", \"a b c\")       # ['a','b','c']\nre.finditer(r\"\\w+\", text)         # lazy match objects\nre.sub(r\"\\s+\", \" \", messy)        # collapse whitespace\nre.sub(r\"(\\w+)@(\\w+)\", r\"\\2:\\1\", s)     # backreferences\nre.split(r\"[,;]\\s*\", \"a, b; c\")   # ['a','b','c']\n\npat = re.compile(r\"^(?P<key>\\w+)=(?P<val>.+)$\", re.M)   # compile if reused\nfor m in pat.finditer(config):\n    print(m[\"key\"], m[\"val\"])\n\n# flags: re.I ignorecase, re.M multiline ^$, re.S dotall, re.X verbose"
+    },
+    {
+     "t": "note",
+     "k": "tip",
+     "x": "Always use raw strings for patterns: `r\"\\d\"`. Without the `r`, `\"\\d\"` survives only because `\\d` is not a recognised escape; `\"\\b\"` silently becomes a backspace character and your word-boundary pattern stops working."
+    },
+    {
+     "t": "h",
+     "x": "functools, heapq, bisect"
+    },
+    {
+     "t": "code",
+     "x": "import heapq, bisect\nfrom functools import reduce, lru_cache, cache, partial, cmp_to_key, total_ordering\n\nh = [5, 1, 3]\nheapq.heapify(h)                  # O(n), MIN-heap\nheapq.heappush(h, 0); heapq.heappop(h)\nheapq.nsmallest(2, data); heapq.nlargest(2, data, key=len)\n# max-heap trick: push negated values\n\nxs = [1, 3, 5, 7]\nbisect.bisect_left(xs, 5)         # 2 — first index where 5 could go\nbisect.bisect_right(xs, 5)        # 3 — after existing 5s\nbisect.insort(xs, 4)              # insert keeping sorted order\n\nprint(reduce(lambda a, b: a * b, [1,2,3,4]))\nsorted(words, key=cmp_to_key(lambda a, b: len(a) - len(b)))   # legacy comparators"
+    }
+   ]
+  },
+  {
+   "id": "collections-mod",
+   "title": "collections: the containers you actually want",
+   "blocks": [
+    {
+     "t": "h",
+     "x": "defaultdict"
+    },
+    {
+     "t": "code",
+     "x": "from collections import defaultdict\n\ngroups = defaultdict(list)\nfor word in [\"apple\", \"avocado\", \"berry\"]:\n    groups[word[0]].append(word)          # no KeyError, no setdefault\nprint(dict(groups))    # {'a': ['apple','avocado'], 'b': ['berry']}\n\ncounts = defaultdict(int)\nfor c in \"hello\":\n    counts[c] += 1                        # starts at 0 automatically\n\ngraph = defaultdict(list)                 # adjacency list in one line\ngraph[1].append(2)\n\nnested = defaultdict(lambda: defaultdict(int))\nnested[\"a\"][\"b\"] += 1"
+    },
+    {
+     "t": "note",
+     "k": "gotcha",
+     "x": "Merely **reading** `d[missing]` on a defaultdict *creates* the entry. `if d[k]:` grows the dict. Use `d.get(k)` or `k in d` to test without inserting."
+    },
+    {
+     "t": "h",
+     "x": "Counter"
+    },
+    {
+     "t": "code",
+     "x": "from collections import Counter\n\nc = Counter(\"mississippi\")\nprint(c)                    # Counter({'i': 4, 's': 4, 'p': 2, 'm': 1})\nprint(c.most_common(2))     # [('i', 4), ('s', 4)]\nprint(c[\"z\"])               # 0 — missing keys return 0, they are NOT inserted\nprint(sum(c.values()))      # 11\nprint(list(c.elements()))   # expand back out\n\na, b = Counter(\"aab\"), Counter(\"abc\")\nprint(a + b, a - b)         # sums; subtraction DROPS non-positive counts\nprint(a & b, a | b)         # min and max per key\n\n# anagram check in one line\nprint(Counter(\"listen\") == Counter(\"silent\"))   # True"
+    },
+    {
+     "t": "h",
+     "x": "deque"
+    },
+    {
+     "t": "code",
+     "x": "from collections import deque\n\nq = deque([1, 2, 3])\nq.append(4)          # right, O(1)\nq.appendleft(0)      # left,  O(1)   <- a list would be O(n)\nq.pop(); q.popleft()\nq.extend([5, 6]); q.extendleft([9])   # note: extendleft reverses the input\nq.rotate(1)          # O(k)\n\nwindow = deque(maxlen=3)   # a bounded ring buffer: pushing past the cap drops the far end\nfor x in range(5):\n    window.append(x)\nprint(window)              # deque([2, 3, 4], maxlen=3)"
+    },
+    {
+     "t": "note",
+     "k": "perf",
+     "x": "`deque` is a doubly-linked list of blocks: O(1) at both ends but **O(n) for `q[i]` in the middle**. Use it for queues, BFS frontiers and sliding windows; use a list when you need random access."
+    },
+    {
+     "t": "h",
+     "x": "OrderedDict, ChainMap"
+    },
+    {
+     "t": "code",
+     "x": "from collections import OrderedDict, ChainMap\n\n# dict is ordered now, but OrderedDict still has these:\nod = OrderedDict(a=1, b=2)\nod.move_to_end(\"a\")            # useful for LRU caches\nod.popitem(last=False)         # FIFO pop\nprint(OrderedDict(a=1,b=2) == OrderedDict(b=2,a=1))  # False -> order-sensitive equality\nprint(dict(a=1,b=2) == dict(b=2,a=1))                # True\n\ndefaults = {\"debug\": False, \"port\": 80}\ncli = {\"port\": 8080}\ncfg = ChainMap(cli, defaults)  # first mapping wins; no copying\nprint(cfg[\"port\"], cfg[\"debug\"])   # 8080 False"
+    }
+   ]
+  },
+  {
+   "id": "dates",
+   "title": "Dates and times",
+   "blurb": "Making, adding, comparing, formatting and parsing dates, then time zones and timing code.",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "The `datetime` module has four types you will use. A `date` is a day on the calendar, such as `date(2024, 3, 9)`. A `time` is a time of day, such as `time(14, 30)`. A `datetime` is both together, and a `timedelta` is a length of time, such as `timedelta(days=2, hours=3)`. Interview tasks that touch dates are usually small: count the days between two dates, parse a timestamp out of a log line, or group events by day."
+    },
+    {
+     "t": "h",
+     "x": "Making dates and times"
+    },
+    {
+     "t": "code",
+     "x": "from datetime import date, time, datetime\n\nd = date(2024, 3, 9)\nt = time(14, 30)\ndt = datetime(2024, 3, 9, 14, 30, 5)\nprint(d)\nprint(t)\nprint(dt)\nprint(dt.year, dt.month, dt.day, dt.hour)\nprint(datetime.combine(d, t))\nprint(dt.date(), dt.weekday())    # Monday is 0\nprint(dt.replace(year=2025))",
+     "out": "2024-03-09\n14:30:00\n2024-03-09 14:30:05\n2024 3 9 14\n2024-03-09 14:30:00\n2024-03-09 5\n2025-03-09 14:30:05",
+     "cap": "These objects are immutable: `replace()` returns a new one. A date that does not exist, such as `date(2023, 2, 29)`, raises `ValueError`. `date.today()` and `datetime.now()` give the current date and time."
+    },
+    {
+     "t": "h",
+     "x": "Adding and subtracting"
+    },
+    {
+     "t": "code",
+     "x": "from datetime import date, datetime, timedelta\n\nd = date(2024, 2, 27)\nprint(d + timedelta(days=3))        # 2024 is a leap year\nprint(d - timedelta(weeks=1))\n\ngap = date(2024, 12, 25) - date(2024, 1, 1)\nprint(gap, \"|\", gap.days)\n\nstart = datetime(2024, 3, 9, 22, 0)\nend = datetime(2024, 3, 10, 1, 30)\nspan = end - start\nprint(span, \"|\", span.total_seconds() / 60, \"minutes\")\nprint(start < end, max(start, end) == end)",
+     "out": "2024-03-01\n2024-02-20\n359 days, 0:00:00 | 359\n3:30:00 | 210.0 minutes\nTrue True"
+    },
+    {
+     "t": "note",
+     "k": "gotcha",
+     "x": "Date plus `timedelta` gives a date, and date minus date gives a `timedelta`. But `timedelta` has no months or years, because a month is not a fixed length. What is 31 January plus one month? You have to decide, and `timedelta` won't guess. Count in days, or use `replace(month=...)` and handle the short months yourself."
+    },
+    {
+     "t": "guess",
+     "code": "from datetime import timedelta\n\ngap = timedelta(days=1, hours=2)\nprint(gap.seconds, gap.total_seconds())",
+     "out": "7200 93600.0",
+     "why": "`.seconds` is only the part left over after the whole days, here 2 hours. The total length is `total_seconds()`. Reading `.seconds` when you meant the whole duration is a classic bug."
+    },
+    {
+     "t": "h",
+     "x": "Formatting, parsing and ISO format"
+    },
+    {
+     "t": "p",
+     "x": "`strftime` (string format time) turns a date into text. `strptime` (string parse time) reads text back into a datetime. Both take a format string made of codes such as `%Y` for the year. Memory aid: f for format, p for parse."
+    },
+    {
+     "t": "code",
+     "x": "from datetime import datetime\n\ndt = datetime(2024, 3, 9, 14, 5, 7)\nprint(dt.strftime(\"%Y-%m-%d %H:%M:%S\"))\nprint(dt.strftime(\"%d/%m/%y\"))\nprint(dt.strftime(\"%a %d %b, %I:%M %p\"))\nprint(f\"{dt:%Y-%m-%d}\")          # f-strings use the same codes\n\ns = \"09/03/2024 14:05\"\nparsed = datetime.strptime(s, \"%d/%m/%Y %H:%M\")\nprint(parsed)\ntry:\n    datetime.strptime(\"2024-13-01\", \"%Y-%m-%d\")\nexcept ValueError:\n    print(\"no month 13\")",
+     "out": "2024-03-09 14:05:07\n09/03/24\nSat 09 Mar, 02:05 PM\n2024-03-09\n2024-03-09 14:05:00\nno month 13"
+    },
+    {
+     "t": "table",
+     "head": [
+      "Code",
+      "Means",
+      "For 2024-03-09 14:05:07"
+     ],
+     "rows": [
+      [
+       "`%Y`",
+       "year, 4 digits",
+       "`2024`"
+      ],
+      [
+       "`%y`",
+       "year, 2 digits",
+       "`24`"
+      ],
+      [
+       "`%m`",
+       "month, 01 to 12",
+       "`03`"
+      ],
+      [
+       "`%B` / `%b`",
+       "month name, full or short",
+       "`March` / `Mar`"
+      ],
+      [
+       "`%d`",
+       "day of the month",
+       "`09`"
+      ],
+      [
+       "`%A` / `%a`",
+       "weekday name, full or short",
+       "`Saturday` / `Sat`"
+      ],
+      [
+       "`%H`",
+       "hour, 00 to 23",
+       "`14`"
+      ],
+      [
+       "`%I`",
+       "hour, 01 to 12",
+       "`02`"
+      ],
+      [
+       "`%p`",
+       "AM or PM",
+       "`PM`"
+      ],
+      [
+       "`%M`",
+       "minute",
+       "`05`"
+      ],
+      [
+       "`%S`",
+       "second",
+       "`07`"
+      ],
+      [
+       "`%f`",
+       "microsecond, 6 digits",
+       "`000000`"
+      ],
+      [
+       "`%j`",
+       "day of the year",
+       "`069`"
+      ],
+      [
+       "`%z`",
+       "UTC offset of an aware datetime, empty for a naive one",
+       "`+0530` in India"
+      ],
+      [
+       "`%%`",
+       "a literal % sign",
+       "`%`"
+      ]
+     ]
+    },
+    {
+     "t": "note",
+     "k": "gotcha",
+     "x": "`%m` is the month and `%M` is the minute. Swapping them raises no error: you just get wrong dates. Names like `%A` and `%B` follow the computer's language setting, which is English unless the program changes it."
+    },
+    {
+     "t": "p",
+     "x": "ISO 8601 is the international standard layout: `2024-03-09` for a date and `2024-03-09T14:05:00` for a datetime, biggest unit first. APIs and JSON files use it, and ISO strings sort correctly even as plain text. `isoformat()` writes it and `fromisoformat()` reads it back."
+    },
+    {
+     "t": "code",
+     "x": "from datetime import date, datetime\n\ndt = datetime(2024, 3, 9, 14, 5)\ns = dt.isoformat()\nprint(s)\nprint(datetime.fromisoformat(s) == dt)\nprint(date.fromisoformat(\"2024-03-09\").day)\nprint(sorted([\"2024-11-02\", \"2023-12-31\", \"2024-02-10\"]))",
+     "out": "2024-03-09T14:05:00\nTrue\n9\n['2023-12-31', '2024-02-10', '2024-11-02']"
+    },
+    {
+     "t": "h",
+     "x": "Naive and aware datetimes"
+    },
+    {
+     "t": "p",
+     "x": "A **naive** datetime has no time zone: `datetime(2024, 7, 1, 9, 0)` is 9 o'clock somewhere, but you can't tell where. An **aware** datetime carries a `tzinfo` object, so it names one exact moment. `timezone.utc` gives you UTC, and `zoneinfo.ZoneInfo` (Python 3.9 and newer) gives you any real zone by its name, daylight saving rules included."
+    },
+    {
+     "t": "code",
+     "x": "from datetime import datetime, timezone\nfrom zoneinfo import ZoneInfo\n\nny = ZoneInfo(\"America/New_York\")\ncall = datetime(2024, 7, 1, 9, 0, tzinfo=ny)\nprint(call)                          # 2024-07-01 09:00:00-04:00\nprint(call.astimezone(ZoneInfo(\"Asia/Kolkata\")))\n                                     # 2024-07-01 18:30:00+05:30\nprint(call.astimezone(timezone.utc)) # 2024-07-01 13:00:00+00:00\n\nwinter = datetime(2024, 1, 15, 9, 0, tzinfo=ny)\nprint(winter)                        # 2024-01-15 09:00:00-05:00\n\nnaive = datetime(2024, 7, 1, 13, 0)\naware = naive.replace(tzinfo=timezone.utc)\nprint(naive == aware)                # False: never equal\n# naive < aware                     -> TypeError",
+     "cap": "New York is 4 hours behind UTC in summer and 5 in winter. `ZoneInfo` knows that; a fixed offset would not. On Windows, run `pip install tzdata` if a zone name is not found."
+    },
+    {
+     "t": "ul",
+     "x": [
+      "Store and compute in UTC, and convert to a local zone only when showing a time to a person.",
+      "Get the current moment as `datetime.now(timezone.utc)`. The older `datetime.utcnow()` returns a naive value that is easy to mistake for local time, and it is deprecated since Python 3.12.",
+      "Comparing a naive datetime with an aware one using `<` raises `TypeError`. Using `==` does not raise: it just says `False`."
+     ]
+    },
+    {
+     "t": "h",
+     "x": "Measuring how long code takes"
+    },
+    {
+     "t": "p",
+     "x": "`time.time()` returns the seconds since 1 January 1970 UTC (the Unix epoch) as a float. It follows the system clock, which can jump when the clock is corrected. `time.perf_counter()` is a clock made for measuring durations: high resolution and never going backwards. Its value on its own means nothing; only the difference between two readings does."
+    },
+    {
+     "t": "code",
+     "x": "import time\n\nstart = time.perf_counter()\ntotal = sum(i * i for i in range(1_000_000))\nelapsed = time.perf_counter() - start\nprint(f\"took {elapsed:.3f} seconds\")\n\nstamp = time.time()      # seconds since 1970, a new value every run\nprint(int(stamp) > 1_700_000_000)",
+     "cap": "One timing of a fast piece of code is mostly noise. To compare two small snippets fairly, use the `timeit` module, which runs each one many times."
+    },
+    {
+     "t": "qa",
+     "q": "How would you store timestamps for users in many countries?",
+     "a": "Store aware datetimes in UTC, or ISO strings that include the offset, and convert to each user's zone with `astimezone` only when showing the time. Say why: naive datetimes are ambiguous, can't be compared with aware ones, and go wrong around daylight saving changes."
+    }
+   ]
+  },
+  {
+   "id": "json-module",
+   "title": "JSON",
+   "blurb": "Turning Python data into JSON text and back, and the traps on the way.",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "JSON (JavaScript Object Notation) is a plain-text format for data. It has objects (key and value pairs), arrays (lists), strings, numbers, `true`, `false` and `null`. Almost every web API sends and receives JSON, and many config files use it. The `json` module turns Python objects into JSON text (this is called serialising) and turns JSON text back into Python objects (parsing)."
+    },
+    {
+     "t": "h",
+     "x": "dumps and loads"
+    },
+    {
+     "t": "p",
+     "x": "`json.dumps` and `json.loads` work with strings: the s stands for string. `json.dump` and `json.load` do the same with files and are covered in \"CSV and JSON files\" in the File Handling chapter. `dump` takes the same options as `dumps`, and `load` the same as `loads`."
+    },
+    {
+     "t": "code",
+     "x": "import json\n\nuser = {\"name\": \"Ada\", \"age\": 36, \"langs\": [\"py\", \"c\"],\n        \"admin\": False, \"manager\": None}\ntext = json.dumps(user)\nprint(text)\nprint(type(text).__name__)\n\nback = json.loads(text)\nprint(back == user, back[\"langs\"][0])",
+     "out": "{\"name\": \"Ada\", \"age\": 36, \"langs\": [\"py\", \"c\"], \"admin\": false, \"manager\": null}\nstr\nTrue py"
+    },
+    {
+     "t": "guess",
+     "code": "import json\n\nd = {\"ok\": True, \"v\": None, \"s\": 'hi'}\nprint(str(d))\nprint(json.dumps(d))",
+     "out": "{'ok': True, 'v': None, 's': 'hi'}\n{\"ok\": true, \"v\": null, \"s\": \"hi\"}",
+     "why": "`str(d)` gives Python's own spelling: single quotes, `True`, `None`. That is not valid JSON. JSON needs double quotes, `true` and `null`, and `json.dumps` writes exactly that. Never build JSON with `str()` or by gluing strings together."
+    },
+    {
+     "t": "h",
+     "x": "How Python types map to JSON"
+    },
+    {
+     "t": "table",
+     "head": [
+      "Python",
+      "JSON",
+      "Comes back as"
+     ],
+     "rows": [
+      [
+       "`dict`",
+       "object `{}`",
+       "`dict`"
+      ],
+      [
+       "`list`, `tuple`",
+       "array `[]`",
+       "`list`"
+      ],
+      [
+       "`str`",
+       "string",
+       "`str`"
+      ],
+      [
+       "`int`, `float`",
+       "number",
+       "`int` or `float`"
+      ],
+      [
+       "`True`, `False`",
+       "`true`, `false`",
+       "`True`, `False`"
+      ],
+      [
+       "`None`",
+       "`null`",
+       "`None`"
+      ],
+      [
+       "`set`, `datetime`, your own classes",
+       "not allowed",
+       "`TypeError` when dumping"
+      ]
+     ]
+    },
+    {
+     "t": "h",
+     "x": "Pretty printing and other options"
+    },
+    {
+     "t": "code",
+     "x": "import json\n\ndata = {\"b\": 1, \"a\": [1, 2], \"city\": \"Zürich\"}\nprint(json.dumps(data, indent=2, sort_keys=True))\nprint(json.dumps(data))\nprint(json.dumps(data, ensure_ascii=False))\nprint(json.dumps(data, separators=(\",\", \":\")))",
+     "out": "{\n  \"a\": [\n    1,\n    2\n  ],\n  \"b\": 1,\n  \"city\": \"Z\\u00fcrich\"\n}\n{\"b\": 1, \"a\": [1, 2], \"city\": \"Z\\u00fcrich\"}\n{\"b\": 1, \"a\": [1, 2], \"city\": \"Zürich\"}\n{\"b\":1,\"a\":[1,2],\"city\":\"Z\\u00fcrich\"}"
+    },
+    {
+     "t": "table",
+     "head": [
+      "Option",
+      "What it does"
+     ],
+     "rows": [
+      [
+       "`indent=2`",
+       "one item per line, indented by 2 spaces: easy for people to read"
+      ],
+      [
+       "`sort_keys=True`",
+       "keys in alphabetical order, so the same data always gives the same text"
+      ],
+      [
+       "`ensure_ascii=False`",
+       "keep characters like `ü` as they are instead of `\\u00fc` escapes"
+      ],
+      [
+       "`separators=(\",\", \":\")`",
+       "no spaces at all: the smallest output"
+      ],
+      [
+       "`allow_nan=False`",
+       "raise `ValueError` for `NaN` and `Infinity`, which Python writes by default but standard JSON does not allow"
+      ],
+      [
+       "`default=func`",
+       "called for any object JSON can't store"
+      ]
+     ]
+    },
+    {
+     "t": "h",
+     "x": "Keys always become strings"
+    },
+    {
+     "t": "guess",
+     "code": "import json\n\nscores = {1: \"one\", 2: \"two\"}\nback = json.loads(json.dumps(scores))\nprint(back)\nprint(back == scores)",
+     "out": "{'1': 'one', '2': 'two'}\nFalse",
+     "why": "JSON object keys can only be strings, so `dumps` turns the int keys into `\"1\"` and `\"2\"`. `loads` has no way to know they were ints, so they stay strings. `True` and `None` keys become `\"true\"` and `\"null\"`, and a tuple key raises `TypeError`. Convert keys back yourself after loading if you need ints."
+    },
+    {
+     "t": "h",
+     "x": "Objects JSON can't store"
+    },
+    {
+     "t": "p",
+     "x": "A set, a `datetime` or an object of your own class raises `TypeError` in `dumps`. Pass `default=` a function: `dumps` calls it for every object it can't handle, and stores whatever plain value the function returns."
+    },
+    {
+     "t": "code",
+     "x": "import json\nfrom datetime import date\n\ndef to_json(obj):\n    if isinstance(obj, set):\n        return sorted(obj)\n    if isinstance(obj, date):\n        return obj.isoformat()\n    raise TypeError(f\"can't store {type(obj).__name__}\")\n\nevent = {\"tags\": {\"b\", \"a\"}, \"on\": date(2024, 3, 9)}\nprint(json.dumps(event, default=to_json))\ntry:\n    json.dumps(event)\nexcept TypeError:\n    print(\"TypeError without default=\")",
+     "out": "{\"tags\": [\"a\", \"b\"], \"on\": \"2024-03-09\"}\nTypeError without default="
+    },
+    {
+     "t": "note",
+     "k": "tip",
+     "x": "Loading that text back gives you a list and a string, not a set and a date. Turning them back is your job. For a dataclass, `dataclasses.asdict(obj)` gives a dict you can dump. `default=str` is a quick way to store anything as text, but it hides mistakes."
+    },
+    {
+     "t": "h",
+     "x": "Bad input"
+    },
+    {
+     "t": "p",
+     "x": "`json.loads` raises `json.JSONDecodeError` when the text is not valid JSON: single quotes, a trailing comma, comments, or an empty string. It is a subclass of `ValueError`, and its `lineno`, `colno` and `msg` attributes say where the text went wrong."
+    },
+    {
+     "t": "code",
+     "x": "import json\n\nfor text in ['{\"a\": 1}', \"{'a': 1}\", '[1, 2,]', \"\", \"NaN\"]:\n    try:\n        print(\"ok:\", json.loads(text))\n    except json.JSONDecodeError:\n        print(\"not JSON:\", repr(text))",
+     "out": "ok: {'a': 1}\nnot JSON: \"{'a': 1}\"\nnot JSON: '[1, 2,]'\nnot JSON: ''\nok: nan",
+     "cap": "The last line is a trap: Python accepts `NaN` even though standard JSON does not, and other languages may reject it."
+    },
+    {
+     "t": "qa",
+     "q": "Can you copy a dict with `json.loads(json.dumps(d))`?",
+     "a": "It makes a deep copy only for plain JSON data, and it quietly changes things: int keys become strings, tuples become lists, and sets or dates raise `TypeError`. It is also slower. Use `copy.deepcopy(d)`, which copies any Python object as it is. Interviewers also like to ask the difference between `dumps` and `dump` (a string or a file) and how to store a `datetime` (as an ISO string, through `default=`)."
+    }
+   ]
+  },
+  {
+   "id": "regex",
+   "title": "Regular expressions",
+   "blurb": "Patterns that search, pull apart, replace and split text, and when to leave them out.",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "A regular expression (regex) is a short pattern that describes text, such as \"one or more digits\" or \"a word, then an @ sign\". The `re` module searches text for a pattern, pulls out the matching pieces, replaces them or splits on them. Regexes are used to check input, read log files and clean up text. The quick list in \"Standard library tour\" shows the calls; this section explains them. Write every pattern as a raw string, `r\"\\d+\"`, as the tip there explains, so Python leaves the backslashes alone."
+    },
+    {
+     "t": "h",
+     "x": "The functions"
+    },
+    {
+     "t": "table",
+     "head": [
+      "Function",
+      "What it does",
+      "Returns"
+     ],
+     "rows": [
+      [
+       "`re.search(p, s)`",
+       "finds the first match anywhere in `s`",
+       "a match object or `None`"
+      ],
+      [
+       "`re.match(p, s)`",
+       "matches only at the start of `s`",
+       "a match object or `None`"
+      ],
+      [
+       "`re.fullmatch(p, s)`",
+       "the whole of `s` must match",
+       "a match object or `None`"
+      ],
+      [
+       "`re.findall(p, s)`",
+       "finds every match",
+       "a list of strings"
+      ],
+      [
+       "`re.finditer(p, s)`",
+       "finds every match, one at a time",
+       "an iterator of match objects"
+      ],
+      [
+       "`re.sub(p, new, s)`",
+       "replaces every match",
+       "a new string"
+      ],
+      [
+       "`re.split(p, s)`",
+       "splits `s` wherever the pattern matches",
+       "a list of strings"
+      ]
+     ]
+    },
+    {
+     "t": "code",
+     "x": "import re\n\ns = \"order 66 shipped 3 items\"\nm = re.search(r\"\\d+\", s)\nprint(m.group(), m.start(), m.end())\nprint(re.match(r\"\\d+\", s))\nprint(re.match(r\"order\", s).group())\nprint(re.fullmatch(r\"\\d+\", \"123a\"))\nprint(re.findall(r\"\\d+\", s))\nprint([m.span() for m in re.finditer(r\"\\d+\", s)])\nprint(re.sub(r\"\\d+\", \"#\", s))\nprint(re.split(r\"\\s+\", \"a  b\\tc\\nd\"))",
+     "out": "66 6 8\nNone\norder\nNone\n['66', '3']\n[(6, 8), (17, 18)]\norder # shipped # items\n['a', 'b', 'c', 'd']"
+    },
+    {
+     "t": "note",
+     "k": "gotcha",
+     "x": "`search`, `match` and `fullmatch` return `None` when nothing matches, and `None.group()` raises `AttributeError`. Always test first: `m = re.search(...)` then `if m:`."
+    },
+    {
+     "t": "h",
+     "x": "Metacharacters"
+    },
+    {
+     "t": "table",
+     "head": [
+      "Symbol",
+      "Means",
+      "Example"
+     ],
+     "rows": [
+      [
+       "`.`",
+       "any character except a newline",
+       "`a.c` matches `abc`, `a-c`"
+      ],
+      [
+       "`\\d` `\\w` `\\s`",
+       "a digit, a word character (letter, digit or `_`), whitespace",
+       "`\\d\\d` matches `42`"
+      ],
+      [
+       "`\\D` `\\W` `\\S`",
+       "the opposite: not a digit, not a word character, not whitespace",
+       "`\\S+` matches `x=1`"
+      ],
+      [
+       "`[abc]` `[a-z]`",
+       "one character from the set or range",
+       "`[aeiou]` matches one vowel"
+      ],
+      [
+       "`[^abc]`",
+       "one character not in the set",
+       "`[^0-9]` matches a non-digit"
+      ],
+      [
+       "`^` `$`",
+       "the start and end of the string",
+       "`^hi$` matches only `hi`"
+      ],
+      [
+       "`\\b`",
+       "a word boundary: the edge between a word character and a non-word character or the end of the text",
+       "`\\bcat\\b` skips `bobcat`"
+      ],
+      [
+       "`*` `+` `?`",
+       "0 or more, 1 or more, 0 or 1 of the thing before",
+       "`colou?r`"
+      ],
+      [
+       "`{3}` `{2,4}`",
+       "exactly 3, from 2 to 4",
+       "`\\d{4}` matches a year"
+      ],
+      [
+       "`a|b`",
+       "either side",
+       "`cat|dog`"
+      ],
+      [
+       "`( )`",
+       "a group: captures the text and applies `*`, `+` or `|` to the whole",
+       "`(ab)+`"
+      ],
+      [
+       "`\\.` `\\$`",
+       "a backslash makes a metacharacter literal",
+       "`3\\.14`"
+      ]
+     ]
+    },
+    {
+     "t": "guess",
+     "code": "import re\n\nprint(re.findall(r\"colou?r\", \"color colour colouur\"))\nprint(re.findall(r\"\\bcat\\b\", \"cat catalog bobcat cat.\"))\nprint(re.findall(r\"[^aeiou ]\", \"a big idea\"))",
+     "out": "['color', 'colour']\n['cat', 'cat']\n['b', 'g', 'd']",
+     "why": "`u?` makes the `u` optional, so `colouur` with two u's doesn't match. `\\b` needs a word edge on both sides, so `catalog` and `bobcat` are skipped and the full stop after the last `cat` counts as an edge. `[^aeiou ]` means any character that is not a vowel and not a space."
+    },
+    {
+     "t": "h",
+     "x": "Groups and named groups"
+    },
+    {
+     "t": "code",
+     "x": "import re\n\nline = \"2024-03-09 ERROR disk full\"\nm = re.search(r\"(\\d{4})-(\\d{2})-(\\d{2})\", line)\nprint(m.group(0), m.group(1), m.groups())\n\nm = re.search(r\"(?P<day>\\S+) (?P<level>[A-Z]+) (?P<msg>.*)\", line)\nprint(m[\"level\"], \"|\", m[\"msg\"])\nprint(m.groupdict())\n\nprint(re.sub(r\"(\\d{4})-(\\d{2})-(\\d{2})\", r\"\\3/\\2/\\1\", line))\ndouble = lambda m: str(int(m.group()) * 2)\nprint(re.sub(r\"\\d+\", double, \"3 pens, 10 cups\"))",
+     "out": "2024-03-09 2024 ('2024', '03', '09')\nERROR | disk full\n{'day': '2024-03-09', 'level': 'ERROR', 'msg': 'disk full'}\n09/03/2024 ERROR disk full\n6 pens, 20 cups",
+     "cap": "Brackets make a group. `group(0)` is the whole match and `group(1)` is the first group. `(?P<name>...)` gives a group a name, read with `m[\"name\"]`. In `sub`, `\\1` puts the first group back into the result, and you can pass a function instead of a string to compute each replacement."
+    },
+    {
+     "t": "guess",
+     "code": "import re\n\ntext = \"a=1, b=22\"\nprint(re.findall(r\"\\w=\\d+\", text))\nprint(re.findall(r\"(\\w)=(\\d+)\", text))\nprint(re.findall(r\"(?:\\w)=(\\d+)\", text))",
+     "out": "['a=1', 'b=22']\n[('a', '1'), ('b', '22')]\n['1', '22']",
+     "why": "When the pattern has groups, `findall` returns the groups, not the whole match: a list of tuples for several groups, a list of strings for one. `(?:...)` is a group that does not capture, so only `(\\d+)` is returned. This trips up many people in interviews."
+    },
+    {
+     "t": "h",
+     "x": "Greedy and lazy"
+    },
+    {
+     "t": "guess",
+     "code": "import re\n\nhtml = \"<b>bold</b> and <i>it</i>\"\nprint(re.findall(r\"<.+>\", html))\nprint(re.findall(r\"<.+?>\", html))",
+     "out": "['<b>bold</b> and <i>it</i>']\n['<b>', '</b>', '<i>', '</i>']",
+     "why": "`*`, `+`, `?` and `{m,n}` are greedy: they take as much text as they can, so `<.+>` runs from the first `<` to the very last `>`. Adding `?` after them makes them lazy: as little text as possible, so each tag matches on its own."
+    },
+    {
+     "t": "h",
+     "x": "Flags and re.compile"
+    },
+    {
+     "t": "table",
+     "head": [
+      "Flag",
+      "Short",
+      "Effect"
+     ],
+     "rows": [
+      [
+       "`re.IGNORECASE`",
+       "`re.I`",
+       "upper and lower case match each other"
+      ],
+      [
+       "`re.MULTILINE`",
+       "`re.M`",
+       "`^` and `$` match at the start and end of every line"
+      ],
+      [
+       "`re.DOTALL`",
+       "`re.S`",
+       "`.` matches a newline too"
+      ],
+      [
+       "`re.VERBOSE`",
+       "`re.X`",
+       "spaces and `#` comments in the pattern are ignored"
+      ],
+      [
+       "`re.ASCII`",
+       "`re.A`",
+       "`\\d`, `\\w`, `\\s` match only ASCII characters"
+      ]
+     ]
+    },
+    {
+     "t": "code",
+     "x": "import re\n\ntext = \"Name: Ada\\nname: Bob\"\nprint(re.findall(r\"^name: (\\w+)\", text))\nprint(re.findall(r\"^name: (\\w+)\", text, re.I | re.M))\n\nPHONE = re.compile(r\"\"\"\n    (\\d{3})     # exchange\n    [-.\\s]?     # optional separator\n    (\\d{4})     # line number\n\"\"\", re.VERBOSE)\nfor s in [\"555-1234\", \"555 1234\", \"55-1234\"]:\n    m = PHONE.fullmatch(s)\n    print(s, m.groups() if m else None)",
+     "out": "[]\n['Ada', 'Bob']\n555-1234 ('555', '1234')\n555 1234 ('555', '1234')\n55-1234 None",
+     "cap": "`re.compile` turns a pattern into an object with the same methods (`search`, `findall`, `sub` and the rest). Use it when a pattern is used in many places: it gets a name, and the flags live with it. The speed gain is small, because `re` already caches patterns you used recently."
+    },
+    {
+     "t": "h",
+     "x": "Practical patterns"
+    },
+    {
+     "t": "code",
+     "x": "import re\n\nprint(re.findall(r\"-?\\d+\", \"x=-4, y=17\"))\nprint(re.findall(r\"\\d+\\.\\d+\", \"pi 3.14, e 2.72\"))\nprint(re.findall(r\"[a-z']+\", \"It's a TEST, a test!\".lower()))\nprint(re.sub(r\"\\s+\", \" \", \"  too   many \\n spaces \").strip())\n\nEMAIL = re.compile(r\"[\\w.+-]+@[\\w-]+(\\.[\\w-]+)+\")\nfor s in [\"ada@example.com\", \"a.b+x@mail.co.uk\",\n          \"no-at-sign.com\", \"x@localhost\"]:\n    print(s, bool(EMAIL.fullmatch(s)))",
+     "out": "['-4', '17']\n['3.14', '2.72']\n[\"it's\", 'a', 'test', 'a', 'test']\ntoo many spaces\nada@example.com True\na.b+x@mail.co.uk True\nno-at-sign.com False\nx@localhost False",
+     "cap": "No regex fully checks an email address: the real rules are huge. A simple check like this one, then sending a confirmation email, is what real sites do."
+    },
+    {
+     "t": "h",
+     "x": "When not to use a regex"
+    },
+    {
+     "t": "ul",
+     "x": [
+      "Fixed text: `\"error\" in line`, `s.startswith(\"http\")`, `s.split(\",\")` and `s.replace()` are clearer and faster.",
+      "Simple checks: `s.isdigit()`, `s.isalpha()`, `s.isspace()`.",
+      "Nested structure such as HTML, JSON or brackets inside brackets: a regex can't count nesting. Use `html.parser`, `json` or a small parser of your own.",
+      "CSV lines with quoted commas: use the `csv` module.",
+      "Patterns with a repeat inside a repeat, like `(a+)+`, can take exponential time on some inputs. This is called catastrophic backtracking, and it has taken real websites down."
+     ]
+    },
+    {
+     "t": "qa",
+     "q": "What is the difference between `re.match`, `re.search` and `re.fullmatch`?",
+     "a": "`match` only looks at the start of the string. `search` scans and returns the first match anywhere. `fullmatch` succeeds only if the pattern covers the whole string, which makes it the right choice for checking input such as a phone number. All three return a match object or `None`.",
+     "code": "import re\nprint(re.match(r\"\\d+\", \"ab12\"))           # None\nprint(re.search(r\"\\d+\", \"ab12\").group())  # 12\nprint(re.fullmatch(r\"\\d+\", \"12ab\"))       # None"
+    },
+    {
+     "t": "note",
+     "k": "ask",
+     "x": "Favourite questions: match versus search, greedy versus lazy (`.*` versus `.*?`), what `findall` returns when the pattern has groups, and why patterns are raw strings."
+    }
+   ]
+  },
+  {
+   "id": "os-sys",
+   "title": "os, sys and command-line arguments",
+   "blurb": "How a script reads its arguments, exits, finds imports and talks to the operating system.",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "`sys` is about the running Python program: its command-line arguments, how it exits, where imports are searched for, the recursion limit and the standard input and output streams. `os` is about the operating system around it: environment variables, the current folder and file paths. Together they are how a script talks to the outside world. `argparse` builds on `sys.argv` to give a script proper options."
+    },
+    {
+     "t": "h",
+     "x": "sys.argv"
+    },
+    {
+     "t": "code",
+     "x": "import sys\n\nprint(sys.argv)\nif len(sys.argv) < 3:\n    print(\"usage: python greet.py NAME TIMES\")\n    sys.exit(2)\nname, times = sys.argv[1], int(sys.argv[2])\nfor _ in range(times):\n    print(\"Hello,\", name)",
+     "cap": "When you run `python greet.py Ada 2`, Python puts the words in the list `sys.argv`. Item 0 is the script's name and the rest are the arguments, always as strings, so convert numbers yourself. This run prints `['greet.py', 'Ada', '2']` and then greets Ada twice."
+    },
+    {
+     "t": "h",
+     "x": "sys.exit and exit codes"
+    },
+    {
+     "t": "p",
+     "x": "Every program ends with an exit code, a number the shell and tools like CI read. `0` means success and anything else means failure. `sys.exit(2)` ends the program with code 2, and `sys.exit(\"message\")` prints the message to standard error and exits with code 1. It works by raising the `SystemExit` exception, so `finally` blocks still run."
+    },
+    {
+     "t": "guess",
+     "code": "import sys\n\ntry:\n    sys.exit(3)\nexcept SystemExit as e:\n    print(\"caught, code\", e.code)\nfinally:\n    print(\"finally runs\")\nprint(\"still alive\")",
+     "out": "caught, code 3\nfinally runs\nstill alive",
+     "why": "`sys.exit` raises `SystemExit`, and like any exception it can be caught, so the program carries on. `SystemExit` is not a subclass of `Exception`, so `except Exception` lets it through, while a bare `except:` swallows it (see Exception handling)."
+    },
+    {
+     "t": "h",
+     "x": "sys.path"
+    },
+    {
+     "t": "p",
+     "x": "`sys.path` is the list of folders Python searches, in order, when you `import` something. The folder of the script you ran comes first. That is why a file of your own called `random.py` or `json.py` hides the standard module of the same name. The full search order is in \"Modules, packages, imports\"."
+    },
+    {
+     "t": "h",
+     "x": "The recursion limit"
+    },
+    {
+     "t": "code",
+     "x": "import sys\n\ndef depth(n):\n    return 0 if n == 0 else 1 + depth(n - 1)\n\ntry:\n    depth(100_000)\nexcept RecursionError:\n    print(\"too deep\")\n\nsys.setrecursionlimit(5_000)\nprint(depth(3_000))",
+     "out": "too deep\n3000"
+    },
+    {
+     "t": "p",
+     "x": "`sys.getrecursionlimit()` returns how many nested calls Python allows, 1000 by default in CPython. Going past it raises `RecursionError`. `sys.setrecursionlimit(n)` raises it, which matters for a recursive DFS on a deep graph. The limit is only a counter: set it very high and a deep enough recursion can crash the whole program. See \"Recursion\" for the iterative rewrite."
+    },
+    {
+     "t": "h",
+     "x": "sys.stdin and sys.stdout"
+    },
+    {
+     "t": "p",
+     "x": "`sys.stdin` and `sys.stdout` are the program's standard input and output, used as files. `print` writes to `sys.stdout` and `input` reads from `sys.stdin`. `sys.stderr` is a separate stream for error messages. Reading with `sys.stdin.readline()` is much faster than `input()` for big inputs, as \"Reading input\" explains."
+    },
+    {
+     "t": "code",
+     "x": "import io, sys\n\nsys.stdin = io.StringIO(\"3\\n10 20 30\\n\")   # pretend input\nn = int(sys.stdin.readline())\nnums = list(map(int, sys.stdin.readline().split()))\nsys.stdout.write(f\"{n} numbers, sum {sum(nums)}\\n\")\nprint(\"warning: demo only\", file=sys.stderr)",
+     "out": "3 numbers, sum 60",
+     "cap": "The warning goes to standard error, so it is not part of the normal output."
+    },
+    {
+     "t": "h",
+     "x": "os.environ, os.getcwd and os.path.join"
+    },
+    {
+     "t": "code",
+     "x": "import os\n\nhome = os.environ.get(\"HOME\")            # None if not set\ndebug = os.environ.get(\"DEBUG\", \"0\") == \"1\"\nprint(os.getcwd())                       # the folder you ran from\n\npath = os.path.join(\"data\", \"2024\", \"log.txt\")\nprint(path)    # data/2024/log.txt, or data\\2024\\log.txt on Windows"
+    },
+    {
+     "t": "ul",
+     "x": [
+      "`os.environ` is a dict-like view of the environment variables. `os.environ[\"X\"]` raises `KeyError` when `X` is not set; `os.environ.get(\"X\", default)` does not.",
+      "Environment values are always strings, so `\"0\"` and `\"False\"` are truthy. Compare them to a string as above.",
+      "`os.getcwd()` is the folder the program was started from, not the folder the script lives in. Relative file paths are read from it.",
+      "`os.path.join` puts the right separator between parts for the system it runs on. `pathlib.Path` is the newer, object style way to do the same."
+     ]
+    },
+    {
+     "t": "h",
+     "x": "argparse"
+    },
+    {
+     "t": "p",
+     "x": "Reading `sys.argv` by hand gets messy once a script has options. `argparse` describes the arguments once and then gives you named values with the right types, defaults, error messages and a `--help` page for free."
+    },
+    {
+     "t": "code",
+     "x": "import argparse\n\nparser = argparse.ArgumentParser(description=\"Greet someone.\")\nparser.add_argument(\"name\")                    # required\nparser.add_argument(\"-n\", \"--times\", type=int, default=1)\nparser.add_argument(\"--shout\", action=\"store_true\")\n\nargs = parser.parse_args([\"Ada\", \"--times\", \"2\", \"--shout\"])\nprint(args)\nfor _ in range(args.times):\n    msg = f\"Hello, {args.name}\"\n    print(msg.upper() if args.shout else msg)",
+     "out": "Namespace(name='Ada', times=2, shout=True)\nHELLO, ADA\nHELLO, ADA",
+     "cap": "A real script calls `parser.parse_args()` with no list, and it reads `sys.argv[1:]`. Run with no name, the script prints `usage: greet.py [-h] [-n TIMES] [--shout] name` and an error to standard error, and exits with code 2."
+    },
+    {
+     "t": "qa",
+     "q": "What is the difference between `sys.exit()`, `exit()` and `os._exit()`?",
+     "a": "`sys.exit()` raises `SystemExit`, so `finally` blocks and cleanup run, and it can be caught. `exit()` and `quit()` are helpers for the interactive shell, added by the `site` module; don't use them in scripts. `os._exit(code)` stops the process at once with no cleanup at all: no `finally`, no flushing of buffered output. It is meant for child processes, not normal programs."
+    }
+   ]
+  }
+ ]
+}

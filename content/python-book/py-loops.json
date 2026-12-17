@@ -1,0 +1,214 @@
+{
+ "id": "py-loops",
+ "title": "Loops",
+ "kicker": "for, while, range, and loop control",
+ "sections": [
+  {
+   "id": "loops",
+   "title": "for, while, and loop control",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "Python's `for` is a **for-each**: it iterates over any iterable. There is no C-style three-part for loop."
+    },
+    {
+     "t": "code",
+     "x": "for x in [10, 20, 30]:      print(x)\nfor ch in \"abc\":            print(ch)\nfor k, v in {\"a\": 1}.items(): print(k, v)\nfor i in range(5):          print(i)         # 0 1 2 3 4\nfor i in range(2, 10, 3):   print(i)         # 2 5 8\nfor i in range(10, 0, -1):  print(i)         # countdown\nfor i in reversed(range(5)):print(i)         # same, clearer\n\n# range is lazy — range(10**9) allocates nothing\nprint(range(5)[2], len(range(5)), 3 in range(5))   # supports index/len/in"
+    },
+    {
+     "t": "h",
+     "x": "enumerate and zip: stop writing index arithmetic"
+    },
+    {
+     "t": "code",
+     "x": "items = [\"a\", \"b\", \"c\"]\n\n# not this\nfor i in range(len(items)):\n    print(i, items[i])\n\n# this\nfor i, x in enumerate(items):\n    print(i, x)\nfor i, x in enumerate(items, start=1):     # 1-based numbering\n    print(i, x)\n\nnames, ages = [\"al\", \"bo\"], [30, 25]\nfor n, a in zip(names, ages):\n    print(n, a)\n\nprint(list(zip([1,2,3], \"ab\")))            # [(1,'a'), (2,'b')] — stops at the SHORTEST\nprint(list(zip([1,2,3], \"ab\", strict=False)))\n# zip(..., strict=True) raises if lengths differ (3.10+) — catches silent data-loss bugs\n\nfrom itertools import zip_longest\nprint(list(zip_longest([1,2,3], \"ab\", fillvalue=\"-\")))\n\n# transpose a matrix\nm = [[1,2,3],[4,5,6]]\nprint([list(r) for r in zip(*m)])          # [[1,4],[2,5],[3,6]]"
+    },
+    {
+     "t": "h",
+     "x": "break, continue, else"
+    },
+    {
+     "t": "code",
+     "x": "for x in [1, 3, 5, 8]:\n    if x % 2 == 0:\n        print(\"found even:\", x)\n        break\nelse:\n    print(\"no even number\")     # runs ONLY if the loop was never broken\n\n# the same guard without else needs a flag variable:\nfound = False\nfor x in data:\n    if cond(x):\n        found = True; break\nif not found:\n    ..."
+    },
+    {
+     "t": "note",
+     "k": "ask",
+     "x": "**What does `else` on a loop mean?** It runs when the loop finishes **without `break`**. Read it as 'no break'. It exists to remove the flag variable in search loops, and it also attaches to `while` and `try`."
+    },
+    {
+     "t": "code",
+     "x": "# while: repeat until a condition fails\nn, steps = 27, 0\nwhile n != 1:\n    n = 3 * n + 1 if n % 2 else n // 2\n    steps += 1\nprint(steps)\n\nwhile True:            # the idiomatic 'do-while'\n    line = input()\n    if not line:\n        break\n\n# continue skips the rest of THIS iteration\nfor i in range(6):\n    if i % 2:\n        continue\n    print(i)           # 0 2 4"
+    },
+    {
+     "t": "note",
+     "k": "gotcha",
+     "x": "Never mutate a list while iterating it with `for`. Removing shifts indices and the loop skips elements. Iterate over `list(xs)`, or build a new list, or walk backwards with `for i in range(len(xs)-1, -1, -1)`."
+    },
+    {
+     "t": "code",
+     "x": "xs = [1, 2, 2, 3]\nfor x in xs:\n    if x == 2:\n        xs.remove(x)\nprint(xs)          # [1, 2, 3]  <- one 2 survived, because indices shifted\n\nxs = [1, 2, 2, 3]\nxs = [x for x in xs if x != 2]\nprint(xs)          # [1, 3]"
+    }
+   ]
+  },
+  {
+   "id": "range",
+   "title": "range in depth",
+   "blurb": "start, stop and step, counting down, empty ranges, and why range costs almost no memory.",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "`range` stands for a run of whole numbers, such as 0, 1, 2, 3, 4, without storing them. You use it to repeat something a fixed number of times and to walk over the indexes of a list. It has three forms, and in all of them **the start is included and the stop is not**."
+    },
+    {
+     "t": "h",
+     "x": "The three forms"
+    },
+    {
+     "t": "code",
+     "x": "print(list(range(5)))\nprint(list(range(2, 7)))\nprint(list(range(0, 20, 5)))\nprint(list(range(1, 10, 2)))",
+     "out": "[0, 1, 2, 3, 4]\n[2, 3, 4, 5, 6]\n[0, 5, 10, 15]\n[1, 3, 5, 7, 9]",
+     "cap": "list() is only here so print shows the numbers; a for loop uses the range directly."
+    },
+    {
+     "t": "table",
+     "head": [
+      "Form",
+      "Means",
+      "Example",
+      "Numbers"
+     ],
+     "rows": [
+      [
+       "`range(stop)`",
+       "0 up to stop, not including it",
+       "`range(4)`",
+       "0 1 2 3"
+      ],
+      [
+       "`range(start, stop)`",
+       "start up to stop",
+       "`range(3, 6)`",
+       "3 4 5"
+      ],
+      [
+       "`range(start, stop, step)`",
+       "start, then add step each time",
+       "`range(0, 10, 3)`",
+       "0 3 6 9"
+      ]
+     ]
+    },
+    {
+     "t": "note",
+     "k": "why",
+     "x": "**Why is the stop left out?** Because it makes the numbers line up with indexes. `range(len(xs))` gives exactly the valid indexes of `xs`. `range(a, b)` has `b - a` numbers. And `range(0, 5)` followed by `range(5, 10)` covers 0 to 9 with no gap and no overlap."
+    },
+    {
+     "t": "h",
+     "x": "Negative steps"
+    },
+    {
+     "t": "code",
+     "x": "print(list(range(5, 0, -1)))\nprint(list(range(4, -1, -1)))\nprint(list(range(10, 0, -3)))\nprint(list(reversed(range(5))))",
+     "out": "[5, 4, 3, 2, 1]\n[4, 3, 2, 1, 0]\n[10, 7, 4, 1]\n[4, 3, 2, 1, 0]"
+    },
+    {
+     "t": "p",
+     "x": "With a negative step the range counts down and stops **before** reaching the stop. So to count down to 0 you need a stop of `-1`, not `0`. `reversed(range(n))` gives the same numbers as `range(n - 1, -1, -1)`, is easier to read, and does not build a list."
+    },
+    {
+     "t": "h",
+     "x": "Empty ranges"
+    },
+    {
+     "t": "guess",
+     "code": "print(list(range(5, 2)))\nprint(list(range(0, 5, -1)))\nprint(len(range(3, 3)))\nfor i in range(0):\n    print(\"never\")\nprint(\"done\")",
+     "out": "[]\n[]\n0\ndone",
+     "why": "A range going up is empty when start is not below stop, and a range going down is empty when start is not above stop. An empty range is not an error: the loop body simply runs zero times. The one thing that is an error is a step of 0, which raises `ValueError`."
+    },
+    {
+     "t": "h",
+     "x": "A lazy sequence"
+    },
+    {
+     "t": "p",
+     "x": "A range object stores only three numbers: start, stop and step. It works out each value when asked, which is why it is called **lazy**. Even so it is a real **sequence**: it supports `len`, indexing, slicing and `in`, and each of these is calculated with arithmetic instead of walking through the numbers."
+    },
+    {
+     "t": "code",
+     "x": "import sys\n\nr = range(0, 1_000_000_000, 7)\nprint(len(r))\nprint(r[0], r[1], r[-1])\nprint(700 in r, 701 in r)\nprint(r[10:20:3])\nprint(r.index(70))\nprint(sys.getsizeof(r) == sys.getsizeof(range(3)))",
+     "out": "142857143\n0 7 999999994\nTrue False\nrange(70, 140, 21)\n10\nTrue",
+     "cap": "A range of 142 million numbers takes the same small amount of memory as range(3). Slicing a range gives another range."
+    },
+    {
+     "t": "note",
+     "k": "perf",
+     "x": "`len`, `r[i]`, slicing and `x in r` are O(1) when `x` is an int. Test with a float, as in `5.0 in range(10**9)`, and Python falls back to checking the numbers one by one, which is O(n)."
+    },
+    {
+     "t": "qa",
+     "q": "Is a range an iterator?",
+     "a": "No. An iterator is used up after one pass. A range is a sequence you can loop over as many times as you like, index and measure. Calling `iter()` on it gives a separate iterator that does get used up. See \"The iterator protocol\" for the difference.",
+     "code": "r = range(3)\nprint(list(r), list(r))     # [0, 1, 2] [0, 1, 2]\nit = iter(r)\nprint(list(it), list(it))   # [0, 1, 2] []"
+    },
+    {
+     "t": "h",
+     "x": "Off-by-one mistakes"
+    },
+    {
+     "t": "p",
+     "x": "An **off-by-one** mistake is a loop that runs one time too many or one time too few. With `range` it nearly always comes from forgetting that the stop is left out. Check the first and the last value by hand."
+    },
+    {
+     "t": "table",
+     "head": [
+      "To get",
+      "Write",
+      "Off-by-one version"
+     ],
+     "rows": [
+      [
+       "1 to n, including n",
+       "`range(1, n + 1)`",
+       "`range(1, n)` stops at n - 1"
+      ],
+      [
+       "every index of `xs`",
+       "`range(len(xs))`",
+       "`range(len(xs) + 1)` ends with an `IndexError`"
+      ],
+      [
+       "indexes from last to first",
+       "`range(len(xs) - 1, -1, -1)`",
+       "`range(len(xs), 0, -1)` starts past the end and skips index 0"
+      ],
+      [
+       "each pair with i before j",
+       "`for j in range(i + 1, n)`",
+       "`range(i, n)` pairs an item with itself"
+      ],
+      [
+       "compare each item with the next",
+       "`range(len(xs) - 1)`",
+       "`range(len(xs))` reads `xs[i + 1]` past the end"
+      ]
+     ]
+    },
+    {
+     "t": "h",
+     "x": "When you need list(range(...))"
+    },
+    {
+     "t": "p",
+     "x": "A range cannot be changed, and you cannot join two of them with `+`. Turn it into a list when you need to change the numbers, shuffle them, append to them, or see them all when printing. For plain looping, never wrap a range in `list()`: that builds every number in memory for nothing. Also note that `range` accepts only integers; for steps like 0.1, loop over integers and divide."
+    },
+    {
+     "t": "code",
+     "x": "nums = list(range(5))\nnums[0] = 99\nnums.append(5)\nprint(nums)\nprint(range(5))\nprint(list(range(3)) + [7])\nprint([i / 10 for i in range(4)])",
+     "out": "[99, 1, 2, 3, 4, 5]\nrange(0, 5)\n[0, 1, 2, 7]\n[0.0, 0.1, 0.2, 0.3]"
+    }
+   ]
+  }
+ ]
+}

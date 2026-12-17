@@ -1,0 +1,471 @@
+{
+ "id": "py-collections",
+ "title": "Lists, Tuples, Sets and Dicts",
+ "kicker": "Internals, every method, and when each one is wrong",
+ "sections": [
+  {
+   "id": "list",
+   "title": "list: the dynamic array",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "A Python list is a **dynamic array of pointers**, not a linked list. Elements sit in a contiguous C array, so indexing is O(1) and inserting at the front is O(n)."
+    },
+    {
+     "t": "note",
+     "k": "why",
+     "x": "`append` is **amortised O(1)**: when the array is full, CPython allocates a new block roughly 1.125× larger and copies. Growth is geometric, so the copy cost spread over n appends is constant per append."
+    },
+    {
+     "t": "code",
+     "x": "xs = [3, 1, 2]\nxs.append(4)             # [3,1,2,4]        O(1) amortised\nxs.extend([5, 6])        # [3,1,2,4,5,6]    O(k)   — same as xs += [5,6]\nxs.insert(0, 0)          # [0,3,1,2,4,5,6]  O(n)   — shifts everything\nxs.remove(3)             # removes the FIRST 3; ValueError if absent   O(n)\ntop = xs.pop()           # last item, O(1)\nfirst = xs.pop(0)        # O(n) — use collections.deque if you do this a lot\nxs.index(2)              # first index; ValueError if absent\nxs.count(2)\nxs.reverse()             # in place, returns None\nxs.sort()                # in place, returns None\nxs.clear()\nys = xs.copy()           # shallow"
+    },
+    {
+     "t": "note",
+     "k": "gotcha",
+     "x": "In-place methods return `None`. `xs = xs.sort()` sets `xs` to `None`: a top-5 beginner bug. Use `sorted(xs)` when you want a value back."
+    },
+    {
+     "t": "code",
+     "x": "xs = [3, 1, 2]\nprint(xs.sort())         # None\nprint(sorted(xs))        # [1, 2, 3]  -> new list, original untouched\n\n# sorted() takes key and reverse\nwords = [\"banana\", \"kiwi\", \"apple\"]\nprint(sorted(words, key=len))                    # ['kiwi','apple','banana']\nprint(sorted(words, key=len, reverse=True))\nprint(sorted(words, key=lambda w: (len(w), w)))  # multi-key: length then alphabetical\n\npeople = [(\"bo\", 30), (\"al\", 25)]\nfrom operator import itemgetter\nprint(sorted(people, key=itemgetter(1)))         # by age — faster than a lambda\n\n# descending age, ascending name — mixed directions via negation\nprint(sorted([(\"bo\",30),(\"al\",30)], key=lambda p: (-p[1], p[0])))"
+    },
+    {
+     "t": "note",
+     "k": "ask",
+     "x": "Python's sort is **Timsort**: a stable, adaptive merge sort. Worst case O(n log n), best case O(n) on already-sorted or reverse-sorted runs. **Stable** means equal keys keep their original relative order, which is what lets you sort by one key, then another, to get a multi-level sort."
+    },
+    {
+     "t": "code",
+     "x": "# stability in action: sort by the LEAST significant key first\nrows = [(\"eng\", \"bo\"), (\"math\", \"al\"), (\"eng\", \"al\")]\nrows.sort(key=lambda r: r[1])      # by name\nrows.sort(key=lambda r: r[0])      # then by subject — names stay ordered within\nprint(rows)   # [('eng','al'), ('eng','bo'), ('math','al')]"
+    },
+    {
+     "t": "table",
+     "head": [
+      "Operation",
+      "Complexity"
+     ],
+     "rows": [
+      [
+       "`xs[i]`, `xs[i] = v`, `len(xs)`",
+       "O(1)"
+      ],
+      [
+       "`append`, `pop()`",
+       "O(1) amortised"
+      ],
+      [
+       "`insert(i, v)`, `pop(i)`, `del xs[i]`",
+       "O(n)"
+      ],
+      [
+       "`x in xs`, `.index`, `.remove`, `.count`",
+       "O(n)"
+      ],
+      [
+       "`xs[a:b]`",
+       "O(b − a)"
+      ],
+      [
+       "`sort()`",
+       "O(n log n)"
+      ],
+      [
+       "`min`, `max`, `sum`",
+       "O(n)"
+      ],
+      [
+       "`xs + ys`",
+       "O(n + m)"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "tuple",
+   "title": "tuple: immutable, hashable, cheap",
+   "blocks": [
+    {
+     "t": "code",
+     "x": "t = (1, 2, 3)\nt = 1, 2, 3              # parentheses are optional; the COMMA makes the tuple\nsingle = (5,)            # trailing comma required\nnot_a_tuple = (5)        # just the int 5\nempty = ()\nprint(len((5,)), len((5)) if False else \"int has no len\")\n\na, b, c = t              # unpacking\nfirst, *rest = t\n\n# tuples only have two methods\nt.count(2); t.index(2)"
+    },
+    {
+     "t": "table",
+     "head": [
+      "",
+      "list",
+      "tuple"
+     ],
+     "rows": [
+      [
+       "Mutable",
+       "yes",
+       "no"
+      ],
+      [
+       "Hashable (dict key / set member)",
+       "no",
+       "yes, if all elements are"
+      ],
+      [
+       "Memory per element",
+       "larger (over-allocates)",
+       "exact"
+      ],
+      [
+       "Construction speed",
+       "slower",
+       "faster; constant tuples are cached in `co_consts`"
+      ],
+      [
+       "Intent it signals",
+       "a homogeneous collection",
+       "a fixed-size record"
+      ]
+     ]
+    },
+    {
+     "t": "code",
+     "x": "import sys\nprint(sys.getsizeof([1,2,3]), sys.getsizeof((1,2,3)))   # list is bigger\n\nd = {(0, 0): \"origin\"}        # tuple key: fine\n# d = {[0, 0]: \"x\"}           # TypeError: unhashable type: 'list'\n\n# named tuples give fields without giving up immutability\nfrom collections import namedtuple\nPoint = namedtuple(\"Point\", \"x y\")\np = Point(3, 4)\nprint(p.x, p[0], p._asdict())\nq = p._replace(x=10)          # returns a new one\n\nfrom typing import NamedTuple\nclass Vec(NamedTuple):\n    x: int\n    y: int = 0\n    def norm(self): return (self.x ** 2 + self.y ** 2) ** 0.5"
+    },
+    {
+     "t": "note",
+     "k": "ask",
+     "x": "**Why use a tuple over a list?** Hashability (dict keys), immutability as a correctness guarantee, slightly less memory, and it communicates 'this is one record with fixed positions' rather than 'this is a sequence of similar things'."
+    }
+   ]
+  },
+  {
+   "id": "set",
+   "title": "set and frozenset",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "A set is a hash table storing unique, hashable elements. Membership is **O(1) average** instead of a list's O(n): the single most valuable optimisation in interview coding."
+    },
+    {
+     "t": "code",
+     "x": "s = {1, 2, 3}\ns = set([1, 1, 2])        # {1, 2}\nempty = set()             # {} is an empty DICT, not a set\n\ns.add(4)                  # O(1)\ns.discard(9)              # no error if absent\ns.remove(9)               # KeyError if absent\ns.pop()                   # arbitrary element — sets are unordered\ns.update([5, 6])\nprint(3 in s)             # O(1)"
+    },
+    {
+     "t": "table",
+     "head": [
+      "Operation",
+      "Operator",
+      "Method",
+      "Result"
+     ],
+     "rows": [
+      [
+       "Union",
+       "`a | b`",
+       "`a.union(b)`",
+       "in either"
+      ],
+      [
+       "Intersection",
+       "`a & b`",
+       "`a.intersection(b)`",
+       "in both"
+      ],
+      [
+       "Difference",
+       "`a - b`",
+       "`a.difference(b)`",
+       "in a only"
+      ],
+      [
+       "Symmetric difference",
+       "`a ^ b`",
+       "`a.symmetric_difference(b)`",
+       "in exactly one"
+      ],
+      [
+       "Subset",
+       "`a <= b`",
+       "`a.issubset(b)`",
+       "every a in b"
+      ],
+      [
+       "Proper subset",
+       "`a < b`",
+       "none",
+       "subset and not equal"
+      ],
+      [
+       "Disjoint",
+       "none",
+       "`a.isdisjoint(b)`",
+       "no overlap"
+      ]
+     ]
+    },
+    {
+     "t": "code",
+     "x": "a, b = {1, 2, 3}, {3, 4}\nprint(a | b, a & b, a - b, a ^ b)     # {1,2,3,4} {3} {1,2} {1,2,4}\n\n# operator form requires both sides to be sets; method form takes any iterable\nprint(a.union([9, 10]))               # works\n# print(a | [9, 10])                  # TypeError\n\n# frozenset is hashable -> can live inside another set or be a dict key\ngroups = {frozenset({1, 2}), frozenset({3})}\n\n# dedupe while preserving order (a very common interview ask)\nseen, out = set(), []\nfor x in [3, 1, 3, 2, 1]:\n    if x not in seen:\n        seen.add(x); out.append(x)\nprint(out)                            # [3, 1, 2]\nprint(list(dict.fromkeys([3,1,3,2,1])))   # same thing, one line"
+    },
+    {
+     "t": "note",
+     "k": "gotcha",
+     "x": "Sets are unordered and `set()` output order is not guaranteed between runs for strings (hash randomisation, `PYTHONHASHSEED`). Never rely on set iteration order. Also `{True, 1, 1.0}` collapses to a single element, because they are all equal and hash the same."
+    }
+   ]
+  },
+  {
+   "id": "dict",
+   "title": "dict: the hash table Python is built on",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "Dicts back module namespaces, object attributes, keyword arguments and class definitions. Since **3.7 insertion order is guaranteed by the language spec** (it was an implementation detail in 3.6)."
+    },
+    {
+     "t": "code",
+     "x": "d = {\"a\": 1, \"b\": 2}\nd = dict(a=1, b=2)\nd = dict([(\"a\", 1), (\"b\", 2)])\nd = dict.fromkeys([\"a\", \"b\"], 0)          # {'a': 0, 'b': 0}\nd = {k: v for k, v in pairs}              # comprehension\n\nd[\"c\"] = 3                                # insert or overwrite\nprint(d[\"z\"])                             # KeyError\nprint(d.get(\"z\"))                         # None — no exception\nprint(d.get(\"z\", 0))                      # 0 — default\nd.setdefault(\"z\", []).append(1)           # get-or-create, then use\nd.update({\"a\": 9}, b=8)                   # merge in\nmerged = {**d1, **d2}                     # 3.5+  right wins\nmerged = d1 | d2                          # 3.9+  right wins\nd1 |= d2                                  # in-place merge\n\nd.pop(\"a\")                                # remove and return; KeyError if absent\nd.pop(\"a\", None)                          # safe form\nk, v = d.popitem()                        # removes the LAST inserted pair (LIFO)\ndel d[\"b\"]\nd.clear()"
+    },
+    {
+     "t": "h",
+     "x": "Views, not copies"
+    },
+    {
+     "t": "code",
+     "x": "d = {\"a\": 1, \"b\": 2}\nprint(d.keys(), d.values(), d.items())\n\nfor k in d:              # iterating a dict yields KEYS\n    print(k, d[k])\nfor k, v in d.items():   # preferred\n    print(k, v)\n\nks = d.keys()\nd[\"c\"] = 3\nprint(ks)                # dict_keys(['a','b','c'])  -> the view is LIVE\n\n# key views support set algebra\nprint(d.keys() & {\"a\", \"z\"})     # {'a'}\nprint(d.keys() - {\"a\"})          # {'b', 'c'}"
+    },
+    {
+     "t": "note",
+     "k": "gotcha",
+     "x": "Mutating a dict (or set, or list) **while iterating it** raises `RuntimeError: dictionary changed size during iteration`. Iterate a snapshot: `for k in list(d):`."
+    },
+    {
+     "t": "code",
+     "x": "d = {\"a\": 1, \"b\": 0, \"c\": 2}\n\n# wrong\n# for k in d:\n#     if d[k] == 0: del d[k]          -> RuntimeError\n\nfor k in list(d):                     # snapshot the keys first\n    if d[k] == 0:\n        del d[k]\n\nd = {k: v for k, v in d.items() if v}  # or just rebuild — usually clearest"
+    },
+    {
+     "t": "h",
+     "x": "Sorting and inverting"
+    },
+    {
+     "t": "code",
+     "x": "scores = {\"al\": 3, \"bo\": 9, \"cy\": 5}\n\nprint(sorted(scores))                                    # keys sorted\nprint(sorted(scores.items(), key=lambda kv: kv[1]))      # by value\nprint(dict(sorted(scores.items(), key=lambda kv: -kv[1])))  # descending, as a dict\nprint(max(scores, key=scores.get))                       # 'bo' — key with the max value\n\ninverted = {v: k for k, v in scores.items()}             # loses duplicates!"
+    },
+    {
+     "t": "note",
+     "k": "why",
+     "x": "**How does lookup work?** `hash(key)` is computed, the low bits pick a slot in the internal table, and on collision CPython probes other slots. Since 3.6 dicts use a **compact layout**: a dense insertion-ordered array of entries plus a sparse array of indices. That is why they became both smaller and ordered at the same time."
+    },
+    {
+     "t": "table",
+     "head": [
+      "Operation",
+      "Average",
+      "Worst"
+     ],
+     "rows": [
+      [
+       "`d[k]`, `k in d`, `d[k] = v`, `del d[k]`",
+       "O(1)",
+       "O(n) with adversarial hash collisions"
+      ],
+      [
+       "iteration",
+       "O(n)",
+       "O(n)"
+      ],
+      [
+       "`len(d)`",
+       "O(1)",
+       "O(1)"
+      ],
+      [
+       "copy",
+       "O(n)",
+       "O(n)"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "array-module",
+   "title": "Arrays: the array module",
+   "blurb": "Typed, compact arrays of numbers, bytearray, and what array means in a DSA problem.",
+   "blocks": [
+    {
+     "t": "p",
+     "x": "In C or Java an **array** is a fixed block of memory holding values of one type side by side. A Python `list` is different: it holds pointers to separate objects of any type (see the list section). When you have a large amount of numbers of one type and memory matters, the standard `array` module gives you a real typed array."
+    },
+    {
+     "t": "code",
+     "x": "from array import array\n\na = array(\"i\", [3, 1, 4])\na.append(1)\na.extend([5, 9])\nprint(a)\nprint(a[0], a[-1], len(a))\nprint(a[1:3])\nprint(sum(a), max(a), sorted(a))",
+     "out": "array('i', [3, 1, 4, 1, 5, 9])\n3 9 6\narray('i', [1, 4])\n23 9 [1, 1, 3, 4, 5, 9]",
+     "cap": "The first argument is the type code: \"i\" means C int. Indexing, slicing, len, append, extend, pop and remove work as on a list."
+    },
+    {
+     "t": "h",
+     "x": "Type codes"
+    },
+    {
+     "t": "p",
+     "x": "Every array has one **type code**, a single letter that fixes the C type of every item. The table shows the common ones. The sizes are the minimum the C standard allows; the real size on your machine is in `a.itemsize`."
+    },
+    {
+     "t": "table",
+     "head": [
+      "Code",
+      "C type",
+      "Holds",
+      "Minimum bytes"
+     ],
+     "rows": [
+      [
+       "`\"b\"`, `\"B\"`",
+       "signed and unsigned char",
+       "int, -128 to 127 or 0 to 255",
+       "1"
+      ],
+      [
+       "`\"h\"`, `\"H\"`",
+       "short",
+       "int",
+       "2"
+      ],
+      [
+       "`\"i\"`, `\"I\"`",
+       "int",
+       "int",
+       "2"
+      ],
+      [
+       "`\"l\"`, `\"L\"`",
+       "long",
+       "int",
+       "4"
+      ],
+      [
+       "`\"q\"`, `\"Q\"`",
+       "long long",
+       "int",
+       "8"
+      ],
+      [
+       "`\"f\"`",
+       "float",
+       "float",
+       "4"
+      ],
+      [
+       "`\"d\"`",
+       "double",
+       "float",
+       "8"
+      ]
+     ]
+    },
+    {
+     "t": "guess",
+     "code": "from array import array\n\na = array(\"b\", [100])\ntry:\n    a.append(200)\nexcept OverflowError:\n    print(\"200 does not fit\")\ntry:\n    a.append(1.5)\nexcept TypeError:\n    print(\"no floats in an int array\")\nprint(a)",
+     "out": "200 does not fit\nno floats in an int array\narray('b', [100])",
+     "why": "A `\"b\"` array stores signed bytes, so only -128 to 127 fit, and 200 raises `OverflowError`. An int type code also refuses a float with `TypeError`. A list would accept both without complaint; the array checks every value against its type."
+    },
+    {
+     "t": "h",
+     "x": "Why it is so much smaller than a list"
+    },
+    {
+     "t": "p",
+     "x": "A list of a million ints stores a million pointers, and each pointer leads to a separate int object. Every int object carries its own reference count, a pointer to its type and its digits, so it is several times bigger than the number itself. An `array(\"i\")` stores just the raw numbers back to back, with no objects at all. Note that `sys.getsizeof` of a list counts only the list and its pointers, not the objects they point to."
+    },
+    {
+     "t": "code",
+     "x": "import sys\nfrom array import array\n\nn = 100_000\nas_list = list(range(n))\nas_array = array(\"i\", range(n))\n\nlist_total = sys.getsizeof(as_list)\nlist_total += sum(sys.getsizeof(x) for x in as_list)\nprint(sys.getsizeof(as_array) * 3 < list_total)",
+     "out": "True",
+     "cap": "The exact byte counts depend on the machine, so only the comparison is printed. On a typical 64-bit machine the list costs around nine times more."
+    },
+    {
+     "t": "note",
+     "k": "perf",
+     "x": "The `array` module saves memory, not time. A Python loop over an array is about as fast as over a list, sometimes slower, because every item you read has to be turned back into a Python int object. For fast maths on whole arrays, people use **NumPy**, a third-party library whose arrays do element-wise arithmetic in compiled code."
+    },
+    {
+     "t": "h",
+     "x": "When to use it"
+    },
+    {
+     "t": "ul",
+     "x": [
+      "Large amounts of numbers of one type that must fit in memory: sensor readings, pixel values, a long table of counts.",
+      "Binary files and network data: `a.tobytes()`, `a.frombytes(data)`, `a.tofile(f)` and `array.fromfile(f, n)` move the raw numbers in one step.",
+      "Not for small collections, mixed types or everyday code. A list is simpler and every tool expects one."
+     ]
+    },
+    {
+     "t": "h",
+     "x": "bytearray"
+    },
+    {
+     "t": "p",
+     "x": "`bytearray` is a built-in, changeable sequence of bytes: every item is an int from 0 to 255. It needs no import, works like `array(\"B\")`, and also has the string-like methods of `bytes` such as `decode`, `find` and `split`. It is used to build binary data piece by piece, and in competitive programming as a compact array of true and false flags, as in a prime sieve."
+    },
+    {
+     "t": "code",
+     "x": "buf = bytearray(b\"hello\")\nbuf[0] = ord(\"J\")\nbuf.extend(b\"!!\")\nprint(buf)\nprint(buf[0], buf.decode())\n\nflags = bytearray(6)      # six zero bytes\nflags[2] = flags[4] = 1\nprint(list(flags))",
+     "out": "bytearray(b'Jello!!')\n74 Jello!!\n[0, 0, 1, 0, 1, 0]"
+    },
+    {
+     "t": "table",
+     "head": [
+      "",
+      "`list`",
+      "`array.array`",
+      "`bytearray`"
+     ],
+     "rows": [
+      [
+       "Item types",
+       "anything, mixed",
+       "one numeric type",
+       "ints 0 to 255"
+      ],
+      [
+       "Stores",
+       "pointers to objects",
+       "raw numbers",
+       "raw bytes"
+      ],
+      [
+       "Can grow and change",
+       "yes",
+       "yes",
+       "yes"
+      ],
+      [
+       "Needs an import",
+       "no",
+       "`from array import array`",
+       "no"
+      ],
+      [
+       "Typical use",
+       "almost everything",
+       "big numeric data, binary files",
+       "binary data, flag arrays"
+      ]
+     ]
+    },
+    {
+     "t": "h",
+     "x": "Array in a DSA problem means list"
+    },
+    {
+     "t": "p",
+     "x": "When a coding problem says \"given an array `nums`\", in Python you receive a `list`, and you should answer with list operations: indexing, slicing, `append`, two pointers, prefix sums. A 2D array is a list of lists, built with `[[0] * cols for _ in range(rows)]`. Nobody expects the `array` module in an interview."
+    },
+    {
+     "t": "qa",
+     "q": "What is the difference between a Python list and an array in C or Java?",
+     "a": "A C or Java array has a fixed length and one element type, and stores the values directly next to each other. A Python list grows and shrinks, can hold any mix of objects, and stores pointers to them. Indexing is O(1) in both. The closest Python thing to a C array is `array.array`."
+    }
+   ]
+  }
+ ]
+}
