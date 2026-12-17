@@ -267,6 +267,28 @@
 
       // Category filters. The address keeps the choice (index.html#backend), so a category can be linked to.
       const filterRow = document.querySelector('.category-filters');
+      // Slide the filter row ourselves. The browser's own smooth scroll waits a second or two
+      // to start while the search box has focus, so a tap on the arrow seemed to do nothing.
+      let glide = 0, glideEnd = 0;
+      function slideRow(to, smooth) {
+        to = Math.max(0, Math.min(filterRow.scrollWidth - filterRow.clientWidth, to));
+        cancelAnimationFrame(glide);
+        clearTimeout(glideEnd);
+        const from = filterRow.scrollLeft, ms = 280;
+        if (!smooth || Math.abs(to - from) < 1 || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+          filterRow.scrollLeft = to;
+          return;
+        }
+        const start = performance.now();
+        const step = (now) => {
+          const t = Math.min(1, (now - start) / ms);
+          filterRow.scrollLeft = from + (to - from) * (1 - Math.pow(1 - t, 3));
+          if (t < 1) glide = requestAnimationFrame(step);
+        };
+        glide = requestAnimationFrame(step);
+        // Where frames do not run (a hidden tab), land at the end anyway.
+        glideEnd = setTimeout(() => { cancelAnimationFrame(glide); filterRow.scrollLeft = to; }, ms + 200);
+      }
       function pick(category, fromLink) {
         const btn = Array.from(filterButtons).find(b => b.getAttribute('data-filter') === category);
         if (!btn) return;
@@ -275,7 +297,7 @@
         filterCards();
         history.replaceState(null, '', category === 'all' ? location.pathname + location.search : '#' + category);
         // In the one-line row, centre the chosen filter (its neighbours show there is more) without moving the page.
-        filterRow.scrollTo({ left: btn.offsetLeft - filterRow.offsetLeft - (filterRow.clientWidth - btn.offsetWidth) / 2, behavior: fromLink ? 'auto' : 'smooth' });
+        slideRow(btn.offsetLeft - filterRow.offsetLeft - (filterRow.clientWidth - btn.offsetWidth) / 2, !fromLink);
         if (fromLink) filterRow.scrollIntoView({ block: 'start' });
       }
       filterButtons.forEach(btn => btn.addEventListener('click', () => pick(btn.getAttribute('data-filter'))));
@@ -297,7 +319,7 @@
       showMore();
       document.querySelectorAll('.filter-more').forEach(arrow => arrow.addEventListener('click', () => {
         const way = arrow.classList.contains('filter-more-left') ? -1 : 1;
-        filterRow.scrollBy({ left: way * filterRow.clientWidth * 0.6, behavior: 'smooth' });
+        slideRow(filterRow.scrollLeft + way * filterRow.clientWidth * 0.6, true);
       }));
 
       const linked = location.hash.slice(1);
