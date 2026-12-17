@@ -129,7 +129,7 @@
     m.remove();
     return Math.round(y * 2) / 2;
   };
-  const textEls = $$(".hero-meta, .hero-description, .filter-btn, .status-counter, .card-badge, .card-title, .card-description, .card-read-link, .card-source-link, .footer-credits, .footer-links a");
+  const textEls = $$(".hero-meta, .filter-btn, .status-counter, .card-badge, .card-title, .card-description, .card-read-link, .card-source-link, .footer-credits, .footer-links a");
   const offsets = [...new Set(textEls.map(baseline))];
   check("text sits on the ruled lines", offsets.length === 1, offsets.join(", "));
 

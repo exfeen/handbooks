@@ -63,11 +63,6 @@
   color: var(--color-book);
 }
 
-.hero-description {
-  max-width: 640px;
-  color: var(--color-ink-secondary);
-}
-
 @media (max-width: 760px) {
   .brand-icon,
   .header-link-label {

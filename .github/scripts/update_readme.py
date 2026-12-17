@@ -333,7 +333,6 @@ def generate_index_html(handbooks):
   <section class="hero-section">
     <div class="container">
       <p class="hero-meta"><span class="meta-count">{total_count} volumes</span> <span class="meta-dot">&middot;</span> <span class="meta-license">MIT licensed</span></p>
-      <p class="hero-description">A curated collection of deep, standalone technical manuals, architecture walkthroughs, and problem banks spanning systems, backend, frontend, and DevOps.</p>
     </div>
   </section>
 
