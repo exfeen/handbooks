@@ -71,6 +71,23 @@
   const row = $(".category-filters"), btns = $$(".filter-btn");
   check("filters in one row", new Set(btns.map((b) => Math.round(b.getBoundingClientRect().top))).size === 1 && row.getBoundingClientRect().height <= 33, row.getBoundingClientRect().height);
   check("the row scrolls when it is too wide", row.scrollWidth <= row.clientWidth || getComputedStyle(row).overflowX === "auto", `${row.scrollWidth} vs ${row.clientWidth}`);
+  const fbox = $(".filter-box"), arrowShown = (side) => getComputedStyle($(`.filter-more-${side}`)).display !== "none";
+  if (row.scrollWidth > row.clientWidth + 2) {
+    // Smooth scrolls take their time (longer still in a background tab): wait for the row to settle.
+    const settle = async () => { for (let last = -1, n = 0; n < 60 && row.scrollLeft !== last; n++) { last = row.scrollLeft; await new Promise((r) => setTimeout(r, 100)); } };
+    await settle();
+    row.scrollLeft = 0; row.dispatchEvent(new Event("scroll")); await tick();
+    check("an arrow shows there is more to the right", arrowShown("right") && !arrowShown("left") && getComputedStyle(row).maskImage !== "none");
+    $(".filter-more-right").click();
+    for (let n = 0; n < 30 && row.scrollLeft === 0; n++) await new Promise((r) => setTimeout(r, 100));
+    await settle();
+    check("the arrow scrolls the row", row.scrollLeft > 0, row.scrollLeft);
+    row.scrollLeft = 1e5; row.dispatchEvent(new Event("scroll")); await tick();
+    check("at the end only the left arrow shows", arrowShown("left") && !arrowShown("right"));
+    row.scrollLeft = 0; row.dispatchEvent(new Event("scroll")); await tick();
+  } else {
+    check("no arrows when everything fits", !arrowShown("left") && !arrowShown("right") && !fbox.className.includes("more"));
+  }
   const badge = cards.at(-1).querySelector(".card-badge");
   check("card label names its category", badge.textContent.trim() === $(`.filter-btn[data-filter="${badge.dataset.filter}"]`).firstChild.textContent.trim(), badge.textContent);
   badge.click(); await tick();

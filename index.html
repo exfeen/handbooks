@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Architects+Daughter&display=swap" />
-  <link rel="stylesheet" href="styles/main.css?v=d93a6ed370" />
+  <link rel="stylesheet" href="styles/main.css?v=8ceed80794" />
 </head>
 <body>
   <!-- Header: title in the top margin of the page -->
@@ -51,6 +51,8 @@
         <button class="filter-btn" data-filter="frontend">Frontend &amp; Mobile <span class="filter-count">2</span></button>
         <button class="filter-btn" data-filter="languages">Languages &amp; DSA <span class="filter-count">3</span></button>
       </nav>
+      <button class="filter-more filter-more-left" type="button" tabindex="-1" aria-label="Scroll the categories back"></button>
+      <button class="filter-more filter-more-right" type="button" tabindex="-1" aria-label="Scroll to more categories"></button>
       </div>
 
       <div class="toolbar-status">
@@ -259,6 +261,22 @@
         e.preventDefault();
         pick(link.getAttribute('data-filter'), true);
       }));
+      // When the row is wider than its box: fade the cut-off side and show a pencil arrow there.
+      const filterBox = document.querySelector('.filter-box');
+      function showMore() {
+        const end = filterRow.scrollWidth - filterRow.clientWidth;
+        filterBox.classList.toggle('more-left', filterRow.scrollLeft > 2);
+        filterBox.classList.toggle('more-right', filterRow.scrollLeft < end - 2);
+      }
+      filterRow.addEventListener('scroll', showMore, { passive: true });
+      window.addEventListener('resize', showMore);
+      if (document.fonts) document.fonts.ready.then(showMore);
+      showMore();
+      document.querySelectorAll('.filter-more').forEach(arrow => arrow.addEventListener('click', () => {
+        const way = arrow.classList.contains('filter-more-left') ? -1 : 1;
+        filterRow.scrollBy({ left: way * filterRow.clientWidth * 0.6, behavior: 'smooth' });
+      }));
+
       const linked = location.hash.slice(1);
       if (linked) pick(linked, false);
 

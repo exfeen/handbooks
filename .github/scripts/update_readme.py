@@ -350,6 +350,8 @@ def generate_index_html(handbooks):
         <button class="filter-btn active" data-filter="all">All <span class="filter-count">{total_count}</span></button>
 {filter_buttons}
       </nav>
+      <button class="filter-more filter-more-left" type="button" tabindex="-1" aria-label="Scroll the categories back"></button>
+      <button class="filter-more filter-more-right" type="button" tabindex="-1" aria-label="Scroll to more categories"></button>
       </div>
 
       <div class="toolbar-status">
@@ -460,6 +462,22 @@ def generate_index_html(handbooks):
         e.preventDefault();
         pick(link.getAttribute('data-filter'), true);
       }}));
+      // When the row is wider than its box: fade the cut-off side and show a pencil arrow there.
+      const filterBox = document.querySelector('.filter-box');
+      function showMore() {{
+        const end = filterRow.scrollWidth - filterRow.clientWidth;
+        filterBox.classList.toggle('more-left', filterRow.scrollLeft > 2);
+        filterBox.classList.toggle('more-right', filterRow.scrollLeft < end - 2);
+      }}
+      filterRow.addEventListener('scroll', showMore, {{ passive: true }});
+      window.addEventListener('resize', showMore);
+      if (document.fonts) document.fonts.ready.then(showMore);
+      showMore();
+      document.querySelectorAll('.filter-more').forEach(arrow => arrow.addEventListener('click', () => {{
+        const way = arrow.classList.contains('filter-more-left') ? -1 : 1;
+        filterRow.scrollBy({{ left: way * filterRow.clientWidth * 0.6, behavior: 'smooth' }});
+      }}));
+
       const linked = location.hash.slice(1);
       if (linked) pick(linked, false);
 

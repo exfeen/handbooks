@@ -72,6 +72,50 @@
   display: none;
 }
 
+/* More to scroll: the cut-off side fades out and a pencil arrow sits there (tap it to scroll on). */
+.filter-box.more-right .category-filters {
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 64px), transparent calc(100% - 22px));
+          mask-image: linear-gradient(to right, #000 calc(100% - 64px), transparent calc(100% - 22px));
+}
+
+.filter-box.more-left .category-filters {
+  -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 64px), transparent calc(100% - 22px));
+          mask-image: linear-gradient(to left, #000 calc(100% - 64px), transparent calc(100% - 22px));
+}
+
+.filter-box.more-left.more-right .category-filters {
+  -webkit-mask-image: linear-gradient(to right, transparent 22px, #000 64px, #000 calc(100% - 64px), transparent calc(100% - 22px));
+          mask-image: linear-gradient(to right, transparent 22px, #000 64px, #000 calc(100% - 64px), transparent calc(100% - 22px));
+}
+
+.filter-more {
+  position: absolute;
+  top: 0;
+  width: 30px;
+  height: var(--line);
+  padding: 0;
+  border: 0;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 16'%3E%3Cpath d='M3 2.5 C 6 5, 8 6.5, 10.5 8.2 C 8 10, 5.5 11.5, 3.2 13.6 M10 2.2 C 13 4.8, 15 6.4, 17.5 8 C 15 9.8, 12.5 11.6, 10.3 13.8' fill='none' stroke='%232B2A27' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") 50% 9px / 17px 14px no-repeat;
+  opacity: 0.8;
+  cursor: pointer;
+  display: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.filter-more-right {
+  right: 4px;
+}
+
+.filter-more-left {
+  left: 4px;
+  transform: scaleX(-1);
+}
+
+.filter-box.more-right .filter-more-right,
+.filter-box.more-left .filter-more-left {
+  display: block;
+}
+
 /* Each filter writes in its own ink; the active one gets a pencil underline in that ink. */
 .filter-btn {
   position: relative;
