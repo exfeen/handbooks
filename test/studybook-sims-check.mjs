@@ -1,26 +1,28 @@
-// Runs every simulation of the Aptitude Handbook in Node, the way the page would:
+// Runs every simulation of a study book in Node, the way the page would:
 // with the values each chapter and question sets, at both ends of every slider, with every
 // choice picked, through the whole animation, at a phone's width and a desktop's, and after
 // clicking everything clickable. Any error, NaN, undefined or broken SVG fails the run.
 //
-//   node test/aptitude-sims-check.mjs            all of them
-//   node test/aptitude-sims-check.mjs q04 q05    only the simulations used in these chapters
+//   node test/studybook-sims-check.mjs aptitude            every simulation of a book
+//   node test/studybook-sims-check.mjs aptitude q04 q05    only those used in these chapters
 import { execFileSync } from "node:child_process";
 import { readFileSync, readdirSync } from "node:fs";
 import vm from "node:vm";
 
 const ROOT = new URL("..", import.meta.url).pathname;
-const FOLDER = ROOT + "content/aptitude/";
-const only = process.argv.slice(2);
+const [book, ...only] = process.argv.slice(2);
+if (!book) { console.log("name a book: node test/studybook-sims-check.mjs aptitude | web-apis [chapter ids]"); process.exit(1); }
+const FOLDER = ROOT + "content/" + book + "/", SHARED = ROOT + "content/studybook/";
 const ctx = vm.createContext({ console, Math, Number, String, Object, Array, JSON, isNaN, isFinite });
-vm.runInContext(readFileSync(FOLDER + "apt-core.js", "utf8"), ctx, { filename: "apt-core.js" });
+vm.runInContext(readFileSync(SHARED + "core.js", "utf8"), ctx, { filename: "core.js" });
+vm.runInContext(readFileSync(SHARED + "common.js", "utf8"), ctx, { filename: "common.js" });
 // With chapters named, only their own simulation files are loaded (and the shared ones).
-const mine = (f) => !only.length || f.startsWith("common") || only.some((c) => f.startsWith(c));
+const mine = (f) => !only.length || only.some((c) => f.startsWith(c));
 for (const f of readdirSync(FOLDER + "sims").filter((f) => f.endsWith(".js") && mine(f)).sort()) {
   vm.runInContext(readFileSync(FOLDER + "sims/" + f, "utf8"), ctx, { filename: "sims/" + f });
 }
 const APT = ctx.APT;
-const uses = JSON.parse(execFileSync("python3", [ROOT + ".github/scripts/aptitude.py", "--uses", ...only], { encoding: "utf8" }));
+const uses = JSON.parse(execFileSync("python3", [ROOT + ".github/scripts/studybook.py", book, "--uses", ...only], { encoding: "utf8" }));
 
 const problems = [];
 let runs = 0;
@@ -37,7 +39,8 @@ function wellFormed(markup) {
 }
 function look(where, out, kind) {
   if (typeof out !== "string") return problems.push(`${where}: ${kind} gave ${typeof out}, not text`);
-  const bad = out.match(/NaN|undefined|Infinity|\[object |null/);
+  // "null" is a real JSON value in the Web & APIs book, so there it only counts inside an attribute
+  const bad = out.match(book === "aptitude" ? /NaN|undefined|Infinity|\[object |null/ : /NaN|undefined|Infinity|\[object |="null"/);
   if (bad) problems.push(`${where}: ${kind} shows "${bad[0]}": ${out.slice(Math.max(0, bad.index - 60), bad.index + 40)}`);
   const broken = wellFormed(out);
   if (broken) problems.push(`${where}: ${kind}: ${broken}`);
@@ -61,7 +64,8 @@ for (const use of uses) {
   if (!def) { problems.push(`${at}: no such simulation`); continue; }
   let first;
   try { first = APT.start(def, use.set); } catch (e) { problems.push(`${at}: ${e.message}`); continue; }
-  if (def.height != null && !(Number.isInteger(def.height) && def.height > 0)) problems.push(`${at}: height is a whole number of lines`);
+  const lines = typeof def.height === "function" ? def.height(first.v) : def.height;
+  if (lines != null && !(Number.isInteger(lines) && lines > 0)) problems.push(`${at}: height is a whole number of lines, not ${lines}`);
   if (!def.html && def.height == null) problems.push(`${at}: give a height in lines`);
   const times = def.play ? [0, 0.1, 0.33, 0.5, 0.77, 0.99, 1] : [1];
   for (const W of [300, 720]) for (const t of times) run(`${at} at ${W}px, t=${t}`, def, copy(first.v), t, W);

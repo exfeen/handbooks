@@ -10,8 +10,8 @@ Gives every handbook in docs/ the notebook look from content/notebook/.
   per page.
 
 The system design book also gets its interview chapters from
-content/system-design/ (see interview.py), and the aptitude book is made from content/aptitude/
-(see aptitude.py). No other text is changed. Running it again replaces what it added.
+content/system-design/ (see interview.py), and the study books (aptitude, web and APIs) are made
+from content/<book>/ (see studybook.py). No other text is changed. Running it again replaces what it added.
 Run it after changing anything in content/notebook/.
 """
 
@@ -19,7 +19,7 @@ import re
 import sys
 from pathlib import Path
 
-import aptitude
+import studybook
 import interview
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -31,13 +31,10 @@ APP_BOOKS = {
     "db-sql.html": ["app-cards.css", "app-sql.css"],
     "javascript.html": ["app-cards.css"],
 }
-STATIC_BOOKS = ["aptitude.html", "system-design.html", "devops-and-git.html", "go.html", "react-nextjs.html", "express-mongo.html", "flutter.html"]
+STUDY_BOOKS = {"aptitude.html": "aptitude", "web-apis.html": "web-apis"}
+STATIC_BOOKS = [*STUDY_BOOKS, "system-design.html", "devops-and-git.html", "go.html", "react-nextjs.html", "express-mongo.html", "flutter.html"]
 
-FONT_URL = "https://fonts.googleapis.com/css2?family=Architects+Daughter&family=IBM+Plex+Mono:wght@400;500&display=swap"
-FONTS = f"""<link rel="preconnect" href="https://fonts.googleapis.com" />
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="{FONT_URL}" rel="stylesheet" media="print" onload="this.media='all'" />
-<noscript><link href="{FONT_URL}" rel="stylesheet" /></noscript>"""
+FONTS = studybook.FONTS   # one font block for every book
 
 
 def read(name):
@@ -174,10 +171,10 @@ def add_interviews(html):
     return html.replace("in every case study</span>", "in every case study</span>\n          " + chip, 1)
 
 
-def build_static(name):
+def build_static(name, out=None):
     path = DOCS / name
-    # The aptitude book is written from content/aptitude/ every time.
-    html = aptitude.page() if name == "aptitude.html" else path.read_text(encoding="utf-8")
+    # The study books are written from content/<book>/ every time.
+    html = studybook.page(STUDY_BOOKS[name]) if name in STUDY_BOOKS else path.read_text(encoding="utf-8")
     if "<!--top-->" not in html:
         html = convert_static(name, html)
     title = re.search(r"<title>(.*?)</title>", html, re.S)[1].strip()
@@ -199,7 +196,7 @@ def build_static(name):
     html = put(html, "notebook", head, "</head>")
     html = put(html, "book-script", f"<script>\n{read('book.js')}\n</script>", "</body>")
     html = put(html, "github-link", read("github-link.html"), "</body>")
-    path.write_text(html, encoding="utf-8")
+    (out or path).write_text(html, encoding="utf-8")
 
 
 def main():
@@ -211,4 +208,14 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    # python3 build_books.py --preview web-apis f03 f04   only those chapters, into docs/preview-f03-f04.html
+    # (for checking a few chapters while others are still being written; never commit a preview file)
+    if "--preview" in sys.argv:
+        book, *ids = sys.argv[sys.argv.index("--preview") + 1:]
+        studybook.ONLY = ids
+        name = next(n for n, b in STUDY_BOOKS.items() if b == book)
+        out = DOCS / f"preview-{'-'.join(ids) or book}.html"
+        build_static(name, out)
+        print(out.relative_to(DOCS.parent))
+    else:
+        main()

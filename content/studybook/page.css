@@ -1,4 +1,4 @@
-/* Aptitude Handbook: simulations, practice questions and mock tests, on top of the notebook theme
+/* Study books (Aptitude, Web & APIs): simulations, practice questions and mock tests, on top of the notebook theme
    (content/notebook/book.css). Every row is one 32px ruled line, so nothing slides off the rules. */
 .sim,.aq,.mock-list{margin-bottom:var(--line)}
 :is(.sim,.aq,.mock) :is(p,ol,ul){margin-bottom:0}
@@ -7,8 +7,9 @@
 
 /* ---------- a simulation: a pencilled box with its controls, its drawing and the working ---------- */
 .sim{position:relative;padding:0 16px;max-width:var(--col)}
-.sim::before{content:"";position:absolute;inset:-5px 0 -3px;pointer-events:none;
-  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath d='M1.2 1.6C30 .8 70 1.9 98.7 1.1M98.6 1.4C99.2 30 98.4 70 98.9 98.6M98.8 98.5C70 99.2 30 98.3 1.3 98.9M1.4 98.7C.8 70 1.7 30 1 1.3' fill='none' stroke='%235E5A51' stroke-width='1.3' stroke-linecap='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E") 0 0/100% 100% no-repeat}
+/* the pencilled border: four strips, so each line stays a fixed distance from its edge however tall the box */
+.sim::before{content:"";position:absolute;inset:-6px -2px -4px;pointer-events:none;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 12' preserveAspectRatio='none'%3E%3Cpath d='M.4 6.2C30 5.4 70 6.6 99.6 5.6' fill='none' stroke='%235E5A51' stroke-width='1.3' stroke-linecap='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E") 0 0/100% 12px no-repeat,url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 12' preserveAspectRatio='none'%3E%3Cpath d='M.4 5.8C30 6.5 70 5.5 99.6 6.3' fill='none' stroke='%235E5A51' stroke-width='1.3' stroke-linecap='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E") 0 100%/100% 12px no-repeat,url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 100' preserveAspectRatio='none'%3E%3Cpath d='M6.2 .4C5.5 30 6.6 70 5.8 99.6' fill='none' stroke='%235E5A51' stroke-width='1.3' stroke-linecap='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E") 0 0/12px 100% no-repeat,url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 100' preserveAspectRatio='none'%3E%3Cpath d='M5.8 .4C6.4 30 5.4 70 6.2 99.6' fill='none' stroke='%235E5A51' stroke-width='1.3' stroke-linecap='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E") 100% 0/12px 100% no-repeat}
 .sim-wait{color:var(--ink-3)}
 .sim-head{display:flex;align-items:flex-start;justify-content:space-between;gap:0 16px}
 .sim-title{min-width:0;color:var(--accent)}

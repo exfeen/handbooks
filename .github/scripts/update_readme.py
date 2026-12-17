@@ -24,6 +24,7 @@ INDEX_FILE = "index.html"
 BOOK_ORDER = [
     "dsa-and-python.html",
     "aptitude.html",
+    "web-apis.html",
     "db-sql.html",
     "system-design.html",
     "devops-and-git.html",
@@ -41,10 +42,16 @@ CATEGORIES = {
     "frontend": "Frontend & Mobile",
     "languages": "Languages & DSA",
     "aptitude": "Aptitude & Reasoning",
+    "web": "Web, APIs & Security",
 }
 
 # Curated metadata highlights and categories
 CURATED_METADATA = {
+    "web-apis.html": {
+        "name": "Web & APIs Handbook",
+        "category": "web",
+        "description": "How the web really works, from the first idea to interview level: IP, TCP, DNS, URLs, HTTP and TLS; cookies, sessions and browser storage; web security (CORS, XSS, CSRF, injection, OWASP Top 10); REST APIs from your first request to production design (methods, status codes, pagination, versioning, idempotency, rate limiting, webhooks); and authentication from passwords and sessions to JWT, refresh tokens, OAuth, OpenID Connect, MFA and passkeys. Every idea has a simulation to play with, practice questions that check your answer, interview questions with model answers, and timed mock tests."
+    },
     "aptitude.html": {
         "name": "Aptitude Handbook",
         "category": "aptitude",

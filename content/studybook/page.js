@@ -1,5 +1,5 @@
-// Runs the Aptitude Handbook's pages: the simulations, the practice questions and the mock tests.
-// The simulations themselves are in apt-core.js and sims/.
+// Runs a study book's pages (Aptitude, Web & APIs): the simulations, the practice questions and the mock tests.
+// The simulations themselves are in core.js, common.js and each book's sims/.
 (() => {
   "use strict";
   const APT = window.APT;
@@ -24,7 +24,7 @@
     box.replaceChildren();
 
     const head = el("p", "sim-head");
-    head.append(el("span", "sim-title", def.title || "Try it"));
+    head.append(el("span", "sim-title", setting.title || def.title || "Try it"));   // a page can give its own title
     const acts = el("span", "sim-acts");
     const play = def.play ? button("sim-play", "play") : null;
     const reset = button("sim-reset", "reset");
@@ -60,7 +60,9 @@
       controls.append(row);
     }
     const pic = el("div", def.html ? "sim-pic sim-html" : "sim-pic");
-    const H = (def.height || 5) * LINE;
+    // the height in ruled lines can depend on the values, so it is worked out again on every render
+    const lines = () => (typeof def.height === "function" ? def.height(v) : def.height || 5) * LINE;
+    let H = lines();
     if (!def.html) pic.style.height = H + "px";   // HTML drawings are lines of text and grow with them
     const work = el("div", "sim-work");
     work.setAttribute("aria-live", "polite");
@@ -81,6 +83,7 @@
       const W = Math.round(pic.clientWidth);
       if (!W) return;
       try {
+        if (!def.html && lines() !== H) pic.style.height = (H = lines()) + "px";
         const drawn = def.draw(v, t, W);
         pic.innerHTML = def.html ? drawn : `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" aria-hidden="true">${drawn}</svg>`;
         work.innerHTML = (def.work ? def.work(v, t) : []).map((l) => `<p>${l}</p>`).join("");
@@ -153,11 +156,16 @@
     // It draws once it is on screen, and again when its width changes.
     let width = 0;
     new ResizeObserver(() => { if (pic.clientWidth !== width) { width = pic.clientWidth; render(); } }).observe(pic);
+    box.redraw = () => { width = pic.clientWidth; render(); };
   }
   for (const box of $$(".sim")) mount(box);
+  // A closed interview answer is not laid out, so its simulations draw when it opens.
+  document.addEventListener("toggle", (e) => {
+    if (e.target.matches?.("details") && e.target.open) for (const box of $$(".sim", e.target)) box.redraw?.();
+  }, true);
 
   // ---------- practice questions: pick an answer, then open the steps one at a time
-  const KEY = "aptitude-handbook:done";
+  const KEY = document.querySelector("main").dataset.store || "studybook:done";
   const done = new Set((() => { try { return JSON.parse(localStorage.getItem(KEY)) || []; } catch { return []; } })());
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify([...done])); } catch {} };
   function counts() {

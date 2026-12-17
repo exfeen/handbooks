@@ -1,6 +1,6 @@
 // The toolkit every simulation is written with: a list of simulations and hand-drawn SVG shapes.
-// Only pure functions live here and in sims/, so test/aptitude-sims-check.mjs can run every
-// simulation in Node without a browser. apt.js puts them on the page.
+// Only pure functions live here, in common.js and in each book's sims/, so test/studybook-sims-check.mjs
+// can run every simulation in Node without a browser. page.js puts them on the page.
 //
 // A simulation:
 //
@@ -10,7 +10,7 @@
 //       speed: { label: "speed", min: 10, max: 120, step: 5, v: 60, unit: "km/h" },   // a slider
 //       mode:  { label: "they move", pick: ["towards", "same way"], v: "towards" },    // buttons, one chosen
 //     },
-//     height: 5,           // the drawing's height in ruled lines (32px each)
+//     height: 5,           // the drawing's height in ruled lines (32px each), or (v) => lines, worked out again when a value changes
 //     play: 4,             // optional: seconds; adds a play button and t runs from 0 to 1
 //     init(v) {},          // optional: set up anything worked out from the starting values
 //     draw(v, t, W) {},    // the drawing: SVG shapes in a box W wide and height * 32 tall
@@ -20,6 +20,7 @@
 //   });
 //
 // v holds every control's value and every value set on the page (```sim journey / speed=72).
+// A page can also set title=... to give the box its own title.
 // Moving things: draw them at 0,0 and move them with APT.svg.g(shape, x, y), so their wobble stays put.
 (function (root) {
   "use strict";
@@ -118,6 +119,8 @@
 
   // ---------- starting values: each control's own, then what the page sets
   function parseSet(text) {
+    // the page writes the values as JSON; "a=1;b=2" still works for quick tests
+    if (/^\s*\{/.test(text || "")) return Object.fromEntries(Object.entries(JSON.parse(text)).map(([k, x]) => [k, String(x)]));
     const out = {};
     for (const part of String(text || "").split(";")) {
       const at = part.indexOf("=");

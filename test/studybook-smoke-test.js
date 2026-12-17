@@ -1,8 +1,8 @@
-// Smoke test for the Aptitude Handbook (docs/aptitude.html).
+// Smoke test for the study books: docs/aptitude.html and docs/web-apis.html.
 //
 // How to run:
 //   1. python3 -m http.server 8000      (from the repo root)
-//   2. open http://localhost:8000/docs/aptitude.html
+//   2. open http://localhost:8000/docs/aptitude.html (or web-apis.html)
 //   3. paste this whole file into the browser console
 //
 // Opens every chapter (layout, ruled lines, every simulation drawn), answers questions,
@@ -21,7 +21,7 @@
   const shown = () => $$(".page,.ch").filter((e) => getComputedStyle(e).display !== "none");
   const screenWidth = document.documentElement.clientWidth, fits = () => document.documentElement.scrollWidth <= screenWidth;
   const main = $("main"), box = (e) => e.getBoundingClientRect();
-  const KEY = "aptitude-handbook:done", saved = localStorage.getItem(KEY);
+  const KEY = main.dataset.store, saved = localStorage.getItem(KEY);
   const sections = $$("section.ch");
   const chapters = sections.filter((s) => s.id !== "mocks");
 
@@ -29,9 +29,10 @@
   await open("");
   check("starts on the start page", shown().length === 1 && shown()[0].id === "home");
   check("start page lists every chapter", $$("#contents .row").length === sections.length, `${$$("#contents .row").length} of ${sections.length}`);
-  check("the three parts and the mocks are in the contents", ["Quantitative", "Logical", "Verbal", "Mock tests"].every((p) => $$(".nav-part").some((e) => e.textContent === p)));
+  const parts = [...new Set(sections.map((s) => s.dataset.part))];
+  check("every part and the mocks are in the contents", parts.length >= 2 && parts.every((p) => $$(".nav-part").some((e) => e.textContent === p)), parts);
   const qs = $$("section.ch .aq");
-  check("every chapter has at least 12 questions", chapters.every((c) => $$(".aq", c).length >= 12), chapters.filter((c) => $$(".aq", c).length < 12).map((c) => c.id));
+  check("every chapter has at least 8 practice questions", chapters.every((c) => $$(".aq", c).length >= 8), chapters.filter((c) => $$(".aq", c).length < 8).map((c) => c.id));
   check("every chapter has a simulation", chapters.every((c) => $(".sim", c)), chapters.filter((c) => !$(".sim", c)).map((c) => c.id));
   check("every question has 2 to 5 options and a valid answer", qs.every((q) => { const n = $$(".aq-opt", q).length; return n >= 2 && n <= 5 && +q.dataset.answer < n; }));
   check("the start page counts the questions", $(".meta-row").textContent.includes(`${qs.length} questions`), $(".meta-row").textContent);
@@ -51,6 +52,10 @@
       const at = (r.top - top - lift) % 32, rest = Math.min(at, 32 - at);
       if (rest > 1.5) { off.push(`${sec.id} ${e.tagName}.${e.className} +${at.toFixed(1)}`); break; }
     }
+    // simulations inside interview answers draw when the answer opens: open them all for the checks
+    const closed = $$("details:not([open])", sec).filter((d) => $(".sim", d));
+    for (const d of closed) d.open = true;
+    if (closed.length) await sleep(200);
     for (const s of $$(".sim", sec)) {
       const pic = $(".sim-pic", s);
       if (!pic || !(pic.querySelector("svg *") || pic.querySelector("p,span"))) blank.push(`${sec.id} ${s.dataset.sim}`);
@@ -59,6 +64,7 @@
       const edge = pic && Math.max(...[...pic.querySelectorAll("*")].map((e) => box(e).right));
       if (pic && edge > box(pic).right + 2) wide.push(`${sec.id} sim ${s.dataset.sim} drawing is wider than its box`);
     }
+    for (const d of closed) d.open = false;
   }
   check("no chapter is wider than the screen", !wide.length, wide.slice(0, 8));
   check("every block sits on the ruled lines", !off.length, `${off.length} off: ${off.slice(0, 6).join(" | ")}`);
@@ -134,10 +140,20 @@
   check("handing in marks the paper", $(".mock-score").textContent.startsWith(`${expected} of ${paper.length} right`), $(".mock-score").textContent);
   check("every question shows its answer and working after marking", paper.every((x) => $(".aq-opt.right", x) && !$(".aq-sol", x).hidden && $(".mock-from", x)));
 
+  // --- interview questions open to their model answer, still on the lines
+  const iq = $("section.ch details.qa");
+  if (iq) {
+    await open(iq.id);
+    check("an interview question opens from its link", iq.open && $(".qa-a", iq).textContent.length > 150);
+    const t = box(iq).top - box(main).top;
+    check("an open interview question sits on the lines", Math.min(t % 32, 32 - (t % 32)) < 1.5 && Math.min(box(iq).height % 32, 32 - (box(iq).height % 32)) < 1.5, `${t} ${box(iq).height}`);
+    iq.open = false;
+  }
+
   // --- search
-  const find = $("#find");
-  find.value = "alligation"; find.dispatchEvent(new Event("input")); await sleep(50);
-  check("search finds a topic", $$("#results .hit").length > 0);
+  const find = $("#find"), word = chapters[2].dataset.title.split(/\W+/).find((w) => w.length > 4) || chapters[2].dataset.title;
+  find.value = word.toLowerCase(); find.dispatchEvent(new Event("input")); await sleep(50);
+  check("search finds a topic", $$("#results .hit").length > 0, word);
   find.value = ""; find.dispatchEvent(new Event("input"));
 
   // --- links inside the book go somewhere

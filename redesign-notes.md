@@ -87,26 +87,30 @@ A beginner-to-intermediate sheet: time & space complexity, dry runs, pattern pri
 
 ### The other handbooks
 
-Every book wears the same notebook look. The shared parts live in `content/notebook/`, and `python3 .github/scripts/build_books.py` puts them into all ten files in `docs/`. It never changes a book's text, and running it again replaces what it added. Change the look there, not in `docs/`.
+Every book wears the same notebook look. The shared parts live in `content/notebook/`, and `python3 .github/scripts/build_books.py` puts them into all the files in `docs/`. It never changes a book's text, and running it again replaces what it added. Change the look there, not in `docs/`.
 
 - **App books** (Python, SQL, JavaScript) are compiled apps. `app.css` is their theme, `app-cards.css` adds the problem cards and question bank of SQL and JavaScript, `app-sql.css` the tables of the SQL Sheet, and `app-phone.css` holds the iPhone rules.
-- **Static books** (aptitude, system design, DevOps, Go, React, Express, Flutter) share `book.css` and `book.js`. The script shows one chapter per page, builds the contents and the start page from the chapters, and runs search, the question bank, copy buttons and code colours. Old links such as `#ch3` or `#q12` still work.
+- **Static books** (aptitude, web and APIs, system design, DevOps, Go, React, Express, Flutter) share `book.css` and `book.js`. The script shows one chapter per page, builds the contents and the start page from the chapters, and runs search, the question bank, copy buttons and code colours. Old links such as `#ch3` or `#q12` still work.
 - **Ruled lines:** every line of text must be exactly 32px tall. Smaller words on a line (code, counts, labels) get `line-height:0`, otherwise they stretch their line and everything below slides off the rules. `test/lines-check.js` measures every line of every page. Diagrams keep closer lines so their drawn boxes join up; `snap()` in `book.js` rounds each box up to a whole number of ruled lines.
 - **Colours mean something:** blue on an orange stroke is a topic, a red double stroke is a chapter, orange is a number, green dashes are a problem, yellow marker is a key word or the chapter you are in. Tip titles say their kind: red for trouble, brown for care, green for advice, blue for interviews. Tables have blue column names and brown row names.
 - **Interview questions** (system design, parts IV and V): six files in `content/system-design/`, HLD and LLD at easy, medium and hard, 397 questions. `interview.py` turns them into chapters when `build_books.py` runs; its first lines explain the format. A question ending in ` *` is marked "must know". The build stops on a repeated question, a very short answer, a broken table or an em dash. Every `js` block needs a `test` block, which is run but never printed: `node test/interview-code-test.js`.
 - **Contents on phones:** in the static books the open contents take the page's place instead of lying over it. iPhones cut off anything fixed at their floating address bar, and the page showed through below it.
 - **GitHub link:** `github-link.html`, in every book. A hand-drawn GitHub mark, "star on GitHub" and a star: at the right end of the header on desktop, written upwards in the left margin, halfway down, on phones. It hides while the phone's contents are open.
 
-### Aptitude Handbook
+### Study books: Aptitude, and Web & APIs
 
-`docs/aptitude.html` is written from `content/aptitude/` every time `build_books.py` runs; never edit the HTML. Three parts in the order the topics are usually listed: Quantitative (`q01` to `q25`), Logical (`l01` to `l14`) and Verbal (`v01` to `v08`), then the mock tests.
+`docs/aptitude.html` and `docs/web-apis.html` are written from `content/aptitude/` and `content/web-apis/` every time `build_books.py` runs; never edit their HTML. Both use one generator, `.github/scripts/studybook.py`, whose `BOOKS` table holds each book's parts (by file letter), start page, mock papers and how many questions a chapter needs. The page code they share is in `content/studybook/`.
 
-- **A chapter** is one file such as `q04-time-and-work.md`. The first lines of `.github/scripts/aptitude.py` explain the format. Each chapter starts with a cheat sheet and a "Words first" note, then one section per idea with a simulation, then its questions. At least 12 questions a chapter.
-- **A question** has its options, the letter of the right one, numbered steps (opened one at a time), and optional `why:`, `trap:` and `shortcut:` lines that show once every step is open. `check:` is a Python expression that works the answer out from the question's numbers; the build refuses the chapter if it does not match the right option, or matches a wrong one. `sim:` adds a "see it" button that opens a simulation with the question's values.
-- **Simulations** live in `content/aptitude/sims/`, one file per chapter, built on `apt-core.js` (its first lines explain the API: sliders, choices, play, clicks). They are pure functions, so `node test/aptitude-sims-check.mjs` runs every one at both ends of every slider, through the whole animation, at phone and desktop width, and after clicking everything clickable. Name a simulation with its chapter id first (`q04-bars`) so names never clash.
-- **Page code:** `apt.js` mounts the simulations, runs the questions and the mock tests, and keeps solved questions in `localStorage` under `aptitude-handbook:done`. `apt.css` keeps every row on a 32px ruled line.
-- **Mock tests** pick questions at random from a part (or all parts), with a timer; marking shows the right answers, the working and a link back to each question.
-- **Checks:** `python3 .github/scripts/aptitude.py` (every chapter, or name some: `q04 q05`), `node test/aptitude-sims-check.mjs`, then paste `test/aptitude-smoke-test.js` into the page at phone and desktop width, and `test/lines-check.js`.
+- **Aptitude:** Quantitative (`q01` to `q25`), Logical (`l01` to `l14`) and Verbal (`v01` to `v08`), then the mock tests.
+- **Web & APIs:** Web fundamentals (`f`), Web security (`s`), APIs (`a`) and Authentication (`u`), then the mock tests.
+- **A chapter** is one file such as `q04-time-and-work.md`. The first lines of `studybook.py` explain the format. Each chapter starts with a cheat sheet and a "Words first" note, then one section per idea with a simulation, then its questions.
+- **Practice questions** have options, the letter of the right one, numbered steps (opened one at a time), and optional `why:`, `trap:` and `shortcut:` lines that show once every step is open. `check:` is a Python expression that works the answer out from the question's own numbers; the build refuses the chapter if it does not match the right option, or matches a wrong one. `sim:` adds a "see it" button that opens a simulation with the question's values.
+- **Interview questions** have no options: a level and a model answer that opens on request (paragraphs, lists, tables, code, simulations). A ` *` after the question marks it "must know".
+- **Code blocks** (```js, ```http, ```bash and so on) get a name, a copy button and colours.
+- **Simulations** live in each book's `sims/`, one file per chapter, built on `content/studybook/core.js` (its first lines explain the API: sliders, choices, play, clicks). Simulations every book can use are in `content/studybook/common.js`: `arrange` (put pieces in order) and `flow` (messages between parties, step by step). They are pure functions, so `node test/studybook-sims-check.mjs <book>` runs every one at both ends of every slider, through the whole animation, at phone and desktop width, and after clicking everything clickable. Name a simulation with its chapter id first (`q04-bars`) so names never clash.
+- **Page code:** `page.js` mounts the simulations, runs the questions and the mock tests, and keeps solved questions in `localStorage` under the key in the book's `store` setting. `page.css` keeps every row on a 32px ruled line.
+- **Mock tests** pick practice questions at random from a part (or all parts), with a timer; marking shows the right answers, the working and a link back to each question.
+- **Checks:** `python3 .github/scripts/studybook.py <book>` (or name chapters: `aptitude q04 q05`), `node test/studybook-sims-check.mjs <book>`, then paste `test/studybook-smoke-test.js` into the page at phone and desktop width, and `test/lines-check.js`.
 
 ## Rebuild and test
 
@@ -134,7 +138,7 @@ Then open http://localhost:8000/index.html and paste `test/smoke-test.js` into t
 
 For the SQL handbook, open http://localhost:8000/docs/db-sql.html and paste `test/sql-smoke-test.js`, at desktop and phone width. Then paste `test/sql-runner-test.js`: it submits every solution of the SQL Sheet in the Run SQL editor and tries wrong answers, errors and the buttons.
 
-For the Aptitude Handbook run `python3 .github/scripts/aptitude.py` and `node test/aptitude-sims-check.mjs`, then open http://localhost:8000/docs/aptitude.html and paste `test/aptitude-smoke-test.js` at phone and desktop width; it answers questions, opens steps and simulations, sits a mock test, and puts any saved progress back.
+For the study books run `python3 .github/scripts/studybook.py aptitude` (and `web-apis`) and `node test/studybook-sims-check.mjs aptitude` (and `web-apis`), then open http://localhost:8000/docs/aptitude.html (and web-apis.html) and paste `test/studybook-smoke-test.js` at phone and desktop width; it answers questions, opens steps, interview answers and simulations, sits a mock test, and puts any saved progress back.
 
 For the JavaScript handbook, paste `test/javascript-smoke-test.js` the same way. For the six static books, open each one and paste `test/books-smoke-test.js`; it opens every chapter and checks that nothing is wider than the screen and every block sits on the ruled lines. Run it at 375, 780 and 1280 wide. After any change to the look, paste `test/lines-check.js` into every book, at phone and desktop width; it must say 0 off. For the code in the interview answers run `node test/interview-code-test.js`.
 
@@ -145,4 +149,15 @@ For the Python handbook, open http://localhost:8000/docs/dsa-and-python.html and
 - Landing page: done.
 - DSA & Python Handbook (`docs/dsa-and-python.html`): done, including the DSA Sheet (46 sections, 382 concept topics, 447 problems).
 - Aptitude Handbook: done (47 topics, simulations, practice questions, mock tests).
+- Web & APIs Handbook (`docs/web-apis.html`): done (51 chapters in four parts, 632 practice questions, 424 interview questions, 185 simulations, mock tests).
 - The other eight handbooks: done (notebook look, phone layout, GitHub link). Only the Python book has a code runner.
+
+## Books to write next
+
+In this order, one at a time:
+
+1. **Web & APIs Handbook** (done): web fundamentals (IP, DNS, TCP, HTTP, TLS, sessions, cookies, every kind of browser storage), web security, REST APIs from the first idea to advanced, and authentication from basic to production (sessions, JWT, OAuth, and how tokens really work), with simulations and interview questions.
+2. **Microservices, caching and distributed systems:** how microservices work and are built, caching, Redis and Kafka with real implementations, where each piece sits in the layers, running it on a VPS, AWS or another cloud, a database per service and keeping writes and reads correct across them, scaling, and how an industry-grade app is built, deployed and scaled. With simulations, interview questions, problems and solutions.
+3. **System design fundamentals:** what system design is and every term in it, explained for someone who knows nothing yet, with examples.
+4. **Low-level design (LLD):** following the topic list at https://takeuforward.org/prep-hub/low-level-design (as a list of topics to cover, not as text to copy).
+5. **High-level design (HLD).**
