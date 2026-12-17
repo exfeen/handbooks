@@ -225,6 +225,8 @@ table.cmd td:first-child code{background:none;padding:0;color:inherit;font-size:
 
 /* ---------- start page ---------- */
 .meta-row{margin-bottom:var(--line)}
+.home-desc{max-width:62ch;margin-bottom:var(--line)}
+.home-contents{margin-top:0}
 .part{width:fit-content;margin:var(--line) 0 0;color:var(--accent);background:var(--highlight) 0 10px/100% 16px no-repeat}
 .row{display:flex}
 .row .num{flex:none;width:44px;font-size:15px;color:var(--number)}
@@ -323,21 +325,11 @@ table.cmd td:first-child code{background:none;padding:0;color:inherit;font-size:
 <!--/top-->
 <main class="main">
 <div class="page" id="home">
-<header class="masthead">
-        <div class="eyebrow">A UI library, its runtime, and the framework built on top of it</div>
-        <h1 class="title">React, from the JavaScript up</h1>
-        <p class="standfirst">Starting where most people actually start — knowing some JavaScript and wondering what React is <em>for</em> — and ending with an app deployed on Next.js. The bridge from the language to the library — closures, immutability, async, and the JavaScript toolkit React code leans on: promises built from scratch, error handling, debounce, throttle and rate limiting. Every fundamental, with the semantics that bite rather than the tour. What React genuinely does underneath: elements, reconciliation, fiber, render and commit, hooks as a linked list, concurrent scheduling. Everything new in React 19 and what it replaced. Then Next.js in full: the App Router, the server/client boundary, the caching model that confuses everybody, and the rendering strategies. Plus interview chapters and a bank of <b class="bank-total">563</b> questions with written answers.</p>
-        <div class="meta-row">
-          <span class="chip">Part I · <b>JS → React</b></span>
-          <span class="chip">Part II · <b>Fundamentals</b></span>
-          <span class="chip">Part III · <b>How it works</b></span>
-          <span class="chip">Part IV · <b>React 19</b></span>
-          <span class="chip">Part V · <b>Next.js</b></span>
-          <span class="chip">Part VI · <b>TypeScript</b></span>
-          <span class="chip">Part VII · <b>Build it</b></span>
-          <span class="chip">Part VIII · <b>Interviews</b></span>
-        </div>
-      </header>
+<!--home-->
+<p class="home-desc">React from the JavaScript up, through the runtime, to Next.js in production.</p>
+<div class="meta-row" id="counts"></div>
+<h3 class="home-contents" data-nav="skip">Contents</h3>
+<!--/home-->
 <div id="contents"></div>
 <footer class="foot">
   <p><b>React &amp; Next.js</b> — React from the JavaScript up, through the runtime, to Next.js in production. 81 chapters and <span class="bank-total">563</span> interview questions with written answers.</p>
@@ -18321,6 +18313,23 @@ window.QA_DATA=(window.QA_DATA||[]).concat([
     if (sec.id === "bank") for (const [name, items] of groups) topics.push({ id: "qg-" + slug(name), title: name, count: items.length });
     return { sec, id: sec.id, num, part: sec.dataset.part || "", title: full.startsWith(num + " · ") ? full.slice(num.length + 3) : full, topics };
   });
+
+  // ---------- the counts on the start page, from the chapters themselves
+  const counts = $("#counts");
+  if (counts) {
+    const asked = $$("section.ch details.qa").length + total;
+    const row = [
+      [chapters.length, "chapters"],
+      [chapters.reduce((n, c) => n + (c.id === "bank" ? 0 : c.topics.length), 0), "sections"],
+      [$$("section.ch pre code[class*=language-]").length, "code examples"],
+      [asked, "interview questions"],
+    ].filter(([n]) => n).map(([n, what]) => {
+      const c = el("span", "chip");
+      c.append(el("b", "", n.toLocaleString("en")), " " + what);
+      return c;
+    });
+    counts.prepend(...row);
+  }
 
   // ---------- contents: the sidebar, and the list on the start page
   const list = $("#contents");

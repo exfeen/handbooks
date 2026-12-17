@@ -225,6 +225,8 @@ table.cmd td:first-child code{background:none;padding:0;color:inherit;font-size:
 
 /* ---------- start page ---------- */
 .meta-row{margin-bottom:var(--line)}
+.home-desc{max-width:62ch;margin-bottom:var(--line)}
+.home-contents{margin-top:0}
 .part{width:fit-content;margin:var(--line) 0 0;color:var(--accent);background:var(--highlight) 0 10px/100% 16px no-repeat}
 .row{display:flex}
 .row .num{flex:none;width:44px;font-size:15px;color:var(--number)}
@@ -323,17 +325,11 @@ table.cmd td:first-child code{background:none;padding:0;color:inherit;font-size:
 <!--/top-->
 <main class="main">
 <div class="page" id="home">
-<header class="masthead">
-        <div class="eyebrow">A working reference for engineers</div>
-        <h1 class="title">Dart &amp; Flutter, <em>from the render tree up</em></h1>
-        <p class="standfirst">Every layer of the stack explained the way an interviewer wants to hear it — the language semantics, the three trees, the frame pipeline, state management, platform channels, performance, release engineering — followed by a searchable bank of <b class="bank-total">1500</b>+ interview questions with real answers.</p>
-        <div class="meta-row">
-          <span class="chip">Part I · <b>Dart language</b></span>
-          <span class="chip">Part II · <b>Flutter framework</b></span>
-          <span class="chip">Part III · <b><span class="bank-total">1500</span> questions</b></span>
-          <span class="chip">Dart <b>3.x</b> · Flutter <b>3.x</b></span>
-        </div>
-      </header>
+<!--home-->
+<p class="home-desc">Dart and Flutter from the language to the render tree, the frame pipeline and release, with an interview question bank.</p>
+<div class="meta-row" id="counts"></div>
+<h3 class="home-contents" data-nav="skip">Contents</h3>
+<!--/home-->
 <div id="contents"></div>
 <footer class="foot">
   <p><b>Flutter &amp; Dart</b> — Dart &amp; Flutter, from the render tree up. 46 chapters and <span class="bank-total">1538</span> interview questions.</p>
@@ -6089,6 +6085,23 @@ window.QA_DATA=(window.QA_DATA||[]).concat([
     if (sec.id === "bank") for (const [name, items] of groups) topics.push({ id: "qg-" + slug(name), title: name, count: items.length });
     return { sec, id: sec.id, num, part: sec.dataset.part || "", title: full.startsWith(num + " · ") ? full.slice(num.length + 3) : full, topics };
   });
+
+  // ---------- the counts on the start page, from the chapters themselves
+  const counts = $("#counts");
+  if (counts) {
+    const asked = $$("section.ch details.qa").length + total;
+    const row = [
+      [chapters.length, "chapters"],
+      [chapters.reduce((n, c) => n + (c.id === "bank" ? 0 : c.topics.length), 0), "sections"],
+      [$$("section.ch pre code[class*=language-]").length, "code examples"],
+      [asked, "interview questions"],
+    ].filter(([n]) => n).map(([n, what]) => {
+      const c = el("span", "chip");
+      c.append(el("b", "", n.toLocaleString("en")), " " + what);
+      return c;
+    });
+    counts.prepend(...row);
+  }
 
   // ---------- contents: the sidebar, and the list on the start page
   const list = $("#contents");

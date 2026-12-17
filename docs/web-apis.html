@@ -369,6 +369,8 @@ table.cmd td:first-child code{background:none;padding:0;color:inherit;font-size:
 
 /* ---------- start page ---------- */
 .meta-row{margin-bottom:var(--line)}
+.home-desc{max-width:62ch;margin-bottom:var(--line)}
+.home-contents{margin-top:0}
 .part{width:fit-content;margin:var(--line) 0 0;color:var(--accent);background:var(--highlight) 0 10px/100% 16px no-repeat}
 .row{display:flex}
 .row .num{flex:none;width:44px;font-size:15px;color:var(--number)}
@@ -467,14 +469,11 @@ table.cmd td:first-child code{background:none;padding:0;color:inherit;font-size:
 <!--/top-->
 <main class="main" data-store="web-apis-handbook:done">
 <div class="page" id="home">
-<header class="masthead">
-<div class="eyebrow">The web, APIs, security and authentication</div>
-<h1 class="title">How the web really works, from the wire to the login</h1>
-<p class="standfirst">Everything between typing an address and a signed-in user getting their data: IP, DNS, TCP, HTTP and TLS; cookies, sessions and storage; the attacks and the defences; REST APIs from your first request to production design; and authentication from passwords to JWT, OAuth and passkeys. Every idea comes with a simulation you can play, and every chapter ends with the interview questions it answers.</p>
-<div class="meta-row"><span class="chip">Web fundamentals · <b>12 topics</b></span><span class="chip">Web security · <b>10 topics</b></span><span class="chip">APIs · <b>16 topics</b></span><span class="chip">Authentication · <b>13 topics</b></span><span class="chip"><b>632 questions</b></span><span class="chip"><b>424 interview questions</b></span><span class="chip"><b>185 simulations</b></span></div>
-</header>
-<h3 id="how" data-nav="skip">How to use this book</h3>
-<ol><li>Read a chapter's <b>cheat sheet</b> first: every term and rule in it, on one screen.</li><li>Play each <b>try it</b> box: step through the messages, flip the settings and watch what breaks.</li><li>Answer the <b>practice questions</b> before opening the steps, then say each <b>interview question</b> out loud before you open its model answer.</li><li>When a part is done, sit a timed <a href="#mocks">mock test</a>.</li></ol>
+<!--home-->
+<p class="home-desc">How the web works from the wire to the login: HTTP, security, REST APIs and authentication, with simulations you can play.</p>
+<div class="meta-row" id="counts"><span class="chip"><b>632</b> practice questions</span><span class="chip"><b>185</b> simulations</span></div>
+<h3 class="home-contents" data-nav="skip">Contents</h3>
+<!--/home-->
 <div id="contents"></div>
 <footer class="foot">
 <p><b>Web & APIs Handbook</b>: web fundamentals, security, REST APIs and authentication, with simulations and interview questions.</p>
@@ -12620,6 +12619,23 @@ if (payload.iat &lt; validAfter) return res.status(401).end();      // issued be
     if (sec.id === "bank") for (const [name, items] of groups) topics.push({ id: "qg-" + slug(name), title: name, count: items.length });
     return { sec, id: sec.id, num, part: sec.dataset.part || "", title: full.startsWith(num + " · ") ? full.slice(num.length + 3) : full, topics };
   });
+
+  // ---------- the counts on the start page, from the chapters themselves
+  const counts = $("#counts");
+  if (counts) {
+    const asked = $$("section.ch details.qa").length + total;
+    const row = [
+      [chapters.length, "chapters"],
+      [chapters.reduce((n, c) => n + (c.id === "bank" ? 0 : c.topics.length), 0), "sections"],
+      [$$("section.ch pre code[class*=language-]").length, "code examples"],
+      [asked, "interview questions"],
+    ].filter(([n]) => n).map(([n, what]) => {
+      const c = el("span", "chip");
+      c.append(el("b", "", n.toLocaleString("en")), " " + what);
+      return c;
+    });
+    counts.prepend(...row);
+  }
 
   // ---------- contents: the sidebar, and the list on the start page
   const list = $("#contents");

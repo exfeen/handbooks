@@ -225,6 +225,8 @@ table.cmd td:first-child code{background:none;padding:0;color:inherit;font-size:
 
 /* ---------- start page ---------- */
 .meta-row{margin-bottom:var(--line)}
+.home-desc{max-width:62ch;margin-bottom:var(--line)}
+.home-contents{margin-top:0}
 .part{width:fit-content;margin:var(--line) 0 0;color:var(--accent);background:var(--highlight) 0 10px/100% 16px no-repeat}
 .row{display:flex}
 .row .num{flex:none;width:44px;font-size:15px;color:var(--number)}
@@ -323,20 +325,11 @@ table.cmd td:first-child code{background:none;padding:0;color:inherit;font-size:
 <!--/top-->
 <main class="main">
 <div class="page" id="home">
-<header class="masthead">
-        <div class="eyebrow">A language you can hold in your head, running systems you cannot</div>
-        <h1 class="title">Go, from the syntax to the scheduler to production</h1>
-        <p class="standfirst">Four books in one. The language, learned properly rather than by analogy to the last one you used. The runtime — what the compiler emits, where memory goes, how goroutines are scheduled onto threads, how the collector runs beside your code. The backend engineering that Go is overwhelmingly used for: HTTP services, databases, queues, gRPC, observability, and the operational decisions that keep them up. And then a complete build: <b>Quill</b>, a collaborative notebook, from an empty directory to a running six-service system with offline-first sync, sharing by email and link, and the deployment around it — followed by its account-security surface in full: devices and sessions, passkeys, two-factor and step-up, Google, GitHub and Apple sign-in, email codes, and the linking rules that stop all of it becoming an account-takeover vector. Every file, nothing elided.</p>
-        <div class="meta-row">
-          <span class="chip">Part I · <b>The language</b></span>
-          <span class="chip">Part II · <b>How Go runs</b></span>
-          <span class="chip">Part III · <b>Backend</b></span>
-          <span class="chip">Part IV · <b>Production</b></span>
-          <span class="chip">Part V · <b>Learn by doing</b></span>
-          <span class="chip">Part VI · <b>Account security</b></span>
-          <span class="chip">Q · <b>Interview bank</b></span>
-        </div>
-      </header>
+<!--home-->
+<p class="home-desc">Go from the syntax to the scheduler to production, then a complete system built from nothing.</p>
+<div class="meta-row" id="counts"></div>
+<h3 class="home-contents" data-nav="skip">Contents</h3>
+<!--/home-->
 <div id="contents"></div>
 <footer class="foot">
   <p><b>Go: Compile, Schedule, Serve</b> — Go from the syntax to the scheduler to production, then a complete system built from nothing. 74 chapters and <span class="bank-total">503</span> interview questions with written answers.</p>
@@ -23041,6 +23034,23 @@ window.QA_DATA=(window.QA_DATA||[]).concat([
     if (sec.id === "bank") for (const [name, items] of groups) topics.push({ id: "qg-" + slug(name), title: name, count: items.length });
     return { sec, id: sec.id, num, part: sec.dataset.part || "", title: full.startsWith(num + " · ") ? full.slice(num.length + 3) : full, topics };
   });
+
+  // ---------- the counts on the start page, from the chapters themselves
+  const counts = $("#counts");
+  if (counts) {
+    const asked = $$("section.ch details.qa").length + total;
+    const row = [
+      [chapters.length, "chapters"],
+      [chapters.reduce((n, c) => n + (c.id === "bank" ? 0 : c.topics.length), 0), "sections"],
+      [$$("section.ch pre code[class*=language-]").length, "code examples"],
+      [asked, "interview questions"],
+    ].filter(([n]) => n).map(([n, what]) => {
+      const c = el("span", "chip");
+      c.append(el("b", "", n.toLocaleString("en")), " " + what);
+      return c;
+    });
+    counts.prepend(...row);
+  }
 
   // ---------- contents: the sidebar, and the list on the start page
   const list = $("#contents");

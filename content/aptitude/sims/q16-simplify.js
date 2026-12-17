@@ -105,7 +105,7 @@
         out += svg.text(x0, 18, `a${sup(m)} × a${sup(n)}`, "t-ink");
         for (let i = 0; i < m; i++) out += box(x0 + i * s, 30, "s-blue", "f-blue");
         for (let i = 0; i < n; i++) out += box(x0 + (m + i) * s + 10, 30, "s-green", "f-green");
-        out += svg.text(x0, 100, `put them in one row: ${m} + ${n} = ${m + n} factors of a`, "t-small");
+        out += svg.text(x0, 100, `in one row: ${m} + ${n} = ${m + n} factors of a`, "t-small");
         for (let i = 0; i < m + n; i++) out += box(x0 + i * s, 112, i < m ? "s-blue" : "s-green", i < m ? "f-blue" : "f-green");
       } else if (v.law === "divide") {
         const c = Math.min(m, n);

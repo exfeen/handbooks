@@ -50,56 +50,67 @@ CURATED_METADATA = {
     "web-apis.html": {
         "name": "Web & APIs Handbook",
         "category": "web",
+        "short": "How the web works from the wire to the login: HTTP, security, REST APIs and authentication, with simulations you can play.",
         "description": "How the web really works, from the first idea to interview level: IP, TCP, DNS, URLs, HTTP and TLS; cookies, sessions and browser storage; web security (CORS, XSS, CSRF, injection, OWASP Top 10); REST APIs from your first request to production design (methods, status codes, pagination, versioning, idempotency, rate limiting, webhooks); and authentication from passwords and sessions to JWT, refresh tokens, OAuth, OpenID Connect, MFA and passkeys. Every idea has a simulation to play with, practice questions that check your answer, interview questions with model answers, and timed mock tests."
     },
     "aptitude.html": {
         "name": "Aptitude Handbook",
         "category": "aptitude",
+        "short": "Quantitative, logical and verbal aptitude, every rule shown with a drawing you can move and every question solved step by step.",
         "description": "Quantitative, logical and verbal aptitude for placement tests, every topic explained from the first idea, with simulations you can move to see why each rule works, practice questions that check your answer and open the solution one step at a time, and timed mock tests. Speed and distance, time and work, percentages, profit and loss, interest, ratios, averages, permutations, probability, geometry, mensuration, clocks, calendars, blood relations, coding, puzzles, seating, syllogisms, series, and grammar and vocabulary."
     },
     "db-sql.html": {
         "name": "SQL & Systems Handbook",
         "category": "backend",
+        "short": "SQL from your first query to how the database runs it, then data systems design, with every query runnable right here.",
         "description": "1000+ problems with solutions, 91 of them to practise in a Run SQL editor inside the page, with every term explained. Covers SELECT, Joins, Aggregation, Subqueries & CTEs, Window functions, DDL/DML, Transactions & Locking, Indexing & Query Plans, Database internals, Replication, Sharding, Caching, and Datastore tradeoffs."
     },
     "devops-and-git.html": {
         "name": "DevOps & Git",
         "category": "systems",
+        "short": "Git, GitHub and the tools a change passes through on its way from a commit to production.",
         "description": "Git object database internals, Linux systems & networking, Containers & Docker, Kubernetes orchestration, CI/CD pipelines, Infrastructure as Code, Observability, Incident response, and Production safety."
     },
     "express-mongo.html": {
         "name": "Express & MongoDB",
         "category": "backend",
+        "short": "Node, Express and MongoDB from the event loop to a sharded cluster.",
         "description": "Node.js runtime, Event loop, HTTP/TCP sockets, Express middleware pipeline, Routing, Authentication & JWT, Security hardening, MongoDB schema design, Aggregation pipeline, Mongoose internals, and API performance."
     },
     "flutter.html": {
         "name": "Flutter & Dart",
         "category": "frontend",
+        "short": "Dart and Flutter from the language to the render tree, the frame pipeline and release, with an interview question bank.",
         "description": "Dart type system & runtime, Widget tree architecture, Element & RenderObject lifecycle, Layout constraints & hit testing, State management paradigms, Animations, Platform channels, and Performance profiling."
     },
     "go.html": {
         "name": "Go: Compile, Schedule, Serve",
         "category": "languages",
+        "short": "Go from the syntax to the scheduler to production, then a complete system built from nothing.",
         "description": "Go compiler & type system, Memory layout & escape analysis, Goroutine scheduler internals (M:N), Channels & concurrency primitives, Sync package, Memory management & GC, HTTP services, Profiling (pprof), and Production patterns."
     },
     "javascript.html": {
         "name": "JavaScript & Node.js Handbook",
         "category": "languages",
+        "short": "JavaScript and Node.js from how the engine runs your code to the event loop, streams and system design, one problem at a time.",
         "description": "ECMAScript specifications, V8 engine internals, Memory management, Prototypes & inheritance, Scope & Closures, Async/Await & Promises, Microtasks vs Macrotasks, Node.js libuv event loop, and 2000+ drill questions."
     },
     "dsa-and-python.html": {
         "name": "DSA & Python Handbook",
         "category": "languages",
+        "short": "Programming fundamentals in five languages, a step-by-step DSA sheet, then Python from how it runs to competitive programming and practice problems.",
         "description": "Programming fundamentals side by side in C, C++, Java, JavaScript and Python (how code runs, number systems, data types, memory, operators, control flow, functions and the call stack, arrays and strings, OOP), then a beginner DSA sheet with an in-browser Python practice runner that measures the time and space complexity of your code, pattern printing, maths, arrays, hashing, sorting, binary search, strings, recursion and backtracking, bit manipulation, greedy, sliding window, stacks and queues, trees and BSTs, heaps, graphs, dynamic programming, tries, advanced string algorithms, the sieve of Eratosthenes, Python from how it runs to every basic (syntax, types, casting, strings, match, loops, collections, functions, errors, pip and virtual environments), Python in depth (OOP, files, dates, JSON, regex, type hints, concurrency, testing), CPython internals, competitive programming and company-wise practice."
     },
     "react-nextjs.html": {
         "name": "React & Next.js",
         "category": "frontend",
+        "short": "React from the JavaScript up, through the runtime, to Next.js in production.",
         "description": "JSX compilation, Virtual DOM & Reconciliation, Fiber architecture & work loops, Concurrent React, Hooks deep-dive, Server Components (RSC), Streaming SSR, Next.js App Router, Caching strategies, and Hydration."
     },
     "system-design.html": {
         "name": "System Design Handbook",
         "category": "systems",
+        "short": "The method and the building blocks, then large systems designed end to end, with HLD and LLD interview questions.",
         "description": "Large-scale distributed architectures, Horizontal scalability, Data partitioning & consistent hashing, High availability & failover, Caching tiers (Redis/Memcached), Message queues & streaming (Kafka/RabbitMQ), complete end-to-end system designs, and 397 HLD and LLD interview questions (easy, medium, hard) with worked answers and tested code."
     }
 }
@@ -167,6 +178,7 @@ def extract_metadata(file_path):
         "title": display_title,
         "subtitle": display_subtitle,
         "description": description,
+        "short": curated["short"],
         "pages_url": pages_url,
         "source_url": source_url,
     }
@@ -302,7 +314,7 @@ def generate_index_html(handbooks):
             <a class="card-badge" href="#{h['category']}" data-filter="{h['category']}">{html.escape(CATEGORIES[h['category']])}</a>
           </div>
           <h2 class="card-title"><a href="{html.escape(h['pages_url'])}">{html.escape(h['name'])}</a></h2>
-          <p class="card-description">{html.escape(h['description'])}</p>
+          <p class="card-description">{html.escape(h['short'])}</p>
           <div class="card-footer">
             <a href="{html.escape(h['pages_url'])}" class="card-read-link">Read handbook &rarr;</a>
             <a href="https://github.com/{REPO_OWNER}/{REPO_NAME}/blob/main/{HANDBOOKS_DIR}/{html.escape(h['filename'])}" class="card-source-link" target="_blank" rel="noopener">Source</a>

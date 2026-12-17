@@ -28,6 +28,8 @@
   await open("");
   check("starts on the start page", shown().length === 1 && shown()[0].id === "home", shown().map((e) => e.id));
   check("start page lists every chapter", $$("#contents .row").length === sections.length, `${$$("#contents .row").length} of ${sections.length}`);
+  check("start page: a short description, the counts, then the contents", !!$("#home > p.home-desc") && !$("#home .masthead, #home h1")
+    && new RegExp(`^${sections.length} chapters`).test($("#counts").textContent), $("#counts").textContent);
   check("contents list every chapter", $$(".nav-l1", nav).length === sections.length);
   check("page has a language and a phone width", document.documentElement.lang === "en" && $('meta[name="viewport"]') && document.characterSet === "UTF-8" && document.compatMode === "CSS1Compat");
 

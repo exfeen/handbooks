@@ -29,12 +29,9 @@
 
   // --- start page
   $("header button:not([aria-label])").click(); await sleep(80);
-  check("start page", /Learn JavaScript/.test(heading()), heading());
+  const main = $("main");
+  check("start page: a short description, the counts, then the contents", !!$("main p.home-desc") && !$("main h1") && !/Start with the thing/.test(main.textContent) && /\d+ chapters/.test(main.textContent), heading());
   check("loading note is gone", !$(".boot"));
-  const step = $$("main button").find((b) => b.textContent.trim().startsWith("step"));
-  const before = $("main").textContent;
-  step.click(); await sleep(80);
-  check("event loop steps forward", $("main").textContent !== before);
 
   // --- drawer
   if (isPhone) {

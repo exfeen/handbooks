@@ -225,6 +225,8 @@ table.cmd td:first-child code{background:none;padding:0;color:inherit;font-size:
 
 /* ---------- start page ---------- */
 .meta-row{margin-bottom:var(--line)}
+.home-desc{max-width:62ch;margin-bottom:var(--line)}
+.home-contents{margin-top:0}
 .part{width:fit-content;margin:var(--line) 0 0;color:var(--accent);background:var(--highlight) 0 10px/100% 16px no-repeat}
 .row{display:flex}
 .row .num{flex:none;width:44px;font-size:15px;color:var(--number)}
@@ -323,17 +325,11 @@ table.cmd td:first-child code{background:none;padding:0;color:inherit;font-size:
 <!--/top-->
 <main class="main">
 <div class="page" id="home">
-<header class="masthead">
-        <div class="eyebrow">The path a change takes to production</div>
-        <h1 class="title">Everything between a commit and a running system</h1>
-        <p class="standfirst">Git from the object database up, GitHub as a platform rather than a website, and then the whole operational toolchain: Linux, networking, containers, Kubernetes, infrastructure as code, pipelines, deployment strategies, secrets, observability, incident response and cost. Every command that matters, with what it does, when it is dangerous, and how to undo it.</p>
-        <div class="meta-row">
-          <span class="chip">Part I · <b>Git</b></span>
-          <span class="chip">Part II · <b>GitHub</b></span>
-          <span class="chip">Part III · <b>Build &amp; ship</b></span>
-          <span class="chip">Part IV · <b>Run &amp; operate</b></span>
-        </div>
-      </header>
+<!--home-->
+<p class="home-desc">Git, GitHub and the tools a change passes through on its way from a commit to production.</p>
+<div class="meta-row" id="counts"></div>
+<h3 class="home-contents" data-nav="skip">Contents</h3>
+<!--/home-->
 <div id="contents"></div>
 <footer class="foot">
   <p><b>DevOps &amp; Git</b> — Git, GitHub and the operational toolchain, in the order a change travels.</p>
@@ -8832,6 +8828,23 @@ ls /proc/$PID/fd | wc -l                    # and how close it is
     if (sec.id === "bank") for (const [name, items] of groups) topics.push({ id: "qg-" + slug(name), title: name, count: items.length });
     return { sec, id: sec.id, num, part: sec.dataset.part || "", title: full.startsWith(num + " · ") ? full.slice(num.length + 3) : full, topics };
   });
+
+  // ---------- the counts on the start page, from the chapters themselves
+  const counts = $("#counts");
+  if (counts) {
+    const asked = $$("section.ch details.qa").length + total;
+    const row = [
+      [chapters.length, "chapters"],
+      [chapters.reduce((n, c) => n + (c.id === "bank" ? 0 : c.topics.length), 0), "sections"],
+      [$$("section.ch pre code[class*=language-]").length, "code examples"],
+      [asked, "interview questions"],
+    ].filter(([n]) => n).map(([n, what]) => {
+      const c = el("span", "chip");
+      c.append(el("b", "", n.toLocaleString("en")), " " + what);
+      return c;
+    });
+    counts.prepend(...row);
+  }
 
   // ---------- contents: the sidebar, and the list on the start page
   const list = $("#contents");

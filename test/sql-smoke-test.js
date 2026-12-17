@@ -43,15 +43,10 @@
   check("app rendered", main && aside && search && toggle);
   check("loading page replaced by the app", !$(".boot"));
   check("notebook theme loaded", !!$("#notebook-theme"));
-  check("handwriting font", /Architects Daughter/.test(getComputedStyle($("main h1, main h2")).fontFamily));
+  check("handwriting font", /Architects Daughter/.test(getComputedStyle($("main h2, main h3")).fontFamily));
   check("ruled lines on the page", getComputedStyle($("main > div")).backgroundSize.includes("32px"));
-  check("start page title", /by the question/i.test(heading()), heading());
-  const views = $$("main button").filter((b) => ["As written", "Execution order", "EXPLAIN", "Result"].includes(b.textContent.trim()));
-  check("query widget has 4 views", views.length === 4, views.length);
-  if (views.length === 4) {
-    views[1].click(); await tick();
-    check("query widget switches view", views[1].getAttribute("data-on") === "true");
-  }
+  const onStart = () => !!$("main p.home-desc");
+  check("start page: a short description, the counts, then the contents", onStart() && !$("main h1") && !/Start with the thing/.test(main.textContent) && /\d+ chapters/.test(main.textContent), heading());
 
   // --- sidebar navigation and fold buttons
   if (isPhone) {
@@ -85,7 +80,7 @@
   const bare = items.find((b) => b.children.length === 1);
   check("no blank line under a title without a summary", !bare || getComputedStyle(bare).marginBottom === "0px");
   $$("header button").find((b) => b.textContent.includes("SQL & Systems Handbook"))?.click(); await tick();
-  check("header title leads to the start page", /by the question/i.test(heading()), heading());
+  check("header title leads to the start page", onStart(), heading());
   await openDrawer();
   const part = () => $$("aside nav > div")[1].querySelector(".nav-sec");
   if (!part()) { chapters()[1].click(); await tick(); await openDrawer(); }

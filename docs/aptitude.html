@@ -365,6 +365,8 @@ table.cmd td:first-child code{background:none;padding:0;color:inherit;font-size:
 
 /* ---------- start page ---------- */
 .meta-row{margin-bottom:var(--line)}
+.home-desc{max-width:62ch;margin-bottom:var(--line)}
+.home-contents{margin-top:0}
 .part{width:fit-content;margin:var(--line) 0 0;color:var(--accent);background:var(--highlight) 0 10px/100% 16px no-repeat}
 .row{display:flex}
 .row .num{flex:none;width:44px;font-size:15px;color:var(--number)}
@@ -463,14 +465,11 @@ table.cmd td:first-child code{background:none;padding:0;color:inherit;font-size:
 <!--/top-->
 <main class="main" data-store="aptitude-handbook:done">
 <div class="page" id="home">
-<header class="masthead">
-<div class="eyebrow">Quantitative, logical and verbal ability</div>
-<h1 class="title">Aptitude, worked out step by step</h1>
-<p class="standfirst">Every topic a placement test asks, explained from the first idea. Each rule comes with a drawing you can move to see why it works, and every practice question checks your answer and opens its solution one step at a time.</p>
-<div class="meta-row"><span class="chip">Quantitative · <b>25 topics</b></span><span class="chip">Logical · <b>14 topics</b></span><span class="chip">Verbal · <b>8 topics</b></span><span class="chip"><b>928 questions</b></span><span class="chip"><b>215 simulations</b></span></div>
-</header>
-<h3 id="how" data-nav="skip">How to use this book</h3>
-<ol><li>Read a chapter's <b>cheat sheet</b> first: every rule the chapter uses, on one screen.</li><li>Move the sliders in each <b>try it</b> box until the rule feels obvious, not memorised.</li><li>Pick an answer to each question before you open anything. Stuck? Open <b>one step</b> at a time, not the whole solution.</li><li>When a part is done, sit a timed <a href="#mocks">mock test</a>.</li></ol>
+<!--home-->
+<p class="home-desc">Quantitative, logical and verbal aptitude, every rule shown with a drawing you can move and every question solved step by step.</p>
+<div class="meta-row" id="counts"><span class="chip"><b>928</b> practice questions</span><span class="chip"><b>215</b> simulations</span></div>
+<h3 class="home-contents" data-nav="skip">Contents</h3>
+<!--/home-->
 <div id="contents"></div>
 <footer class="foot">
 <p><b>Aptitude Handbook</b>: quantitative, logical and verbal ability, with simulations and step by step solutions.</p>
@@ -8521,7 +8520,7 @@ table.cmd td:first-child code{background:none;padding:0;color:inherit;font-size:
         out += svg.text(x0, 18, `a${sup(m)} × a${sup(n)}`, "t-ink");
         for (let i = 0; i < m; i++) out += box(x0 + i * s, 30, "s-blue", "f-blue");
         for (let i = 0; i < n; i++) out += box(x0 + (m + i) * s + 10, 30, "s-green", "f-green");
-        out += svg.text(x0, 100, `put them in one row: ${m} + ${n} = ${m + n} factors of a`, "t-small");
+        out += svg.text(x0, 100, `in one row: ${m} + ${n} = ${m + n} factors of a`, "t-small");
         for (let i = 0; i < m + n; i++) out += box(x0 + i * s, 112, i < m ? "s-blue" : "s-green", i < m ? "f-blue" : "f-green");
       } else if (v.law === "divide") {
         const c = Math.min(m, n);
@@ -11694,6 +11693,23 @@ table.cmd td:first-child code{background:none;padding:0;color:inherit;font-size:
     if (sec.id === "bank") for (const [name, items] of groups) topics.push({ id: "qg-" + slug(name), title: name, count: items.length });
     return { sec, id: sec.id, num, part: sec.dataset.part || "", title: full.startsWith(num + " · ") ? full.slice(num.length + 3) : full, topics };
   });
+
+  // ---------- the counts on the start page, from the chapters themselves
+  const counts = $("#counts");
+  if (counts) {
+    const asked = $$("section.ch details.qa").length + total;
+    const row = [
+      [chapters.length, "chapters"],
+      [chapters.reduce((n, c) => n + (c.id === "bank" ? 0 : c.topics.length), 0), "sections"],
+      [$$("section.ch pre code[class*=language-]").length, "code examples"],
+      [asked, "interview questions"],
+    ].filter(([n]) => n).map(([n, what]) => {
+      const c = el("span", "chip");
+      c.append(el("b", "", n.toLocaleString("en")), " " + what);
+      return c;
+    });
+    counts.prepend(...row);
+  }
 
   // ---------- contents: the sidebar, and the list on the start page
   const list = $("#contents");

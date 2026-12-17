@@ -35,7 +35,7 @@
   check("every chapter has at least 8 practice questions", chapters.every((c) => $$(".aq", c).length >= 8), chapters.filter((c) => $$(".aq", c).length < 8).map((c) => c.id));
   check("every chapter has a simulation", chapters.every((c) => $(".sim", c)), chapters.filter((c) => !$(".sim", c)).map((c) => c.id));
   check("every question has 2 to 5 options and a valid answer", qs.every((q) => { const n = $$(".aq-opt", q).length; return n >= 2 && n <= 5 && +q.dataset.answer < n; }));
-  check("the start page counts the questions", $(".meta-row").textContent.includes(`${qs.length} questions`), $(".meta-row").textContent);
+  check("the start page counts the questions", $(".meta-row").textContent.includes(`${qs.length.toLocaleString("en")} practice questions`), $(".meta-row").textContent);
 
   // --- every chapter: one at a time, inside the screen, on the lines, every simulation drawn
   const wide = [], off = [], blank = [], broken = [];

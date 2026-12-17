@@ -225,6 +225,8 @@ table.cmd td:first-child code{background:none;padding:0;color:inherit;font-size:
 
 /* ---------- start page ---------- */
 .meta-row{margin-bottom:var(--line)}
+.home-desc{max-width:62ch;margin-bottom:var(--line)}
+.home-contents{margin-top:0}
 .part{width:fit-content;margin:var(--line) 0 0;color:var(--accent);background:var(--highlight) 0 10px/100% 16px no-repeat}
 .row{display:flex}
 .row .num{flex:none;width:44px;font-size:15px;color:var(--number)}
@@ -323,18 +325,11 @@ table.cmd td:first-child code{background:none;padding:0;color:inherit;font-size:
 <!--/top-->
 <main class="main">
 <div class="page" id="home">
-<header class="masthead">
-        <div class="eyebrow">Distributed systems · drawn to scale</div>
-        <h1 class="title">System design, from whiteboard to production</h1>
-        <p class="standfirst">The method, the primitives, and then large-scale systems designed end to end — ride-hailing, seat booking, streaming, messaging, food delivery, feeds, file sync, commerce, marketplaces, payments, notifications, search, geo, crawling. Each one carries the estimation, the high-level architecture, the data model, the low-level design of the hard component, and the failure modes that decide whether it survives a real Saturday night.</p>
-        <div class="meta-row">
-          <span class="chip">Part I · <b>Method &amp; primitives</b></span>
-          <span class="chip">Part II · <b>Case studies</b></span>
-          <span class="chip">Part III · <b>Low-level design</b></span>
-          <span class="chip"><b>HLD + LLD</b> in every case study</span>
-          <span class="chip" id="interview-count">Parts IV and V · <b>397 interview questions</b></span>
-        </div>
-      </header>
+<!--home-->
+<p class="home-desc">The method and the building blocks, then large systems designed end to end, with HLD and LLD interview questions.</p>
+<div class="meta-row" id="counts"></div>
+<h3 class="home-contents" data-nav="skip">Contents</h3>
+<!--/home-->
 <div id="contents"></div>
 <footer class="foot">
   <p><b>System Design Handbook</b> — the method, the primitives, the case studies and the low-level detail underneath them.</p>
@@ -12006,6 +12001,23 @@ class SafeStorage {
     if (sec.id === "bank") for (const [name, items] of groups) topics.push({ id: "qg-" + slug(name), title: name, count: items.length });
     return { sec, id: sec.id, num, part: sec.dataset.part || "", title: full.startsWith(num + " · ") ? full.slice(num.length + 3) : full, topics };
   });
+
+  // ---------- the counts on the start page, from the chapters themselves
+  const counts = $("#counts");
+  if (counts) {
+    const asked = $$("section.ch details.qa").length + total;
+    const row = [
+      [chapters.length, "chapters"],
+      [chapters.reduce((n, c) => n + (c.id === "bank" ? 0 : c.topics.length), 0), "sections"],
+      [$$("section.ch pre code[class*=language-]").length, "code examples"],
+      [asked, "interview questions"],
+    ].filter(([n]) => n).map(([n, what]) => {
+      const c = el("span", "chip");
+      c.append(el("b", "", n.toLocaleString("en")), " " + what);
+      return c;
+    });
+    counts.prepend(...row);
+  }
 
   // ---------- contents: the sidebar, and the list on the start page
   const list = $("#contents");
