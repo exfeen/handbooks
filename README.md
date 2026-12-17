@@ -1,6 +1,6 @@
-# Engineering Handbooks
+# Handbooks
 
-A comprehensive collection of in-depth, interactive engineering handbooks, reference manuals, and question banks covering modern software engineering across backend, frontend, systems, databases, and operations.
+A collection of in-depth, interactive handbooks, reference manuals and question banks covering aptitude, web and APIs, and modern software engineering across backend, frontend, systems, databases, and operations.
 
 Each handbook is an independent, rich HTML guide packed with detailed diagrams, real-world patterns, deep architectural explanations, and interview-grade problem banks.
 
